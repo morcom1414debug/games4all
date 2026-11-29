@@ -360,7 +360,8 @@ const audioFiles = {
     'skip': 'audio/skip.mp3',
     'win': 'audio/win.mp3',
     'no': 'audio/no.mp3',
-    'lost': 'audio/lost.mp3'
+    'lost': 'audio/lost.mp3',
+    'abc': 'audio/abc.mp3'
 };
 
 function getAudioContext() {
@@ -450,6 +451,9 @@ let myColor = null;
 let isHost = false;
 let currentRoomId = null;
 let heartbeatInterval = null;
+let peerHeartbeatInterval = null;
+let clientHostHeartbeatInterval = null;
+let hostLastPing = 0;
 
 let peer = null;
 let connections = []; 
@@ -616,12 +620,37 @@ function startHeartbeat() {
             });
         }
     }, 5000);
+
+    peerHeartbeatInterval = setInterval(() => {
+        if (!isHost) return;
+        const now = Date.now();
+        [...connections].forEach(conn => {
+            if (!conn.lastPing) conn.lastPing = now;
+            if (conn.open) {
+                try { conn.send({ type: 'ping' }); } catch (e) {}
+            }
+            if (now - conn.lastPing > 15000) {
+                const peerId = conn.peer;
+                connections = connections.filter(c => c.peer !== peerId);
+                try { if (conn.open) conn.close(); } catch (e) {}
+                handlePlayerDisconnect(peerId);
+            }
+        });
+    }, 3000);
 }
 
 function stopHeartbeat() {
     if (heartbeatInterval) {
         clearInterval(heartbeatInterval);
         heartbeatInterval = null;
+    }
+    if (peerHeartbeatInterval) {
+        clearInterval(peerHeartbeatInterval);
+        peerHeartbeatInterval = null;
+    }
+    if (clientHostHeartbeatInterval) {
+        clearInterval(clientHostHeartbeatInterval);
+        clientHostHeartbeatInterval = null;
     }
 }
 
@@ -983,7 +1012,7 @@ document.getElementById('btn-create-room').addEventListener('click', () => {
 
         try {
             isHost = true;
-            myColor = PLAYER_COLORS[0]; 
+            myColor = PLAYER_COLORS[Math.floor(Math.random() * PLAYER_COLORS.length)];
             currentRoomId = await getNextRoomId();
             
             players = [{ id: myPeerId, peerId: myPeerId, name: myName, color: myColor, isBot: false, online: true }];
@@ -1005,8 +1034,8 @@ document.getElementById('btn-create-room').addEventListener('click', () => {
             updateLobbyUI();
             switchScreen('screen-lobby', 'title-lobby');
             announce(currentLang === 'en'
-                ? `Room created! Room ID is ${currentRoomId}. Your starting color is ${getColorName(myColor)}.`
-                : `สร้างห้องสำเร็จ รหัสห้องคือ ${currentRoomId} คุณเริ่มต้นที่${myColor.name}`);
+                ? `Room created! Room ID is ${currentRoomId}.`
+                : `สร้างห้องสำเร็จ รหัสห้องคือ ${currentRoomId}`);
             
             isCreatingRoom = false; 
             btnCreate.disabled = false;
@@ -1023,7 +1052,10 @@ function setupHostEvents() {
     peer.on('connection', (conn) => {
         conn.on('open', () => {
             const usedColors = players.map(p => p.color.id);
-            const availableColor = PLAYER_COLORS.find(c => !usedColors.includes(c.id));
+            const availableColors = PLAYER_COLORS.filter(c => !usedColors.includes(c.id));
+            const availableColor = availableColors.length > 0
+                ? availableColors[Math.floor(Math.random() * availableColors.length)]
+                : null;
             
             if (players.length >= 7 || game.status === 'playing' || !availableColor) {
                 conn.send({ type: 'reject', message: 'ห้องเต็มหรือเกมเริ่มไปแล้ว' });
@@ -1031,6 +1063,7 @@ function setupHostEvents() {
                 return;
             }
 
+            conn.lastPing = Date.now();
             connections.push(conn);
             const newPlayer = { id: conn.peer, peerId: conn.peer, name: '', color: availableColor, isBot: false, online: true, announcedJoin: false };
             players.push(newPlayer);
@@ -1071,6 +1104,19 @@ window.joinRoom = function(roomId, hostId, btn = null) {
         hostConnection = peer.connect(hostId);
         
         hostConnection.on('open', () => {
+            hostLastPing = Date.now();
+            if (clientHostHeartbeatInterval) clearInterval(clientHostHeartbeatInterval);
+            clientHostHeartbeatInterval = setInterval(() => {
+                if (!hostConnection || isHost) return;
+                if (Date.now() - hostLastPing > 15000) {
+                    clearInterval(clientHostHeartbeatInterval);
+                    clientHostHeartbeatInterval = null;
+                    announce(currentLang === 'en'
+                        ? "Disconnected from host."
+                        : "ขาดการเชื่อมต่อจากหัวหน้าห้อง", true);
+                    leaveRoom();
+                }
+            }, 3000);
             hostConnection.send({ type: 'setName', name: myName });
             hostConnection.on('data', handleHostMessage);
             hostConnection.on('close', () => {
@@ -1134,6 +1180,13 @@ function broadcastState() {
 }
 
 function handleHostMessage(data) {
+    hostLastPing = Date.now();
+    if (data.type === 'ping') {
+        if (hostConnection && hostConnection.open) {
+            try { hostConnection.send({ type: 'pong' }); } catch (e) {}
+        }
+        return;
+    }
     if (data.type === 'reject') {
         if (isJoiningRoom) resetJoinState();
         announce(data.message, true);
@@ -1199,8 +1252,8 @@ function handleHostMessage(data) {
             if (!document.getElementById('screen-lobby').classList.contains('active')) {
                 switchScreen('screen-lobby', 'title-lobby');
                 announce(isEn
-                    ? `Joined room ${currentRoomId}! Your color is ${getColorName(myColor)}. Waiting for host to start.`
-                    : `เข้าร่วมห้อง ${currentRoomId} สำเร็จ คุณได้รับ${myColor.name} รอหัวหน้าห้องเริ่มเกม`);
+                    ? `Joined room ${currentRoomId}! Waiting for host to start.`
+                    : `เข้าร่วมห้อง ${currentRoomId} สำเร็จ รอหัวหน้าห้องเริ่มเกม`);
             }
             updateLobbyUI();
         } else if (game.status === 'playing') {
@@ -1221,6 +1274,9 @@ function handleHostMessage(data) {
 
 function handleClientMessage(peerId, data) {
     if (!isHost) return;
+    const conn = connections.find(c => c.peer === peerId);
+    if (conn) conn.lastPing = Date.now();
+    if (data.type === 'pong') return;
     if (data.type === 'action') {
         const playerIndex = players.findIndex(p => p.id === peerId);
         if (playerIndex === game.turnIndex) {
@@ -1262,13 +1318,14 @@ function sendAction(action) {
 
 function handlePlayerDisconnect(peerId) {
     if (!isHost) return;
+    connections = connections.filter(c => c.peer !== peerId);
     const p = players.find(p => p.peerId === peerId);
-    if (p) {
+    if (p && !p.isBot) {
         p.online = false;
+        p.isBot = true;
         announce(currentLang === 'en'
             ? `${getPronoun(p)} disconnected. Replaced by a bot temporarily.`
             : `${getPronoun(p)} หลุดจากการเชื่อมต่อ เปลี่ยนเป็นบอทชั่วคราว`, true);
-        p.isBot = true; 
         broadcastState();
         
         if (game.status === 'playing' && players[game.turnIndex].id === p.id) {
@@ -1370,7 +1427,10 @@ function renderColors() {
 document.getElementById('btn-add-bot').addEventListener('click', () => {
     if (players.length >= 7) return;
     const usedColors = players.map(p => p.color.id);
-    const availableColor = PLAYER_COLORS.find(c => !usedColors.includes(c.id));
+    const availableColors = PLAYER_COLORS.filter(c => !usedColors.includes(c.id));
+    const availableColor = availableColors.length > 0
+        ? availableColors[Math.floor(Math.random() * availableColors.length)]
+        : PLAYER_COLORS[0];
     
     const botId = `bot_${Date.now()}`;
     const botName = pickRandomBotName();
@@ -1671,6 +1731,9 @@ function updateGameUI() {
         const currentStateStr = `${game.tableCard}-${game.tableCoins}`;
         if (myLastTurnState !== currentStateStr) {
             myLastTurnState = currentStateStr;
+            if (game.status === 'playing') {
+                playSound('abc');
+            }
             if (turnAnnounceTimeout) clearTimeout(turnAnnounceTimeout);
             turnAnnounceTimeout = setTimeout(() => {
                 if (game.status === 'playing' && players[game.turnIndex]?.peerId === myPeerId) {
