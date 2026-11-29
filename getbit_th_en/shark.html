@@ -279,7 +279,7 @@
 
         <h1 id="setup-title">ฉลามงับ (Audio Get Bit!) 🦈</h1>
         
-        <div style="width:100%;">
+        <div style="width:100%; display:none;" aria-hidden="true">
             <p class="setup-section-title" id="setup-color-label">1. เลือกสีประจำตัวของคุณ:</p>
             <div class="color-grid" id="color-selection" role="radiogroup" aria-label="เลือกสีตัวละคร"></div>
         </div>
@@ -392,7 +392,7 @@
                 setupTitle: 'ฉลามงับ (Audio Get Bit!) 🦈',
                 setupColorLabel: '1. เลือกสีประจำตัวของคุณ:',
                 colorRadioAria: 'เลือกสีตัวละคร',
-                setupBotLabel: '2. เลือกจำนวนบอทที่จะเล่นด้วย:',
+                setupBotLabel: 'เลือกจำนวนบอทที่จะเล่นด้วย:',
                 botMinusAria: 'ลดจำนวนบอท',
                 botPlusAria: 'เพิ่มจำนวนบอท',
                 botUnit: (n) => `${n} ตัว`,
@@ -401,7 +401,7 @@
                 boardRegionAria: 'สถานะแถวปัจจุบัน',
                 handGroupAria: 'ไพ่ในมือของคุณ',
                 logTitle: '📜 เหตุการณ์ล่าสุด:',
-                welcomeAnnounce: 'ยินดีต้อนรับสู่เกมฉลามงับ. เลือกสีประจำตัวและจำนวนบอท จากนั้นกดเริ่มเกม',
+                welcomeAnnounce: 'ยินดีต้อนรับสู่เกมฉลามงับ. เลือกจำนวนบอท จากนั้นกดเริ่มเกม',
                 colorSelected: (name) => `คุณเลือก ${name} แล้ว`,
                 botMin: 'บอทจำนวนต่ำสุดแล้ว',
                 botMax: 'บอทจำนวนสูงสุดแล้ว',
@@ -476,7 +476,7 @@
                 setupTitle: 'Audio Get Bit! 🦈',
                 setupColorLabel: '1. Choose your diver color:',
                 colorRadioAria: 'Choose diver color',
-                setupBotLabel: '2. Choose number of bots:',
+                setupBotLabel: 'Choose number of bots:',
                 botMinusAria: 'Decrease number of bots',
                 botPlusAria: 'Increase number of bots',
                 botUnit: (n) => `${n} ${n === 1 ? 'Bot' : 'Bots'}`,
@@ -485,7 +485,7 @@
                 boardRegionAria: 'Current lineup status',
                 handGroupAria: 'Cards in your hand',
                 logTitle: '📜 Recent Events:',
-                welcomeAnnounce: 'Welcome to Audio Get Bit. Choose your color and number of bots, then press Start Game.',
+                welcomeAnnounce: 'Welcome to Audio Get Bit. Choose the number of bots and press Start Game.',
                 colorSelected: (name) => `You selected ${name}.`,
                 botMin: 'Minimum number of bots reached.',
                 botMax: 'Maximum number of bots reached.',
@@ -781,9 +781,8 @@
         function runGameLogic() {
             const t = I18N[currentLang];
             isAutoPlaying = false;
-            let availableColors = [...COLORS];
-            const humanCol = availableColors.find(c => c.id === selectedColorId);
-            availableColors = availableColors.filter(c => c.id !== selectedColorId);
+            let availableColors = [...COLORS].sort(() => Math.random() - 0.5);
+            const humanCol = availableColors.shift();
 
             players = [];
             const humanName = getSavedPlayerName();

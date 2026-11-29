@@ -350,8 +350,8 @@
             <p id="room-status-desc" style="font-size:0.85rem; color:#eaeaea; margin-top:5px;"></p>
         </div>
 
-        <!-- ย้ายการเลือกสีตัวละครมาไว้ใน Lobby -->
-        <div style="width:100%;" id="color-select-section">
+        <!-- ซ่อนการเลือกสีตัวละคร (สุ่มสีให้อัตโนมัติ) -->
+        <div style="width:100%; display:none;" id="color-select-section" aria-hidden="true">
             <p class="setup-section-title" id="lobby-color-label">เลือกสีตัวละครของคุณ:</p>
             <div class="color-grid" id="color-selection" role="radiogroup" aria-label="เลือกสีตัวละคร"></div>
         </div>
@@ -875,6 +875,9 @@
 
         let announceLock = false;
         let currentAnnounceMessage = "";
+        let hostPeerHeartbeatInterval = null;
+        let clientHostHeartbeatInterval = null;
+        let hostLastPing = 0;
 
         let turnTimer = null;
         let turnTimeRemaining = 24;
@@ -962,6 +965,8 @@
             const t = I18N[currentLang];
             clearTimeout(hostResponseTimer);
             clearInterval(turnTimer);
+            if (hostPeerHeartbeatInterval) { clearInterval(hostPeerHeartbeatInterval); hostPeerHeartbeatInterval = null; }
+            if (clientHostHeartbeatInterval) { clearInterval(clientHostHeartbeatInterval); clientHostHeartbeatInterval = null; }
             
             document.getElementById('game-screen').style.display = 'none';
             document.getElementById('setup-screen').style.display = 'none';
@@ -1086,6 +1091,7 @@
 
                     peer.on('open', (id) => {
                         myPeerId = id;
+                        selectedColorId = COLORS[Math.floor(Math.random() * COLORS.length)].id;
                         const hostColorObj = COLORS.find(c => c.id === selectedColorId);
                         const hostName = getSavedPlayerName(I18N[currentLang].hostPlayerName(hostColorObj ? hostColorObj.name : ''));
                         roomPlayers = [{ id: myPeerId, name: hostName, color: selectedColorId, isHost: true, isBot: false }];
@@ -1103,6 +1109,7 @@
                         document.getElementById('setup-screen').style.display = 'none';
                         document.getElementById('waiting-room-screen').style.display = 'flex';
                         document.getElementById('host-bot-section').style.display = 'block';
+                        startHostPeerHeartbeat();
                         
                         document.getElementById('btn-share-room').style.display = 'block';
                         const shareUrl = window.location.origin + window.location.pathname + '?room=' + roomId;
@@ -1141,10 +1148,27 @@
             hostConnection = peer.connect("shark-host-" + roomId);
 
             hostConnection.on('open', () => {
+                hostLastPing = Date.now();
+                if (clientHostHeartbeatInterval) clearInterval(clientHostHeartbeatInterval);
+                clientHostHeartbeatInterval = setInterval(() => {
+                    if (!hostConnection || isHost) return;
+                    if (Date.now() - hostLastPing > 15000) {
+                        clearInterval(clientHostHeartbeatInterval);
+                        clientHostHeartbeatInterval = null;
+                        handleHostDisconnected();
+                    }
+                }, 3000);
                 hostConnection.send({ type: 'JOIN_ROOM', name: getSavedPlayerName('') });
             });
 
             hostConnection.on('data', (data) => {
+                hostLastPing = Date.now();
+                if (data.type === 'ping') {
+                    if (hostConnection && hostConnection.open) {
+                        try { hostConnection.send({ type: 'pong' }); } catch (e) {}
+                    }
+                    return;
+                }
                 if (data.type === 'JOIN_REJECT') {
                     let reasonText = data.reasonCode === 'STARTED' ? t.joinReasonStarted :
                                      data.reasonCode === 'FULL' ? t.joinReasonFull : data.reason;
@@ -1185,14 +1209,89 @@
                 }
             });
 
-            hostConnection.on('close', () => {});
-            hostConnection.on('error', () => {});
+            hostConnection.on('close', () => {
+                if (clientHostHeartbeatInterval) { clearInterval(clientHostHeartbeatInterval); clientHostHeartbeatInterval = null; }
+                if (!isHost) handleHostDisconnected();
+            });
+            hostConnection.on('error', () => {
+                if (clientHostHeartbeatInterval) { clearInterval(clientHostHeartbeatInterval); clientHostHeartbeatInterval = null; }
+                if (!isHost) handleHostDisconnected();
+            });
+        }
+
+        function startHostPeerHeartbeat() {
+            if (hostPeerHeartbeatInterval) clearInterval(hostPeerHeartbeatInterval);
+            hostPeerHeartbeatInterval = setInterval(() => {
+                if (!isHost) return;
+                const now = Date.now();
+                [...guestConnections].forEach(conn => {
+                    if (!conn.lastPing) conn.lastPing = now;
+                    if (conn.open) {
+                        try { conn.send({ type: 'ping' }); } catch (e) {}
+                    }
+                    if (now - conn.lastPing > 15000) {
+                        const peerId = conn.peer;
+                        try { if (conn.open) conn.close(); } catch (e) {}
+                        handleClientDisconnectInShark(peerId);
+                    }
+                });
+            }, 3000);
+        }
+
+        function handleClientDisconnectInShark(peerId) {
+            if (!isHost) return;
+            const t = I18N[currentLang];
+            guestConnections = guestConnections.filter(c => c.peer !== peerId);
+
+            if (roomState === 'WAITING') {
+                const wasInRoom = roomPlayers.some(p => p.id === peerId);
+                if (!wasInRoom) return;
+                roomPlayers = roomPlayers.filter(p => p.id !== peerId);
+                checkAndReassignHost();
+                updateFirebaseRoomCount();
+
+                broadcastToAll({
+                    type: 'LOBBY_UPDATE',
+                    roomPlayers: roomPlayers,
+                    botCount: currentBotCount,
+                    botColors: botColors,
+                    botNames: botNames,
+                    eventCode: 'PLAYER_LEFT',
+                    msg: t.playerLeftLobby
+                });
+                updateWaitingRoomUI();
+            } else if (roomState === 'IN_GAME') {
+                const p = players.find(x => x.id === peerId);
+                if (p && p.type !== 'bot') {
+                    p.type = 'bot';
+                    if (!p.name.includes('(Bot)')) p.name += ' (Bot)';
+                    updateGameLog(t.playerConvertedToBotLog(p.name));
+
+                    const allHumansChosen = players.filter(pl => pl.type !== 'bot' && pl.limbs > 0).every(pl => pl.chosenCard !== null);
+                    if (allHumansChosen) {
+                        clearTimeout(window.hostFallbackTimer);
+                        players.filter(pl => pl.type === 'bot' && pl.limbs > 0).forEach(bot => {
+                            if (bot.chosenCard === null) {
+                                let posIndex = lineup.indexOf(bot.id);
+                                bot.chosenCard = getBotCard(bot, posIndex, lineup.length);
+                                bot.hand = bot.hand.filter(v => v !== bot.chosenCard);
+                            }
+                        });
+                        let roundData = players.map(pl => ({ id: pl.id, chosenCard: pl.chosenCard, type: pl.type }));
+                        broadcastToAll({ type: 'RESOLVE_ROUND', roundData: roundData });
+                        executeResolveRound(roundData);
+                    }
+                }
+            }
         }
 
         function listenHostConnections() {
             const t = I18N[currentLang];
             peer.on('connection', (conn) => {
+                conn.lastPing = Date.now();
                 conn.on('data', (data) => {
+                    conn.lastPing = Date.now();
+                    if (data.type === 'pong') return;
                     if (data.type === 'JOIN_ROOM') {
                         if (roomState !== 'WAITING') {
                             conn.send({ type: 'JOIN_REJECT', reasonCode: 'STARTED', reason: t.joinReasonStarted });
@@ -1243,22 +1342,7 @@
                 });
 
                 conn.on('close', () => {
-                    if (!isHost) return;
-                    roomPlayers = roomPlayers.filter(p => p.id !== conn.peer);
-                    guestConnections = guestConnections.filter(c => c.peer !== conn.peer);
-                    
-                    checkAndReassignHost();
-                    updateFirebaseRoomCount();
-
-                    broadcastToAll({
-                        type: 'LOBBY_UPDATE',
-                        roomPlayers: roomPlayers,
-                        botCount: currentBotCount,
-                        botColors: botColors,
-                        eventCode: 'PLAYER_LEFT',
-                        msg: t.playerLeftLobby
-                    });
-                    updateWaitingRoomUI();
+                    handleClientDisconnectInShark(conn.peer);
                 });
             });
         }
@@ -1271,7 +1355,6 @@
                     isHost = true;
                     document.getElementById('btn-host-start').style.display = 'block';
                     document.getElementById('host-bot-section').style.display = 'block';
-                    document.getElementById('color-select-section').style.display = 'block';
                     document.getElementById('btn-share-room').style.display = 'block';
                     updateWaitingRoomUI();
                     announce(t.promotedToHost);
@@ -1739,63 +1822,6 @@
                 });
             }
 
-            // --- เริ่มคำนวณล่วงหน้าสำหรับประกาศ ARIA รอบเดียวจบ ---
-            let simLineup = [...lineup];
-            let simPlayers = players.map(p => ({
-                id: p.id, name: p.name, chosenCard: p.chosenCard, 
-                limbs: p.limbs, limbsStatus: [...p.limbsStatus], 
-                playedCards: [...p.playedCards], hand: [...p.hand]
-            }));
-
-            let simScript1 = t.revealHeader;
-            simPlayers.forEach(p => { simScript1 += t.revealItem(p.name, p.chosenCard); });
-            simScript1 = simScript1.slice(0, -2) + ". ";
-
-            let simCounts = {};
-            simPlayers.forEach(p => { simCounts[p.chosenCard] = (simCounts[p.chosenCard] || 0) + 1; });
-            let simValid = simPlayers.filter(p => simCounts[p.chosenCard] === 1);
-            let simInvalid = simPlayers.filter(p => simCounts[p.chosenCard] > 1);
-
-            if (simInvalid.length > 0) {
-                let dupNames = simInvalid.map(p => p.name).join(t.andJoiner);
-                simScript1 += t.dupCards(dupNames);
-            }
-
-            let simAsc = [];
-            if (simValid.length > 0) {
-                simAsc = [...simValid].sort((a, b) => a.chosenCard - b.chosenCard);
-                simAsc.forEach((p, idx) => {
-                    if (idx === simAsc.length - 1 && simAsc.length > 1) {
-                        simScript1 += t.moveFront(p.name, p.chosenCard);
-                    } else {
-                        simScript1 += t.moveUp(p.name, p.chosenCard);
-                    }
-                });
-                for(let i = 0; i < simAsc.length; i++) {
-                    let p = simAsc[i];
-                    simLineup = simLineup.filter(id => id !== p.id);
-                    simLineup.unshift(p.id);
-                }
-            }
-
-            let simBittenId = simLineup[simLineup.length - 1];
-            let simBittenPlayer = simPlayers.find(p => p.id === simBittenId);
-            let simLostLimbKey = simBittenPlayer.limbsStatus[simBittenPlayer.limbsStatus.length - 1];
-            let simLostLimbName = t.limbs[simLostLimbKey];
-            let simRemainingLimbs = simBittenPlayer.limbs - 1;
-
-            let simScript2 = t.sharkBite(simBittenPlayer.name, simLostLimbName, simRemainingLimbs);
-
-            if (simRemainingLimbs <= 0) {
-                simScript2 += t.eliminated(simBittenPlayer.name);
-            } else {
-                simScript2 += t.escaped(simBittenPlayer.name);
-            }
-            
-            speakAria(simScript1 + simScript2);
-            // --- จบการคำนวณล่วงหน้า ---
-
-
             const handDiv = document.getElementById('player-hand');
             handDiv.className = 'hand-container'; 
             
@@ -1859,6 +1885,7 @@
             });
             
             updateGameLog(scriptPhase1, true);
+            speakAria(scriptPhase1);
             await sleep(3500);
 
             let swimAnimTime = 0;
@@ -1946,7 +1973,8 @@
                 p.chosenCard = null;
             });
 
-            updateGameLog(scriptPhase2, false); 
+            updateGameLog(scriptPhase2, false);
+            speakAria(scriptPhase2);
             await sleep(2000); 
             
             if (bittenPlayer.limbs <= 0) {
