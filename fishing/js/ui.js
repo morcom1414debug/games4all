@@ -61,11 +61,6 @@ window.UI = (function () {
       showScreen("prep");
     });
 
-    document.getElementById("btn-toggle-focus-mode").addEventListener("click", () => {
-      if (inFocusMode) exitFocusMode(true);
-      else enterFocusMode(true);
-    });
-
     document.getElementById("btn-open-shop").addEventListener("click", () => openShop());
     document.getElementById("btn-open-dex").addEventListener("click", () => openDex());
     document.getElementById("btn-open-missions").addEventListener("click", () => openMissions());
@@ -91,6 +86,10 @@ window.UI = (function () {
     if (name !== "fishing") {
       inFocusMode = false;
       if (window.MotionControls) MotionControls.stop();
+    }
+
+    if (AudioEngine.isInitialized()) {
+      AudioEngine.setBgmForContext();
     }
 
     render();
@@ -127,23 +126,12 @@ window.UI = (function () {
     pad.classList.remove("focus-active");
     updateModeUI();
     if (announce) {
-      document.getElementById("btn-toggle-focus-mode").focus();
+      document.getElementById("btn-back-prep").focus();
       ScreenReader.announceStatus("กลับมาเป็น Browse Mode แล้ว สามารถปัดหรือเลื่อนอ่านข้อมูลและทำภารกิจได้ตามปกติ");
     }
   }
 
-  function updateModeUI() {
-    const badge = document.getElementById("ui-control-mode");
-    const btn = document.getElementById("btn-toggle-focus-mode");
-    if (!badge || !btn) return;
-    if (inFocusMode) {
-      badge.textContent = "โหมดควบคุม: Focus Mode (กด Esc เพื่อออกเป็น Browse Mode)";
-      btn.textContent = "ออกจาก Focus Mode (Esc)";
-    } else {
-      badge.textContent = "โหมดควบคุม: Browse Mode (กดปุ่มหรือ Space เพื่อเข้า Focus Mode)";
-      btn.textContent = "เข้าโหมดควบคุม (Focus Mode)";
-    }
-  }
+  function updateModeUI() {}
 
   function applyAccessibilityClasses() {
     const s = GameState.profile.settings;

@@ -6,6 +6,7 @@ window.AudioEngine = (function () {
   const loadingMap = new Map();
   let initialized = false;
   let bgmSource = null;
+  let currentBgmTrack = null;
   let envSources = {};
   let currentEnvTimeId = null;
 
@@ -136,9 +137,29 @@ window.AudioEngine = (function () {
   async function startAmbience() {
     if (!initialized) return;
     if (GameState.profile.settings.bgmEnabled && !bgmSource) {
-      bgmSource = await play("environment/bgm.mp3", "music", { loop: true, volume: 0.75 });
+      await setBgmForContext();
     }
     updateEnvironmentByTime();
+  }
+
+  function getTargetBgmTrack() {
+    const screen = window.UI && UI.getCurrentScreen ? UI.getCurrentScreen() : "lobby";
+    if (screen !== "fishing") return "environment/bgm.mp3";
+    const spotId = GameState.profile.spotId || "dock";
+    return `environment/bgm_${spotId}.mp3`;
+  }
+
+  async function setBgmForContext() {
+    if (!initialized || !GameState.profile.settings.bgmEnabled) return;
+    const track = getTargetBgmTrack();
+    if (currentBgmTrack === track && bgmSource) return;
+
+    currentBgmTrack = track;
+    if (bgmSource && bgmSource.src) {
+      try { bgmSource.src.stop(); } catch (e) {}
+      bgmSource = null;
+    }
+    bgmSource = await play(track, "music", { loop: true, volume: 0.75 });
   }
 
   function toggleBgm(enabled) {
@@ -226,6 +247,7 @@ window.AudioEngine = (function () {
     duckMusic,
     setMasterVolume,
     toggleBgm,
+    setBgmForContext,
     updateEnvironmentByTime,
     preloadCore,
     isInitialized: () => initialized
