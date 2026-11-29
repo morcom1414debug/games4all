@@ -1,5 +1,5 @@
 window.Fishing = (function () {
-  const CAST_DISTANCES = { 1: 25, 2: 55, 3: 85 };
+  const CAST_DISTANCES = { 1: 30, 2: 55, 3: 85 };
   const CAST_LABELS = { 1: "ระดับ 1 (ใกล้)", 2: "ระดับ 2 (กลาง)", 3: "ระดับ 3 (ไกล)" };
 
   function isLockedOut() {

@@ -10,11 +10,13 @@ window.Combat = (function () {
     const minW = fishData.minWeight;
     const maxW = fishData.maxWeight;
     const weight = +(minW + Math.random() * (maxW - minW)).toFixed(2);
-    const sizeScale = 0.85 + ((weight - minW) / Math.max(0.1, maxW - minW)) * 0.4;
+    const sizeRatio = (weight - minW) / Math.max(0.1, maxW - minW);
+    const sizeScale = 0.85 + sizeRatio * 0.33; // 0.85x (เล็ก) ถึง 1.18x (ใหญ่)
 
     r.phase = "fighting";
     r.activeFish = fishData;
     r.fishWeight = weight;
+    r.fishSizeScale = sizeScale;
     r.fishMaxStamina = Math.round(fishData.behavior.stamina * sizeScale);
     r.fishStamina = r.fishMaxStamina;
     r.fishDistance = r.floatDistance;
@@ -70,26 +72,28 @@ window.Combat = (function () {
     const relAngle = r.floatAngle - r.rodAngle;
     SpatialAudio.playEventAt("combat/reel.mp3", "combat", relAngle, r.fishDistance, { gainScale: 0.85 });
 
-    // ถ้าปลาพุ่งหนีอยู่ การฝืนหมุนเก็บสายแรงๆ จะทำให้สายตึงเพิ่มขึ้น
+    // ถ้าปลาพุ่งหนีอยู่ การฝืนหมุนเก็บสายแรงๆ จะทำให้สายตึงเพิ่มขึ้น (อิงขนาดตัวปลาด้วย)
+    const effectivePull = beh.maxPull * (r.fishSizeScale || 1.0);
     const runPenalty = r.isFishRunning ? 1.4 : 1.0;
-    const tensionGain = ((r.pullLevel * 2.0 + beh.maxPull * 0.1) * runPenalty) / line.maxTensionResist;
+    const tensionGain = ((r.pullLevel * 2.0 + effectivePull * 0.1) * runPenalty) / line.maxTensionResist;
     r.tension = Math.min(100, r.tension + tensionGain);
 
-    // ความคืบหน้าการเก็บสายขึ้นกับพลังคันเบ็ด แรงดึง และความเหนื่อยของปลา (ปรับให้ดึงสบายมือขึ้น)
-    const tiredBonus = r.fishStamina < r.fishMaxStamina * 0.35 ? 1.55 : 1.0;
-    const runSlowdown = r.isFishRunning ? 0.5 : 1.0;
-    const progressGain = (5.5 + r.pullLevel * 1.9) * rod.power * tiredBonus * runSlowdown;
+    // ความคืบหน้าการเก็บสายขึ้นกับพลังคันเบ็ด แรงดึง ความเหนื่อย และขนาดตัวปลา
+    const tiredBonus = r.fishStamina < r.fishMaxStamina * 0.35 ? 1.45 : 1.0;
+    const runSlowdown = r.isFishRunning ? 0.45 : 1.0;
+    const weightResist = 0.9 + Math.min(0.65, r.fishWeight * 0.035);
+    const progressGain = ((3.8 + r.pullLevel * 1.35) * rod.power * tiredBonus * runSlowdown) / weightResist;
 
     r.reelProgress = Math.min(100, r.reelProgress + progressGain);
-    r.fishDistance = Math.max(5, r.floatDistance * (1 - r.reelProgress / 100));
-    r.fishStamina = Math.max(0, r.fishStamina - (3.2 + r.pullLevel * 1.1) * rod.power);
+    r.fishDistance = Math.max(3, r.floatDistance * (1 - r.reelProgress / 100));
+    r.fishStamina = Math.max(0, r.fishStamina - (2.6 + r.pullLevel * 0.95) * rod.power);
 
     if (r.tension >= 100) {
       failEscape("สายเบ็ดขาด! ปลาหลุดไปแล้ว");
       return;
     }
 
-    if (r.reelProgress >= 100 || r.fishDistance <= 5) {
+    if (r.reelProgress >= 100 || r.fishDistance <= 3) {
       winCatch();
     }
   }
@@ -120,13 +124,14 @@ window.Combat = (function () {
       }
     }
 
-    // คำนวณความตึงสายต่อเนื่อง
+    // คำนวณความตึงสายต่อเนื่อง (อิงขนาดตัวปลาด้วย)
+    const effectivePull = beh.maxPull * (r.fishSizeScale || 1.0);
     const pullStress = r.isFishRunning
-      ? (beh.maxPull * 0.25 + r.pullLevel * 2.2) / line.maxTensionResist
-      : (r.pullLevel * 1.1) / line.maxTensionResist;
+      ? (effectivePull * 0.16 + r.pullLevel * 1.6) / line.maxTensionResist
+      : (r.pullLevel * 1.0) / line.maxTensionResist;
 
-    // ถ้าผู้เล่นลดแรงดึง (1-2) สายจะคลายตัว
-    const relax = r.pullLevel <= 2 ? 9.5 : r.pullLevel === 3 ? 4.5 : 1.5;
+    // ถ้าผู้เล่นลดแรงดึง (1-2) สายจะคลายตัวได้จริงแม้สู้กับปลาใหญ่
+    const relax = r.pullLevel === 1 ? 15.0 : r.pullLevel === 2 ? 11.0 : r.pullLevel === 3 ? 5.5 : 1.5;
     r.tension = Math.max(0, Math.min(100, r.tension + (pullStress - relax) * dt));
 
     // ถ้าปลาพุ่งหนีแล้วแรงดึงต่ำ ปลาอาจว่ายห่างออกเล็กน้อย
@@ -196,7 +201,7 @@ window.Combat = (function () {
     const r = GameState.round;
     const fish = r.activeFish;
     const weight = r.fishWeight;
-    const lengthCm = Math.round(18 + Math.pow(weight, 0.58) * 26);
+    const lengthCm = Math.round(6 + Math.pow(weight, 0.36) * 28);
     const profile = GameState.profile;
 
     const earnedCoins = Math.round(fish.baseCoins * (0.8 + weight / Math.max(1, fish.maxWeight)));
