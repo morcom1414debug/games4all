@@ -25,11 +25,28 @@
         <div id="anim-text" class="anim-text"></div>
     </div>
 
+    <!-- 0. หน้าตั้งชื่อ (Login / Nickname) -->
+    <main id="screen-login" class="screen active" style="position: relative;">
+        <button class="btn-home-main" data-i18n-aria="back_community_aria" aria-label="กลับสู่ชุมชน" onclick="location.href='../index.html'">🏠</button>
+        <button id="btn-lang-login" class="btn-lang-toggle" type="button" aria-label="Switch language to English">🌐 EN</button>
+        <h1 tabindex="-1" id="title-login" style="margin-top: 10px; text-align: center; font-size: 36px; text-transform: uppercase; letter-spacing: 2px;">No Thanks! : Games4all</h1>
+        <p data-i18n="main_subtitle" style="text-align: center; font-size: 16px; color: var(--text-muted); margin-top: -10px;">การ์ดเกมนี้สำหรับการสันทนาการร่วมกัน</p>
+        <p data-i18n="main_a11y_desc" style="text-align: center; font-size: 15px; color: var(--primary); margin-top: 10px; padding: 0 10px;">เกมนี้ออกแบบให้ผู้ใช้ Screen Reader และผู้เล่นทั่วไป สนุกร่วมกันได้อย่างเท่าเทียม</p>
+        <div style="display: flex; flex-direction: column; align-items: center; max-width: 300px; margin: 30px auto 0 auto; width: 100%; position: relative; z-index: 2;">
+            <label for="player-name-input" class="sr-only" data-i18n="label_nickname">กรอกชื่อเล่นของคุณ</label>
+            <input type="text" id="player-name-input" data-i18n-placeholder="placeholder_nickname" placeholder="กรอกชื่อเล่นของคุณ" maxlength="15" autocomplete="off">
+            <button id="btn-confirm-name" disabled data-i18n="btn_confirm_name">ยืนยันชื่อ</button>
+        </div>
+    </main>
+
     <!-- 1. หน้าแรก (Main Menu) -->
-    <main id="screen-main" class="screen active" style="position: relative;">
+    <main id="screen-main" class="screen" style="position: relative;">
         <button class="btn-home-main" data-i18n-aria="back_community_aria" aria-label="กลับสู่ชุมชน" onclick="location.href='../index.html'">🏠</button>
         <button id="btn-lang-main" class="btn-lang-toggle" type="button" aria-label="Switch language to English">🌐 EN</button>
         <h1 tabindex="-1" id="title-main" style="margin-top: 10px; text-align: center; font-size: 36px; text-transform: uppercase; letter-spacing: 2px;">No Thanks! : Games4all</h1>
+        <p style="text-align: center; color: var(--primary); margin-top: -5px; margin-bottom: 12px; font-size: 18px;">
+            <span data-i18n="hello_prefix">สวัสดี</span> <strong style="background: rgba(255,255,255,0.1); padding: 4px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2); display: inline-block; margin-left: 6px;"><span id="display-player-name" style="color: #fff;"></span></strong>
+        </p>
         <p data-i18n="main_subtitle" style="text-align: center; font-size: 16px; color: var(--text-muted); margin-top: -10px;">การ์ดเกมนี้สำหรับการสันทนาการร่วมกัน</p>
         <p data-i18n="main_a11y_desc" style="text-align: center; font-size: 15px; color: var(--primary); margin-top: 10px; padding: 0 10px;">เกมนี้ออกแบบให้ผู้ใช้ Screen Reader และผู้เล่นทั่วไป สนุกร่วมกันได้อย่างเท่าเทียม</p>
         <div style="display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 30px;">

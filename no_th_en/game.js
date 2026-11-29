@@ -32,6 +32,10 @@ const NOTHANKS_I18N = {
     th: {
         page_title: "No Thanks! : การ์ดเกม",
         back_community_aria: "กลับสู่ชุมชน",
+        label_nickname: "กรอกชื่อเล่นของคุณ",
+        placeholder_nickname: "กรอกชื่อเล่นของคุณ",
+        btn_confirm_name: "ยืนยันชื่อ",
+        hello_prefix: "สวัสดี",
         main_subtitle: "การ์ดเกมนี้สำหรับการสันทนาการร่วมกัน",
         main_a11y_desc: "เกมนี้ออกแบบให้ผู้ใช้ Screen Reader และผู้เล่นทั่วไป สนุกร่วมกันได้อย่างเท่าเทียม",
         btn_create_room: "สร้างห้อง",
@@ -101,6 +105,10 @@ const NOTHANKS_I18N = {
     en: {
         page_title: "No Thanks! : Card Game",
         back_community_aria: "Back to Community",
+        label_nickname: "Enter your nickname",
+        placeholder_nickname: "Enter your nickname",
+        btn_confirm_name: "Confirm Name",
+        hello_prefix: "Hello",
         main_subtitle: "Card game for shared recreation and fun",
         main_a11y_desc: "Designed for Screen Reader users and sighted players to enjoy equally together.",
         btn_create_room: "Create Room",
@@ -187,9 +195,74 @@ function getColorName(color) {
     return color.name;
 }
 
+const DESSERT_BOT_NAME_EN_MAP = {
+    "บัวลอย": "Bua Loi",
+    "ทับทิมกรอบ": "Tub Tim Krob",
+    "ข้าวเหนียวมะม่วง": "Mango Sticky Rice",
+    "ทองหยิบ": "Thong Yip",
+    "ทองหยอด": "Thong Yod",
+    "ฝอยทอง": "Foi Thong",
+    "ขนมชั้น": "Khanom Chan",
+    "ลอดช่อง": "Lod Chong",
+    "สังขยา": "Custard",
+    "ขนมครก": "Khanom Krok",
+    "ขนมเบื้อง": "Thai Crepe",
+    "โรตี": "Roti",
+    "ชาไทย": "Thai Tea",
+    "เฉาก๊วย": "Grass Jelly",
+    "ซาลาเปา": "Steamed Bun",
+    "ปาท่องโก๋": "Patongo",
+    "คุกกี้": "Cookie",
+    "บราวนี่": "Brownie",
+    "มาการอง": "Macaron",
+    "ชีสเค้ก": "Cheesecake",
+    "โดนัท": "Donut",
+    "วาฟเฟิล": "Waffle",
+    "แพนเค้ก": "Pancake",
+    "พุดดิ้ง": "Pudding",
+    "คัพเค้ก": "Cupcake",
+    "ไอศกรีม": "Ice Cream",
+    "พายแอปเปิล": "Apple Pie",
+    "ครัวซองต์": "Croissant",
+    "ทาร์ตไข่": "Egg Tart",
+    "ช็อกโกแลต": "Chocolate",
+    "มัฟฟิน": "Muffin",
+    "เยลลี่": "Jelly",
+    "ป๊อปคอร์น": "Popcorn",
+    "โมจิ": "Mochi",
+    "ไดฟุกุ": "Daifuku",
+    "พานาคอตต้า": "Panna Cotta",
+    "ทีรามิสุ": "Tiramisu",
+    "ชูครีม": "Choux Cream",
+    "เอแคลร์": "Eclair",
+    "สโคน": "Scone"
+};
+
+const DESSERT_BOT_NAMES = Object.keys(DESSERT_BOT_NAME_EN_MAP);
+
+function pickRandomBotName() {
+    const usedNames = players.map(p => p.name).filter(Boolean);
+    const available = DESSERT_BOT_NAMES.filter(n => !usedNames.includes(n));
+    if (available.length > 0) {
+        return available[Math.floor(Math.random() * available.length)];
+    }
+    let idx = 1;
+    while (usedNames.includes(`บอท_${idx}`)) idx++;
+    return `บอท_${idx}`;
+}
+
+function replaceAllDessertBotNamesToEn(text) {
+    let s = String(text || '');
+    for (const [thName, enName] of Object.entries(DESSERT_BOT_NAME_EN_MAP)) {
+        s = s.split(thName).join(enName);
+    }
+    s = s.replace(/บอท_(\d+)/g, 'Bot_$1');
+    return s;
+}
+
 function translateAnnouncementToEn(msg) {
     if (!msg) return '';
-    let s = String(msg);
+    let s = replaceAllDessertBotNamesToEn(msg);
 
     if (s === 'ห้องเต็มหรือเกมเริ่มไปแล้ว') return 'Room is full or the game has already started.';
     if (s === 'ไพ่หมดกองแล้ว จบเกม! กำลังสรุปผลคะแนน') return 'The deck is empty. Game over! Calculating final scores.';
@@ -235,9 +308,14 @@ function applyLanguageUI() {
         if (dict[k] !== undefined) el.setAttribute('aria-label', dict[k]);
     });
 
+    document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+        const k = el.getAttribute('data-i18n-placeholder');
+        if (dict[k] !== undefined) el.setAttribute('placeholder', dict[k]);
+    });
+
     const label = currentLang === 'th' ? '🌐 EN' : '🌐 ไทย';
     const aria = currentLang === 'th' ? 'Switch language to English' : 'สลับภาษาเป็นภาษาไทย';
-    ['btn-lang-main', 'btn-lang-lobby'].forEach(id => {
+    ['btn-lang-login', 'btn-lang-main', 'btn-lang-lobby'].forEach(id => {
         const b = document.getElementById(id);
         if (b) {
             b.textContent = label;
@@ -367,6 +445,7 @@ const PLAYER_COLORS = [
 ];
 
 let myPeerId = null;
+let myName = "";
 let myColor = null;
 let isHost = false;
 let currentRoomId = null;
@@ -422,10 +501,37 @@ function initBackground() {
 document.addEventListener('DOMContentLoaded', () => {
     initBackground();
     applyLanguageUI();
+    const btnLangLogin = document.getElementById('btn-lang-login');
     const btnLangMain = document.getElementById('btn-lang-main');
     const btnLangLobby = document.getElementById('btn-lang-lobby');
+    if (btnLangLogin) btnLangLogin.addEventListener('click', toggleLanguage);
     if (btnLangMain) btnLangMain.addEventListener('click', toggleLanguage);
     if (btnLangLobby) btnLangLobby.addEventListener('click', toggleLanguage);
+
+    const nameInput = document.getElementById('player-name-input');
+    const btnConfirmName = document.getElementById('btn-confirm-name');
+    if (nameInput && btnConfirmName) {
+        nameInput.addEventListener('input', () => {
+            btnConfirmName.disabled = nameInput.value.trim().length === 0;
+        });
+
+        nameInput.addEventListener('keydown', (e) => {
+            if ((e.key === 'Enter' || e.key === 'Return') && !btnConfirmName.disabled && nameInput.value.trim().length >= 1) {
+                btnConfirmName.click();
+            }
+        });
+
+        btnConfirmName.addEventListener('click', () => {
+            myName = nameInput.value.trim();
+            const displayEl = document.getElementById('display-player-name');
+            if (displayEl) displayEl.textContent = myName;
+            switchScreen('screen-main', 'title-main');
+            playSound('select');
+            announce(currentLang === 'en'
+                ? `Hello ${myName}. Focus is on the main menu.`
+                : `สวัสดี ${myName} โฟกัสอยู่ที่เมนูหลักแล้ว`);
+        });
+    }
 });
 
 function stopTimer() {
@@ -717,6 +823,14 @@ function switchScreen(screenId, focusId) {
 }
 
 function getPronoun(player) {
+    if (!player) return currentLang === 'en' ? 'Player' : 'ผู้เล่น';
+    if (player.name) {
+        if (currentLang === 'en') {
+            if (DESSERT_BOT_NAME_EN_MAP[player.name]) return DESSERT_BOT_NAME_EN_MAP[player.name];
+            if (player.name.startsWith('บอท_')) return 'Bot_' + player.name.slice(4);
+        }
+        return player.name;
+    }
     const colorName = getColorName(player.color);
     if (currentLang === 'en') {
         if (player.peerId === myPeerId) return `You (${colorName})`;
@@ -872,7 +986,7 @@ document.getElementById('btn-create-room').addEventListener('click', () => {
             myColor = PLAYER_COLORS[0]; 
             currentRoomId = await getNextRoomId();
             
-            players = [{ id: myPeerId, peerId: myPeerId, color: myColor, isBot: false, online: true }];
+            players = [{ id: myPeerId, peerId: myPeerId, name: myName, color: myColor, isBot: false, online: true }];
 
             const roomRef = ref(db, `nothanks_rooms/${currentRoomId}`);
             await set(roomRef, {
@@ -918,12 +1032,9 @@ function setupHostEvents() {
             }
 
             connections.push(conn);
-            const newPlayer = { id: conn.peer, peerId: conn.peer, color: availableColor, isBot: false, online: true };
+            const newPlayer = { id: conn.peer, peerId: conn.peer, name: '', color: availableColor, isBot: false, online: true, announcedJoin: false };
             players.push(newPlayer);
             
-            announce(currentLang === 'en'
-                ? `${getPronoun(newPlayer)} joined the room.`
-                : `${getPronoun(newPlayer)} เข้าร่วมห้องแล้ว`);
             broadcastSound('select');
             broadcastState();
 
@@ -960,6 +1071,7 @@ window.joinRoom = function(roomId, hostId, btn = null) {
         hostConnection = peer.connect(hostId);
         
         hostConnection.on('open', () => {
+            hostConnection.send({ type: 'setName', name: myName });
             hostConnection.on('data', handleHostMessage);
             hostConnection.on('close', () => {
                 if (isJoiningRoom) {
@@ -1059,12 +1171,12 @@ function handleHostMessage(data) {
                     if (!oldIds.includes(p.id) && p.peerId !== myPeerId) {
                         if (p.isBot) {
                             announce(isEn
-                                ? `Bot (${getColorName(p.color)}) was added to the room.`
-                                : `บอท${p.color.name} ถูกเพิ่มเข้าห้องแล้ว`);
+                                ? `${getPronoun(p)} was added to the room.`
+                                : `${getPronoun(p)} ถูกเพิ่มเข้าห้องแล้ว`);
                         } else {
                             announce(isEn
-                                ? `Friend (${getColorName(p.color)}) joined the room.`
-                                : `เพื่อน${p.color.name} เข้าร่วมห้องแล้ว`);
+                                ? `${getPronoun(p)} joined the room.`
+                                : `${getPronoun(p)} เข้าร่วมห้องแล้ว`);
                         }
                     }
                 });
@@ -1073,12 +1185,12 @@ function handleHostMessage(data) {
                     if (!newIds.includes(p.id)) {
                         if (p.isBot) {
                             announce(isEn
-                                ? `Bot (${getColorName(p.color)}) was removed from the room.`
-                                : `บอท${p.color.name} ถูกลบออกจากห้องแล้ว`);
+                                ? `${getPronoun(p)} was removed from the room.`
+                                : `${getPronoun(p)} ถูกลบออกจากห้องแล้ว`);
                         } else {
                             announce(isEn
-                                ? `Friend (${getColorName(p.color)}) left the room.`
-                                : `เพื่อน${p.color.name} ออกจากห้องแล้ว`);
+                                ? `${getPronoun(p)} left the room.`
+                                : `${getPronoun(p)} ออกจากห้องแล้ว`);
                         }
                     }
                 });
@@ -1113,6 +1225,19 @@ function handleClientMessage(peerId, data) {
         const playerIndex = players.findIndex(p => p.id === peerId);
         if (playerIndex === game.turnIndex) {
             processAction(players[playerIndex], data.action);
+        }
+    } else if (data.type === 'setName') {
+        const player = players.find(p => p.peerId === peerId);
+        if (player) {
+            const cleanName = typeof data.name === 'string' ? data.name.trim().slice(0, 15) : '';
+            if (cleanName) player.name = cleanName;
+            if (!player.announcedJoin) {
+                player.announcedJoin = true;
+                announce(currentLang === 'en'
+                    ? `${getPronoun(player)} joined the room.`
+                    : `${getPronoun(player)} เข้าร่วมห้องแล้ว`);
+            }
+            broadcastState();
         }
     } else if (data.type === 'changeColor') {
         const isTaken = players.some(p => p.color.id === data.colorId);
@@ -1248,7 +1373,8 @@ document.getElementById('btn-add-bot').addEventListener('click', () => {
     const availableColor = PLAYER_COLORS.find(c => !usedColors.includes(c.id));
     
     const botId = `bot_${Date.now()}`;
-    const newBot = { id: botId, peerId: null, color: availableColor, isBot: true, online: true };
+    const botName = pickRandomBotName();
+    const newBot = { id: botId, peerId: null, name: botName, color: availableColor, isBot: true, online: true };
     players.push(newBot);
     announce(currentLang === 'en'
         ? `Added ${getPronoun(newBot)}.`
@@ -1896,9 +2022,10 @@ window.onload = () => {
     initRoomListener();
     setTimeout(() => {
         announce(currentLang === 'en'
-            ? "Welcome to No Thanks! Focus is on the main menu."
-            : "ยินดีต้อนรับเข้าสู่เกม No Thanks! เกมบริหารความเสี่ยง โฟกัสอยู่ที่เมนูหลักแล้ว");
-        document.getElementById('title-main').focus();
+            ? "Welcome to No Thanks! Please enter your nickname."
+            : "ยินดีต้อนรับเข้าสู่เกม No Thanks! กรุณากรอกชื่อเล่นของคุณ");
+        const titleLogin = document.getElementById('title-login');
+        if (titleLogin) titleLogin.focus();
     }, 500);
 };
 
