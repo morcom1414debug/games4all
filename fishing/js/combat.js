@@ -184,7 +184,7 @@ window.Combat = (function () {
     r.activeFish = null;
     r.tension = 0;
     r.reelProgress = 0;
-    ScreenReader.announceResult(reason);
+    ScreenReader.announceResult(`${reason} กด Space เพื่อเหวี่ยงเบ็ดต่อ หรือ Escape เพื่อออกเป็น Browse Mode`);
   }
 
   function winCatch() {
@@ -219,7 +219,7 @@ window.Combat = (function () {
 
     const tokenText = earnedTokens > 0 ? ` และ ${earnedTokens} Rare Tokens` : "";
     ScreenReader.announceResult(
-      `จับ${fish.name} (${fish.rarity}) น้ำหนัก ${weight} กิโลกรัม ได้สำเร็จ! รับ ${earnedCoins} Coins${tokenText}`
+      `จับ${fish.name} (${fish.rarity}) น้ำหนัก ${weight} กิโลกรัม ได้สำเร็จ! รับ ${earnedCoins} Coins${tokenText} กด Space เพื่อเหวี่ยงเบ็ดต่อ หรือ Escape เพื่อออกเป็น Browse Mode`
     );
 
     r.phase = "idle";
