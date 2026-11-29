@@ -6,11 +6,29 @@ window.UI = (function () {
   function init() {
     populateSelectors();
 
+    // ปลุก AudioContext อัตโนมัติบน iOS/เบราว์เซอร์ เมื่อผู้เล่นแตะตรงไหนก็ได้หากเคยเปิดเสียงไว้
+    const autoUnlockAudio = () => {
+      if (GameState.profile.settings.soundEnabled && !AudioEngine.isInitialized()) {
+        AudioEngine.init();
+        AudioEngine.preloadCore();
+        render();
+      }
+      document.removeEventListener("pointerdown", autoUnlockAudio);
+      document.removeEventListener("keydown", autoUnlockAudio);
+    };
+    document.addEventListener("pointerdown", autoUnlockAudio, { passive: true });
+    document.addEventListener("keydown", autoUnlockAudio, { passive: true });
+
     document.getElementById("btn-audio-start").addEventListener("click", () => {
-      AudioEngine.init();
-      AudioEngine.preloadCore();
-      AudioEngine.play("system/start.mp3", "ui");
-      ScreenReader.announceStatus("เปิดระบบเสียง 3 มิติ และเสียงธรรมชาติทะเลสาบแล้ว");
+      const next = !GameState.profile.settings.soundEnabled;
+      AudioEngine.setSoundEnabled(next);
+      if (next) {
+        AudioEngine.play("system/start.mp3", "ui");
+        ScreenReader.announceStatus("เปิดเสียงเกมแล้ว");
+      } else {
+        ScreenReader.announceStatus("ปิดเสียงเกมแล้ว");
+      }
+      render();
     });
 
     // การสลับหน้าจอ 2 ขั้น (Lobby/Setup <-> Fishing)
@@ -161,6 +179,14 @@ window.UI = (function () {
     const timeObj = FishingDB.TIMES_OF_DAY[r.timeIndex] || FishingDB.TIMES_OF_DAY[0];
     const rod = FishingDB.getRod(p.rodLevel);
     const line = FishingDB.getLine(p.lineLevel);
+
+    // ปุ่มสลับ เปิด/ปิดเสียง พร้อม aria-pressed
+    const audioBtn = document.getElementById("btn-audio-start");
+    if (audioBtn) {
+      const soundOn = !!p.settings.soundEnabled;
+      audioBtn.textContent = soundOn ? "ปิดเสียงเกม" : "เปิดเสียงเกม";
+      audioBtn.setAttribute("aria-pressed", soundOn ? "true" : "false");
+    }
 
     // หน้า 1 Lobby & Setup summary
     const dexCount = Object.keys(p.dex).length;

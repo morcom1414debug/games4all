@@ -33,7 +33,7 @@ window.AudioEngine = (function () {
 
     ctx = new AudioCtx();
     masterGain = ctx.createGain();
-    masterGain.gain.value = GameState.profile.settings.masterVolume;
+    masterGain.gain.value = GameState.profile.settings.soundEnabled ? GameState.profile.settings.masterVolume : 0;
     masterGain.connect(ctx.destination);
 
     BUS_NAMES.forEach((name) => {
@@ -51,8 +51,24 @@ window.AudioEngine = (function () {
   function setMasterVolume(val) {
     const v = Math.max(0, Math.min(1, val));
     GameState.profile.settings.masterVolume = v;
-    if (masterGain && ctx) {
+    if (masterGain && ctx && GameState.profile.settings.soundEnabled) {
       masterGain.gain.setTargetAtTime(v, ctx.currentTime, 0.05);
+    }
+  }
+
+  function setSoundEnabled(enabled) {
+    GameState.profile.settings.soundEnabled = !!enabled;
+    GameState.save();
+    if (enabled && !initialized) {
+      init();
+      preloadCore();
+    }
+    if (masterGain && ctx) {
+      const target = enabled ? GameState.profile.settings.masterVolume : 0;
+      masterGain.gain.setTargetAtTime(target, ctx.currentTime, 0.05);
+    }
+    if (enabled) {
+      setBgmForContext();
     }
   }
 
@@ -100,6 +116,7 @@ window.AudioEngine = (function () {
   }
 
   async function play(relPath, busName = "ui", options = {}) {
+    if (!GameState.profile.settings.soundEnabled) return null;
     if (!initialized) init();
     const { volume = 1.0, pan = 0, loop = false, duck = false } = options;
 
@@ -219,6 +236,7 @@ window.AudioEngine = (function () {
 
   // เสียงโน้ตสูง-ต่ำ 5 ระดับ สำหรับบอกระดับแรงดึง (อยู่ตรงกลางเสมอ เพื่อแยกจากเสียงติ๊กซ้าย-ขวาของการหมุน)
   function playPullTone(level) {
+    if (!GameState.profile.settings.soundEnabled) return;
     if (!initialized) init();
     if (!ctx) return;
     const freqs = [261.63, 329.63, 392.0, 493.88, 659.25];
@@ -246,6 +264,7 @@ window.AudioEngine = (function () {
     playPullTone,
     duckMusic,
     setMasterVolume,
+    setSoundEnabled,
     toggleBgm,
     setBgmForContext,
     updateEnvironmentByTime,

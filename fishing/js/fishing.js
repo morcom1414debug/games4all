@@ -21,6 +21,8 @@ window.Fishing = (function () {
   function setCastLevel(level) {
     const lv = Math.max(1, Math.min(3, Number(level) || 2));
     GameState.round.castLevel = lv;
+    GameState.profile.castLevel = lv;
+    GameState.save();
     AudioEngine.play("system/select.mp3", "ui", { volume: 0.65 });
     ScreenReader.announceStatus(`เลือกระยะเหวี่ยง ${CAST_LABELS[lv]}`);
   }

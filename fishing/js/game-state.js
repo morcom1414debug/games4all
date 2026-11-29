@@ -9,6 +9,7 @@ window.GameState = (function () {
     lineLevel: 1,
     spotId: "dock",
     selectedBaitId: "worm",
+    castLevel: 2,
     baits: {
       worm: 15,
       bread: 10,
@@ -22,6 +23,7 @@ window.GameState = (function () {
     claimedMissions: {},
     settings: {
       masterVolume: 0.85,
+      soundEnabled: true,
       bgmEnabled: true,
       easyMode: false,
       reduceMotion: false,
@@ -69,6 +71,7 @@ window.GameState = (function () {
         profile.baits = Object.assign(defaultProfile().baits, parsed.baits || {});
         profile.settings = Object.assign(defaultProfile().settings, parsed.settings || {});
       }
+      round.castLevel = Math.max(1, Math.min(3, Number(profile.castLevel) || 2));
     } catch (e) {
       profile = defaultProfile();
     }
