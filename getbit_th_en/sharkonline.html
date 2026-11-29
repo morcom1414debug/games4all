@@ -804,6 +804,69 @@
         let takenColors = []; 
         let roomPlayers = []; 
         let botColors = []; 
+        let botNames = [];
+
+        const PLAYER_NAME_STORAGE_KEY = 'shark_player_name';
+        const FLOWER_BOT_NAME_EN_MAP = {
+            "มะลิ": "Jasmine",
+            "กุหลาบ": "Rose",
+            "ทานตะวัน": "Sunflower",
+            "ลิลลี่": "Lily",
+            "ทิวลิป": "Tulip",
+            "กล้วยไม้": "Orchid",
+            "ดอกบัว": "Lotus",
+            "ชบา": "Hibiscus",
+            "ดาวเรือง": "Marigold",
+            "ลาเวนเดอร์": "Lavender",
+            "ซากุระ": "Sakura",
+            "เดซี่": "Daisy",
+            "พุดซ้อน": "Gardenia",
+            "ลีลาวดี": "Frangipani",
+            "เฟื่องฟ้า": "Bougainvillea",
+            "กระดังงา": "Ylang-Ylang",
+            "จำปี": "White Champaka",
+            "จำปา": "Champaka",
+            "ดอกแก้ว": "Orange Jasmine",
+            "พิกุล": "Bullet Wood",
+            "อัญชัน": "Butterfly Pea",
+            "บานชื่น": "Zinnia",
+            "บานไม่รู้โรย": "Globe Amaranth",
+            "คาร์เนชั่น": "Carnation",
+            "ไฮเดรนเยีย": "Hydrangea",
+            "โบตั๋น": "Peony",
+            "ไอริส": "Iris",
+            "แดฟโฟดิล": "Daffodil",
+            "ป๊อปปี้": "Poppy",
+            "คาโมมายล์": "Chamomile"
+        };
+        const FLOWER_BOT_NAMES = Object.keys(FLOWER_BOT_NAME_EN_MAP);
+
+        function getSavedPlayerName(fallback = '') {
+            try {
+                const saved = (localStorage.getItem(PLAYER_NAME_STORAGE_KEY) || '').trim();
+                if (saved) return saved.slice(0, 15);
+            } catch (e) {}
+            return fallback;
+        }
+
+        function pickRandomFlowerBotName(usedNames) {
+            const available = FLOWER_BOT_NAMES.filter(n => !usedNames.includes(n) && !usedNames.includes(FLOWER_BOT_NAME_EN_MAP[n]));
+            if (available.length > 0) {
+                return available[Math.floor(Math.random() * available.length)];
+            }
+            let idx = 1;
+            while (usedNames.includes(`บอท_${idx}`)) idx++;
+            return `บอท_${idx}`;
+        }
+
+        function formatOnlineDisplayName(rawName, isBot = false) {
+            if (!rawName) return '';
+            if (currentLang === 'en' && isBot) {
+                if (FLOWER_BOT_NAME_EN_MAP[rawName]) return FLOWER_BOT_NAME_EN_MAP[rawName];
+                if (rawName.startsWith('บอท_')) return 'Bot_' + rawName.slice(4);
+            }
+            return rawName;
+        }
         
         let players = [];
         let lineup = []; 
@@ -1023,7 +1086,9 @@
 
                     peer.on('open', (id) => {
                         myPeerId = id;
-                        roomPlayers = [{ id: myPeerId, color: selectedColorId, isHost: true, isBot: false }];
+                        const hostColorObj = COLORS.find(c => c.id === selectedColorId);
+                        const hostName = getSavedPlayerName(I18N[currentLang].hostPlayerName(hostColorObj ? hostColorObj.name : ''));
+                        roomPlayers = [{ id: myPeerId, name: hostName, color: selectedColorId, isHost: true, isBot: false }];
                         
                         const myRoomRef = ref(db, GAME_ID + '/rooms/' + roomId);
                         set(myRoomRef, {
@@ -1076,7 +1141,7 @@
             hostConnection = peer.connect("shark-host-" + roomId);
 
             hostConnection.on('open', () => {
-                hostConnection.send({ type: 'JOIN_ROOM' });
+                hostConnection.send({ type: 'JOIN_ROOM', name: getSavedPlayerName('') });
             });
 
             hostConnection.on('data', (data) => {
@@ -1090,6 +1155,7 @@
                     roomPlayers = data.roomPlayers;
                     currentBotCount = data.botCount;
                     botColors = data.botColors || [];
+                    botNames = data.botNames || [];
                     takenColors = roomPlayers.map(p => p.color).concat(botColors);
                     
                     let me = roomPlayers.find(p => p.id === myPeerId);
@@ -1101,7 +1167,9 @@
                     updateWaitingRoomUI();
                     if (data.eventCode === 'PLAYER_JOINED' && data.colorId) {
                         let cName = COLORS.find(c => c.id === data.colorId).name;
-                        announce(t.playerJoinedLobby(cName));
+                        announce(data.playerName
+                            ? (currentLang === 'en' ? `${data.playerName} joined the room.` : `${data.playerName} เข้าร่วมห้องแล้ว`)
+                            : t.playerJoinedLobby(cName));
                     } else if (data.eventCode === 'PLAYER_LEFT') {
                         announce(t.playerLeftLobby);
                     } else if (data.msg && !data.eventCode) {
@@ -1142,13 +1210,16 @@
                         let usedColors = roomPlayers.map(p => p.color).concat(botColors);
                         let availableColors = COLORS.filter(c => !usedColors.includes(c.id));
                         let assignedColor = availableColors[Math.floor(Math.random() * availableColors.length)].id;
+                        let joinedColName = COLORS.find(c => c.id === assignedColor).name;
+                        let joinedName = (typeof data.name === 'string' && data.name.trim()) ? data.name.trim().slice(0, 15) : t.friendPlayerName(joinedColName);
 
-                        roomPlayers.push({ id: conn.peer, color: assignedColor, isHost: false, isBot: false });
+                        roomPlayers.push({ id: conn.peer, name: joinedName, color: assignedColor, isHost: false, isBot: false });
                         guestConnections.push(conn);
                         
                         AudioSys.play('select');
-                        let joinedColName = COLORS.find(c => c.id === assignedColor).name;
-                        let joinMsg = t.playerJoinedLobby(joinedColName);
+                        let joinMsg = (typeof data.name === 'string' && data.name.trim())
+                            ? (currentLang === 'en' ? `${joinedName} joined the room.` : `${joinedName} เข้าร่วมห้องแล้ว`)
+                            : t.playerJoinedLobby(joinedColName);
                         
                         updateFirebaseRoomCount();
 
@@ -1157,8 +1228,10 @@
                             roomPlayers: roomPlayers,
                             botCount: currentBotCount,
                             botColors: botColors,
+                            botNames: botNames,
                             eventCode: 'PLAYER_JOINED',
                             colorId: assignedColor,
+                            playerName: joinedName,
                             msg: joinMsg
                         });
                         updateWaitingRoomUI();
@@ -1266,12 +1339,20 @@
                 let available = COLORS.filter(c => !usedColors.includes(c.id)).sort(() => Math.random() - 0.5);
                 botColors = available.slice(0, currentBotCount).map(c => c.id);
 
+                if (botNames.length > currentBotCount) {
+                    botNames = botNames.slice(0, currentBotCount);
+                }
+                while (botNames.length < currentBotCount) {
+                    const usedNames = roomPlayers.map(p => p.name).concat(botNames).filter(Boolean);
+                    botNames.push(pickRandomFlowerBotName(usedNames));
+                }
+
                 document.getElementById('bot-count-text').innerText = t.botUnit(currentBotCount);
                 announce(t.botAdjusted(currentBotCount));
                 
                 updateFirebaseRoomCount();
 
-                broadcastToAll({ type: 'LOBBY_UPDATE', roomPlayers: roomPlayers, botCount: currentBotCount, botColors: botColors });
+                broadcastToAll({ type: 'LOBBY_UPDATE', roomPlayers: roomPlayers, botCount: currentBotCount, botColors: botColors, botNames: botNames });
                 updateWaitingRoomUI();
             }
         }
@@ -1292,14 +1373,16 @@
             roomPlayers.forEach((p) => {
                 let colObj = COLORS.find(c => c.id === p.color);
                 let li = document.createElement('li');
-                li.innerText = t.lobbyHumanItem(colObj.name, p.isHost);
+                li.innerText = p.name
+                    ? (p.isHost ? `${p.name} (${currentLang === 'en' ? 'Host' : 'เจ้าของห้อง'})` : p.name)
+                    : t.lobbyHumanItem(colObj.name, p.isHost);
                 listEl.appendChild(li);
             });
 
             botColors.forEach((bColor, i) => {
                 let colObj = COLORS.find(c => c.id === bColor);
                 let li = document.createElement('li');
-                li.innerText = t.lobbyBotItem(i + 1, colObj.name);
+                li.innerText = botNames[i] ? formatOnlineDisplayName(botNames[i], true) : t.lobbyBotItem(i + 1, colObj.name);
                 listEl.appendChild(li);
             });
 
@@ -1325,6 +1408,7 @@
             roomPlayers.forEach(rp => {
                 allParticipants.push({
                     id: rp.id, 
+                    name: rp.name || '',
                     isHost: rp.isHost,
                     colorId: rp.color,
                     type: rp.id === myPeerId ? 'human' : 'remote', 
@@ -1334,8 +1418,11 @@
             });
 
             botColors.forEach((bColor, i) => {
+                const usedNames = allParticipants.map(p => p.name).filter(Boolean);
+                const bName = botNames[i] || pickRandomFlowerBotName(usedNames);
                 allParticipants.push({
                     id: `bot_${i}`, 
+                    name: bName,
                     isHost: false,
                     colorId: bColor,
                     type: 'bot', limbs: 4, limbsStatus: [...LIMB_KEYS],
@@ -1370,16 +1457,16 @@
 
                 if (p.type === 'bot' || p.id.startsWith('bot_')) {
                     p.type = 'bot';
-                    p.name = t.botPlayerName(p.colorInfo.name);
+                    p.name = p.name ? formatOnlineDisplayName(p.name, true) : t.botPlayerName(p.colorInfo.name);
                 } else if (p.id === myPeerId) {
                     p.type = 'human';
-                    p.name = t.youPlayerName(p.colorInfo.name);
+                    p.name = p.name || t.youPlayerName(p.colorInfo.name);
                 } else if (p.isHost) {
                     p.type = 'remote';
-                    p.name = t.hostPlayerName(p.colorInfo.name);
+                    p.name = p.name || t.hostPlayerName(p.colorInfo.name);
                 } else {
                     p.type = 'remote';
-                    p.name = t.friendPlayerName(p.colorInfo.name);
+                    p.name = p.name || t.friendPlayerName(p.colorInfo.name);
                 }
             });
             

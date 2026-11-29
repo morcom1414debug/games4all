@@ -262,6 +262,53 @@
             padding-left: 20px;
             margin-bottom: 10px;
         }
+        .name-input-box {
+            width: 100%;
+            max-width: 300px;
+            margin: 18px auto 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        #player-name-input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 14px 18px;
+            font-size: 16px;
+            font-weight: 700;
+            border-radius: 14px;
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            background: rgba(0, 0, 0, 0.35);
+            color: #ffffff;
+            outline: none;
+            text-align: center;
+        }
+        #player-name-input:focus {
+            border-color: #ffca28;
+            background: rgba(0, 0, 0, 0.55);
+        }
+        #player-name-input::placeholder {
+            color: rgba(255, 255, 255, 0.65);
+        }
+        .btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        .player-greeting {
+            text-align: center;
+            color: #ffca28;
+            font-size: 18px;
+            margin: -6px 0 14px 0;
+        }
+        .player-greeting strong {
+            background: rgba(255, 255, 255, 0.12);
+            padding: 4px 14px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            color: #ffffff;
+            margin-left: 6px;
+            display: inline-block;
+        }
     </style>
 </head>
 <body>
@@ -289,10 +336,23 @@
             🌐 EN
         </button>
 
+        <!-- หน้าจอแรก: ตั้งชื่อผู้เล่น -->
+        <div id="login-screen" class="screen active">
+            <h1 id="login-title" tabindex="-1">Get Bit!</h1>
+            <p class="subtitle" id="login-subtitle">ฉลามงับ - เกมหนีตายใต้ท้องทะเล</p>
+
+            <div class="name-input-box">
+                <label for="player-name-input" class="sr-only" id="label-nickname">กรอกชื่อเล่นของคุณ</label>
+                <input type="text" id="player-name-input" placeholder="กรอกชื่อเล่นของคุณ" maxlength="15" autocomplete="off">
+                <button class="btn" id="btn-confirm-name" disabled>ยืนยันชื่อ</button>
+            </div>
+        </div>
+
         <!-- หน้าจอหลัก: เลือกโหมด -->
-        <div id="main-menu-screen" class="screen active">
+        <div id="main-menu-screen" class="screen">
             <h1 id="main-title" tabindex="-1">Get Bit!</h1>
             <p class="subtitle" id="main-subtitle">ฉลามงับ - เกมหนีตายใต้ท้องทะเล</p>
+            <p class="player-greeting"><span id="hello-prefix">สวัสดี</span> <strong id="display-player-name"></strong></p>
 
             <div class="menu-section">
                 <p class="mode-label" id="mode-label">เลือกโหมด</p>
@@ -328,8 +388,9 @@
     <div id="aria-announcer" aria-live="assertive" class="sr-only"></div>
 
     <script>
-        // 1. กำหนดชื่อ Key สำหรับเก็บค่าภาษาของเกมนี้
+        // 1. กำหนดชื่อ Key สำหรับเก็บค่าภาษาและชื่อผู้เล่นของเกมนี้
         const LANG_STORAGE_KEY = 'shark_lang';
+        const PLAYER_NAME_STORAGE_KEY = 'shark_player_name';
 
         // 2. ฟังก์ชันตรวจสอบภาษา: อ่านจาก localStorage ก่อน -> ถ้าไม่มีค่อยอิงภาษา Browser
         function detectInitialLanguage() {
@@ -352,6 +413,12 @@
                 langChangedAnnounce: 'เปลี่ยนภาษาเป็นภาษาไทยแล้ว',
                 mainTitle: 'Get Bit!',
                 mainSubtitle: 'ฉลามงับ - เกมหนีตายใต้ท้องทะเล',
+                labelNickname: 'กรอกชื่อเล่นของคุณ',
+                placeholderNickname: 'กรอกชื่อเล่นของคุณ',
+                btnConfirmName: 'ยืนยันชื่อ',
+                helloPrefix: 'สวัสดี',
+                welcomeLoginAnnounce: 'ยินดีต้อนรับเข้าสู่เกม Get Bit! กรุณากรอกชื่อเล่นของคุณ',
+                helloAnnounce: (name) => `สวัสดี ${name} โฟกัสอยู่ที่เมนูหลักแล้ว`,
                 modeLabel: 'เลือกโหมด',
                 btnBot: 'เล่นกับบอท 🤖',
                 btnOnline: 'เล่นออนไลน์ 🌐',
@@ -383,6 +450,12 @@
                 langChangedAnnounce: 'Language switched to English',
                 mainTitle: 'Get Bit!',
                 mainSubtitle: 'Shark Bite - Deep Sea Survival Game',
+                labelNickname: 'Enter your nickname',
+                placeholderNickname: 'Enter your nickname',
+                btnConfirmName: 'Confirm Name',
+                helloPrefix: 'Hello',
+                welcomeLoginAnnounce: 'Welcome to Get Bit! Please enter your nickname.',
+                helloAnnounce: (name) => `Hello ${name}. Focus is on the main menu.`,
                 modeLabel: 'Select Mode',
                 btnBot: 'Play vs Bots 🤖',
                 btnOnline: 'Play Online 🌐',
@@ -419,6 +492,13 @@
             const langBtn = document.getElementById('btn-lang-toggle');
             langBtn.innerText = t.langBtnText;
             langBtn.setAttribute('aria-label', t.langBtnAria);
+
+            document.getElementById('login-title').innerText = t.mainTitle;
+            document.getElementById('login-subtitle').innerText = t.mainSubtitle;
+            document.getElementById('label-nickname').innerText = t.labelNickname;
+            document.getElementById('player-name-input').setAttribute('placeholder', t.placeholderNickname);
+            document.getElementById('btn-confirm-name').innerText = t.btnConfirmName;
+            document.getElementById('hello-prefix').innerText = t.helloPrefix;
 
             document.getElementById('main-title').innerText = t.mainTitle;
             document.getElementById('main-subtitle').innerText = t.mainSubtitle;
@@ -469,10 +549,51 @@
         // 5. เรียกใช้งานทันทีเมื่อโหลดหน้าเว็บเสร็จ
         window.addEventListener('DOMContentLoaded', () => {
             applyLanguageUI();
-            const initialHeading = document.getElementById('main-title');
+
+            const nameInput = document.getElementById('player-name-input');
+            const btnConfirmName = document.getElementById('btn-confirm-name');
+
+            try {
+                const savedName = (localStorage.getItem(PLAYER_NAME_STORAGE_KEY) || '').trim();
+                if (savedName) {
+                    nameInput.value = savedName;
+                    btnConfirmName.disabled = false;
+                }
+            } catch (e) {}
+
+            nameInput.addEventListener('input', () => {
+                btnConfirmName.disabled = nameInput.value.trim().length === 0;
+            });
+
+            nameInput.addEventListener('keydown', (e) => {
+                if ((e.key === 'Enter' || e.key === 'Return') && !btnConfirmName.disabled && nameInput.value.trim().length >= 1) {
+                    btnConfirmName.click();
+                }
+            });
+
+            btnConfirmName.addEventListener('click', () => {
+                const cleanName = nameInput.value.trim().slice(0, 15);
+                if (!cleanName) return;
+                try {
+                    localStorage.setItem(PLAYER_NAME_STORAGE_KEY, cleanName);
+                } catch (e) {}
+                document.getElementById('display-player-name').innerText = cleanName;
+                switchScreen('main-menu-screen');
+                const announcer = document.getElementById('aria-announcer');
+                announcer.innerText = '';
+                setTimeout(() => {
+                    announcer.innerText = I18N[currentLang].helloAnnounce(cleanName);
+                }, 100);
+            });
+
+            const initialHeading = document.getElementById('login-title');
             if (initialHeading) {
                 initialHeading.focus();
             }
+            const announcer = document.getElementById('aria-announcer');
+            setTimeout(() => {
+                announcer.innerText = I18N[currentLang].welcomeLoginAnnounce;
+            }, 300);
         });
     </script>
 </body>

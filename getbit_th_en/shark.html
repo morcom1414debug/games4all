@@ -328,6 +328,62 @@
         }
 
         let currentLang = detectInitialLanguage();
+        const PLAYER_NAME_STORAGE_KEY = 'shark_player_name';
+
+        const FLOWER_BOT_NAME_EN_MAP = {
+            "มะลิ": "Jasmine",
+            "กุหลาบ": "Rose",
+            "ทานตะวัน": "Sunflower",
+            "ลิลลี่": "Lily",
+            "ทิวลิป": "Tulip",
+            "กล้วยไม้": "Orchid",
+            "ดอกบัว": "Lotus",
+            "ชบา": "Hibiscus",
+            "ดาวเรือง": "Marigold",
+            "ลาเวนเดอร์": "Lavender",
+            "ซากุระ": "Sakura",
+            "เดซี่": "Daisy",
+            "พุดซ้อน": "Gardenia",
+            "ลีลาวดี": "Frangipani",
+            "เฟื่องฟ้า": "Bougainvillea",
+            "กระดังงา": "Ylang-Ylang",
+            "จำปี": "White Champaka",
+            "จำปา": "Champaka",
+            "ดอกแก้ว": "Orange Jasmine",
+            "พิกุล": "Bullet Wood",
+            "อัญชัน": "Butterfly Pea",
+            "บานชื่น": "Zinnia",
+            "บานไม่รู้โรย": "Globe Amaranth",
+            "คาร์เนชั่น": "Carnation",
+            "ไฮเดรนเยีย": "Hydrangea",
+            "โบตั๋น": "Peony",
+            "ไอริส": "Iris",
+            "แดฟโฟดิล": "Daffodil",
+            "ป๊อปปี้": "Poppy",
+            "คาโมมายล์": "Chamomile"
+        };
+        const FLOWER_BOT_NAMES = Object.keys(FLOWER_BOT_NAME_EN_MAP);
+
+        function getSavedPlayerName() {
+            try {
+                const saved = (localStorage.getItem(PLAYER_NAME_STORAGE_KEY) || '').trim();
+                if (saved) return saved.slice(0, 15);
+            } catch (e) {}
+            return I18N[currentLang].humanName;
+        }
+
+        function pickRandomFlowerBotName(usedNames) {
+            const available = FLOWER_BOT_NAMES.filter(n => !usedNames.includes(n) && !usedNames.includes(FLOWER_BOT_NAME_EN_MAP[n]));
+            let rawName = '';
+            if (available.length > 0) {
+                rawName = available[Math.floor(Math.random() * available.length)];
+            } else {
+                let idx = 1;
+                while (usedNames.includes(`บอท_${idx}`) || usedNames.includes(`Bot_${idx}`)) idx++;
+                return currentLang === 'en' ? `Bot_${idx}` : `บอท_${idx}`;
+            }
+            return currentLang === 'en' ? FLOWER_BOT_NAME_EN_MAP[rawName] : rawName;
+        }
 
         const I18N = {
             th: {
@@ -730,8 +786,10 @@
             availableColors = availableColors.filter(c => c.id !== selectedColorId);
 
             players = [];
+            const humanName = getSavedPlayerName();
+            const usedNames = [humanName];
             humanPlayer = {
-                id: 'player_1', name: t.humanName, colorInfo: humanCol,
+                id: 'player_1', name: humanName, colorInfo: humanCol,
                 type: 'human', limbs: 4, limbsStatus: [...LIMB_KEYS],
                 hand: [1,2,3,4,5,6,7], playedCards: [], chosenCard: null
             };
@@ -739,8 +797,10 @@
 
             availableColors.sort(() => Math.random() - 0.5); 
             for (let i = 0; i < currentBotCount; i++) {
+                const botFlowerName = pickRandomFlowerBotName(usedNames);
+                usedNames.push(botFlowerName);
                 players.push({
-                    id: `bot_${i}`, name: t.botName(availableColors[i].name), colorInfo: availableColors[i],
+                    id: `bot_${i}`, name: botFlowerName, colorInfo: availableColors[i],
                     type: 'bot', limbs: 4, limbsStatus: [...LIMB_KEYS],
                     hand: [1,2,3,4,5,6,7], playedCards: [], chosenCard: null
                 });
