@@ -6,14 +6,11 @@ window.Fishing = (function () {
     const r = GameState.round;
     const next = Math.max(-90, Math.min(90, r.rodAngle + deltaDeg));
     if (next === r.rodAngle) {
-      const edgeMsg = r.rodAngle <= -90 ? "ถึงขอบซ้ายสุดแล้ว (-90°)" : "ถึงขอบขวาสุดแล้ว (+90°)";
-      AudioEngine.play("system/back.mp3", "ui", { volume: 0.5 });
-      ScreenReader.announceStatus(edgeMsg);
+      AudioEngine.play("system/back.mp3", "ui", { pan: SpatialAudio.angleToPan(r.rodAngle), volume: 0.5 });
       return;
     }
     r.rodAngle = next;
-    AudioEngine.play("system/select.mp3", "ui", { pan: SpatialAudio.angleToPan(r.rodAngle), volume: 0.55 });
-    ScreenReader.announceStatus(`หันคันเบ็ดไปที่ ${ScreenReader.describeRodAngle(r.rodAngle)}`);
+    AudioEngine.play("system/select.mp3", "ui", { pan: SpatialAudio.angleToPan(r.rodAngle), volume: 0.5 });
   }
 
   function setCastLevel(level) {

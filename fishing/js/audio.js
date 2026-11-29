@@ -196,9 +196,33 @@ window.AudioEngine = (function () {
     core.forEach((p) => loadBuffer(p));
   }
 
+  // เสียงโน้ตสูง-ต่ำ 5 ระดับ สำหรับบอกระดับแรงดึง (อยู่ตรงกลางเสมอ เพื่อแยกจากเสียงติ๊กซ้าย-ขวาของการหมุน)
+  function playPullTone(level) {
+    if (!initialized) init();
+    if (!ctx) return;
+    const freqs = [261.63, 329.63, 392.0, 493.88, 659.25];
+    const idx = Math.max(0, Math.min(4, (Number(level) || 1) - 1));
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(freqs[idx], now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.28, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+
+    osc.connect(gain);
+    gain.connect(buses.ui || masterGain);
+    osc.start(now);
+    osc.stop(now + 0.14);
+  }
+
   return {
     init,
     play,
+    playPullTone,
     duckMusic,
     setMasterVolume,
     toggleBgm,

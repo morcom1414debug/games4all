@@ -2,7 +2,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 0.85rem;
-  margin-bottom: 1rem;
+  margin-bottom: 0.5rem;
 }
 
 .control-field {
@@ -40,6 +40,12 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
   gap: 0.7rem;
+  border-radius: 10px;
+  padding: 0.25rem;
+}
+
+.action-pad.focus-active {
+  box-shadow: 0 0 0 2px rgba(43, 182, 115, 0.55);
 }
 
 .btn-control {
@@ -54,12 +60,7 @@
   border-color: #3dc786;
 }
 
-.btn-action-hook {
-  background-color: #b86a19;
-  border-color: #f09e48;
-}
-
-.btn-action-hook.is-biting {
+.btn-action-cast.is-biting {
   background-color: #d93838;
   border-color: #ff8c8c;
   animation: pulseAlert 0.6s infinite alternate;
@@ -95,4 +96,22 @@
     font-size: 1rem;
     padding: 0.5rem;
   }
+}
+
+/* บนมือถือเมื่อเปิด Motion Mode ให้แสดงเฉพาะปุ่มหลัก 2 ปุ่มเพื่อความคลีน */
+body.motion-active #btn-turn-left,
+body.motion-active #btn-turn-right,
+body.motion-active #btn-tension-up,
+body.motion-active #btn-tension-down,
+body.motion-active #btn-reel {
+  display: none;
+}
+
+body.motion-active .action-pad {
+  grid-template-columns: 1fr;
+}
+
+body.motion-active #btn-cast-hook {
+  min-height: 82px;
+  font-size: 1.25rem;
 }
