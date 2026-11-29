@@ -3,6 +3,7 @@ window.Combat = (function () {
   let lastTensionTier = 0;
   let tiredAnnounced = false;
   let fishCueTimer = 0;
+  let endHintShown = false;
 
   function startFight(fishData) {
     const r = GameState.round;
@@ -46,6 +47,7 @@ window.Combat = (function () {
   }
 
   function adjustPull(delta) {
+    if (Date.now() < (GameState.round.lockoutUntil || 0)) return;
     const r = GameState.round;
     const next = Math.max(1, Math.min(5, r.pullLevel + delta));
     if (next === r.pullLevel) {
@@ -57,6 +59,7 @@ window.Combat = (function () {
   }
 
   function reelStep() {
+    if (Date.now() < (GameState.round.lockoutUntil || 0)) return;
     const r = GameState.round;
     if (r.phase !== "fighting" || !r.activeFish) return;
 
@@ -183,7 +186,10 @@ window.Combat = (function () {
     r.activeFish = null;
     r.tension = 0;
     r.reelProgress = 0;
-    ScreenReader.announceResult(`${reason} กด Space เพื่อเหวี่ยงเบ็ดต่อ หรือ Escape เพื่อออกเป็น Browse Mode`);
+    r.lockoutUntil = Date.now() + 2900;
+    const hint = !endHintShown ? " (กด Space ตกต่อ หรือ Esc ออก)" : "";
+    endHintShown = true;
+    ScreenReader.announceResult(`${reason}${hint}`);
   }
 
   function winCatch() {
@@ -220,15 +226,18 @@ window.Combat = (function () {
       AudioEngine.play("system/catch.mp3", "alerts", { duck: true });
     }
 
-    const tokenText = earnedTokens > 0 ? ` และ ${earnedTokens} Rare Tokens` : "";
+    const tokenText = earnedTokens > 0 ? ` +${earnedTokens} Tokens` : "";
+    const hint = !endHintShown ? " (กด Space ตกต่อ หรือ Esc ออก)" : "";
+    endHintShown = true;
     ScreenReader.announceResult(
-      `จับ${fish.name} (${fish.rarity}) น้ำหนัก ${weight} กิโลกรัม ความยาว ${lengthCm} เซนติเมตร ได้สำเร็จ! รับ ${earnedCoins} Coins${tokenText} กด Space เพื่อเหวี่ยงเบ็ดต่อ หรือ Escape เพื่อออกเป็น Browse Mode`
+      `จับ${fish.name}! ${weight} กก. ยาว ${lengthCm} ซม. ได้ ${earnedCoins} Coins${tokenText}${hint}`
     );
 
     r.phase = "idle";
     r.activeFish = null;
     r.tension = 0;
     r.reelProgress = 0;
+    r.lockoutUntil = Date.now() + 2900;
     FishAI.populateSpot();
   }
 

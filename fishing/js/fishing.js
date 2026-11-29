@@ -2,7 +2,12 @@ window.Fishing = (function () {
   const CAST_DISTANCES = { 1: 25, 2: 55, 3: 85 };
   const CAST_LABELS = { 1: "ระดับ 1 (ใกล้)", 2: "ระดับ 2 (กลาง)", 3: "ระดับ 3 (ไกล)" };
 
+  function isLockedOut() {
+    return Date.now() < (GameState.round.lockoutUntil || 0);
+  }
+
   function turnRod(deltaDeg) {
+    if (isLockedOut()) return;
     const r = GameState.round;
     const next = Math.max(-90, Math.min(90, r.rodAngle + deltaDeg));
     if (next === r.rodAngle) {
@@ -44,6 +49,7 @@ window.Fishing = (function () {
   }
 
   function cast() {
+    if (isLockedOut()) return;
     const r = GameState.round;
     if (r.phase === "biting") {
       hook();
@@ -93,6 +99,7 @@ window.Fishing = (function () {
   }
 
   function hook() {
+    if (isLockedOut()) return;
     const r = GameState.round;
     if (r.phase === "idle") {
       ScreenReader.announceStatus("ยังไม่ได้เหวี่ยงเบ็ด กดเหวี่ยงเบ็ดก่อน");

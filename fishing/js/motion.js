@@ -55,6 +55,7 @@ window.MotionControls = (function () {
 
   function onOrientation(e) {
     if (!active || UI.getCurrentScreen() !== "fishing") return;
+    if (Date.now() < (GameState.round.lockoutUntil || 0)) return;
     if (typeof e.gamma !== "number" || typeof e.beta !== "number") return;
 
     lastGamma = e.gamma;
@@ -109,6 +110,7 @@ window.MotionControls = (function () {
 
   function onMotion(e) {
     if (!active || UI.getCurrentScreen() !== "fishing") return;
+    if (Date.now() < (GameState.round.lockoutUntil || 0)) return;
     const acc = e.acceleration || e.accelerationIncludingGravity;
     if (!acc) return;
 

@@ -247,8 +247,11 @@ window.UI = (function () {
 
     // Smart Cast/Hook Button
     const castHookBtn = document.getElementById("btn-cast-hook");
-    castHookBtn.classList.toggle("is-biting", r.phase === "biting");
-    if (r.phase === "biting") {
+    const locked = Date.now() < (r.lockoutUntil || 0);
+    castHookBtn.classList.toggle("is-biting", r.phase === "biting" && !locked);
+    if (locked) {
+      castHookBtn.textContent = "รอสักครู่...";
+    } else if (r.phase === "biting") {
       castHookBtn.textContent = "เกี่ยวปลา! (Space)";
     } else if (r.phase === "cast_waiting") {
       castHookBtn.textContent = "เก็บสายกลับ (Space)";
