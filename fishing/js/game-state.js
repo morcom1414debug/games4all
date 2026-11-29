@@ -26,6 +26,7 @@ window.GameState = (function () {
       easyMode: false,
       reduceMotion: false,
       highContrast: false,
+      motionEnabled: true,
       timeMode: "auto"
     }
   });

@@ -97,3 +97,21 @@
     padding: 0.5rem;
   }
 }
+
+/* บนมือถือเมื่อเปิด Motion Mode ให้แสดงเฉพาะปุ่มหลัก 2 ปุ่มเพื่อความคลีน */
+body.motion-active #btn-turn-left,
+body.motion-active #btn-turn-right,
+body.motion-active #btn-tension-up,
+body.motion-active #btn-tension-down,
+body.motion-active #btn-reel {
+  display: none;
+}
+
+body.motion-active .action-pad {
+  grid-template-columns: 1fr;
+}
+
+body.motion-active #btn-cast-hook {
+  min-height: 82px;
+  font-size: 1.25rem;
+}

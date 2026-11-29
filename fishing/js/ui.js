@@ -28,9 +28,61 @@ window.UI = (function () {
     document.getElementById("btn-go-fishing").addEventListener("click", () => {
       AudioEngine.init();
       AudioEngine.preloadCore();
-      AudioEngine.play("system/start.mp3", "ui");
-      showScreen("fishing");
-      enterFocusMode(true);
+
+      const enterFishing = (useMotion) => {
+        if (useMotion && GameState.profile.settings.motionEnabled) {
+          MotionControls.start();
+        } else {
+          MotionControls.stop();
+        }
+        AudioEngine.play("system/start.mp3", "ui");
+        showScreen("fishing");
+        enterFocusMode(true);
+      };
+
+      // หน้าต่างขออนุญาตเซนเซอร์สำหรับ iOS (หรืออุปกรณ์ที่ต้องขออนุญาต) ระหว่างหน้า 2 -> หน้า 3
+      if (
+        GameState.profile.settings.motionEnabled &&
+        MotionControls.needsPermission() &&
+        !MotionControls.isPermissionDecided()
+      ) {
+        openModal("ขออนุญาตใช้งานเซนเซอร์การเคลื่อนไหว", (body) => {
+          const desc = document.createElement("p");
+          desc.textContent =
+            "คุณสามารถเอียงมือถือเพื่อหมุนคันเบ็ด สะบัดเพื่อเหวี่ยง/เกี่ยว และดึงเข้าหาตัวเพื่อเก็บสายได้ (หรือเลือกใช้ปุ่มบนหน้าจอแทน)";
+          body.appendChild(desc);
+
+          const allowBtn = document.createElement("button");
+          allowBtn.type = "button";
+          allowBtn.className = "btn btn-primary";
+          allowBtn.textContent = "อนุญาตใช้เซนเซอร์และเข้าเกม";
+          allowBtn.addEventListener("click", async () => {
+            const ok = await MotionControls.requestPermissions();
+            closeModal();
+            enterFishing(ok);
+          });
+          body.appendChild(allowBtn);
+
+          const skipBtn = document.createElement("button");
+          skipBtn.type = "button";
+          skipBtn.className = "btn btn-secondary";
+          skipBtn.textContent = "ไม่ใช้เซนเซอร์ (ใช้ปุ่มบนหน้าจอ)";
+          skipBtn.addEventListener("click", () => {
+            MotionControls.markPermissionDeclined();
+            closeModal();
+            enterFishing(false);
+          });
+          body.appendChild(skipBtn);
+        });
+        return;
+      }
+
+      // Android / เครื่องที่อนุญาตอัตโนมัติ: เข้าหน้าตกปลาทันที
+      enterFishing(MotionControls.isMobileDevice());
+    });
+
+    document.getElementById("btn-recenter-motion").addEventListener("click", () => {
+      MotionControls.recenter(true);
     });
 
     document.getElementById("btn-back-prep").addEventListener("click", () => {
@@ -72,6 +124,7 @@ window.UI = (function () {
 
     if (name !== "fishing") {
       inFocusMode = false;
+      if (window.MotionControls) MotionControls.stop();
     }
 
     render();
@@ -360,7 +413,9 @@ window.UI = (function () {
           <h3>${entry ? f.name : `${f.name} (ยังไม่เคยจับ)`} - [${f.rarity}]</h3>
           <p>${
             entry
-              ? `จับได้แล้ว ${entry.count} ตัว | น้ำหนักสูงสุด ${entry.maxWeight} กก.`
+              ? `จับได้แล้ว ${entry.count} ตัว | น้ำหนักสูงสุด ${entry.maxWeight} กก.${
+                  entry.maxLengthCm ? ` | ยาวสุด ${entry.maxLengthCm} ซม.` : ""
+                }`
               : `น้ำหนักทั่วไป ${f.minWeight}–${f.maxWeight} กก. | พบได้ที่: ${f.spots
                   .map((sid) => FishingDB.getSpot(sid).name)
                   .join(", ")}`
@@ -436,6 +491,14 @@ window.UI = (function () {
 
       const toggles = [
         { key: "bgmEnabled", label: "เพลงประกอบ (BGM)", onChange: (v) => AudioEngine.toggleBgm(v) },
+        {
+          key: "motionEnabled",
+          label: "ควบคุมด้วย Motion บนมือถือ (เอียง/สะบัด/ดึงเข้าหาตัว)",
+          onChange: (v) => {
+            if (currentScreen === "fishing" && v && MotionControls.isMobileDevice()) MotionControls.start();
+            else MotionControls.stop();
+          }
+        },
         { key: "easyMode", label: "โหมดง่าย (เพิ่มเวลาตอบสนองตอนปลากินเหยื่อ)", onChange: () => {} },
         { key: "reduceMotion", label: "ลด Animation และเอฟเฟกต์ภาพ", onChange: () => applyAccessibilityClasses() },
         { key: "highContrast", label: "โหมดคอนทราสต์สูง (High Contrast)", onChange: () => applyAccessibilityClasses() }
