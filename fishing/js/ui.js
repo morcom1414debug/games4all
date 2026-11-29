@@ -25,60 +25,26 @@ window.UI = (function () {
       showScreen("lobby");
     });
 
-    document.getElementById("btn-go-fishing").addEventListener("click", () => {
+    document.getElementById("btn-go-fishing").addEventListener("click", async () => {
       AudioEngine.init();
       AudioEngine.preloadCore();
 
-      const enterFishing = (useMotion) => {
-        if (useMotion && GameState.profile.settings.motionEnabled) {
-          MotionControls.start();
-        } else {
-          MotionControls.stop();
-        }
-        AudioEngine.play("system/start.mp3", "ui");
-        showScreen("fishing");
-        enterFocusMode(true);
-      };
+      let useMotion = MotionControls.isMobileDevice() && GameState.profile.settings.motionEnabled;
 
-      // หน้าต่างขออนุญาตเซนเซอร์สำหรับ iOS (หรืออุปกรณ์ที่ต้องขออนุญาต) ระหว่างหน้า 2 -> หน้า 3
-      if (
-        GameState.profile.settings.motionEnabled &&
-        MotionControls.needsPermission() &&
-        !MotionControls.isPermissionDecided()
-      ) {
-        openModal("ขออนุญาตใช้งานเซนเซอร์การเคลื่อนไหว", (body) => {
-          const desc = document.createElement("p");
-          desc.textContent =
-            "คุณสามารถเอียงมือถือเพื่อหมุนคันเบ็ด สะบัดเพื่อเหวี่ยง/เกี่ยว และดึงเข้าหาตัวเพื่อเก็บสายได้ (หรือเลือกใช้ปุ่มบนหน้าจอแทน)";
-          body.appendChild(desc);
-
-          const allowBtn = document.createElement("button");
-          allowBtn.type = "button";
-          allowBtn.className = "btn btn-primary";
-          allowBtn.textContent = "อนุญาตใช้เซนเซอร์และเข้าเกม";
-          allowBtn.addEventListener("click", async () => {
-            const ok = await MotionControls.requestPermissions();
-            closeModal();
-            enterFishing(ok);
-          });
-          body.appendChild(allowBtn);
-
-          const skipBtn = document.createElement("button");
-          skipBtn.type = "button";
-          skipBtn.className = "btn btn-secondary";
-          skipBtn.textContent = "ไม่ใช้เซนเซอร์ (ใช้ปุ่มบนหน้าจอ)";
-          skipBtn.addEventListener("click", () => {
-            MotionControls.markPermissionDeclined();
-            closeModal();
-            enterFishing(false);
-          });
-          body.appendChild(skipBtn);
-        });
-        return;
+      // บน iOS เรียก requestPermission() ของระบบตรงๆ ในจังหวะกดปุ่ม (ไม่สร้างหน้าต่างถามซ้ำซ้อน)
+      if (GameState.profile.settings.motionEnabled && MotionControls.needsPermission()) {
+        useMotion = await MotionControls.requestPermissions();
       }
 
-      // Android / เครื่องที่อนุญาตอัตโนมัติ: เข้าหน้าตกปลาทันที
-      enterFishing(MotionControls.isMobileDevice());
+      if (useMotion) {
+        MotionControls.start();
+      } else {
+        MotionControls.stop();
+      }
+
+      AudioEngine.play("system/start.mp3", "ui");
+      showScreen("fishing");
+      enterFocusMode(true);
     });
 
     document.getElementById("btn-recenter-motion").addEventListener("click", () => {
@@ -287,7 +253,7 @@ window.UI = (function () {
     } else if (r.phase === "cast_waiting") {
       castHookBtn.textContent = "เก็บสายกลับ (Space)";
     } else if (r.phase === "fighting") {
-      castHookBtn.textContent = "ดึงสายช่วย (Space)";
+      castHookBtn.textContent = "หมุนเก็บสาย (Space/R)";
     } else {
       castHookBtn.textContent = "เหวี่ยงเบ็ด (Space)";
     }
