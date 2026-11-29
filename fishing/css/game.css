@@ -1,0 +1,217 @@
+.visual-stage {
+  position: relative;
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 2px solid var(--border-color);
+  background-color: #091722;
+}
+
+#lake-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 360px;
+  object-fit: cover;
+}
+
+.visual-overlay-badges {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+.badge {
+  background: rgba(12, 26, 36, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.status-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.65rem;
+  margin-bottom: 1rem;
+}
+
+.status-item {
+  background-color: var(--bg-card);
+  padding: 0.6rem 0.8rem;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.status-item .label,
+.stat-box .label {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.combat-meters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 0.85rem;
+}
+
+.meter-group {
+  background-color: var(--bg-card);
+  padding: 0.65rem 0.85rem;
+  border-radius: 8px;
+}
+
+.meter-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.35rem;
+  font-size: 0.92rem;
+}
+
+.meter-bar {
+  width: 100%;
+  height: 16px;
+  border-radius: 999px;
+  overflow: hidden;
+  appearance: none;
+}
+
+.meter-bar::-webkit-progress-bar {
+  background-color: #0b1924;
+  border-radius: 999px;
+}
+
+.meter-bar::-webkit-progress-value {
+  background-color: #2bb673;
+  border-radius: 999px;
+  transition: width 0.12s linear;
+}
+
+.meter-bar.tension-warn::-webkit-progress-value {
+  background-color: var(--accent-warn);
+}
+
+.meter-bar.tension-danger::-webkit-progress-value {
+  background-color: #ff7b00;
+}
+
+.meter-bar.tension-critical::-webkit-progress-value {
+  background-color: var(--accent-danger);
+}
+
+.meter-bar.stamina-bar::-webkit-progress-value {
+  background-color: #4da6ff;
+}
+
+.last-message {
+  margin: 0;
+  padding: 0.65rem 0.85rem;
+  border-radius: 8px;
+  background-color: #0f202e;
+  border-left: 4px solid var(--accent-primary);
+  font-weight: 500;
+}
+
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.65rem;
+  margin-bottom: 1rem;
+}
+
+.stat-box {
+  background-color: var(--bg-card);
+  padding: 0.65rem 0.85rem;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+}
+
+.panel-nav-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+/* Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 12, 18, 0.82);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 1000;
+}
+
+.modal-backdrop[hidden] {
+  display: none;
+}
+
+.modal-dialog {
+  background-color: var(--bg-panel);
+  border: 2px solid var(--border-color);
+  border-radius: var(--radius);
+  width: 100%;
+  max-width: 720px;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.9rem 1.25rem;
+  background-color: var(--bg-card);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.modal-header h2 {
+  margin: 0;
+}
+
+.modal-body {
+  padding: 1rem 1.25rem;
+  overflow-y: auto;
+  display: grid;
+  gap: 0.85rem;
+}
+
+.modal-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 0.85rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.modal-card-info {
+  flex: 1 1 240px;
+}
+
+.modal-card-info h3 {
+  margin-bottom: 0.25rem;
+  font-size: 1.02rem;
+}
+
+.modal-card-info p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
