@@ -184,14 +184,13 @@ window.Combat = (function () {
     r.activeFish = null;
     r.tension = 0;
     r.reelProgress = 0;
-    ScreenReader.announceResult(`${reason} กด Space เพื่อเหวี่ยงเบ็ดต่อ หรือ Escape เพื่อออกเป็น Browse Mode`);
+    ScreenReader.announceResult(reason);
   }
 
   function winCatch() {
     const r = GameState.round;
     const fish = r.activeFish;
     const weight = r.fishWeight;
-    const lengthCm = Math.round(18 + Math.pow(weight, 0.58) * 26);
     const profile = GameState.profile;
 
     const earnedCoins = Math.round(fish.baseCoins * (0.8 + weight / Math.max(1, fish.maxWeight)));
@@ -202,14 +201,11 @@ window.Combat = (function () {
     profile.caughtTotal += 1;
 
     if (!profile.dex[fish.id]) {
-      profile.dex[fish.id] = { count: 0, maxWeight: 0, maxLengthCm: 0 };
+      profile.dex[fish.id] = { count: 0, maxWeight: 0 };
     }
     profile.dex[fish.id].count += 1;
     if (weight > profile.dex[fish.id].maxWeight) {
       profile.dex[fish.id].maxWeight = weight;
-    }
-    if (lengthCm > (profile.dex[fish.id].maxLengthCm || 0)) {
-      profile.dex[fish.id].maxLengthCm = lengthCm;
     }
 
     Missions.onFishCaught(fish, weight, profile.selectedBaitId);
@@ -223,7 +219,7 @@ window.Combat = (function () {
 
     const tokenText = earnedTokens > 0 ? ` และ ${earnedTokens} Rare Tokens` : "";
     ScreenReader.announceResult(
-      `จับ${fish.name} (${fish.rarity}) น้ำหนัก ${weight} กิโลกรัม ความยาว ${lengthCm} เซนติเมตร ได้สำเร็จ! รับ ${earnedCoins} Coins${tokenText} กด Space เพื่อเหวี่ยงเบ็ดต่อ หรือ Escape เพื่อออกเป็น Browse Mode`
+      `จับ${fish.name} (${fish.rarity}) น้ำหนัก ${weight} กิโลกรัม ได้สำเร็จ! รับ ${earnedCoins} Coins${tokenText}`
     );
 
     r.phase = "idle";

@@ -5,8 +5,9 @@ window.Controls = (function () {
     return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
   }
 
-  function bindTap(btn, actionFn) {
+  function bindHoldOrTap(btn, actionFn) {
     if (!btn) return;
+    // แตะครั้งเดียวทำงานได้ทันที (สำคัญสำหรับ VoiceOver / TalkBack)
     btn.addEventListener("click", () => {
       AudioEngine.init();
       actionFn();
@@ -15,19 +16,14 @@ window.Controls = (function () {
   }
 
   function init() {
-    bindTap(document.getElementById("btn-turn-left"), () => Fishing.turnRod(-15));
-    bindTap(document.getElementById("btn-turn-right"), () => Fishing.turnRod(15));
-    bindTap(document.getElementById("btn-cast-hook"), () => {
-      // เมื่อกดเหวี่ยงเบ็ดบน PC ให้เข้า Focus Mode อัตโนมัติเพื่อให้กดปุ่มลัดต่อได้ทันที
-      if (GameState.round.phase === "idle" && !UI.isFocusMode() && UI.getCurrentScreen() === "fishing") {
-        UI.enterFocusMode(false);
-      }
-      Fishing.cast();
-    });
-    bindTap(document.getElementById("btn-tension-up"), () => Combat.adjustPull(1));
-    bindTap(document.getElementById("btn-tension-down"), () => Combat.adjustPull(-1));
-    bindTap(document.getElementById("btn-reel"), () => Combat.reelStep());
-    bindTap(document.getElementById("btn-check-status"), () => Fishing.checkStatusAndDirection());
+    bindHoldOrTap(document.getElementById("btn-turn-left"), () => Fishing.turnRod(-15));
+    bindHoldOrTap(document.getElementById("btn-turn-right"), () => Fishing.turnRod(15));
+    bindHoldOrTap(document.getElementById("btn-cast"), () => Fishing.cast());
+    bindHoldOrTap(document.getElementById("btn-hook"), () => Fishing.hook());
+    bindHoldOrTap(document.getElementById("btn-tension-up"), () => Combat.adjustPull(1));
+    bindHoldOrTap(document.getElementById("btn-tension-down"), () => Combat.adjustPull(-1));
+    bindHoldOrTap(document.getElementById("btn-reel"), () => Combat.reelStep());
+    bindHoldOrTap(document.getElementById("btn-check-status"), () => Fishing.checkStatusAndDirection());
 
     document.querySelectorAll("[data-cast-level]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -41,12 +37,17 @@ window.Controls = (function () {
     if (spotSelect) {
       spotSelect.addEventListener("change", () => {
         AudioEngine.init();
+        if (GameState.round.phase !== "idle") {
+          ScreenReader.announceAlert("กรุณาเก็บสายเบ็ดหรือจับปลาให้เสร็จก่อนเปลี่ยนจุดตกปลา");
+          spotSelect.value = GameState.profile.spotId;
+          return;
+        }
         GameState.profile.spotId = spotSelect.value;
         GameState.save();
         FishAI.populateSpot();
         const spot = FishingDB.getSpot(spotSelect.value);
         AudioEngine.play("environment/splash.mp3", "environment", { volume: 0.6 });
-        ScreenReader.announceStatus(`เลือกสถานที่ ${spot.name} (${spot.desc})`);
+        ScreenReader.announceStatus(`ย้ายไปยัง ${spot.name} (${spot.desc})`);
         UI.render();
       });
     }
@@ -64,22 +65,18 @@ window.Controls = (function () {
       });
     }
 
-    // คีย์บอร์ดสำหรับหน้าตกปลา (ทำงานใน Focus Mode และใช้ Space ได้ทั้งเหวี่ยงและเกี่ยวปลา)
+    // คีย์บอร์ดตามเอกสารออกแบบส่วนที่ 3.1 (ไม่ดักปุ่มขณะใช้งานช่องกรอกข้อความ)
     document.addEventListener("keydown", (e) => {
       if (isTypingTarget(e.target)) return;
 
       const modalOpen = !document.getElementById("modal-backdrop").hidden;
       if (e.key === "Escape") {
         e.preventDefault();
-        if (modalOpen) {
-          UI.closeModal();
-        } else if (UI.getCurrentScreen() === "fishing" && UI.isFocusMode()) {
-          UI.exitFocusMode(true);
-        }
+        if (modalOpen) UI.closeModal();
+        else UI.openMainMenu();
         return;
       }
-
-      if (modalOpen || UI.getCurrentScreen() !== "fishing") return;
+      if (modalOpen) return;
 
       AudioEngine.init();
 
@@ -107,7 +104,6 @@ window.Controls = (function () {
         case " ":
         case "Spacebar":
           e.preventDefault();
-          if (!UI.isFocusMode()) UI.enterFocusMode(false);
           if (GameState.round.phase === "biting") Fishing.hook();
           else Fishing.cast();
           UI.render();
