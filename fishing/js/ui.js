@@ -13,18 +13,7 @@ window.UI = (function () {
       ScreenReader.announceStatus("เปิดระบบเสียง 3 มิติ และเสียงธรรมชาติทะเลสาบแล้ว");
     });
 
-    // การสลับหน้าจอ 3 ขั้น (Lobby -> Prep -> Fishing)
-    document.getElementById("btn-go-prep").addEventListener("click", () => {
-      AudioEngine.init();
-      AudioEngine.play("system/select.mp3", "ui");
-      showScreen("prep");
-    });
-
-    document.getElementById("btn-back-lobby").addEventListener("click", () => {
-      AudioEngine.play("system/back.mp3", "ui");
-      showScreen("lobby");
-    });
-
+    // การสลับหน้าจอ 2 ขั้น (Lobby/Setup <-> Fishing)
     document.getElementById("btn-go-fishing").addEventListener("click", async () => {
       AudioEngine.init();
       AudioEngine.preloadCore();
@@ -53,15 +42,17 @@ window.UI = (function () {
 
     document.getElementById("btn-back-prep").addEventListener("click", () => {
       if (GameState.round.phase !== "idle") {
-        ScreenReader.announceAlert("กรุณาเก็บสายเบ็ดหรือจับปลาให้เสร็จก่อนกลับหน้าเตรียมอุปกรณ์");
+        ScreenReader.announceAlert("กรุณาเก็บสายเบ็ดหรือจับปลาให้เสร็จก่อนกลับหน้าแรก");
         return;
       }
       exitFocusMode(false);
       AudioEngine.play("system/back.mp3", "ui");
-      showScreen("prep");
+      showScreen("lobby");
     });
 
     document.getElementById("btn-open-shop").addEventListener("click", () => openShop());
+    document.getElementById("btn-fishing-shop").addEventListener("click", () => openShop());
+    document.getElementById("btn-fishing-spot").addEventListener("click", () => openSpotPicker());
     document.getElementById("btn-open-dex").addEventListener("click", () => openDex());
     document.getElementById("btn-open-missions").addEventListener("click", () => openMissions());
     document.getElementById("btn-fishing-missions").addEventListener("click", () => openMissions());
@@ -79,8 +70,8 @@ window.UI = (function () {
 
   function showScreen(name, announce = true) {
     currentScreen = name;
+    ScreenReader.clearAll();
     document.getElementById("screen-lobby").hidden = name !== "lobby";
-    document.getElementById("screen-prep").hidden = name !== "prep";
     document.getElementById("screen-fishing").hidden = name !== "fishing";
 
     if (name !== "fishing") {
@@ -94,13 +85,9 @@ window.UI = (function () {
 
     render();
 
-    if (announce) {
-      if (name === "lobby") {
-        document.getElementById("heading-lobby").focus?.();
-        ScreenReader.announceStatus("หน้าแรก เลือกสถานที่ตกปลาหรือเข้าเตรียมอุปกรณ์");
-      } else if (name === "prep") {
-        ScreenReader.announceStatus("หน้าเตรียมอุปกรณ์ เลือกเหยื่อ ระยะเหวี่ยง แล้วกดลงไปตกปลา");
-      }
+    if (announce && name === "lobby") {
+      document.getElementById("heading-lobby").focus?.();
+      ScreenReader.announceStatus("หน้าแรก เลือกสถานที่ เหยื่อ ระยะเหวี่ยง แล้วกดลงไปตกปลา");
     }
   }
 
@@ -175,21 +162,16 @@ window.UI = (function () {
     const rod = FishingDB.getRod(p.rodLevel);
     const line = FishingDB.getLine(p.lineLevel);
 
-    // หน้า 1 Lobby summary
+    // หน้า 1 Lobby & Setup summary
     const dexCount = Object.keys(p.dex).length;
     document.getElementById("lobby-summary").textContent =
-      `Coins: ${p.coins.toLocaleString()} | Rare Tokens: ${p.tokens.toLocaleString()} | จับปลาได้แล้ว: ${p.caughtTotal} ตัว | สมุดปลา: ${dexCount}/${FishingDB.FISH.length}`;
+      `Coins: ${p.coins.toLocaleString()} | Rare Tokens: ${p.tokens.toLocaleString()} | จับได้: ${p.caughtTotal} ตัว | สมุดปลา: ${dexCount}/${FishingDB.FISH.length} | ${rod.name} Lv.${rod.level} & ${line.name} Lv.${line.level}`;
 
-    // หน้า 2 Prep summary
-    document.getElementById("prep-equipment-summary").textContent =
-      `${spot.name} | ${rod.name} Lv.${rod.level} | ${line.name} Lv.${line.level} | Coins: ${p.coins.toLocaleString()}`;
-
-    // Cast level chips
-    document.querySelectorAll("[data-cast-level]").forEach((btn) => {
-      const active = Number(btn.dataset.castLevel) === r.castLevel;
-      btn.classList.toggle("active", active);
-      btn.setAttribute("aria-pressed", active ? "true" : "false");
-    });
+    // Cast level select sync
+    const castSel = document.getElementById("select-cast-level");
+    if (castSel && Number(castSel.value) !== r.castLevel) {
+      castSel.value = String(r.castLevel);
+    }
 
     // หน้า 3 Grouped Status
     const phaseLabels = {
@@ -200,9 +182,9 @@ window.UI = (function () {
     };
 
     const castShort = r.castLevel === 1 ? "ระยะใกล้" : r.castLevel === 3 ? "ระยะไกล" : "ระยะกลาง";
-    const overviewText = `${spot.name} ${timeObj.name} | คันเบ็ด ${ScreenReader.describeRodAngle(r.rodAngle)} | เหยื่อ${bait.name} (${
-      p.baits[bait.id] || 0
-    }) | ${castShort} | ${phaseLabels[r.phase] || r.phase}`;
+    const overviewText = `${spot.name} ${timeObj.name} | จับได้ ${p.caughtTotal} ตัว | ${p.coins.toLocaleString()} Coins | คันเบ็ด ${ScreenReader.describeRodAngle(
+      r.rodAngle
+    )} | เหยื่อ${bait.name} (${p.baits[bait.id] || 0}) | ${castShort} | ${phaseLabels[r.phase] || r.phase}`;
     document.getElementById("ui-status-overview").textContent = overviewText;
 
     // Combat group (แสดงเฉพาะตอนสู้กับปลา)
@@ -330,12 +312,30 @@ window.UI = (function () {
       body.appendChild(lineCard);
 
       FishingDB.BAITS.forEach((b) => {
+        const qty = p.baits[b.id] || 0;
+        const isSelected = p.selectedBaitId === b.id;
         const card = document.createElement("div");
         card.className = "modal-card";
         card.innerHTML = `<div class="modal-card-info">
-          <h3>${b.name} (มีอยู่ ${p.baits[b.id] || 0})</h3>
+          <h3>${b.name} (มีอยู่ ${qty})${isSelected ? " [กำลังใช้]" : ""}</h3>
           <p>เหมาะกับ: ${b.suitable} | ความน่าดึงดูด: ${b.attraction}x | ชุดละ ${b.packSize} ชิ้น (${b.price} Coins)</p>
         </div>`;
+        if (!isSelected && qty > 0) {
+          const useBtn = document.createElement("button");
+          useBtn.type = "button";
+          useBtn.className = "btn btn-primary";
+          useBtn.textContent = "เลือกใช้";
+          useBtn.addEventListener("click", () => {
+            p.selectedBaitId = b.id;
+            GameState.save();
+            refreshBaitSelector();
+            AudioEngine.play("equipment/bait.mp3", "ui");
+            ScreenReader.announceStatus(`เปลี่ยนเป็นเหยื่อ${b.name} (เหลือ ${qty})`);
+            render();
+            openShop();
+          });
+          card.appendChild(useBtn);
+        }
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "btn btn-secondary";
@@ -357,6 +357,59 @@ window.UI = (function () {
         body.appendChild(card);
       });
     });
+  }
+
+  function openSpotPicker() {
+    if (GameState.round.phase !== "idle") {
+      ScreenReader.announceAlert("กรุณาเก็บสายเบ็ดหรือจับปลาให้เสร็จก่อนเปลี่ยนสถานที่");
+      return;
+    }
+    openModal("เปลี่ยนสถานที่ตกปลา", (body) => {
+      const currentId = GameState.profile.spotId;
+      FishingDB.SPOTS.forEach((sp) => {
+        const isHere = sp.id === currentId;
+        const card = document.createElement("div");
+        card.className = "modal-card";
+        card.innerHTML = `<div class="modal-card-info">
+          <h3>${sp.name}${isHere ? " [อยู่ที่นี่]" : ""}</h3>
+          <p>${sp.desc} | ปลาเด่น: ${sp.featuredFish}</p>
+        </div>`;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = isHere ? "btn btn-secondary" : "btn btn-primary";
+        btn.textContent = isHere ? "อยู่จุดนี้แล้ว" : "เดินไปจุดนี้";
+        btn.disabled = isHere;
+        btn.addEventListener("click", () => {
+          closeModal();
+          travelToSpot(sp);
+        });
+        card.appendChild(btn);
+        body.appendChild(card);
+      });
+    });
+  }
+
+  function travelToSpot(spot) {
+    const r = GameState.round;
+    GameState.profile.spotId = spot.id;
+    GameState.save();
+
+    const spotSel = document.getElementById("select-spot");
+    if (spotSel) spotSel.value = spot.id;
+
+    r.lockoutUntil = Date.now() + 2900;
+    r.travelTimer = 2.9;
+    AudioEngine.play("environment/walk.mp3", "environment", { volume: 0.9, duck: true });
+    ScreenReader.announceStatus(`กำลังเดินทางไปยัง${spot.name}...`);
+    render();
+
+    setTimeout(() => {
+      FishAI.populateSpot();
+      AudioEngine.setBgmForContext();
+      AudioEngine.play("environment/splash.mp3", "environment", { volume: 0.55 });
+      ScreenReader.announceStatus(`ถึง${spot.name} (${spot.desc}) แล้ว พร้อมตกปลา`);
+      render();
+    }, 2850);
   }
 
   function openDex() {

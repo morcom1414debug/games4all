@@ -56,7 +56,8 @@ window.GameState = (function () {
     isFishRunning: false,
     timeIndex: 0,
     timeElapsed: 0,
-    lockoutUntil: 0
+    lockoutUntil: 0,
+    travelTimer: 0
   };
 
   function load() {

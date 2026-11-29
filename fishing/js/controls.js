@@ -29,13 +29,14 @@ window.Controls = (function () {
     bindTap(document.getElementById("btn-reel"), () => Combat.reelStep());
     bindTap(document.getElementById("btn-check-status"), () => Fishing.checkStatusAndDirection());
 
-    document.querySelectorAll("[data-cast-level]").forEach((btn) => {
-      btn.addEventListener("click", () => {
+    const castSelect = document.getElementById("select-cast-level");
+    if (castSelect) {
+      castSelect.addEventListener("change", () => {
         AudioEngine.init();
-        Fishing.setCastLevel(btn.dataset.castLevel);
+        Fishing.setCastLevel(castSelect.value);
         UI.render();
       });
-    });
+    }
 
     const spotSelect = document.getElementById("select-spot");
     if (spotSelect) {

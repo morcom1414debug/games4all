@@ -15,6 +15,13 @@ window.GameMain = (function () {
 
     if (!reduceMotion) wavePhase += dt * 1.6;
 
+    // Animation เดินเปลี่ยนสถานที่ (~2.9 วินาที)
+    const isTraveling = r.travelTimer > 0;
+    const walkBobY = isTraveling && !reduceMotion ? Math.sin(r.travelTimer * 13) * 8 : 0;
+    const walkBobX = isTraveling && !reduceMotion ? Math.cos(r.travelTimer * 6.5) * 6 : 0;
+    ctx.save();
+    ctx.translate(walkBobX, walkBobY);
+
     // ท้องฟ้า
     const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.48);
     skyGrad.addColorStop(0, timeObj.skyTop);
@@ -122,6 +129,16 @@ window.GameMain = (function () {
     ctx.moveTo(rodBaseX, rodBaseY);
     ctx.quadraticCurveTo(w * 0.51, h * 0.74, rodTipX, rodTipY);
     ctx.stroke();
+
+    ctx.restore();
+
+    // ม่านจางสลับฉากตอนเดินเปลี่ยนสถานที่
+    if (isTraveling) {
+      const progress = 1 - r.travelTimer / 2.9;
+      const alpha = Math.sin(progress * Math.PI) * 0.72;
+      ctx.fillStyle = `rgba(8, 18, 28, ${alpha.toFixed(2)})`;
+      ctx.fillRect(0, 0, w, h);
+    }
   }
 
   function loop(ts) {
@@ -131,6 +148,9 @@ window.GameMain = (function () {
 
     // วนช่วงเวลาธรรมชาติ (เช้า -> กลางวัน -> เย็น -> กลางคืน ทุก 75 วินาที)
     const r = GameState.round;
+    if (r.travelTimer > 0) {
+      r.travelTimer = Math.max(0, r.travelTimer - dt);
+    }
     r.timeElapsed += dt;
     if (r.timeElapsed >= 75) {
       r.timeElapsed = 0;

@@ -159,7 +159,7 @@ window.Fishing = (function () {
       r.biteStage = 4;
       r.phase = "biting";
       SpatialAudio.playEventAt("fishing/bite.mp3", "alerts", relAngle, r.floatDistance, { duck: true });
-      r.biteTimer = 3.4 * easyBonus;
+      r.biteTimer = 4.2 * easyBonus;
       ScreenReader.announceAlert("ปลากินเหยื่อแล้ว! กดเกี่ยวปลาทันที");
     } else if (r.biteStage === 4) {
       // พลาดจังหวะเกี่ยวปลา

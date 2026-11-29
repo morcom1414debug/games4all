@@ -116,8 +116,8 @@ window.MotionControls = (function () {
 
     const now = Date.now();
     const mag = Math.sqrt((acc.x || 0) ** 2 + (acc.y || 0) ** 2 + (acc.z || 0) ** 2);
-    const thresholdCast = e.acceleration ? 11.0 : 19.0;
-    const thresholdReel = e.acceleration ? 6.5 : 14.5;
+    const thresholdCast = e.acceleration ? 8.2 : 15.5;
+    const thresholdReel = e.acceleration ? 4.6 : 12.6;
 
     const phase = GameState.round.phase;
 

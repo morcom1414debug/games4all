@@ -70,19 +70,19 @@ window.Combat = (function () {
     const relAngle = r.floatAngle - r.rodAngle;
     SpatialAudio.playEventAt("combat/reel.mp3", "combat", relAngle, r.fishDistance, { gainScale: 0.85 });
 
-    // ถ้าปลาพุ่งหนีอยู่ การฝืนหมุนเก็บสายแรงๆ จะทำให้สายตึงพุ่งเร็ว
-    const runPenalty = r.isFishRunning ? 1.85 : 1.0;
-    const tensionGain = ((r.pullLevel * 2.6 + beh.maxPull * 0.14) * runPenalty) / line.maxTensionResist;
+    // ถ้าปลาพุ่งหนีอยู่ การฝืนหมุนเก็บสายแรงๆ จะทำให้สายตึงเพิ่มขึ้น
+    const runPenalty = r.isFishRunning ? 1.4 : 1.0;
+    const tensionGain = ((r.pullLevel * 2.0 + beh.maxPull * 0.1) * runPenalty) / line.maxTensionResist;
     r.tension = Math.min(100, r.tension + tensionGain);
 
-    // ความคืบหน้าการเก็บสายขึ้นกับพลังคันเบ็ด แรงดึง และความเหนื่อยของปลา
+    // ความคืบหน้าการเก็บสายขึ้นกับพลังคันเบ็ด แรงดึง และความเหนื่อยของปลา (ปรับให้ดึงสบายมือขึ้น)
     const tiredBonus = r.fishStamina < r.fishMaxStamina * 0.35 ? 1.55 : 1.0;
-    const runSlowdown = r.isFishRunning ? 0.35 : 1.0;
-    const progressGain = (2.4 + r.pullLevel * 0.9) * rod.power * tiredBonus * runSlowdown;
+    const runSlowdown = r.isFishRunning ? 0.5 : 1.0;
+    const progressGain = (5.5 + r.pullLevel * 1.9) * rod.power * tiredBonus * runSlowdown;
 
     r.reelProgress = Math.min(100, r.reelProgress + progressGain);
     r.fishDistance = Math.max(5, r.floatDistance * (1 - r.reelProgress / 100));
-    r.fishStamina = Math.max(0, r.fishStamina - (1.8 + r.pullLevel * 0.7) * rod.power);
+    r.fishStamina = Math.max(0, r.fishStamina - (3.2 + r.pullLevel * 1.1) * rod.power);
 
     if (r.tension >= 100) {
       failEscape("สายเบ็ดขาด! ปลาหลุดไปแล้ว");

@@ -12,11 +12,6 @@
 <body>
   <a href="#main-content" class="skip-link">ข้ามไปยังเนื้อหาหลัก</a>
 
-  <!-- Live Regions สำหรับ Screen Reader (แยก 3 พื้นที่) -->
-  <div id="status-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
-  <div id="alert-live" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
-  <div id="result-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
-
   <header class="app-header">
     <div class="header-brand">
       <h1>Fishing World – โลกแห่งการตกปลา</h1>
@@ -29,61 +24,47 @@
   </header>
 
   <main id="main-content" class="game-layout">
-    <!-- ==================== หน้า 1: หน้าแรก (Lobby) ==================== -->
+    <!-- ==================== หน้า 1: หน้าแรก & เตรียมอุปกรณ์ ==================== -->
     <section id="screen-lobby" class="panel screen-panel" aria-labelledby="heading-lobby">
-      <h2 id="heading-lobby">หน้าแรก: ยินดีต้อนรับสู่ทะเลสาบ</h2>
+      <h2 id="heading-lobby">หน้าแรก: เตรียมตัวก่อนตกปลา</h2>
       <p class="intro-text">
-        เลือกสถานที่ตกปลาและเปิดระบบเสียงธรรมชาติ จากนั้นกดเข้าเตรียมอุปกรณ์เพื่อออกไปตกปลากันเลย
+        เลือกสถานที่ เหยื่อ และระยะเหวี่ยง จากนั้นกดลงไปตกปลาได้ทันที
       </p>
 
       <div class="summary-strip" role="region" aria-label="สรุปข้อมูลผู้เล่น">
         <span id="lobby-summary">Coins: 250 | Rare Tokens: 0 | จับปลาได้แล้ว: 0 ตัว | สมุดปลา: 0/12</span>
       </div>
 
-      <div class="control-field">
-        <label for="select-spot">เลือกสถานที่ตกปลา:</label>
-        <select id="select-spot"></select>
-      </div>
-
-      <div class="screen-nav-actions">
-        <button type="button" id="btn-go-prep" class="btn btn-primary btn-large">เข้าเตรียมอุปกรณ์</button>
-        <button type="button" id="btn-open-dex" class="btn btn-secondary">สมุดสะสมปลา</button>
-        <button type="button" id="btn-open-missions" class="btn btn-secondary">ภารกิจ</button>
-      </div>
-    </section>
-
-    <!-- ==================== หน้า 2: เตรียมอุปกรณ์ (Prep) ==================== -->
-    <section id="screen-prep" class="panel screen-panel" aria-labelledby="heading-prep" hidden>
-      <h2 id="heading-prep">เตรียมอุปกรณ์และเหยื่อ</h2>
-
-      <div class="summary-strip" role="region" aria-label="อุปกรณ์ปัจจุบัน">
-        <span id="prep-equipment-summary">ท่าเรือไม้ | คันเบ็ดไม้ไผ่ Lv.1 | สายเอ็นมาตรฐาน Lv.1 | Coins: 250</span>
-      </div>
-
       <div class="setup-controls">
         <div class="control-field">
-          <label for="select-bait">เลือกเหยื่อ:</label>
+          <label for="select-spot">สถานที่ตกปลา:</label>
+          <select id="select-spot"></select>
+        </div>
+
+        <div class="control-field">
+          <label for="select-bait">เหยื่อ:</label>
           <select id="select-bait"></select>
         </div>
 
         <div class="control-field">
-          <span class="field-label">เลือกระยะเหวี่ยงเบ็ด:</span>
-          <div class="cast-level-group" role="group" aria-label="ระดับระยะเหวี่ยงเบ็ด">
-            <button type="button" class="btn btn-chip" data-cast-level="1" aria-pressed="false">1. ใกล้</button>
-            <button type="button" class="btn btn-chip active" data-cast-level="2" aria-pressed="true">2. กลาง</button>
-            <button type="button" class="btn btn-chip" data-cast-level="3" aria-pressed="false">3. ไกล</button>
-          </div>
+          <label for="select-cast-level">ระยะเหวี่ยงเบ็ด:</label>
+          <select id="select-cast-level">
+            <option value="1">1. ใกล้ (ริมฝั่ง)</option>
+            <option value="2" selected>2. กลาง (มาตรฐาน)</option>
+            <option value="3">3. ไกล (น้ำลึก)</option>
+          </select>
         </div>
       </div>
 
       <div class="screen-nav-actions">
         <button type="button" id="btn-go-fishing" class="btn btn-primary btn-large">ลงไปตกปลา</button>
         <button type="button" id="btn-open-shop" class="btn btn-secondary">ร้านค้า &amp; อัปเกรด</button>
-        <button type="button" id="btn-back-lobby" class="btn btn-secondary">กลับหน้าแรก</button>
+        <button type="button" id="btn-open-dex" class="btn btn-secondary">สมุดสะสมปลา</button>
+        <button type="button" id="btn-open-missions" class="btn btn-secondary">ภารกิจ</button>
       </div>
     </section>
 
-    <!-- ==================== หน้า 3: หน้าตกปลา (Fishing Stage) ==================== -->
+    <!-- ==================== หน้า 2: หน้าตกปลา (Fishing Stage) ==================== -->
     <section id="screen-fishing" class="screen-panel" aria-labelledby="heading-fishing" hidden>
       <h2 id="heading-fishing" class="sr-only">หน้าจอตกปลา</h2>
 
@@ -129,8 +110,10 @@
 
         <div class="fishing-footer-actions">
           <button type="button" id="btn-recenter-motion" class="btn btn-secondary" hidden>ตั้งศูนย์กลาง Motion</button>
-          <button type="button" id="btn-back-prep" class="btn btn-secondary">กลับหน้าเตรียมอุปกรณ์ (Esc)</button>
+          <button type="button" id="btn-fishing-shop" class="btn btn-secondary">ร้านค้า &amp; เปลี่ยนเหยื่อ</button>
+          <button type="button" id="btn-fishing-spot" class="btn btn-secondary">เปลี่ยนสถานที่</button>
           <button type="button" id="btn-fishing-missions" class="btn btn-secondary">ภารกิจ</button>
+          <button type="button" id="btn-back-prep" class="btn btn-secondary">กลับหน้าแรก (Esc)</button>
         </div>
       </div>
     </section>
@@ -146,6 +129,11 @@
       <div id="modal-body" class="modal-body"></div>
     </div>
   </div>
+
+  <!-- Live Regions สำหรับ Screen Reader (วางท้ายเอกสารและล้างอัตโนมัติหลังอ่านจบ) -->
+  <div id="status-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <div id="alert-live" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+  <div id="result-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
   <script src="js/fish-database.js"></script>
   <script src="js/game-state.js"></script>

@@ -6,6 +6,7 @@ window.ScreenReader = (function () {
 
   const lastSent = { status: "", alert: "", result: "" };
   const lastTime = { status: 0, alert: 0, result: 0 };
+  const clearTimers = { status: null, alert: null, result: null };
 
   function setLiveText(el, key, text, minGapMs) {
     if (!el || !text) return;
@@ -18,10 +19,29 @@ window.ScreenReader = (function () {
     lastTime[key] = now;
     el.textContent = text;
 
+    if (clearTimers[key]) clearTimeout(clearTimers[key]);
+    clearTimers[key] = setTimeout(() => {
+      el.textContent = "";
+    }, 5000);
+
     const visibleMsg = elLastMsg();
     if (visibleMsg) {
       visibleMsg.textContent = text;
     }
+  }
+
+  function clearAll() {
+    [
+      { el: elStatus(), key: "status" },
+      { el: elAlert(), key: "alert" },
+      { el: elResult(), key: "result" }
+    ].forEach(({ el, key }) => {
+      if (clearTimers[key]) {
+        clearTimeout(clearTimers[key]);
+        clearTimers[key] = null;
+      }
+      if (el) el.textContent = "";
+    });
   }
 
   function announceStatus(text, minGapMs = 450) {
@@ -56,6 +76,7 @@ window.ScreenReader = (function () {
     announceStatus,
     announceAlert,
     announceResult,
+    clearAll,
     describeDirection,
     describeRodAngle
   };
