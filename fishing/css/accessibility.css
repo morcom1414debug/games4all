@@ -10,23 +10,6 @@
   border: 0;
 }
 
-.skip-link {
-  position: absolute;
-  top: -100px;
-  left: 1rem;
-  z-index: 2000;
-  background-color: var(--focus-ring);
-  color: #000000;
-  padding: 0.75rem 1rem;
-  border-radius: 8px;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.skip-link:focus {
-  top: 0.75rem;
-}
-
 :focus-visible {
   outline: 3px solid var(--focus-ring);
   outline-offset: 2px;

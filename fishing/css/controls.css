@@ -87,23 +87,52 @@
 }
 
 @media (max-width: 600px) {
+  .setup-controls {
+    gap: 0.45rem;
+    margin-bottom: 0.25rem;
+  }
+
   .action-pad {
     grid-template-columns: 1fr 1fr;
+    gap: 0.55rem;
   }
 
   .btn-control {
-    min-height: 64px;
-    font-size: 1rem;
-    padding: 0.5rem;
+    min-height: 54px;
+    font-size: 0.96rem;
+    padding: 0.45rem;
+  }
+
+  #btn-check-status {
+    display: none;
+  }
+
+  .fishing-footer-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.45rem;
+    margin-top: 0.5rem;
+  }
+
+  .fishing-footer-actions .btn {
+    min-height: 42px;
+    font-size: 0.88rem;
+    padding: 0.35rem 0.5rem;
+    width: 100%;
+  }
+
+  #btn-back-prep {
+    grid-column: 1 / -1;
   }
 }
 
-/* บนมือถือเมื่อเปิด Motion Mode ให้แสดงเฉพาะปุ่มหลัก 2 ปุ่มเพื่อความคลีน */
+/* บนมือถือเมื่อเปิด Motion Mode ให้แสดงเฉพาะปุ่มหลักปุ่มเดียวเพื่อความคลีน */
 body.motion-active #btn-turn-left,
 body.motion-active #btn-turn-right,
 body.motion-active #btn-tension-up,
 body.motion-active #btn-tension-down,
-body.motion-active #btn-reel {
+body.motion-active #btn-reel,
+body.motion-active #btn-check-status {
   display: none;
 }
 
@@ -112,6 +141,6 @@ body.motion-active .action-pad {
 }
 
 body.motion-active #btn-cast-hook {
-  min-height: 82px;
-  font-size: 1.25rem;
+  min-height: 68px;
+  font-size: 1.15rem;
 }

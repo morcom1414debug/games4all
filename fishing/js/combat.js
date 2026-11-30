@@ -1,4 +1,47 @@
 window.Combat = (function () {
+  const CAST_DIFFICULTY = {
+    1: {
+      reelRate: 1.0,
+      tensionScale: 1.0,
+      runDurationScale: 1.0,
+      restDurationScale: 1.0,
+      shiftBonus: 0,
+      offAngleLimit: 999,
+      offAngleReelPenalty: 1.0,
+      offAngleTensionPenalty: 1.0,
+      weightRange: [0.0, 0.55],
+      coinBonus: 1.0
+    },
+    2: {
+      reelRate: 0.8,
+      tensionScale: 1.15,
+      runDurationScale: 1.1,
+      restDurationScale: 0.85,
+      shiftBonus: 5,
+      offAngleLimit: 999,
+      offAngleReelPenalty: 1.0,
+      offAngleTensionPenalty: 1.0,
+      weightRange: [0.25, 0.8],
+      coinBonus: 1.2
+    },
+    3: {
+      reelRate: 0.65,
+      tensionScale: 1.3,
+      runDurationScale: 1.25,
+      restDurationScale: 0.72,
+      shiftBonus: 15,
+      offAngleLimit: 25,
+      offAngleReelPenalty: 0.65,
+      offAngleTensionPenalty: 1.25,
+      weightRange: [0.5, 1.0],
+      coinBonus: 1.45
+    }
+  };
+
+  function getCastConfig() {
+    return CAST_DIFFICULTY[GameState.round.castLevel] || CAST_DIFFICULTY[1];
+  }
+
   let tensionSoundTimer = 0;
   let lastTensionTier = 0;
   let tiredAnnounced = false;
@@ -7,9 +50,12 @@ window.Combat = (function () {
 
   function startFight(fishData) {
     const r = GameState.round;
+    const cfg = getCastConfig();
     const minW = fishData.minWeight;
     const maxW = fishData.maxWeight;
-    const weight = +(minW + Math.random() * (maxW - minW)).toFixed(2);
+    const [wMinRatio, wMaxRatio] = cfg.weightRange || [0, 1];
+    const weightRoll = wMinRatio + Math.random() * (wMaxRatio - wMinRatio);
+    const weight = +(minW + weightRoll * (maxW - minW)).toFixed(2);
     const sizeRatio = (weight - minW) / Math.max(0.1, maxW - minW);
     const sizeScale = 0.85 + sizeRatio * 0.33; // 0.85x (เล็ก) ถึง 1.18x (ใหญ่)
 
@@ -65,24 +111,36 @@ window.Combat = (function () {
     const r = GameState.round;
     if (r.phase !== "fighting" || !r.activeFish) return;
 
-    const rod = FishingDB.getRod(GameState.profile.rodLevel);
-    const line = FishingDB.getLine(GameState.profile.lineLevel);
+    const rod = FishingDB.getRod(GameState.profile.equippedRodId || GameState.profile.rodLevel);
+    const line = FishingDB.getLine(GameState.profile.equippedLineId || GameState.profile.lineLevel);
     const beh = r.activeFish.behavior;
+    const cfg = getCastConfig();
 
     const relAngle = r.floatAngle - r.rodAngle;
+    const offAngle = Math.abs(relAngle) > cfg.offAngleLimit;
+    const angleTensionMult = offAngle ? cfg.offAngleTensionPenalty : 1.0;
+    const angleReelMult = offAngle ? cfg.offAngleReelPenalty : 1.0;
     SpatialAudio.playEventAt("combat/reel.mp3", "combat", relAngle, r.fishDistance, { gainScale: 0.85 });
 
-    // ถ้าปลาพุ่งหนีอยู่ การฝืนหมุนเก็บสายแรงๆ จะทำให้สายตึงเพิ่มขึ้น (อิงขนาดตัวปลาด้วย)
+    // ถ้าปลาพุ่งหนีอยู่ การฝืนหมุนเก็บสายแรงๆ จะทำให้สายตึงเพิ่มขึ้น (อิงขนาดตัวปลา ระยะเหวี่ยง มุม และสไตล์คันเบ็ด)
     const effectivePull = beh.maxPull * (r.fishSizeScale || 1.0);
     const runPenalty = r.isFishRunning ? 1.4 : 1.0;
-    const tensionGain = ((r.pullLevel * 2.0 + effectivePull * 0.1) * runPenalty) / line.maxTensionResist;
+    const tensionGain =
+      (((r.pullLevel * 2.0 + effectivePull * 0.1) * runPenalty) / line.maxTensionResist) *
+      cfg.tensionScale *
+      angleTensionMult *
+      (rod.tensionFactor || 1.0);
     r.tension = Math.min(100, r.tension + tensionGain);
 
-    // ความคืบหน้าการเก็บสายขึ้นกับพลังคันเบ็ด แรงดึง ความเหนื่อย และขนาดตัวปลา
+    // ความคืบหน้าการเก็บสายขึ้นกับพลังคันเบ็ด แรงดึง ความเหนื่อย ขนาดตัวปลา ระยะเหวี่ยง มุม และสไตล์สายเบ็ด
     const tiredBonus = r.fishStamina < r.fishMaxStamina * 0.35 ? 1.45 : 1.0;
     const runSlowdown = r.isFishRunning ? 0.45 : 1.0;
     const weightResist = 0.9 + Math.min(0.65, r.fishWeight * 0.035);
-    const progressGain = ((3.8 + r.pullLevel * 1.35) * rod.power * tiredBonus * runSlowdown) / weightResist;
+    const progressGain =
+      (((3.8 + r.pullLevel * 1.35) * rod.power * tiredBonus * runSlowdown) / weightResist) *
+      cfg.reelRate *
+      angleReelMult *
+      (line.reelBonus || 1.0);
 
     r.reelProgress = Math.min(100, r.reelProgress + progressGain);
     r.fishDistance = Math.max(3, r.floatDistance * (1 - r.reelProgress / 100));
@@ -103,16 +161,18 @@ window.Combat = (function () {
     if (r.phase !== "fighting" || !r.activeFish) return;
 
     const beh = r.activeFish.behavior;
-    const line = FishingDB.getLine(GameState.profile.lineLevel);
+    const rod = FishingDB.getRod(GameState.profile.equippedRodId || GameState.profile.rodLevel);
+    const line = FishingDB.getLine(GameState.profile.equippedLineId || GameState.profile.lineLevel);
+    const cfg = getCastConfig();
 
     // พฤติกรรมปลาพุ่งหนีเป็นช่วงๆ
     r.fishRunTimer -= dt;
     if (r.fishRunTimer <= 0) {
       r.isFishRunning = !r.isFishRunning;
       if (r.isFishRunning) {
-        r.fishRunTimer = 1.6 + Math.random() * 1.8;
-        // ปลาเปลี่ยนมุมหนีเล็กน้อย
-        const shift = (Math.random() < 0.5 ? -1 : 1) * (15 + Math.random() * 25);
+        r.fishRunTimer = (1.6 + Math.random() * 1.8) * cfg.runDurationScale;
+        // ปลาเปลี่ยนมุมหนี (ระยะไกลสะบัดกว้างขึ้น)
+        const shift = (Math.random() < 0.5 ? -1 : 1) * (15 + Math.random() * (25 + cfg.shiftBonus));
         r.floatAngle = Math.max(-88, Math.min(88, r.floatAngle + shift));
         const relAngle = r.floatAngle - r.rodAngle;
         const sound = beh.maxPull > 40 ? "combat/splash_big.mp3" : "combat/fish_jump.mp3";
@@ -120,15 +180,18 @@ window.Combat = (function () {
         const dirText = ScreenReader.describeDirection(relAngle);
         ScreenReader.announceAlert(`ปลาพุ่งหนีไป${dirText}! ควรลดแรงดึงชั่วคราว`, 800);
       } else {
-        r.fishRunTimer = 2.5 + Math.random() * 2.5;
+        r.fishRunTimer = (2.5 + Math.random() * 2.5) * cfg.restDurationScale;
       }
     }
 
-    // คำนวณความตึงสายต่อเนื่อง (อิงขนาดตัวปลาด้วย)
+    // คำนวณความตึงสายต่อเนื่อง (อิงขนาดตัวปลาและระยะเหวี่ยง)
     const effectivePull = beh.maxPull * (r.fishSizeScale || 1.0);
-    const pullStress = r.isFishRunning
-      ? (effectivePull * 0.16 + r.pullLevel * 1.6) / line.maxTensionResist
-      : (r.pullLevel * 1.0) / line.maxTensionResist;
+    const pullStress =
+      (r.isFishRunning
+        ? (effectivePull * 0.16 + r.pullLevel * 1.6) / line.maxTensionResist
+        : (r.pullLevel * 1.0) / line.maxTensionResist) *
+      cfg.tensionScale *
+      (rod.tensionFactor || 1.0);
 
     // ถ้าผู้เล่นลดแรงดึง (1-2) สายจะคลายตัวได้จริงแม้สู้กับปลาใหญ่
     const relax = r.pullLevel === 1 ? 15.0 : r.pullLevel === 2 ? 11.0 : r.pullLevel === 3 ? 5.5 : 1.5;
@@ -203,13 +266,24 @@ window.Combat = (function () {
     const weight = r.fishWeight;
     const lengthCm = Math.round(6 + Math.pow(weight, 0.36) * 28);
     const profile = GameState.profile;
+    const spot = FishingDB.getSpot(profile.spotId);
+    const cfg = getCastConfig();
 
-    const earnedCoins = Math.round(fish.baseCoins * (0.8 + weight / Math.max(1, fish.maxWeight)));
+    const earnedCoins = Math.round(
+      fish.baseCoins *
+        (0.8 + weight / Math.max(1, fish.maxWeight)) *
+        (spot.depthBonus || 1.0) *
+        (cfg.coinBonus || 1.0)
+    );
     const earnedTokens = fish.tokens || (fish.rarityTier >= 3 ? 1 : 0);
 
     profile.coins += earnedCoins;
     profile.tokens += earnedTokens;
     profile.caughtTotal += 1;
+    if (!profile.stats) profile.stats = { maxWeight: 0, tier2PlusCount: 0, tier3PlusCount: 0 };
+    if (weight > (profile.stats.maxWeight || 0)) profile.stats.maxWeight = weight;
+    if (fish.rarityTier >= 2) profile.stats.tier2PlusCount = (profile.stats.tier2PlusCount || 0) + 1;
+    if (fish.rarityTier >= 3) profile.stats.tier3PlusCount = (profile.stats.tier3PlusCount || 0) + 1;
 
     if (!profile.dex[fish.id]) {
       profile.dex[fish.id] = { count: 0, maxWeight: 0, maxLengthCm: 0 };
@@ -222,7 +296,9 @@ window.Combat = (function () {
       profile.dex[fish.id].maxLengthCm = lengthCm;
     }
 
-    Missions.onFishCaught(fish, weight, profile.selectedBaitId);
+    Missions.onFishCaught(fish, weight, profile.selectedBaitId, r.castLevel);
+    const claimableMissions = Missions.getClaimableMissions();
+    const newlyUnlockedSpots = Missions.checkSpotUnlocks();
     GameState.save();
 
     if (fish.rarityTier >= 3) {
@@ -242,8 +318,25 @@ window.Combat = (function () {
     r.activeFish = null;
     r.tension = 0;
     r.reelProgress = 0;
-    r.lockoutUntil = Date.now() + 2900;
+    const hasCelebration = claimableMissions.length > 0 || newlyUnlockedSpots.length > 0;
+    r.lockoutUntil = Date.now() + (hasCelebration ? 4000 : 2900);
     FishAI.populateSpot();
+
+    if (hasCelebration && window.UI) {
+      r.isUnlockPaused = true;
+      setTimeout(() => {
+        const showSpotUnlock = () => {
+          if (newlyUnlockedSpots.length > 0 && typeof UI.openSpotUnlockPrompt === "function") {
+            UI.openSpotUnlockPrompt(newlyUnlockedSpots[0], newlyUnlockedSpots.slice(1));
+          }
+        };
+        if (claimableMissions.length > 0 && typeof UI.openMissionCompletePrompt === "function") {
+          UI.openMissionCompletePrompt(claimableMissions, showSpotUnlock);
+        } else {
+          showSpotUnlock();
+        }
+      }, 650);
+    }
   }
 
   return {

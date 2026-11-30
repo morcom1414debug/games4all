@@ -3,8 +3,10 @@ window.FishAI = (function () {
     return min + Math.random() * (max - min);
   }
 
-  function pickFishForSpot(spotId, baitId, timeId) {
+  function pickFishForSpot(spotId, baitId, timeId, castLevel) {
+    const lv = Math.max(1, Math.min(3, Number(castLevel || GameState.round.castLevel) || 1));
     const bait = FishingDB.getBait(baitId);
+    const flt = FishingDB.getFloat(GameState.profile.equippedFloatId);
     const candidates = FishingDB.FISH.map((f) => {
       let weight = f.rarityTier === 1 ? 45 : f.rarityTier === 2 ? 22 : f.rarityTier === 3 ? 8 : 1.5;
       if (f.spots.includes(spotId)) weight *= 2.2;
@@ -13,6 +15,25 @@ window.FishAI = (function () {
       if (f.preferredTime.includes(timeId)) weight *= 1.45;
       if (bait.targets.includes(f.id)) weight *= 2.1 * bait.attraction;
       if (bait.id === "golden_bait" && f.rarityTier >= 3) weight *= 4.0;
+      if (flt.rareBonus > 1 && f.rarityTier >= 3) {
+        if (!flt.nightBonus || timeId === "evening" || timeId === "night") {
+          weight *= flt.rareBonus;
+        }
+      }
+
+      // ปรับโอกาสเจอปลาตามระยะเหวี่ยง และความชอบน้ำตื้น/น้ำลึกของปลาแต่ละชนิด (Soft Zone)
+      if (Array.isArray(f.preferredRanges)) {
+        weight *= f.preferredRanges.includes(lv) ? 2.0 : 0.25;
+      }
+      if (lv === 1 && f.rarityTier >= 3) weight *= 0.35;
+      else if (lv === 2) {
+        if (f.rarityTier === 2) weight *= 1.35;
+        else if (f.rarityTier >= 3) weight *= 1.5;
+      } else if (lv === 3) {
+        if (f.rarityTier === 1) weight *= 0.55;
+        else if (f.rarityTier === 3) weight *= 2.2;
+        else if (f.rarityTier >= 4) weight *= 3.0;
+      }
 
       return { fish: f, weight };
     });

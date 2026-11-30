@@ -1,9 +1,10 @@
 window.Fishing = (function () {
   const CAST_DISTANCES = { 1: 30, 2: 55, 3: 85 };
   const CAST_LABELS = { 1: "ระดับ 1 (ใกล้)", 2: "ระดับ 2 (กลาง)", 3: "ระดับ 3 (ไกล)" };
+  const HOOK_WINDOWS = { 1: 4.2, 2: 2.8, 3: 1.9 };
 
   function isLockedOut() {
-    return Date.now() < (GameState.round.lockoutUntil || 0);
+    return GameState.round.isUnlockPaused || Date.now() < (GameState.round.lockoutUntil || 0);
   }
 
   function turnRod(deltaDeg) {
@@ -19,7 +20,7 @@ window.Fishing = (function () {
   }
 
   function setCastLevel(level) {
-    const lv = Math.max(1, Math.min(3, Number(level) || 2));
+    const lv = Math.max(1, Math.min(3, Number(level) || 1));
     GameState.round.castLevel = lv;
     GameState.profile.castLevel = lv;
     GameState.save();
@@ -78,14 +79,15 @@ window.Fishing = (function () {
 
     r.phase = "cast_waiting";
     r.floatAngle = r.rodAngle;
-    r.floatDistance = CAST_DISTANCES[r.castLevel] || 55;
+    r.floatDistance = CAST_DISTANCES[r.castLevel] || 30;
     r.biteStage = 0;
 
-    // เลือกปลาที่จะเข้ามาสนใจตามจุด เวลา และเหยื่อ
+    // เลือกปลาที่จะเข้ามาสนใจตามจุด เวลา เหยื่อ และระยะเหวี่ยง
     const timeObj = FishingDB.TIMES_OF_DAY[r.timeIndex] || FishingDB.TIMES_OF_DAY[0];
-    r.activeFish = FishAI.pickFishForSpot(p.spotId, p.selectedBaitId, timeObj.id);
+    r.activeFish = FishAI.pickFishForSpot(p.spotId, p.selectedBaitId, timeObj.id, r.castLevel);
     const interest = r.activeFish.behavior.baitInterest;
-    r.biteTimer = Math.max(1.5, 4.0 - interest * 1.8) + Math.random() * 1.5;
+    const flt = FishingDB.getFloat(p.equippedFloatId);
+    r.biteTimer = (Math.max(1.5, 4.0 - interest * 1.8) + Math.random() * 1.5) * (flt.biteSpeedMult || 1.0);
 
     const castFile =
       r.castLevel === 1
@@ -136,32 +138,34 @@ window.Fishing = (function () {
     if (r.biteTimer > 0) return;
 
     const relAngle = r.floatAngle - r.rodAngle;
-    const easyBonus = GameState.profile.settings.easyMode ? 1.5 : 1.0;
+    const flt = FishingDB.getFloat(GameState.profile.equippedFloatId);
+    const biteMult = flt.biteSpeedMult || 1.0;
 
     if (r.biteStage === 0) {
       // สถานะ 1: ปลาเริ่มสนใจเหยื่อ
       r.biteStage = 1;
       SpatialAudio.playFishCue(r.activeFish, relAngle, r.floatDistance);
-      r.biteTimer = 2.0 + Math.random() * 1.5;
+      r.biteTimer = (2.0 + Math.random() * 1.5) * biteMult;
       ScreenReader.announceStatus("มีปลาเริ่มสนใจเหยื่อ");
     } else if (r.biteStage === 1) {
       // สถานะ 2: ปลาเข้ามาใกล้
       r.biteStage = 2;
       SpatialAudio.playEventAt("fishing/float.mp3", "fishing", relAngle, r.floatDistance);
-      r.biteTimer = 1.6 + Math.random() * 1.4;
+      r.biteTimer = (1.6 + Math.random() * 1.4) * biteMult;
       ScreenReader.announceStatus("ปลาเข้ามาใกล้ลูกลอย เตรียมตัวเกี่ยวปลา");
     } else if (r.biteStage === 2) {
       // สถานะ 3: ปลาทดลองกินเหยื่อ
       r.biteStage = 3;
       SpatialAudio.playEventAt("fishing/bite_soft.mp3", "fishing", relAngle, r.floatDistance);
-      r.biteTimer = 1.4 + Math.random() * 1.2;
+      r.biteTimer = (1.4 + Math.random() * 1.2) * biteMult;
       ScreenReader.announceStatus("ปลาแตะเหยื่อเบาๆ รอจังหวะกินเต็มที่");
     } else if (r.biteStage === 3) {
       // สถานะ 4: ปลากินเหยื่อเต็มที่!
       r.biteStage = 4;
       r.phase = "biting";
       SpatialAudio.playEventAt("fishing/bite.mp3", "alerts", relAngle, r.floatDistance, { duck: true });
-      r.biteTimer = 4.2 * easyBonus;
+      const baseWindow = (HOOK_WINDOWS[r.castLevel] || 4.2) + (flt.hookWindowBonus || 0);
+      r.biteTimer = baseWindow;
       ScreenReader.announceAlert("ปลากินเหยื่อแล้ว! กดเกี่ยวปลาทันที");
     } else if (r.biteStage === 4) {
       // พลาดจังหวะเกี่ยวปลา

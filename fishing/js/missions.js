@@ -1,40 +1,245 @@
 window.Missions = (function () {
-  function onFishCaught(fish, weight, baitId) {
+  function pad2(n) {
+    return String(n).padStart(2, "0");
+  }
+
+  function formatDateKey(d) {
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  }
+
+  function hashString(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  // รอบภารกิจประจำวัน: 06:00-18:00 และ 18:00-06:00 (ข้ามเที่ยงคืน)
+  function getDailySlotInfo(now = new Date()) {
+    const hour = now.getHours();
+    const isDaySlot = hour >= 6 && hour < 18;
+    let baseDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    let expiresAt;
+
+    if (isDaySlot) {
+      expiresAt = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 18, 0, 0, 0).getTime();
+    } else if (hour >= 18) {
+      expiresAt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 6, 0, 0, 0).getTime();
+    } else {
+      baseDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+      expiresAt = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 6, 0, 0, 0).getTime();
+    }
+
+    const slotId = `${formatDateKey(baseDate)}_${isDaySlot ? "06" : "18"}`;
+    const label = isDaySlot ? "รอบกลางวัน (06:00 – 18:00)" : "รอบกลางคืน (18:00 – 06:00)";
+    return {
+      slotId,
+      label,
+      expiresAt,
+      remainingMs: Math.max(0, expiresAt - now.getTime())
+    };
+  }
+
+  function formatRemainingTime(ms) {
+    const totalMin = Math.max(0, Math.floor(ms / 60000));
+    const hrs = Math.floor(totalMin / 60);
+    const mins = totalMin % 60;
+    return `${hrs} ชม. ${pad2(mins)} นาที`;
+  }
+
+  function ensureDailyMissions() {
     const p = GameState.profile;
+    if (!p.daily) p.daily = { slotId: "", missionIds: [], progress: {}, claimed: {} };
+    const slot = getDailySlotInfo();
+    const pool = FishingDB.DAILY_MISSIONS || [];
+
+    if (p.daily.slotId !== slot.slotId || !Array.isArray(p.daily.missionIds) || p.daily.missionIds.length === 0) {
+      const pickByDiff = (diff, salt) => {
+        const list = pool.filter((m) => m.difficulty === diff);
+        if (!list.length) return null;
+        const idx = hashString(`${slot.slotId}_${diff}_${salt}`) % list.length;
+        return list[idx].id;
+      };
+      p.daily.slotId = slot.slotId;
+      p.daily.missionIds = [pickByDiff("easy", 1), pickByDiff("medium", 2), pickByDiff("hard", 3)].filter(Boolean);
+      p.daily.progress = {};
+      p.daily.claimed = {};
+      GameState.save();
+    }
+
+    const missions = p.daily.missionIds
+      .map((id) => pool.find((m) => m.id === id))
+      .filter(Boolean);
+    return { slot, missions };
+  }
+
+  function calcIncrement(m, fish, weight, baitId, castLevel) {
+    if (m.type === "species" && m.targetId === fish.id) return 1;
+    if (m.type === "weight_over" && weight >= m.goalWeight) return 1;
+    if (m.type === "weight_sum") return weight;
+    if (m.type === "bait" && m.targetId === baitId) return 1;
+    if (m.type === "total") return 1;
+    if (m.type === "rarity_min" && fish.rarityTier >= m.minTier) return 1;
+    if (m.type === "cast_level" && castLevel === m.targetCastLevel) return 1;
+    if (m.type === "cast_min" && castLevel >= m.minCastLevel) return 1;
+    return 0;
+  }
+
+  function onFishCaught(fish, weight, baitId, castLevel) {
+    const p = GameState.profile;
+    const lv = Number(castLevel || GameState.round.castLevel) || 1;
+
     FishingDB.MISSIONS.forEach((m) => {
       if (p.claimedMissions[m.id]) return;
-      let inc = 0;
-      if (m.type === "species" && m.targetId === fish.id) inc = 1;
-      else if (m.type === "weight_over" && weight >= m.goalWeight) inc = 1;
-      else if (m.type === "bait" && m.targetId === baitId) inc = 1;
-      else if (m.type === "total") inc = 1;
-      else if (m.type === "rarity_min" && fish.rarityTier >= m.minTier) inc = 1;
-
+      const inc = calcIncrement(m, fish, weight, baitId, lv);
       if (inc > 0) {
-        p.missions[m.id] = Math.min(m.goal, (p.missions[m.id] || 0) + inc);
+        p.missions[m.id] = Math.min(m.goal, +((p.missions[m.id] || 0) + inc).toFixed(2));
+      }
+    });
+
+    const { missions: dailyList } = ensureDailyMissions();
+    dailyList.forEach((m) => {
+      if (p.daily.claimed[m.id]) return;
+      const inc = calcIncrement(m, fish, weight, baitId, lv);
+      if (inc > 0) {
+        p.daily.progress[m.id] = Math.min(m.goal, +((p.daily.progress[m.id] || 0) + inc).toFixed(2));
       }
     });
   }
 
-  function claim(missionId) {
-    const p = GameState.profile;
-    const m = FishingDB.MISSIONS.find((x) => x.id === missionId);
-    if (!m || p.claimedMissions[m.id]) return false;
-    const prog = p.missions[m.id] || 0;
-    if (prog < m.goal) return false;
+  function findMissionEntry(missionId) {
+    const main = FishingDB.MISSIONS.find((x) => x.id === missionId);
+    if (main) return { mission: main, isDaily: false };
+    const { missions: dailyList } = ensureDailyMissions();
+    const daily = dailyList.find((x) => x.id === missionId);
+    if (daily) return { mission: daily, isDaily: true };
+    return null;
+  }
 
-    p.claimedMissions[m.id] = true;
+  function claimSingleInternal(p, entry) {
+    const { mission: m, isDaily } = entry;
+    const claimedMap = isDaily ? p.daily.claimed : p.claimedMissions;
+    const progMap = isDaily ? p.daily.progress : p.missions;
+    if (claimedMap[m.id] || (progMap[m.id] || 0) < m.goal) return null;
+
+    claimedMap[m.id] = true;
     p.coins += m.rewardCoins;
     p.tokens += m.rewardTokens;
-    GameState.save();
+    return m;
+  }
 
+  function claim(missionId) {
+    const p = GameState.profile;
+    const entry = findMissionEntry(missionId);
+    if (!entry) return false;
+    const claimed = claimSingleInternal(p, entry);
+    if (!claimed) return false;
+
+    GameState.save();
     AudioEngine.play("system/success.mp3", "ui");
-    ScreenReader.announceResult(`รับรางวัลภารกิจ "${m.title}" สำเร็จ! ได้รับ ${m.rewardCoins} Coins และ ${m.rewardTokens} Rare Tokens`);
+    ScreenReader.announceResult(
+      `รับรางวัลภารกิจ "${claimed.title}" สำเร็จ! ได้รับ ${claimed.rewardCoins} Coins และ ${claimed.rewardTokens} Rare Tokens`
+    );
     return true;
+  }
+
+  function getClaimableMissions() {
+    const p = GameState.profile;
+    const mainReady = FishingDB.MISSIONS.filter(
+      (m) => !p.claimedMissions[m.id] && (p.missions[m.id] || 0) >= m.goal
+    );
+    const { missions: dailyList } = ensureDailyMissions();
+    const dailyReady = dailyList.filter(
+      (m) => !p.daily.claimed[m.id] && (p.daily.progress[m.id] || 0) >= m.goal
+    );
+    return [...dailyReady, ...mainReady];
+  }
+
+  function claimMany(missionIds) {
+    const p = GameState.profile;
+    let totalCoins = 0;
+    let totalTokens = 0;
+    const claimedTitles = [];
+
+    missionIds.forEach((id) => {
+      const entry = findMissionEntry(id);
+      if (!entry) return;
+      const m = claimSingleInternal(p, entry);
+      if (!m) return;
+      totalCoins += m.rewardCoins;
+      totalTokens += m.rewardTokens;
+      claimedTitles.push(m.title);
+    });
+
+    if (!claimedTitles.length) return false;
+    GameState.save();
+    AudioEngine.play("system/success.mp3", "ui");
+    ScreenReader.announceResult(
+      `รับรางวัลภารกิจ ${claimedTitles.length} รายการสำเร็จ! ได้รับ ${totalCoins} Coins และ ${totalTokens} Rare Tokens`
+    );
+    return true;
+  }
+
+  function getDailyMissionsStatus() {
+    const p = GameState.profile;
+    const { slot, missions } = ensureDailyMissions();
+    return {
+      slot,
+      remainingText: formatRemainingTime(slot.remainingMs),
+      items: missions.map((m) => {
+        const prog = p.daily.progress[m.id] || 0;
+        const claimed = !!p.daily.claimed[m.id];
+        return { mission: m, prog, claimed, done: prog >= m.goal };
+      })
+    };
+  }
+
+  function isSpotUnlocked(spotId) {
+    const p = GameState.profile;
+    return Array.isArray(p.unlockedSpots) && p.unlockedSpots.includes(spotId);
+  }
+
+  function meetsSpotUnlock(spot) {
+    const u = spot.unlock;
+    if (!u || u.type === "free") return true;
+    const p = GameState.profile;
+    const stats = p.stats || {};
+    const speciesCount = Object.keys(p.dex || {}).length;
+
+    if (u.minCaught && p.caughtTotal < u.minCaught) return false;
+    if (u.minSpecies && speciesCount < u.minSpecies) return false;
+    if (u.minMaxWeight && (stats.maxWeight || 0) < u.minMaxWeight) return false;
+    if (u.minTier2Plus && (stats.tier2PlusCount || 0) < u.minTier2Plus) return false;
+    if (u.minTier3Plus && (stats.tier3PlusCount || 0) < u.minTier3Plus) return false;
+    if (u.minGearUpgrade && p.rodLevel < 2 && p.lineLevel < 2) return false;
+    return true;
+  }
+
+  function checkSpotUnlocks() {
+    const p = GameState.profile;
+    if (!Array.isArray(p.unlockedSpots)) p.unlockedSpots = ["dock"];
+    const newlyUnlocked = [];
+    FishingDB.SPOTS.forEach((spot) => {
+      if (!p.unlockedSpots.includes(spot.id) && meetsSpotUnlock(spot)) {
+        p.unlockedSpots.push(spot.id);
+        newlyUnlocked.push(spot);
+      }
+    });
+    if (newlyUnlocked.length > 0) {
+      GameState.save();
+    }
+    return newlyUnlocked;
   }
 
   return {
     onFishCaught,
-    claim
+    claim,
+    claimMany,
+    getClaimableMissions,
+    getDailyMissionsStatus,
+    isSpotUnlocked,
+    checkSpotUnlocks
   };
 })();

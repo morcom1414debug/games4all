@@ -2,6 +2,7 @@ window.UI = (function () {
   let lastFocusedEl = null;
   let currentScreen = "lobby"; // lobby | prep | fishing
   let inFocusMode = false;
+  let unlockRevealTimer = null;
 
   function init() {
     populateSelectors();
@@ -81,6 +82,23 @@ window.UI = (function () {
       if (e.target.id === "modal-backdrop") closeModal();
     });
 
+    if (MotionControls.isMobileDevice()) {
+      [
+        "btn-turn-left",
+        "btn-turn-right",
+        "btn-cast-hook",
+        "btn-reel",
+        "btn-tension-up",
+        "btn-tension-down",
+        "btn-check-status",
+        "btn-back-prep",
+        "btn-close-modal"
+      ].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = formatBtnLabel(el.textContent);
+      });
+    }
+
     applyAccessibilityClasses();
     showScreen("lobby", false);
     render();
@@ -138,23 +156,36 @@ window.UI = (function () {
 
   function updateModeUI() {}
 
+  function formatBtnLabel(text) {
+    if (!MotionControls.isMobileDevice()) return text;
+    return text.replace(/\s*\([^)]*\)\s*$/, "");
+  }
+
   function applyAccessibilityClasses() {
     const s = GameState.profile.settings;
     document.body.classList.toggle("reduce-motion", !!s.reduceMotion);
     document.body.classList.toggle("high-contrast", !!s.highContrast);
   }
 
-  function populateSelectors() {
+  function refreshSpotSelector() {
     const spotSelect = document.getElementById("select-spot");
+    if (!spotSelect) return;
     spotSelect.innerHTML = "";
     FishingDB.SPOTS.forEach((sp) => {
+      const unlocked = Missions.isSpotUnlocked(sp.id);
       const opt = document.createElement("option");
       opt.value = sp.id;
-      opt.textContent = `${sp.name} (${sp.desc} - ปลาเด่น: ${sp.featuredFish})`;
+      opt.disabled = !unlocked;
+      opt.textContent = unlocked
+        ? `${sp.name} (${sp.desc} - ปลาเด่น: ${sp.featuredFish})`
+        : `[ล็อค] ${sp.name} — ${sp.unlock ? sp.unlock.label : "ยังไม่ปลดล็อค"}`;
       spotSelect.appendChild(opt);
     });
     spotSelect.value = GameState.profile.spotId;
+  }
 
+  function populateSelectors() {
+    refreshSpotSelector();
     refreshBaitSelector();
   }
 
@@ -248,13 +279,13 @@ window.UI = (function () {
     if (locked) {
       castHookBtn.textContent = "รอสักครู่...";
     } else if (r.phase === "biting") {
-      castHookBtn.textContent = "เกี่ยวปลา! (Space)";
+      castHookBtn.textContent = formatBtnLabel("เกี่ยวปลา! (Space)");
     } else if (r.phase === "cast_waiting") {
-      castHookBtn.textContent = "เก็บสายกลับ (Space)";
+      castHookBtn.textContent = formatBtnLabel("เก็บสายกลับ (Space)");
     } else if (r.phase === "fighting") {
-      castHookBtn.textContent = "หมุนเก็บสาย (Space/R)";
+      castHookBtn.textContent = formatBtnLabel("หมุนเก็บสาย (Space/R)");
     } else {
-      castHookBtn.textContent = "เหวี่ยงเบ็ด (Space)";
+      castHookBtn.textContent = formatBtnLabel("เหวี่ยงเบ็ด (Space)");
     }
 
     updateModeUI();
@@ -272,6 +303,11 @@ window.UI = (function () {
   }
 
   function closeModal() {
+    if (unlockRevealTimer) {
+      clearTimeout(unlockRevealTimer);
+      unlockRevealTimer = null;
+    }
+    GameState.round.isUnlockPaused = false;
     document.getElementById("modal-backdrop").hidden = true;
     AudioEngine.play("system/back.mp3", "ui", { volume: 0.55 });
     if (lastFocusedEl && typeof lastFocusedEl.focus === "function") {
@@ -279,109 +315,254 @@ window.UI = (function () {
     }
   }
 
-  function openShop() {
-    openModal(`ร้านค้า & อัปเกรด (Coins: ${GameState.profile.coins})`, (body) => {
-      const p = GameState.profile;
+  function openShop(activeTab = "baits") {
+    const p = GameState.profile;
+    openModal(`ร้านค้า & อุปกรณ์ (Coins: ${p.coins} | Rare Tokens: ${p.tokens})`, (body) => {
+      const tabs = [
+        { id: "baits", label: "เหยื่อ" },
+        { id: "rods", label: "คันเบ็ด" },
+        { id: "lines", label: "สายเบ็ด" },
+        { id: "floats", label: "ทุ่นลอยน้ำ" },
+        { id: "tokens", label: "แลก Rare Tokens" }
+      ];
 
-      const nextRod = FishingDB.RODS.find((r) => r.level === p.rodLevel + 1);
-      const rodCard = document.createElement("div");
-      rodCard.className = "modal-card";
-      rodCard.innerHTML = `<div class="modal-card-info"><h3>${
-        nextRod ? `อัปเกรดเป็น ${nextRod.name} (Lv.${nextRod.level})` : "คันเบ็ดระดับสูงสุดแล้ว"
-      }</h3><p>${nextRod ? `เพิ่มพลังดึงปลาเป็น ${nextRod.power}x | ราคา ${nextRod.price} Coins` : "คุณมีคันเบ็ดที่ดีที่สุดในเกม"}</p></div>`;
-      if (nextRod) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "btn btn-primary";
-        btn.textContent = `อัปเกรด (${nextRod.price} Coins)`;
-        btn.disabled = p.coins < nextRod.price;
-        btn.addEventListener("click", () => {
-          if (p.coins >= nextRod.price) {
-            p.coins -= nextRod.price;
-            p.rodLevel = nextRod.level;
-            GameState.save();
-            AudioEngine.play("equipment/upgrade.mp3", "ui");
-            ScreenReader.announceResult(`อัปเกรดเป็น ${nextRod.name} สำเร็จ`);
-            render();
-            openShop();
+      const tabBar = document.createElement("div");
+      tabBar.className = "screen-nav-actions";
+      tabBar.style.marginTop = "0";
+      tabs.forEach((t) => {
+        const tBtn = document.createElement("button");
+        tBtn.type = "button";
+        tBtn.className = activeTab === t.id ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm";
+        tBtn.textContent = t.label;
+        tBtn.setAttribute("aria-pressed", activeTab === t.id ? "true" : "false");
+        tBtn.addEventListener("click", () => openShop(t.id));
+        tabBar.appendChild(tBtn);
+      });
+      body.appendChild(tabBar);
+
+      const renderGearList = (items, ownedKey, equippedKey, levelKey, descFn, useTokens) => {
+        items.forEach((item) => {
+          const ownedList = p[ownedKey] || [];
+          const owned = ownedList.includes(item.id);
+          const equipped = p[equippedKey] === item.id;
+          const title = `${item.name}${item.level ? ` (Lv.${item.level})` : ""}`;
+          const desc = descFn(item);
+          const card = document.createElement("div");
+          card.className = "modal-card";
+          card.innerHTML = `<div class="modal-card-info" aria-hidden="true">
+            <h3>${title}${equipped ? " [กำลังใช้]" : owned ? " [มีแล้ว]" : ""}</h3>
+            <p>${desc}</p>
+          </div>`;
+
+          if (owned) {
+            const eqBtn = document.createElement("button");
+            eqBtn.type = "button";
+            eqBtn.className = equipped ? "btn btn-secondary" : "btn btn-primary";
+            eqBtn.textContent = equipped ? "กำลังใช้" : "สวมใส่";
+            eqBtn.disabled = equipped;
+            eqBtn.setAttribute(
+              "aria-label",
+              equipped ? `${title}, ${desc}, กำลังใช้งานอยู่` : `${title}, ${desc}, มีแล้ว กดเพื่อสวมใส่`
+            );
+            if (!equipped) {
+              eqBtn.addEventListener("click", () => {
+                p[equippedKey] = item.id;
+                if (levelKey && item.level) p[levelKey] = item.level;
+                GameState.save();
+                AudioEngine.play("equipment/equip.mp3", "ui");
+                ScreenReader.announceStatus(`สวมใส่ ${item.name} แล้ว`);
+                render();
+                openShop(activeTab);
+              });
+            }
+            card.appendChild(eqBtn);
+          } else {
+            const cost = useTokens ? item.tokenPrice : item.price;
+            const currencyLabel = useTokens ? "Rare Tokens" : "Coins";
+            const canAfford = useTokens ? p.tokens >= cost : p.coins >= cost;
+            const buyBtn = document.createElement("button");
+            buyBtn.type = "button";
+            buyBtn.className = "btn btn-primary";
+            buyBtn.textContent = `${useTokens ? "แลก" : "ซื้อ"} (${cost} ${currencyLabel})`;
+            buyBtn.disabled = !canAfford;
+            buyBtn.setAttribute(
+              "aria-label",
+              `${title}, ${desc}, ${useTokens ? "กดเพื่อแลก" : "กดเพื่อซื้อและสวมใส่"} ${cost} ${currencyLabel}`
+            );
+            buyBtn.addEventListener("click", () => {
+              if (useTokens ? p.tokens < cost : p.coins < cost) return;
+              if (useTokens) p.tokens -= cost;
+              else p.coins -= cost;
+
+              if (!Array.isArray(p[ownedKey])) p[ownedKey] = [];
+              p[ownedKey].push(item.id);
+              p[equippedKey] = item.id;
+              if (levelKey && item.level) p[levelKey] = item.level;
+
+              const unlocked = Missions.checkSpotUnlocks();
+              GameState.save();
+              AudioEngine.play("equipment/upgrade.mp3", "ui");
+              ScreenReader.announceResult(`ซื้อและสวมใส่ ${item.name} สำเร็จ`);
+              render();
+              if (unlocked.length > 0) {
+                openSpotUnlockPrompt(unlocked[0], unlocked.slice(1));
+              } else {
+                openShop(activeTab);
+              }
+            });
+            card.appendChild(buyBtn);
           }
+          body.appendChild(card);
         });
-        rodCard.appendChild(btn);
-      }
-      body.appendChild(rodCard);
+      };
 
-      const nextLine = FishingDB.LINES.find((l) => l.level === p.lineLevel + 1);
-      const lineCard = document.createElement("div");
-      lineCard.className = "modal-card";
-      lineCard.innerHTML = `<div class="modal-card-info"><h3>${
-        nextLine ? `อัปเกรดเป็น ${nextLine.name} (Lv.${nextLine.level})` : "สายเบ็ดระดับสูงสุดแล้ว"
-      }</h3><p>${nextLine ? `ทนแรงตึงสายเพิ่มขึ้น ${nextLine.maxTensionResist}x | ราคา ${nextLine.price} Coins` : "คุณมีสายเบ็ดที่เหนียวที่สุดแล้ว"}</p></div>`;
-      if (nextLine) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "btn btn-primary";
-        btn.textContent = `อัปเกรด (${nextLine.price} Coins)`;
-        btn.disabled = p.coins < nextLine.price;
-        btn.addEventListener("click", () => {
-          if (p.coins >= nextLine.price) {
-            p.coins -= nextLine.price;
-            p.lineLevel = nextLine.level;
-            GameState.save();
-            AudioEngine.play("equipment/upgrade.mp3", "ui");
-            ScreenReader.announceResult(`อัปเกรดเป็น ${nextLine.name} สำเร็จ`);
-            render();
-            openShop();
+      if (activeTab === "baits") {
+        FishingDB.BAITS.forEach((b) => {
+          const qty = p.baits[b.id] || 0;
+          const isSelected = p.selectedBaitId === b.id;
+          const card = document.createElement("div");
+          card.className = "modal-card";
+          card.innerHTML = `<div class="modal-card-info" aria-hidden="true">
+            <h3>${b.name} (มีอยู่ ${qty})${isSelected ? " [กำลังใช้]" : ""}</h3>
+            <p>เหมาะกับ: ${b.suitable} | ความน่าดึงดูด: ${b.attraction}x | ชุดละ ${b.packSize} ชิ้น (${b.price} Coins)</p>
+          </div>`;
+          if (!isSelected && qty > 0) {
+            const useBtn = document.createElement("button");
+            useBtn.type = "button";
+            useBtn.className = "btn btn-primary";
+            useBtn.textContent = "เลือกใช้";
+            useBtn.setAttribute("aria-label", `เลือกใช้เหยื่อ${b.name} (เหลือ ${qty} ชิ้น)`);
+            useBtn.addEventListener("click", () => {
+              p.selectedBaitId = b.id;
+              GameState.save();
+              refreshBaitSelector();
+              AudioEngine.play("equipment/bait.mp3", "ui");
+              ScreenReader.announceStatus(`เปลี่ยนเป็นเหยื่อ${b.name} (เหลือ ${qty})`);
+              render();
+              openShop("baits");
+            });
+            card.appendChild(useBtn);
           }
-        });
-        lineCard.appendChild(btn);
-      }
-      body.appendChild(lineCard);
-
-      FishingDB.BAITS.forEach((b) => {
-        const qty = p.baits[b.id] || 0;
-        const isSelected = p.selectedBaitId === b.id;
-        const card = document.createElement("div");
-        card.className = "modal-card";
-        card.innerHTML = `<div class="modal-card-info">
-          <h3>${b.name} (มีอยู่ ${qty})${isSelected ? " [กำลังใช้]" : ""}</h3>
-          <p>เหมาะกับ: ${b.suitable} | ความน่าดึงดูด: ${b.attraction}x | ชุดละ ${b.packSize} ชิ้น (${b.price} Coins)</p>
-        </div>`;
-        if (!isSelected && qty > 0) {
-          const useBtn = document.createElement("button");
-          useBtn.type = "button";
-          useBtn.className = "btn btn-primary";
-          useBtn.textContent = "เลือกใช้";
-          useBtn.addEventListener("click", () => {
-            p.selectedBaitId = b.id;
-            GameState.save();
-            refreshBaitSelector();
-            AudioEngine.play("equipment/bait.mp3", "ui");
-            ScreenReader.announceStatus(`เปลี่ยนเป็นเหยื่อ${b.name} (เหลือ ${qty})`);
-            render();
-            openShop();
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn btn-secondary";
+          btn.textContent = `ซื้อ ${b.packSize} ชิ้น (${b.price} Coins)`;
+          btn.disabled = p.coins < b.price;
+          btn.setAttribute(
+            "aria-label",
+            `${b.name}, มีอยู่ ${qty} ชิ้น${isSelected ? ", กำลังใช้" : ""}, เหมาะกับ ${b.suitable}, ความน่าดึงดูด ${b.attraction}x, ซื้อ ${b.packSize} ชิ้น ราคา ${b.price} Coins`
+          );
+          btn.addEventListener("click", () => {
+            if (p.coins >= b.price) {
+              p.coins -= b.price;
+              p.baits[b.id] = (p.baits[b.id] || 0) + b.packSize;
+              GameState.save();
+              refreshBaitSelector();
+              AudioEngine.play("equipment/buy.mp3", "ui");
+              ScreenReader.announceResult(`ซื้อ${b.name} ${b.packSize} ชิ้น สำเร็จ`);
+              render();
+              openShop("baits");
+            }
           });
-          card.appendChild(useBtn);
-        }
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "btn btn-secondary";
-        btn.textContent = `ซื้อ ${b.packSize} ชิ้น (${b.price} Coins)`;
-        btn.disabled = p.coins < b.price;
-        btn.addEventListener("click", () => {
-          if (p.coins >= b.price) {
-            p.coins -= b.price;
-            p.baits[b.id] = (p.baits[b.id] || 0) + b.packSize;
+          card.appendChild(btn);
+          body.appendChild(card);
+        });
+      } else if (activeTab === "rods") {
+        const coinRods = FishingDB.RODS.filter((r) => !r.tokenPrice);
+        renderGearList(
+          coinRods,
+          "ownedRods",
+          "equippedRodId",
+          "rodLevel",
+          (r) =>
+            `พลังดึง ${r.power}x | ความตึงสาย ${Math.round((r.tensionFactor || 1) * 100)}%${
+              r.price ? ` | ราคา ${r.price} Coins` : " | อุปกรณ์เริ่มต้น"
+            }`,
+          false
+        );
+      } else if (activeTab === "lines") {
+        const coinLines = FishingDB.LINES.filter((l) => !l.tokenPrice);
+        renderGearList(
+          coinLines,
+          "ownedLines",
+          "equippedLineId",
+          "lineLevel",
+          (l) =>
+            `ทนแรงตึง ${l.maxTensionResist}x | เก็บสาย ${l.reelBonus || 1}x${
+              l.price ? ` | ราคา ${l.price} Coins` : " | อุปกรณ์เริ่มต้น"
+            }`,
+          false
+        );
+      } else if (activeTab === "floats") {
+        const coinFloats = FishingDB.FLOATS.filter((f) => !f.tokenPrice);
+        renderGearList(
+          coinFloats,
+          "ownedFloats",
+          "equippedFloatId",
+          null,
+          (f) => `${f.desc}${f.price ? ` | ราคา ${f.price} Coins` : " | อุปกรณ์เริ่มต้น"}`,
+          false
+        );
+      } else if (activeTab === "tokens") {
+        // แลกเหยื่อทองคำด้วย Rare Tokens
+        const golden = FishingDB.getBait("golden_bait");
+        const gQty = p.baits.golden_bait || 0;
+        const gCard = document.createElement("div");
+        gCard.className = "modal-card";
+        gCard.innerHTML = `<div class="modal-card-info" aria-hidden="true">
+          <h3>${golden.name} (มีอยู่ ${gQty})</h3>
+          <p>เหมาะกับ: ${golden.suitable} | ความน่าดึงดูด: ${golden.attraction}x | ใช้ 3 Rare Tokens แลก 1 ชิ้น</p>
+        </div>`;
+        const gBtn = document.createElement("button");
+        gBtn.type = "button";
+        gBtn.className = "btn btn-primary";
+        gBtn.textContent = "แลก 1 ชิ้น (3 Rare Tokens)";
+        gBtn.disabled = p.tokens < 3;
+        gBtn.setAttribute(
+          "aria-label",
+          `${golden.name}, มีอยู่ ${gQty} ชิ้น, เหมาะกับ ${golden.suitable}, ความน่าดึงดูด ${golden.attraction}x, แลก 1 ชิ้น ใช้ 3 Rare Tokens`
+        );
+        gBtn.addEventListener("click", () => {
+          if (p.tokens >= 3) {
+            p.tokens -= 3;
+            p.baits.golden_bait = (p.baits.golden_bait || 0) + 1;
             GameState.save();
             refreshBaitSelector();
             AudioEngine.play("equipment/buy.mp3", "ui");
-            ScreenReader.announceResult(`ซื้อ${b.name} ${b.packSize} ชิ้น สำเร็จ`);
+            ScreenReader.announceResult(`แลก${golden.name} 1 ชิ้น สำเร็จ`);
             render();
-            openShop();
+            openShop("tokens");
           }
         });
-        card.appendChild(btn);
-        body.appendChild(card);
-      });
+        gCard.appendChild(gBtn);
+        body.appendChild(gCard);
+
+        // อุปกรณ์พิเศษที่ใช้ Rare Tokens
+        renderGearList(
+          FishingDB.RODS.filter((r) => r.tokenPrice > 0),
+          "ownedRods",
+          "equippedRodId",
+          "rodLevel",
+          (r) => `พลังดึง ${r.power}x | ความตึงสาย ${Math.round((r.tensionFactor || 1) * 100)}% | ใช้ ${r.tokenPrice} Rare Tokens`,
+          true
+        );
+        renderGearList(
+          FishingDB.LINES.filter((l) => l.tokenPrice > 0),
+          "ownedLines",
+          "equippedLineId",
+          "lineLevel",
+          (l) => `ทนแรงตึง ${l.maxTensionResist}x | เก็บสาย ${l.reelBonus || 1}x | ใช้ ${l.tokenPrice} Rare Tokens`,
+          true
+        );
+        renderGearList(
+          FishingDB.FLOATS.filter((f) => f.tokenPrice > 0),
+          "ownedFloats",
+          "equippedFloatId",
+          null,
+          (f) => `${f.desc} | ใช้ ${f.tokenPrice} Rare Tokens`,
+          true
+        );
+      }
     });
   }
 
@@ -394,21 +575,37 @@ window.UI = (function () {
       const currentId = GameState.profile.spotId;
       FishingDB.SPOTS.forEach((sp) => {
         const isHere = sp.id === currentId;
+        const unlocked = Missions.isSpotUnlocked(sp.id);
+        const unlockDesc = sp.unlock ? sp.unlock.label : "ยังไม่ปลดล็อค";
         const card = document.createElement("div");
-        card.className = "modal-card";
-        card.innerHTML = `<div class="modal-card-info">
-          <h3>${sp.name}${isHere ? " [อยู่ที่นี่]" : ""}</h3>
-          <p>${sp.desc} | ปลาเด่น: ${sp.featuredFish}</p>
+        card.className = unlocked ? "modal-card" : "modal-card modal-card-locked";
+        card.innerHTML = `<div class="modal-card-info" aria-hidden="true">
+          <h3>${sp.name}${isHere ? " [อยู่ที่นี่]" : unlocked ? "" : " [ล็อค]"}</h3>
+          <p>${
+            unlocked
+              ? `${sp.desc} | ปลาเด่น: ${sp.featuredFish}`
+              : `เงื่อนไขปลดล็อค: ${unlockDesc}`
+          }</p>
         </div>`;
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = isHere ? "btn btn-secondary" : "btn btn-primary";
-        btn.textContent = isHere ? "อยู่จุดนี้แล้ว" : "เดินไปจุดนี้";
-        btn.disabled = isHere;
-        btn.addEventListener("click", () => {
-          closeModal();
-          travelToSpot(sp);
-        });
+        btn.className = isHere || !unlocked ? "btn btn-secondary" : "btn btn-primary";
+        btn.textContent = isHere ? "อยู่จุดนี้แล้ว" : unlocked ? "เดินไปจุดนี้" : "ยังไม่ปลดล็อค";
+        btn.disabled = isHere || !unlocked;
+        btn.setAttribute(
+          "aria-label",
+          isHere
+            ? `${sp.name}, ${sp.desc}, ปลาเด่น ${sp.featuredFish}, อยู่ที่จุดนี้แล้ว`
+            : unlocked
+            ? `${sp.name}, ${sp.desc}, ปลาเด่น ${sp.featuredFish}, กดเพื่อเดินทางไปจุดนี้`
+            : `${sp.name} ยังไม่ปลดล็อค, เงื่อนไข: ${unlockDesc}`
+        );
+        if (unlocked && !isHere) {
+          btn.addEventListener("click", () => {
+            closeModal();
+            travelToSpot(sp);
+          });
+        }
         card.appendChild(btn);
         body.appendChild(card);
       });
@@ -471,34 +668,94 @@ window.UI = (function () {
     });
   }
 
+  function renderMissionCard(body, m, prog, done, diffLabel) {
+    const card = document.createElement("div");
+    card.className = "modal-card";
+    const prefix = diffLabel ? `[${diffLabel}] ` : "";
+    card.innerHTML = `<div class="modal-card-info">
+      <h3>${prefix}${m.title}</h3>
+      <p>ความคืบหน้า: ${prog}/${m.goal} | รางวัล: ${m.rewardCoins} Coins, ${m.rewardTokens} Tokens</p>
+    </div>`;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = done ? "btn btn-primary" : "btn btn-secondary";
+    btn.textContent = done ? "รับรางวัล" : "กำลังทำ";
+    btn.disabled = !done;
+    btn.addEventListener("click", () => {
+      if (Missions.claim(m.id)) {
+        render();
+        openMissions();
+      }
+    });
+    card.appendChild(btn);
+    body.appendChild(card);
+  }
+
   function openMissions() {
     openModal("ภารกิจและรางวัล", (body) => {
       const p = GameState.profile;
-      FishingDB.MISSIONS.forEach((m) => {
-        const prog = p.missions[m.id] || 0;
-        const claimed = !!p.claimedMissions[m.id];
-        const done = prog >= m.goal;
+      const diffNames = { easy: "ง่าย", medium: "กลาง", hard: "ยาก" };
 
-        const card = document.createElement("div");
-        card.className = "modal-card";
-        card.innerHTML = `<div class="modal-card-info">
-          <h3>${m.title}</h3>
-          <p>ความคืบหน้า: ${prog}/${m.goal} | รางวัล: ${m.rewardCoins} Coins, ${m.rewardTokens} Tokens</p>
+      // 1) ภารกิจประจำวัน (รอบ 06:00-18:00 / 18:00-06:00)
+      const dailyStatus = Missions.getDailyMissionsStatus();
+      const dailyHeader = document.createElement("h3");
+      dailyHeader.textContent = `ภารกิจประจำวัน — ${dailyStatus.slot.label}`;
+      body.appendChild(dailyHeader);
+
+      const dailyTimer = document.createElement("p");
+      dailyTimer.className = "intro-text";
+      dailyTimer.textContent = `เหลือเวลาอีก ${dailyStatus.remainingText} (ทำไม่ทันรอบนี้ ภารกิจจะเปลี่ยนใหม่ในรอบถัดไป)`;
+      body.appendChild(dailyTimer);
+
+      const activeDaily = dailyStatus.items.filter((item) => !item.claimed);
+      if (!activeDaily.length) {
+        const doneDaily = document.createElement("div");
+        doneDaily.className = "modal-card";
+        doneDaily.innerHTML = `<div class="modal-card-info">
+          <h3>ทำภารกิจประจำวันรอบนี้ครบแล้ว!</h3>
+          <p>รอรอบถัดไปอีก ${dailyStatus.remainingText} เพื่อรับภารกิจชุดใหม่</p>
         </div>`;
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = done && !claimed ? "btn btn-primary" : "btn btn-secondary";
-        btn.textContent = claimed ? "รับแล้ว" : done ? "รับรางวัล" : "กำลังทำ";
-        btn.disabled = !done || claimed;
-        btn.addEventListener("click", () => {
-          if (Missions.claim(m.id)) {
-            render();
-            openMissions();
-          }
+        body.appendChild(doneDaily);
+      } else {
+        activeDaily.forEach((item) => {
+          renderMissionCard(
+            body,
+            item.mission,
+            item.prog,
+            item.done,
+            diffNames[item.mission.difficulty] || ""
+          );
         });
-        card.appendChild(btn);
-        body.appendChild(card);
-      });
+      }
+
+      // 2) ภารกิจหลัก (ทำครั้งเดียว)
+      const mainHeader = document.createElement("h3");
+      mainHeader.textContent = "ภารกิจหลัก (ทำครั้งเดียว)";
+      body.appendChild(mainHeader);
+
+      const totalCount = FishingDB.MISSIONS.length;
+      const remaining = FishingDB.MISSIONS.filter((m) => !p.claimedMissions[m.id]);
+      const claimedCount = totalCount - remaining.length;
+
+      const summary = document.createElement("p");
+      summary.className = "intro-text";
+      summary.textContent = `สำเร็จและรับรางวัลแล้ว ${claimedCount} / ${totalCount} ภารกิจ`;
+      body.appendChild(summary);
+
+      if (!remaining.length) {
+        const doneCard = document.createElement("div");
+        doneCard.className = "modal-card";
+        doneCard.innerHTML = `<div class="modal-card-info">
+          <h3>ยินดีด้วย! คุณทำภารกิจหลักครบทั้งหมดแล้ว</h3>
+          <p>สามารถตกปลาทำภารกิจประจำวันและสะสมสมุดปลาต่อได้เลย</p>
+        </div>`;
+        body.appendChild(doneCard);
+      } else {
+        remaining.forEach((m) => {
+          const prog = p.missions[m.id] || 0;
+          renderMissionCard(body, m, prog, prog >= m.goal, "");
+        });
+      }
     });
   }
 
@@ -535,7 +792,6 @@ window.UI = (function () {
             else MotionControls.stop();
           }
         },
-        { key: "easyMode", label: "โหมดง่าย (เพิ่มเวลาตอบสนองตอนปลากินเหยื่อ)", onChange: () => {} },
         { key: "reduceMotion", label: "ลด Animation และเอฟเฟกต์ภาพ", onChange: () => applyAccessibilityClasses() },
         { key: "highContrast", label: "โหมดคอนทราสต์สูง (High Contrast)", onChange: () => applyAccessibilityClasses() }
       ];
@@ -558,6 +814,179 @@ window.UI = (function () {
         card.appendChild(btn);
         body.appendChild(card);
       });
+
+      const resetCard = document.createElement("div");
+      resetCard.className = "modal-card";
+      resetCard.innerHTML = `<div class="modal-card-info">
+        <h3>เริ่มต้นเกมใหม่</h3>
+        <p>ล้างข้อมูลการตกปลา เงิน อุปกรณ์ สมุดปลา ภารกิจ และสถานที่ทั้งหมด เพื่อเริ่มเล่นใหม่ตั้งแต่ต้น</p>
+      </div>`;
+
+      const resetBtn = document.createElement("button");
+      resetBtn.type = "button";
+      resetBtn.className = "btn btn-secondary";
+      resetBtn.textContent = "เริ่มต้นเกมใหม่";
+      resetBtn.addEventListener("click", () => {
+        resetCard.innerHTML = `<div class="modal-card-info">
+          <h3>ยืนยันการเริ่มต้นเกมใหม่?</h3>
+          <p>ข้อมูลทั้งหมดจะถูกลบถาวรและไม่สามารถกู้คืนได้</p>
+        </div>`;
+        const confirmBtn = document.createElement("button");
+        confirmBtn.type = "button";
+        confirmBtn.className = "btn btn-primary";
+        confirmBtn.textContent = "ยืนยันลบข้อมูลทั้งหมด";
+        confirmBtn.addEventListener("click", () => {
+          GameState.resetSave();
+          populateSelectors();
+          applyAccessibilityClasses();
+          closeModal();
+          exitFocusMode(false);
+          showScreen("lobby", false);
+          FishAI.populateSpot();
+          AudioEngine.setBgmForContext();
+          render();
+          AudioEngine.play("system/select.mp3", "ui");
+          ScreenReader.announceResult("รีเซ็ตข้อมูลเกมเรียบร้อยแล้ว เริ่มต้นใหม่ที่ท่าเรือไม้ ระยะ 1");
+        });
+
+        const cancelBtn = document.createElement("button");
+        cancelBtn.type = "button";
+        cancelBtn.className = "btn btn-secondary";
+        cancelBtn.textContent = "ยกเลิก";
+        cancelBtn.addEventListener("click", () => openSettings());
+
+        resetCard.appendChild(confirmBtn);
+        resetCard.appendChild(cancelBtn);
+        cancelBtn.focus();
+        ScreenReader.announceAlert("กรุณายืนยันการลบข้อมูลทั้งหมดเพื่อเริ่มต้นเกมใหม่");
+      });
+
+      resetCard.appendChild(resetBtn);
+      body.appendChild(resetCard);
+    });
+  }
+
+  function openMissionCompletePrompt(missions, onAfterClaim) {
+    if (!Array.isArray(missions) || !missions.length) {
+      if (typeof onAfterClaim === "function") onAfterClaim();
+      return;
+    }
+    GameState.round.isUnlockPaused = true;
+
+    const totalCoins = missions.reduce((s, m) => s + m.rewardCoins, 0);
+    const totalTokens = missions.reduce((s, m) => s + m.rewardTokens, 0);
+    const titlesText = missions.map((m) => m.title).join(", ");
+
+    // เสียงเฉพาะสำหรับภารกิจสำเร็จ
+    AudioEngine.play("multiplayer/rank.mp3", "alerts", { duck: true, volume: 0.9 });
+    setTimeout(() => {
+      AudioEngine.play("system/success.mp3", "alerts", { duck: true, volume: 0.9 });
+    }, 220);
+
+    ScreenReader.announceAlert(
+      `ภารกิจสำเร็จ ${missions.length} รายการ! ${titlesText} กดรับรางวัลรวม ${totalCoins} Coins และ ${totalTokens} Rare Tokens`
+    );
+
+    openModal("ภารกิจสำเร็จ!", (body) => {
+      const card = document.createElement("div");
+      card.className = "mission-celebration-card";
+      const listHtml = missions.map((m) => `<li>${m.title}</li>`).join("");
+      card.innerHTML = `
+        <div class="mission-badge" aria-hidden="true">ภารกิจสำเร็จ (${missions.length})</div>
+        <ul class="mission-complete-list">${listHtml}</ul>
+        <p class="mission-reward-total">รางวัลรวม: <strong>+${totalCoins} Coins</strong> และ <strong>+${totalTokens} Rare Tokens</strong></p>
+      `;
+
+      const claimBtn = document.createElement("button");
+      claimBtn.type = "button";
+      claimBtn.className = "btn btn-primary btn-large";
+      claimBtn.textContent = `รับรางวัลทั้งหมด (+${totalCoins} Coins, +${totalTokens} Tokens)`;
+      claimBtn.addEventListener("click", () => {
+        Missions.claimMany(missions.map((m) => m.id));
+        closeModal();
+        render();
+        if (typeof onAfterClaim === "function") {
+          onAfterClaim();
+        }
+      });
+
+      card.appendChild(claimBtn);
+      body.appendChild(card);
+      claimBtn.focus();
+    });
+  }
+
+  function openSpotUnlockPrompt(spot, remainingSpots = []) {
+    if (!spot) return;
+    refreshSpotSelector();
+    GameState.round.isUnlockPaused = true;
+
+    // เสียงอลังการตอนปลดล็อคสถานที่ใหม่
+    AudioEngine.play("multiplayer/team_success.mp3", "alerts", { duck: true, volume: 0.95 });
+    setTimeout(() => {
+      AudioEngine.play("system/rare.mp3", "alerts", { duck: true, volume: 0.85 });
+    }, 280);
+
+    ScreenReader.announceAlert(
+      `ยินดีด้วย! ปลดล็อคสถานที่ใหม่: ${spot.name} แล้ว! (${spot.desc} - ปลาเด่น: ${spot.featuredFish})`
+    );
+
+    openModal("ปลดล็อคสถานที่ใหม่!", (body) => {
+      const card = document.createElement("div");
+      card.className = "unlock-celebration-card";
+      card.innerHTML = `
+        <div class="unlock-badge" aria-hidden="true">ปลดล็อคสถานที่ใหม่!</div>
+        <h3>${spot.name}</h3>
+        <p>${spot.desc} | ปลาเด่น: ${spot.featuredFish}</p>
+        <div class="unlock-progress-track" aria-hidden="true">
+          <div class="unlock-progress-fill"></div>
+        </div>
+        <p class="unlock-question">ต้องการเดินทางไปยัง <strong>${spot.name}</strong> เพื่อตกปลาเลยหรือไม่?</p>
+      `;
+
+      const actions = document.createElement("div");
+      actions.className = "unlock-actions";
+
+      const goBtn = document.createElement("button");
+      goBtn.type = "button";
+      goBtn.className = "btn btn-primary btn-large";
+      goBtn.textContent = `เดินทางไป ${spot.name} เลย`;
+      goBtn.disabled = true;
+
+      const stayBtn = document.createElement("button");
+      stayBtn.type = "button";
+      stayBtn.className = "btn btn-secondary btn-large";
+      stayBtn.textContent = "ตกปลาที่เดิมต่อ";
+      stayBtn.disabled = true;
+
+      goBtn.addEventListener("click", () => {
+        closeModal();
+        travelToSpot(spot);
+      });
+
+      stayBtn.addEventListener("click", () => {
+        closeModal();
+        if (remainingSpots.length > 0) {
+          openSpotUnlockPrompt(remainingSpots[0], remainingSpots.slice(1));
+        } else {
+          ScreenReader.announceStatus(`ตกปลาที่${FishingDB.getSpot(GameState.profile.spotId).name}ต่อ`);
+        }
+      });
+
+      actions.appendChild(goBtn);
+      actions.appendChild(stayBtn);
+      card.appendChild(actions);
+      body.appendChild(card);
+
+      // หน่วงเวลา 3 วินาทีตาม Animation ฉลอง ก่อนเปิดให้กดเลือกและโฟกัสปุ่ม
+      if (unlockRevealTimer) clearTimeout(unlockRevealTimer);
+      unlockRevealTimer = setTimeout(() => {
+        unlockRevealTimer = null;
+        goBtn.disabled = false;
+        stayBtn.disabled = false;
+        card.classList.add("unlock-ready");
+        goBtn.focus();
+      }, 3000);
     });
   }
 
@@ -570,6 +999,8 @@ window.UI = (function () {
     isFocusMode: () => inFocusMode,
     getCurrentScreen: () => currentScreen,
     refreshBaitSelector,
+    openMissionCompletePrompt,
+    openSpotUnlockPrompt,
     openShop,
     openDex,
     openMissions,
