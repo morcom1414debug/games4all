@@ -255,6 +255,9 @@ window.Combat = (function () {
     r.tension = 0;
     r.reelProgress = 0;
     r.lockoutUntil = Date.now() + 2900;
+    if (window.Fishing && typeof Fishing.changePlayerHp === "function") {
+      Fishing.changePlayerHp(-3);
+    }
     const hint = !endHintShown ? " (กด Space ตกต่อ หรือ Esc ออก)" : "";
     endHintShown = true;
     ScreenReader.announceResult(`${reason}${hint}`);
@@ -299,6 +302,10 @@ window.Combat = (function () {
     Missions.onFishCaught(fish, weight, profile.selectedBaitId, r.castLevel);
     const claimableMissions = Missions.getClaimableMissions();
     const newlyUnlockedSpots = Missions.checkSpotUnlocks();
+    if (window.Fishing && typeof Fishing.changePlayerHp === "function") {
+      const fightDrain = Math.min(7, 2 + (fish.rarityTier || 1));
+      Fishing.changePlayerHp(-fightDrain);
+    }
     GameState.save();
 
     if (fish.rarityTier >= 3) {

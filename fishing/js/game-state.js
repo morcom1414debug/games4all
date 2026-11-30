@@ -5,6 +5,12 @@ window.GameState = (function () {
     coins: 90,
     tokens: 0,
     caughtTotal: 0,
+    playerHp: 100,
+    supplies: {
+      water: 2,
+      meal: 1,
+      feast: 0
+    },
     rodLevel: 1,
     lineLevel: 1,
     equippedRodId: "rod_1",
@@ -88,7 +94,12 @@ window.GameState = (function () {
         const parsed = JSON.parse(raw);
         profile = Object.assign(defaultProfile(), parsed);
         profile.baits = Object.assign(defaultProfile().baits, parsed.baits || {});
+        profile.supplies = Object.assign(defaultProfile().supplies, parsed.supplies || {});
         profile.settings = Object.assign(defaultProfile().settings, parsed.settings || {});
+        if (typeof profile.playerHp !== "number" || Number.isNaN(profile.playerHp)) {
+          profile.playerHp = 100;
+        }
+        profile.playerHp = Math.max(0, Math.min(100, profile.playerHp));
         profile.stats = Object.assign(defaultProfile().stats, parsed.stats || {});
         profile.daily = Object.assign(defaultProfile().daily, parsed.daily || {});
         profile.daily.progress = Object.assign({}, (parsed.daily && parsed.daily.progress) || {});

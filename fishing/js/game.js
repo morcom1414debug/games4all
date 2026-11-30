@@ -1,6 +1,7 @@
 window.GameMain = (function () {
   let lastTs = 0;
   let uiSyncTimer = 0;
+  let fatigueTimer = 0;
   let wavePhase = 0;
 
   function drawScene(dt) {
@@ -146,18 +147,29 @@ window.GameMain = (function () {
     const dt = Math.min(0.1, (ts - lastTs) / 1000);
     lastTs = ts;
 
-    // วนช่วงเวลาธรรมชาติ (เช้า -> กลางวัน -> เย็น -> กลางคืน ทุก 75 วินาที)
+    // วนช่วงเวลาธรรมชาติ (เช้า -> กลางวัน -> เย็น -> กลางคืน ทุก 210 วินาที และสลับเฉพาะตอนว่างไม่ขัดจังหวะสู้ปลา)
     const r = GameState.round;
     if (r.travelTimer > 0) {
       r.travelTimer = Math.max(0, r.travelTimer - dt);
     }
     r.timeElapsed += dt;
-    if (r.timeElapsed >= 75) {
+    if (r.timeElapsed >= 210 && r.phase === "idle" && !r.isUnlockPaused) {
       r.timeElapsed = 0;
       r.timeIndex = (r.timeIndex + 1) % FishingDB.TIMES_OF_DAY.length;
       AudioEngine.updateEnvironmentByTime();
       const tObj = FishingDB.TIMES_OF_DAY[r.timeIndex];
       ScreenReader.announceStatus(`บรรยากาศเปลี่ยนเป็น${tObj.name}`);
+    }
+
+    // ลดพลังกาย (HP) ตามระยะเวลาที่ออกตกปลาต่อเนื่อง (ทุก 60 วินาที: ปกติ -1, กลางคืน -2)
+    if (UI.getCurrentScreen() === "fishing" && !r.isUnlockPaused) {
+      fatigueTimer += dt;
+      if (fatigueTimer >= 60) {
+        fatigueTimer -= 60;
+        const tObj = FishingDB.TIMES_OF_DAY[r.timeIndex] || FishingDB.TIMES_OF_DAY[0];
+        const drain = tObj.id === "night" ? 2 : 1;
+        Fishing.changePlayerHp(-drain);
+      }
     }
 
     FishAI.updateAmbient(dt);

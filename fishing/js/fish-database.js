@@ -343,6 +343,26 @@ window.FishingDB = (function () {
     { id: "float_token_gold", name: "ทุ่นทองคำนำโชค (พิเศษ)", desc: "ปลาเข้ามากินเร็วขึ้น 28% | +0.75 วิ | ดึงดูดปลาหายากสูง", biteSpeedMult: 0.72, hookWindowBonus: 0.75, rareBonus: 1.4, price: 0, tokenPrice: 6 }
   ];
 
+  const SUPPLIES = [
+    // เครื่องดื่ม 7 อย่าง
+    { id: "water", category: "drink", name: "น้ำดื่มเย็นๆ", hpRestore: 15, price: 10, desc: "เครื่องดื่ม | ฟื้นพลังกาย +15% HP" },
+    { id: "soda_lime", category: "drink", name: "น้ำมะนาวโซดา", hpRestore: 20, price: 14, desc: "เครื่องดื่ม | ซ่าสดชื่น ฟื้นพลังกาย +20% HP" },
+    { id: "herbal_tea", category: "drink", name: "น้ำเก๊กฮวยเย็น", hpRestore: 25, price: 18, desc: "เครื่องดื่ม | หอมเย็น ฟื้นพลังกาย +25% HP" },
+    { id: "coconut", category: "drink", name: "น้ำมะพร้าวสด", hpRestore: 32, price: 24, desc: "เครื่องดื่ม | เกลือแร่ธรรมชาติ ฟื้นพลังกาย +32% HP" },
+    { id: "coffee", category: "drink", name: "กาแฟเย็นชูกำลัง", hpRestore: 40, price: 30, desc: "เครื่องดื่ม | ตาสว่าง ฟื้นพลังกาย +40% HP" },
+    { id: "thai_tea", category: "drink", name: "ชาไทยเย็นหวานมัน", hpRestore: 48, price: 36, desc: "เครื่องดื่ม | เติมความหวาน ฟื้นพลังกาย +48% HP" },
+    { id: "smoothie", category: "drink", name: "น้ำผลไม้ปั่นรวมพลัง", hpRestore: 60, price: 46, desc: "เครื่องดื่ม | วิตามินเข้มข้น ฟื้นพลังกาย +60% HP" },
+
+    // อาหาร 7 อย่าง
+    { id: "rice_ball", category: "food", name: "ข้าวเหนียวหมูปิ้ง", hpRestore: 35, price: 25, desc: "อาหาร | อิ่มไวพกง่าย ฟื้นพลังกาย +35% HP" },
+    { id: "omelet_rice", category: "food", name: "ข้าวไข่เจียวทรงเครื่อง", hpRestore: 45, price: 34, desc: "อาหาร | หอมกรุ่น ฟื้นพลังกาย +45% HP" },
+    { id: "meal", category: "food", name: "ข้าวผัดกะเพราไข่ดาว", hpRestore: 55, price: 42, desc: "อาหาร | อิ่มอร่อย ฟื้นพลังกาย +55% HP" },
+    { id: "noodle_soup", category: "food", name: "ก๋วยเตี๋ยวต้มยำร้อนๆ", hpRestore: 70, price: 55, desc: "อาหาร | ซดร้อนๆ ริมน้ำ ฟื้นพลังกาย +70% HP" },
+    { id: "fried_fish", category: "food", name: "ข้าวหน้าปลาทอดน้ำปลา", hpRestore: 80, price: 64, desc: "อาหาร | กรอบอร่อย ฟื้นพลังกาย +80% HP" },
+    { id: "curry_crab", category: "food", name: "ข้าวผัดปูริมทะเลสาบ", hpRestore: 90, price: 72, desc: "อาหาร | เมนูเด็ด ฟื้นพลังกาย +90% HP" },
+    { id: "feast", category: "food", name: "ชุดปลาย่าง & ต้มยำหม้อไฟ", hpRestore: 100, price: 80, desc: "อาหาร | มื้อใหญ่ ฟื้นพลังกายเต็ม 100% HP" }
+  ];
+
   const MISSIONS = [
     { id: "m_tilapia_5", title: "จับปลานิล 5 ตัว", type: "species", targetId: "tilapia", goal: 5, rewardCoins: 120, rewardTokens: 1 },
     { id: "m_catfish_3", title: "จับปลาดุก 3 ตัว", type: "species", targetId: "catfish", goal: 3, rewardCoins: 180, rewardTokens: 1 },
@@ -435,11 +455,13 @@ window.FishingDB = (function () {
     RODS,
     LINES,
     FLOATS,
+    SUPPLIES,
     MISSIONS,
     DAILY_MISSIONS,
     TIMES_OF_DAY,
     getSpot: (id) => SPOTS.find((s) => s.id === id) || SPOTS[0],
     getBait: (id) => BAITS.find((b) => b.id === id) || BAITS[0],
+    getSupply: (id) => SUPPLIES.find((s) => s.id === id) || SUPPLIES[0],
     getFish: (id) => FISH.find((f) => f.id === id) || FISH[0],
     getRod: (idOrLv) => RODS.find((r) => r.id === idOrLv || r.level === idOrLv) || RODS[0],
     getLine: (idOrLv) => LINES.find((l) => l.id === idOrLv || l.level === idOrLv) || LINES[0],

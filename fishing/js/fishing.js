@@ -2,6 +2,34 @@ window.Fishing = (function () {
   const CAST_DISTANCES = { 1: 30, 2: 55, 3: 85 };
   const CAST_LABELS = { 1: "ระดับ 1 (ใกล้)", 2: "ระดับ 2 (กลาง)", 3: "ระดับ 3 (ไกล)" };
   const HOOK_WINDOWS = { 1: 4.2, 2: 2.8, 3: 1.9 };
+  let lastHpWarnTier = 0; // 0=ปกติ, 1=เริ่มล้า(<=35%), 2=วิกฤต(<=15%)
+
+  function changePlayerHp(delta, silent = false) {
+    const p = GameState.profile;
+    const prev = typeof p.playerHp === "number" ? p.playerHp : 100;
+    const next = Math.max(0, Math.min(100, Math.round(prev + delta)));
+    p.playerHp = next;
+    GameState.save();
+
+    if (next > 35) {
+      lastHpWarnTier = 0;
+    } else if (!silent && delta < 0) {
+      if (next <= 15 && lastHpWarnTier < 2) {
+        lastHpWarnTier = 2;
+        AudioEngine.play("combat/warning.mp3", "alerts");
+        ScreenReader.announceAlert(
+          `เหนื่อยล้ามาก! พลังกายเหลือ ${next}% รีบทานอาหาร ดื่มน้ำ หรือพักผ่อนก่อนหมดแรง`,
+          900
+        );
+      } else if (next <= 35 && lastHpWarnTier < 1) {
+        lastHpWarnTier = 1;
+        ScreenReader.announceStatus(
+          `เริ่มรู้สึกหิวและอ่อนล้า (พลังกายเหลือ ${next}%) ควรดื่มน้ำหรือทานอาหาร`
+        );
+      }
+    }
+    return next;
+  }
 
   function isLockedOut() {
     return GameState.round.isUnlockPaused || Date.now() < (GameState.round.lockoutUntil || 0);
@@ -71,11 +99,20 @@ window.Fishing = (function () {
       return;
     }
 
+    const p = GameState.profile;
+    const curHp = typeof p.playerHp === "number" ? p.playerHp : 100;
+    if (curHp < 10) {
+      AudioEngine.play("system/fail.mp3", "alerts");
+      ScreenReader.announceAlert(
+        `คุณเหนื่อยล้าเกินขีดจำกัด (HP ${curHp}%) ไม่สามารถเหวี่ยงเบ็ดได้ กรุณาทานอาหาร ดื่มน้ำ หรือพักผ่อนก่อน`
+      );
+      return;
+    }
+
     if (!ensureBaitOrFallback()) return;
 
-    const p = GameState.profile;
     p.baits[p.selectedBaitId] -= 1;
-    GameState.save();
+    changePlayerHp(-2);
 
     r.phase = "cast_waiting";
     r.floatAngle = r.rodAngle;
@@ -210,6 +247,7 @@ window.Fishing = (function () {
 
   return {
     CAST_LABELS,
+    changePlayerHp,
     turnRod,
     setCastLevel,
     cast,

@@ -70,12 +70,34 @@ window.Controls = (function () {
       if (isTypingTarget(e.target)) return;
 
       const modalOpen = !document.getElementById("modal-backdrop").hidden;
+      if (modalOpen && e.key === "Tab") {
+        const modalEl = document.getElementById("game-modal");
+        const focusables = Array.from(
+          modalEl.querySelectorAll(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusables.length > 0) {
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey && (document.activeElement === first || !modalEl.contains(document.activeElement))) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+        return;
+      }
+
       if (e.key === "Escape") {
         e.preventDefault();
         if (modalOpen) {
           UI.closeModal();
-        } else if (UI.getCurrentScreen() === "fishing" && UI.isFocusMode()) {
-          UI.exitFocusMode(true);
+        } else if (UI.getCurrentScreen() === "fishing") {
+          if (UI.isFocusMode()) UI.exitFocusMode(true);
+          else UI.enterFocusMode(true);
         }
         return;
       }
