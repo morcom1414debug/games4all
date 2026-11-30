@@ -43,6 +43,10 @@ h1, h2, h3 {
   border-bottom: 2px solid var(--border-color);
 }
 
+.app-header[hidden] {
+  display: none;
+}
+
 .header-brand h1 {
   font-size: 1.4rem;
   margin-bottom: 0.2rem;
@@ -146,7 +150,11 @@ select, input[type="range"] {
     gap: 0.4rem;
   }
 
-  .header-brand h1 {
+  .app-header[hidden] {
+  display: none;
+}
+
+.header-brand h1 {
     font-size: 1.05rem;
     margin: 0;
   }

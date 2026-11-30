@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="css/accessibility.css">
 </head>
 <body>
-  <header class="app-header">
+  <header id="app-header" class="app-header">
     <div class="header-brand">
       <h1>Fishing World – โลกแห่งการตกปลา</h1>
       <p class="subtitle">สัมผัสประสบการณ์ตกปลาเสมือนจริงด้วยระบบเสียง 3 มิติ</p>
@@ -30,7 +30,8 @@
       </p>
 
       <div class="summary-strip" role="region" aria-label="สรุปข้อมูลผู้เล่น">
-        <span id="lobby-summary">Coins: 250 | Rare Tokens: 0 | จับปลาได้แล้ว: 0 ตัว | สมุดปลา: 0/12</span>
+        <span id="lobby-summary" class="sr-only">Coins: 250 | Rare Tokens: 0 | จับปลาได้แล้ว: 0 ตัว | สมุดปลา: 0/12</span>
+        <div id="lobby-hud" class="hud-chips" aria-hidden="true"></div>
       </div>
 
       <div class="setup-controls">
@@ -57,6 +58,7 @@
       <div class="screen-nav-actions">
         <button type="button" id="btn-go-fishing" class="btn btn-primary btn-large">ลงไปตกปลา</button>
         <button type="button" id="btn-open-shop" class="btn btn-secondary">ร้านค้า &amp; อัปเกรด</button>
+        <button type="button" id="btn-open-rest" class="btn btn-secondary">พักผ่อน &amp; เติมพลัง</button>
         <button type="button" id="btn-open-dex" class="btn btn-secondary">สมุดสะสมปลา</button>
         <button type="button" id="btn-open-missions" class="btn btn-secondary">ภารกิจ</button>
       </div>
@@ -66,6 +68,26 @@
     <section id="screen-fishing" class="screen-panel" aria-labelledby="heading-fishing" hidden>
       <h2 id="heading-fishing" class="sr-only">หน้าจอตกปลา</h2>
 
+      <!-- สถานะแบบรวมอยู่ด้านบนสุด: HUD ไอคอนสำหรับสายตา + ข้อความสรุปสำหรับ Screen Reader -->
+      <div class="panel status-compact-panel">
+        <div id="status-group-overview" class="status-group-box" role="region" aria-label="สถานะการตกปลา">
+          <strong id="ui-status-overview" class="sr-only">ท่าเรือไม้ ช่วงเช้า | คันเบ็ด 0° ด้านหน้าตรง | เหยื่อไส้เดือน (15) | ระยะกลาง | พร้อมเหวี่ยงเบ็ด</strong>
+          <div id="fishing-hud" class="hud-chips" aria-hidden="true"></div>
+        </div>
+
+        <div id="status-group-combat" class="status-group-box combat-group" role="region" aria-label="สถานะการต่อสู้กับปลา" hidden>
+          <strong id="ui-status-combat" class="sr-only">ความตึง 0% (ปลอดภัย) | เก็บสาย 0% | ระยะปลา - | พลังปลา -</strong>
+          <div id="combat-hud" class="hud-chips" aria-hidden="true"></div>
+          <div class="combat-meters-inline" aria-hidden="true">
+            <progress id="tension-bar" class="meter-bar" max="100" value="0"></progress>
+            <progress id="reel-bar" class="meter-bar" max="100" value="0"></progress>
+            <progress id="stamina-bar" class="meter-bar stamina-bar" max="100" value="100"></progress>
+          </div>
+        </div>
+
+        <p id="ui-last-message" class="last-message" aria-hidden="true">กดปุ่ม "เหวี่ยงเบ็ด" หรือ Space เพื่อเริ่มตกปลา</p>
+      </div>
+
       <!-- ภาพ 2.5D สำหรับผู้เล่นทั่วไป (ซ่อนจาก Screen Reader) -->
       <div class="visual-stage" aria-hidden="true">
         <canvas id="lake-canvas" width="960" height="380"></canvas>
@@ -74,24 +96,6 @@
           <span id="vis-time-badge" class="badge">ช่วงเช้า</span>
           <span id="vis-state-badge" class="badge">พร้อมตกปลา</span>
         </div>
-      </div>
-
-      <!-- สถานะแบบรวมเป็น Group สำหรับ Screen Reader -->
-      <div class="panel status-compact-panel">
-        <div id="status-group-overview" class="status-group-box" role="region" aria-label="สถานะการตกปลา">
-          <strong id="ui-status-overview">ท่าเรือไม้ ช่วงเช้า | คันเบ็ด 0° ด้านหน้าตรง | เหยื่อไส้เดือน (15) | ระยะกลาง | พร้อมเหวี่ยงเบ็ด</strong>
-        </div>
-
-        <div id="status-group-combat" class="status-group-box combat-group" role="region" aria-label="สถานะการต่อสู้กับปลา" hidden>
-          <strong id="ui-status-combat">ความตึง 0% (ปลอดภัย) | เก็บสาย 0% | ระยะปลา - | พลังปลา -</strong>
-          <div class="combat-meters-inline">
-            <progress id="tension-bar" class="meter-bar" max="100" value="0" aria-label="ความตึงสาย"></progress>
-            <progress id="reel-bar" class="meter-bar" max="100" value="0" aria-label="ความคืบหน้าการเก็บสาย"></progress>
-            <progress id="stamina-bar" class="meter-bar stamina-bar" max="100" value="100" aria-label="พลังของปลา"></progress>
-          </div>
-        </div>
-
-        <p id="ui-last-message" class="last-message">กด Space หรือปุ่ม "เหวี่ยงเบ็ด" เพื่อเริ่มตกปลา (กด Esc เพื่อสลับเป็น Browse Mode / กลับเมนู)</p>
       </div>
 
       <!-- แผงควบคุมการตกปลา: ใช้ Focus Mode (role="application") เมื่อกำลังเล่นบน PC -->

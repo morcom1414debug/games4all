@@ -11,9 +11,39 @@
   background-color: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: 8px;
-  padding: 0.7rem 0.9rem;
+  padding: 0.65rem 0.85rem;
   margin-bottom: 1rem;
   font-weight: 600;
+}
+
+.hud-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.hud-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  background-color: rgba(11, 25, 36, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.hud-chip.warn {
+  border-color: var(--accent-warn);
+  color: #ffe2a8;
+}
+
+.hud-chip.danger {
+  border-color: var(--accent-danger);
+  color: #ffb3b3;
 }
 
 .screen-nav-actions {

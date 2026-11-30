@@ -31,20 +31,77 @@ window.Fishing = (function () {
     return next;
   }
 
+  const SKIP_MESSAGES = [
+    "ปลาเข้ามาดมเหยื่อ แล้วว่ายผ่านไป...",
+    "ปลาไม่สนใจเหยื่อนี้ กำลังรอตัวใหม่...",
+    "ปลาแตะเบาๆ แล้วเมินเหยื่อ ว่ายหนีไปแล้ว",
+    "เหมือนปลาจะไม่ชอบเหยื่อนี้ รอจังหวะใหม่...",
+    "มีปลาว่ายมาดูใกล้ๆ แต่ยังไม่ยอมกิน"
+  ];
+
+  let lastAngleSector = 0;
+  let isAtBoundaryEdge = false;
+  let lastBoundarySoundTime = 0;
+
   function isLockedOut() {
     return GameState.round.isUnlockPaused || Date.now() < (GameState.round.lockoutUntil || 0);
   }
 
+  function setRodAngle(newAngle, silent = false) {
+    if (isLockedOut() && !silent) return;
+    const r = GameState.round;
+    const prevAngle = r.rodAngle;
+    const clamped = Math.max(-90, Math.min(90, Math.round(newAngle)));
+    r.rodAngle = clamped;
+
+    if (!silent) {
+      const crossedCenter =
+        (prevAngle < 0 && clamped >= 0) ||
+        (prevAngle > 0 && clamped <= 0) ||
+        (prevAngle !== 0 && clamped === 0);
+      const currentSector = Math.round(clamped / 30);
+      if (crossedCenter) {
+        AudioEngine.playOrientationTick(true);
+      } else if (currentSector !== lastAngleSector && Math.abs(currentSector) <= 2) {
+        AudioEngine.playOrientationTick(false);
+      }
+      lastAngleSector = currentSector;
+    } else {
+      lastAngleSector = Math.round(clamped / 30);
+    }
+
+    const atLeftEdge = clamped <= -90;
+    const atRightEdge = clamped >= 90;
+    const currentlyAtEdge = atLeftEdge || atRightEdge;
+
+    if (currentlyAtEdge && !isAtBoundaryEdge) {
+      isAtBoundaryEdge = true;
+      const now = Date.now();
+      if (!silent && now - lastBoundarySoundTime > 600) {
+        lastBoundarySoundTime = now;
+        AudioEngine.play("system/90.mp3", "ui", {
+          pan: atLeftEdge ? -1 : 1,
+          volume: 0.85
+        });
+      }
+    } else if (!currentlyAtEdge) {
+      isAtBoundaryEdge = false;
+    }
+  }
+
   function turnRod(deltaDeg) {
     if (isLockedOut()) return;
-    const r = GameState.round;
-    const next = Math.max(-90, Math.min(90, r.rodAngle + deltaDeg));
-    if (next === r.rodAngle) {
-      AudioEngine.play("system/back.mp3", "ui", { pan: SpatialAudio.angleToPan(r.rodAngle), volume: 0.5 });
+    const prev = GameState.round.rodAngle;
+    const next = prev + deltaDeg;
+    if ((prev <= -90 && deltaDeg < 0) || (prev >= 90 && deltaDeg > 0)) {
+      const now = Date.now();
+      if (now - lastBoundarySoundTime > 600) {
+        lastBoundarySoundTime = now;
+        AudioEngine.play("system/90.mp3", "ui", { pan: prev <= -90 ? -1 : 1, volume: 0.85 });
+      }
       return;
     }
-    r.rodAngle = next;
-    AudioEngine.play("system/select.mp3", "ui", { pan: SpatialAudio.angleToPan(r.rodAngle), volume: 0.5 });
+    setRodAngle(next, false);
   }
 
   function setCastLevel(level) {
@@ -118,6 +175,7 @@ window.Fishing = (function () {
     r.floatAngle = r.rodAngle;
     r.floatDistance = CAST_DISTANCES[r.castLevel] || 30;
     r.biteStage = 0;
+    r.baitSkipCount = 0;
 
     // เลือกปลาที่จะเข้ามาสนใจตามจุด เวลา เหยื่อ และระยะเหวี่ยง
     const timeObj = FishingDB.TIMES_OF_DAY[r.timeIndex] || FishingDB.TIMES_OF_DAY[0];
@@ -185,6 +243,24 @@ window.Fishing = (function () {
       r.biteTimer = (2.0 + Math.random() * 1.5) * biteMult;
       ScreenReader.announceStatus("มีปลาเริ่มสนใจเหยื่อ");
     } else if (r.biteStage === 1) {
+      // ตรวจสอบว่าปลาชอบเหยื่อหรือไม่ (ดมแล้วว่ายผ่านได้สูงสุดไม่เกิน 2 ตัวติดกัน)
+      const p = GameState.profile;
+      const bait = FishingDB.getBait(p.selectedBaitId);
+      const likesBait = bait.targets.includes(r.activeFish.id) || bait.id === "golden_bait";
+      const passChance = likesBait ? 0.12 : 0.6;
+
+      if ((r.baitSkipCount || 0) < 2 && Math.random() < passChance) {
+        r.baitSkipCount = (r.baitSkipCount || 0) + 1;
+        const timeObj = FishingDB.TIMES_OF_DAY[r.timeIndex] || FishingDB.TIMES_OF_DAY[0];
+        r.activeFish = FishAI.pickFishForSpot(p.spotId, p.selectedBaitId, timeObj.id, r.castLevel);
+        r.biteStage = 0;
+        r.biteTimer = (1.5 + Math.random() * 1.0) * biteMult;
+        SpatialAudio.playEventAt("fishing/fish_pass.mp3", "fishing", relAngle, r.floatDistance, { gainScale: 0.85 });
+        const msg = SKIP_MESSAGES[Math.floor(Math.random() * SKIP_MESSAGES.length)];
+        ScreenReader.announceStatus(msg, 300);
+        return;
+      }
+
       // สถานะ 2: ปลาเข้ามาใกล้
       r.biteStage = 2;
       SpatialAudio.playEventAt("fishing/float.mp3", "fishing", relAngle, r.floatDistance);
@@ -248,6 +324,7 @@ window.Fishing = (function () {
   return {
     CAST_LABELS,
     changePlayerHp,
+    setRodAngle,
     turnRod,
     setCastLevel,
     cast,

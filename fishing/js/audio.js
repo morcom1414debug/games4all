@@ -217,11 +217,13 @@ window.AudioEngine = (function () {
     const core = [
       "system/start.mp3",
       "system/select.mp3",
+      "system/90.mp3",
       "system/catch.mp3",
       "fishing/cast_near.mp3",
       "fishing/cast_medium.mp3",
       "fishing/cast_far.mp3",
       "fishing/float.mp3",
+      "fishing/fish_pass.mp3",
       "fishing/bite.mp3",
       "fishing/bite_soft.mp3",
       "fishing/hook.mp3",
@@ -262,10 +264,32 @@ window.AudioEngine = (function () {
     osc.stop(now + 0.14);
   }
 
+  // เสียงติ๊กบอกจังหวะเมื่อหมุนผ่านจุดตรงกลาง 0° และทุกๆ 30° (เหมือน Magical Garden)
+  function playOrientationTick(isCenter = false) {
+    if (!GameState.profile.settings.soundEnabled) return;
+    if (!initialized) init();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(isCenter ? 760 : 520, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(isCenter ? 0.16 : 0.09, now + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + (isCenter ? 0.065 : 0.04));
+
+    osc.connect(gain);
+    gain.connect(buses.ui || masterGain);
+    osc.start(now);
+    osc.stop(now + 0.07);
+  }
+
   return {
     init,
     play,
     playPullTone,
+    playOrientationTick,
     duckMusic,
     setMasterVolume,
     setSoundEnabled,

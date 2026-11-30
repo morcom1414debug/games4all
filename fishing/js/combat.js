@@ -255,6 +255,8 @@ window.Combat = (function () {
     r.tension = 0;
     r.reelProgress = 0;
     r.lockoutUntil = Date.now() + 2900;
+    GameState.profile.hp = Math.max(0, (GameState.profile.hp ?? 100) - 5);
+    GameState.save();
     if (window.Fishing && typeof Fishing.changePlayerHp === "function") {
       Fishing.changePlayerHp(-3);
     }
@@ -283,6 +285,7 @@ window.Combat = (function () {
     profile.coins += earnedCoins;
     profile.tokens += earnedTokens;
     profile.caughtTotal += 1;
+    profile.hp = Math.max(0, (profile.hp ?? 100) - 5);
     if (!profile.stats) profile.stats = { maxWeight: 0, tier2PlusCount: 0, tier3PlusCount: 0 };
     if (weight > (profile.stats.maxWeight || 0)) profile.stats.maxWeight = weight;
     if (fish.rarityTier >= 2) profile.stats.tier2PlusCount = (profile.stats.tier2PlusCount || 0) + 1;

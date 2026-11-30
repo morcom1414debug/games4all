@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fishing World – โลกแห่งการตกปลา</title>
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/game.css">
+  <link rel="stylesheet" href="css/controls.css">
+  <link rel="stylesheet" href="css/accessibility.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-brand">
+      <h1>Fishing World – โลกแห่งการตกปลา</h1>
+      <p class="subtitle">สัมผัสประสบการณ์ตกปลาเสมือนจริงด้วยระบบเสียง 3 มิติ</p>
+    </div>
+    <div class="header-actions">
+      <button type="button" id="btn-audio-start" class="btn btn-primary">เปิดเสียงเกม</button>
+      <button type="button" id="btn-open-settings" class="btn btn-secondary">ตั้งค่า</button>
+    </div>
+  </header>
+
+  <main id="main-content" class="game-layout">
+    <!-- ==================== หน้า 1: หน้าแรก & เตรียมอุปกรณ์ ==================== -->
+    <section id="screen-lobby" class="panel screen-panel" aria-labelledby="heading-lobby">
+      <h2 id="heading-lobby">หน้าแรก: เตรียมตัวก่อนตกปลา</h2>
+      <p class="intro-text">
+        เลือกสถานที่ เหยื่อ และระยะเหวี่ยง จากนั้นกดลงไปตกปลาได้ทันที
+      </p>
+
+      <div class="summary-strip" role="region" aria-label="สรุปข้อมูลผู้เล่น">
+        <span id="lobby-summary">Coins: 250 | Rare Tokens: 0 | จับปลาได้แล้ว: 0 ตัว | สมุดปลา: 0/12</span>
+      </div>
+
+      <div class="setup-controls">
+        <div class="control-field">
+          <label for="select-spot">สถานที่ตกปลา:</label>
+          <select id="select-spot"></select>
+        </div>
+
+        <div class="control-field">
+          <label for="select-bait">เหยื่อ:</label>
+          <select id="select-bait"></select>
+        </div>
+
+        <div class="control-field">
+          <label for="select-cast-level">ระยะเหวี่ยงเบ็ด:</label>
+          <select id="select-cast-level">
+            <option value="1" selected>1. ใกล้ (ริมฝั่ง)</option>
+            <option value="2">2. กลาง (มาตรฐาน)</option>
+            <option value="3">3. ไกล (น้ำลึก)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="screen-nav-actions">
+        <button type="button" id="btn-go-fishing" class="btn btn-primary btn-large">ลงไปตกปลา</button>
+        <button type="button" id="btn-open-shop" class="btn btn-secondary">ร้านค้า &amp; อัปเกรด</button>
+        <button type="button" id="btn-open-dex" class="btn btn-secondary">สมุดสะสมปลา</button>
+        <button type="button" id="btn-open-missions" class="btn btn-secondary">ภารกิจ</button>
+      </div>
+    </section>
+
+    <!-- ==================== หน้า 2: หน้าตกปลา (Fishing Stage) ==================== -->
+    <section id="screen-fishing" class="screen-panel" aria-labelledby="heading-fishing" hidden>
+      <h2 id="heading-fishing" class="sr-only">หน้าจอตกปลา</h2>
+
+      <!-- ภาพ 2.5D สำหรับผู้เล่นทั่วไป (ซ่อนจาก Screen Reader) -->
+      <div class="visual-stage" aria-hidden="true">
+        <canvas id="lake-canvas" width="960" height="380"></canvas>
+        <div class="visual-overlay-badges">
+          <span id="vis-spot-badge" class="badge">ท่าเรือไม้</span>
+          <span id="vis-time-badge" class="badge">ช่วงเช้า</span>
+          <span id="vis-state-badge" class="badge">พร้อมตกปลา</span>
+        </div>
+      </div>
+
+      <!-- สถานะแบบรวมเป็น Group สำหรับ Screen Reader -->
+      <div class="panel status-compact-panel">
+        <div id="status-group-overview" class="status-group-box" role="region" aria-label="สถานะการตกปลา">
+          <strong id="ui-status-overview">ท่าเรือไม้ ช่วงเช้า | คันเบ็ด 0° ด้านหน้าตรง | เหยื่อไส้เดือน (15) | ระยะกลาง | พร้อมเหวี่ยงเบ็ด</strong>
+        </div>
+
+        <div id="status-group-combat" class="status-group-box combat-group" role="region" aria-label="สถานะการต่อสู้กับปลา" hidden>
+          <strong id="ui-status-combat">ความตึง 0% (ปลอดภัย) | เก็บสาย 0% | ระยะปลา - | พลังปลา -</strong>
+          <div class="combat-meters-inline">
+            <progress id="tension-bar" class="meter-bar" max="100" value="0" aria-label="ความตึงสาย"></progress>
+            <progress id="reel-bar" class="meter-bar" max="100" value="0" aria-label="ความคืบหน้าการเก็บสาย"></progress>
+            <progress id="stamina-bar" class="meter-bar stamina-bar" max="100" value="100" aria-label="พลังของปลา"></progress>
+          </div>
+        </div>
+
+        <p id="ui-last-message" class="last-message">กด Space หรือปุ่ม "เหวี่ยงเบ็ด" เพื่อเริ่มตกปลา (กด Esc เพื่อสลับเป็น Browse Mode / กลับเมนู)</p>
+      </div>
+
+      <!-- แผงควบคุมการตกปลา: ใช้ Focus Mode (role="application") เมื่อกำลังเล่นบน PC -->
+      <div class="panel controls-panel">
+        <div id="game-pad" class="action-pad" role="application" tabindex="-1" aria-label="แผงควบคุมการตกปลา กด Space เหวี่ยงหรือเกี่ยวปลา ลูกศรซ้ายขวาหมุนคันเบ็ด ลูกศรขึ้นลงปรับแรงดึง R หมุนเก็บสาย S ฟังสถานะ กด Escape เพื่อกลับ Browse Mode">
+          <button type="button" id="btn-turn-left" class="btn btn-control">หมุนซ้าย (←)</button>
+          <button type="button" id="btn-turn-right" class="btn btn-control">หมุนขวา (→)</button>
+          <button type="button" id="btn-cast-hook" class="btn btn-control btn-action-cast">เหวี่ยงเบ็ด (Space)</button>
+          <button type="button" id="btn-reel" class="btn btn-control btn-action-reel">หมุนเก็บสาย (R)</button>
+          <button type="button" id="btn-tension-up" class="btn btn-control">เพิ่มแรงดึง (↑)</button>
+          <button type="button" id="btn-tension-down" class="btn btn-control">ลดแรงดึง (↓)</button>
+          <button type="button" id="btn-check-status" class="btn btn-control btn-action-check">ตรวจสอบสถานะและทิศทางปลา (S)</button>
+        </div>
+
+        <div class="fishing-footer-actions">
+          <button type="button" id="btn-recenter-motion" class="btn btn-secondary" hidden>ตั้งศูนย์กลาง Motion</button>
+          <button type="button" id="btn-fishing-shop" class="btn btn-secondary">ร้านค้า &amp; เปลี่ยนเหยื่อ</button>
+          <button type="button" id="btn-fishing-rest" class="btn btn-secondary">พักผ่อน &amp; อาหาร</button>
+          <button type="button" id="btn-fishing-spot" class="btn btn-secondary">เปลี่ยนสถานที่</button>
+          <button type="button" id="btn-fishing-missions" class="btn btn-secondary">ภารกิจ</button>
+          <button type="button" id="btn-back-prep" class="btn btn-secondary">กลับหน้าแรก (Esc)</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Dialog / Modal สำหรับ ร้านค้า, สมุดปลา, ภารกิจ, ตั้งค่า -->
+  <div id="modal-backdrop" class="modal-backdrop" hidden>
+    <div id="game-modal" class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-header">
+        <h2 id="modal-title">เมนู</h2>
+        <button type="button" id="btn-close-modal" class="btn btn-secondary" aria-label="ปิดหน้าต่าง">ปิด (Esc)</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+      <div id="modal-live" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+    </div>
+  </div>
+
+  <!-- Live Regions สำหรับ Screen Reader (วางท้ายเอกสารและล้างอัตโนมัติหลังอ่านจบ) -->
+  <div id="status-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <div id="alert-live" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+  <div id="result-live" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+
+  <script src="js/fish-database.js"></script>
+  <script src="js/game-state.js"></script>
+  <script src="js/screen-reader.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/spatial-audio.js"></script>
+  <script src="js/fish-ai.js"></script>
+  <script src="js/combat.js"></script>
+  <script src="js/fishing.js"></script>
+  <script src="js/missions.js"></script>
+  <script src="js/motion.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/controls.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

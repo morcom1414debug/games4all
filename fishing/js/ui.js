@@ -72,6 +72,7 @@ window.UI = (function () {
 
     document.getElementById("btn-open-shop").addEventListener("click", () => openShop());
     document.getElementById("btn-fishing-shop").addEventListener("click", () => openShop());
+    document.getElementById("btn-open-rest").addEventListener("click", () => openRestAndFood());
     document.getElementById("btn-fishing-rest").addEventListener("click", () => openRestAndFood());
     document.getElementById("btn-fishing-spot").addEventListener("click", () => openSpotPicker());
     document.getElementById("btn-open-dex").addEventListener("click", () => openDex());
@@ -109,6 +110,8 @@ window.UI = (function () {
   function showScreen(name, announce = true) {
     currentScreen = name;
     ScreenReader.clearAll();
+    const header = document.getElementById("app-header");
+    if (header) header.hidden = name === "fishing";
     document.getElementById("screen-lobby").hidden = name !== "lobby";
     document.getElementById("screen-fishing").hidden = name !== "fishing";
 
@@ -206,6 +209,17 @@ window.UI = (function () {
     baitSelect.value = GameState.profile.selectedBaitId;
   }
 
+  function renderHudChips(containerId, items) {
+    const el = document.getElementById(containerId);
+    if (!el) return;
+    el.innerHTML = items
+      .map(
+        (it) =>
+          `<span class="hud-chip${it.cls ? " " + it.cls : ""}" title="${it.title || ""}">${it.icon} ${it.val}</span>`
+      )
+      .join("");
+  }
+
   function render() {
     const p = GameState.profile;
     const r = GameState.round;
@@ -229,6 +243,16 @@ window.UI = (function () {
     document.getElementById("lobby-summary").textContent =
       `HP: ${hp}% | Coins: ${p.coins.toLocaleString()} | Rare Tokens: ${p.tokens.toLocaleString()} | จับได้: ${p.caughtTotal} ตัว | สมุดปลา: ${dexCount}/${FishingDB.FISH.length} | ${rod.name}`;
 
+    renderHudChips("lobby-hud", [
+      { icon: "❤️", val: `${hp}%`, title: "พลังกาย (HP)", cls: hp <= 25 ? "danger" : hp <= 50 ? "warn" : "" },
+      { icon: "🪙", val: p.coins.toLocaleString(), title: "Coins" },
+      { icon: "💎", val: p.tokens.toLocaleString(), title: "Rare Tokens" },
+      { icon: "🐟", val: `${p.caughtTotal}`, title: "ปลาที่จับได้" },
+      { icon: "📖", val: `${dexCount}/${FishingDB.FISH.length}`, title: "สมุดสะสมปลา" },
+      { icon: "🎣", val: `Lv.${rod.level}`, title: rod.name },
+      { icon: "🧵", val: `Lv.${line.level}`, title: line.name }
+    ]);
+
     // Cast level select sync
     const castSel = document.getElementById("select-cast-level");
     if (castSel && Number(castSel.value) !== r.castLevel) {
@@ -249,6 +273,26 @@ window.UI = (function () {
     )} | เหยื่อ${bait.name} (${p.baits[bait.id] || 0}) | ${castShort} | ${phaseLabels[r.phase] || r.phase}`;
     document.getElementById("ui-status-overview").textContent = overviewText;
 
+    const timeIcons = { morning: "🌅", day: "☀️", evening: "🌆", night: "🌙" };
+    const phaseShort = {
+      idle: "พร้อม",
+      cast_waiting: r.biteStage >= 3 ? "แตะเหยื่อ!" : "รอปลากิน",
+      biting: "กินแล้ว!",
+      fighting: `ดึง Lv.${r.pullLevel}`
+    };
+    const castShortIcon = r.castLevel === 1 ? "ใกล้" : r.castLevel === 3 ? "ไกล" : "กลาง";
+    renderHudChips("fishing-hud", [
+      { icon: "📍", val: spot.name, title: "สถานที่" },
+      { icon: timeIcons[timeObj.id] || "🕒", val: timeObj.name, title: "ช่วงเวลา" },
+      { icon: "❤️", val: `${hp}%`, title: "พลังกาย (HP)", cls: hp <= 25 ? "danger" : hp <= 50 ? "warn" : "" },
+      { icon: "🪙", val: p.coins.toLocaleString(), title: "Coins" },
+      { icon: "🐟", val: `${p.caughtTotal}`, title: "จับได้" },
+      { icon: "🧭", val: `${r.rodAngle}°`, title: "มุมคันเบ็ด" },
+      { icon: "🪱", val: `${p.baits[bait.id] || 0}`, title: `เหยื่อ: ${bait.name}` },
+      { icon: "📏", val: castShortIcon, title: "ระยะเหวี่ยง" },
+      { icon: "🎯", val: phaseShort[r.phase] || r.phase, title: "สถานะ", cls: r.phase === "biting" ? "danger" : "" }
+    ]);
+
     // Combat group (แสดงเฉพาะตอนสู้กับปลา)
     const combatGroup = document.getElementById("status-group-combat");
     combatGroup.hidden = r.phase !== "fighting";
@@ -260,6 +304,13 @@ window.UI = (function () {
         `ความตึงสาย ${tension}% (${Combat.getTensionLabel(tension)}) | เก็บสาย ${reelProg}% | ระยะปลา ${Math.round(
           r.fishDistance
         )} ม. | พลังปลา ${stamPct}%`;
+
+      renderHudChips("combat-hud", [
+        { icon: "⚡", val: `${tension}%`, title: `ความตึงสาย (${Combat.getTensionLabel(tension)})`, cls: tension >= 70 ? "danger" : tension >= 40 ? "warn" : "" },
+        { icon: "🎣", val: `${reelProg}%`, title: "เก็บสาย" },
+        { icon: "📍", val: `${Math.round(r.fishDistance)} ม.`, title: "ระยะปลา" },
+        { icon: "🐟", val: `${stamPct}%`, title: "พลังปลา" }
+      ]);
 
       const tensionBar = document.getElementById("tension-bar");
       tensionBar.value = tension;
@@ -323,6 +374,10 @@ window.UI = (function () {
     body.innerHTML = "";
     renderBodyFn(body);
     backdrop.hidden = false;
+    const mainEl = document.getElementById("main-content");
+    const headerEl = document.getElementById("app-header");
+    if (mainEl) mainEl.setAttribute("aria-hidden", "true");
+    if (headerEl) headerEl.setAttribute("aria-hidden", "true");
     AudioEngine.play("system/select.mp3", "ui", { volume: 0.6 });
 
     if (!wasHidden && prevFocusIndex >= 0) {
@@ -344,6 +399,10 @@ window.UI = (function () {
     GameState.round.isUnlockPaused = false;
     document.getElementById("modal-backdrop").hidden = true;
     document.getElementById("game-modal").removeAttribute("aria-describedby");
+    const mainEl = document.getElementById("main-content");
+    const headerEl = document.getElementById("app-header");
+    if (mainEl) mainEl.removeAttribute("aria-hidden");
+    if (headerEl) headerEl.removeAttribute("aria-hidden");
     AudioEngine.play("system/back.mp3", "ui", { volume: 0.55 });
 
     const shouldRestoreFocusMode = restoreFocus && currentScreen === "fishing" && wasInFocusModeBeforeModal;
@@ -1003,8 +1062,7 @@ window.UI = (function () {
         card.appendChild(claimBtn);
         body.appendChild(card);
         claimBtn.focus();
-      },
-      { describedById: "mission-complete-desc" }
+      }
     );
   }
 
@@ -1084,8 +1142,7 @@ window.UI = (function () {
           card.classList.add("unlock-ready");
           goBtn.focus();
         }, 3000);
-      },
-      { describedById: "spot-unlock-desc" }
+      }
     );
   }
 
@@ -1133,58 +1190,45 @@ window.UI = (function () {
 
       if (activeTab === "drinks" || activeTab === "foods") {
         const targetCat = activeTab === "drinks" ? "drink" : "food";
-        const list = FishingDB.SUPPLIES.filter((s) => s.category === targetCat);
+        const list = FishingDB.SUPPLIES.filter((s) => s.category === targetCat && (p.supplies[s.id] || 0) > 0);
+        if (list.length === 0) {
+          const emptyMsg = document.createElement("p");
+          emptyMsg.textContent =
+            activeTab === "drinks"
+              ? "ไม่มีเครื่องดื่มในกระเป๋า กรุณาซื้อเสบียงได้ที่ร้านค้า"
+              : "ไม่มีอาหารในกระเป๋า กรุณาซื้อเสบียงได้ที่ร้านค้า";
+          body.appendChild(emptyMsg);
+          return;
+        }
         list.forEach((sup) => {
           const qty = p.supplies[sup.id] || 0;
           const card = document.createElement("div");
           card.className = "modal-card";
           card.innerHTML = `<div class="modal-card-info" aria-hidden="true">
-            <h3>${sup.name} (มีอยู่ ${qty})</h3>
-            <p>${sup.desc} | ราคาซื้อ ${sup.price} Coins</p>
+            <h3>${sup.name} (เหลือ ${qty})</h3>
+            <p>เพิ่ม +${sup.hpRestore} HP</p>
           </div>`;
 
           const btn = document.createElement("button");
           btn.type = "button";
-          btn.className = qty > 0 ? "btn btn-primary" : "btn btn-secondary";
-
-          if (qty > 0) {
-            btn.textContent = `ทาน/ดื่ม (+${sup.hpRestore}% HP)`;
-            btn.disabled = curHp >= 100;
-            btn.setAttribute(
-              "aria-label",
-              curHp >= 100
-                ? `${sup.name}, มีอยู่ ${qty} ชิ้น, พลังกายเต็ม 100% แล้ว`
-                : `${sup.name}, มีอยู่ ${qty} ชิ้น, ${sup.desc}, กดเพื่อทานหรือดื่มทันที`
-            );
-            btn.addEventListener("click", () => {
-              p.supplies[sup.id] -= 1;
-              const nextHp = Fishing.changePlayerHp(sup.hpRestore, true);
-              const sfx = sup.category === "drink" ? "supplies/drink.mp3" : "supplies/eat.mp3";
-              playSupplySfx(sfx, false);
-              ScreenReader.announceResult(`ทาน${sup.name}แล้ว พลังกายฟื้นฟูเป็น ${nextHp}%`);
-              render();
-              openRestAndFood(activeTab);
-            });
-          } else {
-            btn.textContent = `ซื้อและทาน (${sup.price} Coins)`;
-            btn.disabled = p.coins < sup.price || curHp >= 100;
-            btn.setAttribute(
-              "aria-label",
-              curHp >= 100
-                ? `${sup.name}, มีอยู่ 0 ชิ้น, พลังกายเต็ม 100% แล้ว`
-                : `${sup.name}, มีอยู่ 0 ชิ้น, ${sup.desc}, กดเพื่อซื้อและทานทันที ราคา ${sup.price} Coins`
-            );
-            btn.addEventListener("click", () => {
-              if (p.coins < sup.price) return;
-              p.coins -= sup.price;
-              const nextHp = Fishing.changePlayerHp(sup.hpRestore, true);
-              const sfx = sup.category === "drink" ? "supplies/drink.mp3" : "supplies/eat.mp3";
-              playSupplySfx(sfx, true);
-              ScreenReader.announceResult(`ซื้อและทาน${sup.name}แล้ว พลังกายฟื้นฟูเป็น ${nextHp}%`);
-              render();
-              openRestAndFood(activeTab);
-            });
-          }
+          btn.className = "btn btn-primary";
+          btn.textContent = `ใช้ (+${sup.hpRestore} HP)`;
+          btn.disabled = curHp >= 100;
+          btn.setAttribute(
+            "aria-label",
+            curHp >= 100
+              ? `${sup.name} เหลือ ${qty} เพิ่ม +${sup.hpRestore} HP พลังกายเต็ม 100% แล้ว`
+              : `${sup.name} เหลือ ${qty} เพิ่ม +${sup.hpRestore} HP`
+          );
+          btn.addEventListener("click", () => {
+            p.supplies[sup.id] -= 1;
+            const nextHp = Fishing.changePlayerHp(sup.hpRestore, true);
+            const sfx = sup.category === "drink" ? "supplies/drink.mp3" : "supplies/eat.mp3";
+            playSupplySfx(sfx, false);
+            ScreenReader.announceResult(`เพิ่ม +${sup.hpRestore} HP (พลังกาย ${nextHp}%)`);
+            render();
+            openRestAndFood(activeTab);
+          });
           card.appendChild(btn);
           body.appendChild(card);
         });
