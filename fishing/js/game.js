@@ -140,6 +140,32 @@ window.GameMain = (function () {
       ctx.fillStyle = `rgba(8, 18, 28, ${alpha.toFixed(2)})`;
       ctx.fillRect(0, 0, w, h);
     }
+
+    // เอฟเฟกต์ฝนตก / พายุ / ฟ้าแลบ บน Canvas (ซ่อนจาก Screen Reader อยู่แล้ว)
+    const wId = r.weatherId || "clear";
+    if (wId === "rain" || wId === "storm") {
+      ctx.fillStyle = wId === "storm" ? "rgba(10, 18, 30, 0.28)" : "rgba(18, 30, 46, 0.16)";
+      ctx.fillRect(0, 0, w, h);
+
+      if (!reduceMotion) {
+        const dropCount = wId === "storm" ? 75 : 40;
+        ctx.strokeStyle = "rgba(195, 225, 255, 0.42)";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (let i = 0; i < dropCount; i++) {
+          const rx = ((i * 97 + wavePhase * 240) % (w + 40)) - 20;
+          const ry = (i * 53 + wavePhase * 420) % h;
+          ctx.moveTo(rx, ry);
+          ctx.lineTo(rx - (wId === "storm" ? 8 : 3), ry + (wId === "storm" ? 20 : 14));
+        }
+        ctx.stroke();
+      }
+    }
+
+    if (wId === "storm" && r.lightningAlpha > 0 && !reduceMotion) {
+      ctx.fillStyle = `rgba(235, 245, 255, ${r.lightningAlpha.toFixed(2)})`;
+      ctx.fillRect(0, 0, w, h);
+    }
   }
 
   function loop(ts) {
@@ -151,6 +177,31 @@ window.GameMain = (function () {
     const r = GameState.round;
     if (r.travelTimer > 0) {
       r.travelTimer = Math.max(0, r.travelTimer - dt);
+    }
+    if (r.lightningAlpha > 0) {
+      r.lightningAlpha = Math.max(0, r.lightningAlpha - dt * 2.2);
+    }
+
+    // สุ่มเปลี่ยนสภาพอากาศทุก ~95 วินาทีเมื่อว่างอยู่
+    r.weatherElapsed += dt;
+    if (r.weatherElapsed >= 95 && r.phase === "idle" && !r.isUnlockPaused) {
+      r.weatherElapsed = 0;
+      const pool = FishingDB.WEATHERS.filter((x) => x.id !== r.weatherId);
+      const nextW = pool[Math.floor(Math.random() * pool.length)] || FishingDB.WEATHERS[0];
+      r.weatherId = nextW.id;
+      AudioEngine.updateEnvironmentByTime();
+      FishAI.populateSpot();
+      ScreenReader.announceStatus(`สภาพอากาศเปลี่ยนเป็น${nextW.name} ${nextW.desc}`);
+    }
+
+    // เสียงฟ้าร้องและแสงฟ้าแลบเป็นระยะตอนพายุ
+    if (r.weatherId === "storm" && UI.getCurrentScreen() === "fishing") {
+      r.thunderTimer -= dt;
+      if (r.thunderTimer <= 0) {
+        r.thunderTimer = 18 + Math.random() * 14;
+        r.lightningAlpha = 0.55;
+        AudioEngine.play("environment/thunder.mp3", "environment", { volume: 0.72 });
+      }
     }
     r.timeElapsed += dt;
     if (r.timeElapsed >= 210 && r.phase === "idle" && !r.isUnlockPaused) {

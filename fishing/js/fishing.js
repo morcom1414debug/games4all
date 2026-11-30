@@ -177,12 +177,28 @@ window.Fishing = (function () {
     r.biteStage = 0;
     r.baitSkipCount = 0;
 
-    // เลือกปลาที่จะเข้ามาสนใจตามจุด เวลา เหยื่อ และระยะเหวี่ยง
-    const timeObj = FishingDB.TIMES_OF_DAY[r.timeIndex] || FishingDB.TIMES_OF_DAY[0];
-    r.activeFish = FishAI.pickFishForSpot(p.spotId, p.selectedBaitId, timeObj.id, r.castLevel);
-    const interest = r.activeFish.behavior.baitInterest;
-    const flt = FishingDB.getFloat(p.equippedFloatId);
-    r.biteTimer = (Math.max(1.5, 4.0 - interest * 1.8) + Math.random() * 1.5) * (flt.biteSpeedMult || 1.0);
+    // โอกาสเจอของลอยน้ำ/กล่องสมบัติ (~12% ปกติ, ~18% ช่วงลมแรง/ฝน/พายุ)
+    const wId = r.weatherId || "clear";
+    const treasureChance = wId === "windy" || wId === "rain" || wId === "storm" ? 0.18 : 0.12;
+    if (Math.random() < treasureChance) {
+      r.isTreasure = true;
+      r.activeTreasure = FishingDB.pickTreasure();
+      r.activeFish = null;
+      r.biteTimer = 1.8 + Math.random() * 1.4;
+    } else {
+      r.isTreasure = false;
+      r.activeTreasure = null;
+      // เลือกปลาที่จะเข้ามาสนใจตามจุด เวลา เหยื่อ และระยะเหวี่ยง
+      const timeObj = FishingDB.TIMES_OF_DAY[r.timeIndex] || FishingDB.TIMES_OF_DAY[0];
+      r.activeFish = FishAI.pickFishForSpot(p.spotId, p.selectedBaitId, timeObj.id, r.castLevel);
+      const interest = r.activeFish.behavior.baitInterest;
+      const flt = FishingDB.getFloat(p.equippedFloatId);
+      const weather = FishingDB.getWeather(r.weatherId);
+      r.biteTimer =
+        (Math.max(1.5, 4.0 - interest * 1.8) + Math.random() * 1.5) *
+        (flt.biteSpeedMult || 1.0) *
+        (weather.biteMult || 1.0);
+    }
 
     const castFile =
       r.castLevel === 1
@@ -209,6 +225,11 @@ window.Fishing = (function () {
       return;
     }
     if (r.phase === "biting" && r.biteStage === 4) {
+      if (r.isTreasure && r.activeTreasure) {
+        SpatialAudio.playEventAt("fishing/hook.mp3", "fishing", r.floatAngle - r.rodAngle, r.floatDistance);
+        Combat.startTreasurePull(r.activeTreasure);
+        return;
+      }
       SpatialAudio.playEventAt("fishing/hook.mp3", "fishing", r.floatAngle - r.rodAngle, r.floatDistance, {
         duck: true
       });
@@ -221,12 +242,36 @@ window.Fishing = (function () {
     r.phase = "idle";
     r.biteStage = 0;
     r.activeFish = null;
-    ScreenReader.announceAlert("เกี่ยวปลาเร็วเกินไป ปลายังไม่กินเหยื่อเต็มที่");
+    r.isTreasure = false;
+    r.activeTreasure = null;
+    ScreenReader.announceAlert("เกี่ยวเร็วเกินไป ยังไม่มีอะไรติดเบ็ด");
   }
 
   function updateWaiting(dt) {
     const r = GameState.round;
     if (r.phase !== "cast_waiting" && r.phase !== "biting") return;
+
+    if (r.isTreasure && r.activeTreasure) {
+      r.biteTimer -= dt;
+      if (r.biteTimer > 0) return;
+      const relAngle = r.floatAngle - r.rodAngle;
+      if (r.biteStage === 0) {
+        r.biteStage = 4;
+        r.phase = "biting";
+        SpatialAudio.playEventAt("fishing/treasure_bump.mp3", "alerts", relAngle, r.floatDistance, { duck: true });
+        r.biteTimer = 4.6;
+        ScreenReader.announceAlert("มีวัตถุบางอย่างลอยมาเกี่ยวสายเบ็ด! รีบเกี่ยวทันที");
+      } else {
+        AudioEngine.play("fishing/fish_pass.mp3", "fishing");
+        r.phase = "idle";
+        r.biteStage = 0;
+        r.isTreasure = false;
+        r.activeTreasure = null;
+        ScreenReader.announceStatus("วัตถุลอยน้ำหลุดลอยผ่านไปแล้ว");
+      }
+      return;
+    }
+
     if (!r.activeFish) return;
 
     r.biteTimer -= dt;
@@ -234,7 +279,8 @@ window.Fishing = (function () {
 
     const relAngle = r.floatAngle - r.rodAngle;
     const flt = FishingDB.getFloat(GameState.profile.equippedFloatId);
-    const biteMult = flt.biteSpeedMult || 1.0;
+    const weather = FishingDB.getWeather(r.weatherId);
+    const biteMult = (flt.biteSpeedMult || 1.0) * (weather.biteMult || 1.0);
 
     if (r.biteStage === 0) {
       // สถานะ 1: ปลาเริ่มสนใจเหยื่อ

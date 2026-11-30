@@ -35,6 +35,17 @@ window.FishAI = (function () {
         else if (f.rarityTier >= 4) weight *= 3.0;
       }
 
+      // ผลของสภาพอากาศจริงต่อโอกาสเจอปลาแต่ละประเภท
+      const weatherId = GameState.round.weatherId || "clear";
+      if (weatherId === "windy" && (f.id === "snakehead" || f.id === "chado" || f.id === "wien")) {
+        weight *= 1.35;
+      } else if (weatherId === "rain" && (f.rarityTier >= 3 || f.id === "catfish")) {
+        weight *= 1.45;
+      } else if (weatherId === "storm") {
+        if (f.rarityTier === 3) weight *= 1.6;
+        else if (f.rarityTier >= 4) weight *= 1.85;
+      }
+
       return { fish: f, weight };
     });
 

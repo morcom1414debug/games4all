@@ -192,8 +192,11 @@ window.AudioEngine = (function () {
   async function updateEnvironmentByTime() {
     if (!initialized) return;
     const timeObj = FishingDB.TIMES_OF_DAY[GameState.round.timeIndex] || FishingDB.TIMES_OF_DAY[0];
-    if (currentEnvTimeId === timeObj.id && envSources.water) return;
-    currentEnvTimeId = timeObj.id;
+    const weatherId = GameState.round.weatherId || "clear";
+    const spotId = GameState.profile.spotId || "dock";
+    const envKey = `${timeObj.id}_${weatherId}_${spotId}`;
+    if (currentEnvTimeId === envKey && envSources.water) return;
+    currentEnvTimeId = envKey;
 
     // หยุดเสียงธรรมชาติชุดเก่าอย่างนุ่มนวล
     Object.values(envSources).forEach((entry) => {
@@ -204,12 +207,29 @@ window.AudioEngine = (function () {
     envSources = {};
 
     envSources.water = await play("environment/water.mp3", "environment", { loop: true, volume: 0.7 });
-    envSources.wind = await play("environment/wind.mp3", "environment", { loop: true, volume: 0.45 });
+    if (spotId === "waterfall") {
+      envSources.waterfall = await play("environment/waterfall_amb.mp3", "environment", { loop: true, volume: 0.5 });
+    }
+    const windVol = weatherId === "storm" ? 0.85 : weatherId === "windy" ? 0.75 : 0.42;
+    envSources.wind = await play("environment/wind.mp3", "environment", { loop: true, volume: windVol });
+
+    if (weatherId === "rain" || weatherId === "storm") {
+      envSources.rain = await play("environment/rain.mp3", "environment", {
+        loop: true,
+        volume: weatherId === "storm" ? 0.65 : 0.48
+      });
+    }
 
     if (timeObj.id === "morning" || timeObj.id === "day") {
-      envSources.wildlife = await play("environment/birds.mp3", "environment", { loop: true, volume: 0.5 });
+      envSources.wildlife = await play("environment/birds.mp3", "environment", {
+        loop: true,
+        volume: weatherId === "storm" ? 0.22 : 0.5
+      });
     } else {
-      envSources.wildlife = await play("environment/insects.mp3", "environment", { loop: true, volume: 0.55 });
+      envSources.wildlife = await play("environment/insects.mp3", "environment", {
+        loop: true,
+        volume: weatherId === "storm" ? 0.25 : 0.55
+      });
     }
   }
 
@@ -219,11 +239,15 @@ window.AudioEngine = (function () {
       "system/select.mp3",
       "system/90.mp3",
       "system/catch.mp3",
+      "system/treasure_open.mp3",
+      "environment/rain.mp3",
+      "environment/thunder.mp3",
       "fishing/cast_near.mp3",
       "fishing/cast_medium.mp3",
       "fishing/cast_far.mp3",
       "fishing/float.mp3",
       "fishing/fish_pass.mp3",
+      "fishing/treasure_bump.mp3",
       "fishing/bite.mp3",
       "fishing/bite_soft.mp3",
       "fishing/hook.mp3",
@@ -235,7 +259,10 @@ window.AudioEngine = (function () {
       "supplies/coin_pay.mp3",
       "supplies/drink.mp3",
       "supplies/eat.mp3",
-      "supplies/snore.mp3"
+      "supplies/snore.mp3",
+      "supplies/cook_fry.mp3",
+      "supplies/cook_boil.mp3",
+      "supplies/cook_prep.mp3"
     ];
     core.forEach((p) => loadBuffer(p));
   }

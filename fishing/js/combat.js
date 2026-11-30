@@ -79,6 +79,26 @@ window.Combat = (function () {
     ScreenReader.announceAlert(`ติดปลาแล้ว! เริ่มต่อสู้ กดหมุนเก็บสาย และปรับแรงดึงให้เหมาะสม`);
   }
 
+  function startTreasurePull(treasure) {
+    const r = GameState.round;
+    r.phase = "fighting";
+    r.isTreasure = true;
+    r.activeTreasure = treasure;
+    r.activeFish = null;
+    r.fishDistance = r.floatDistance;
+    r.reelProgress = 0;
+    r.tension = 10;
+    r.pullLevel = 2;
+    r.fishMaxStamina = 35;
+    r.fishStamina = 35;
+    r.isFishRunning = false;
+    tiredAnnounced = false;
+    lastTensionTier = 0;
+    tensionSoundTimer = 0;
+
+    ScreenReader.announceAlert("เกี่ยววัตถุลอยน้ำติดแล้ว! หมุนเก็บสายเพื่อดึงขึ้นมาดู");
+  }
+
   function getTensionTier(tension) {
     if (tension >= 90) return 3; // วิกฤต
     if (tension >= 70) return 2; // อันตราย
@@ -109,9 +129,23 @@ window.Combat = (function () {
   function reelStep() {
     if (Date.now() < (GameState.round.lockoutUntil || 0)) return;
     const r = GameState.round;
-    if (r.phase !== "fighting" || !r.activeFish) return;
+    if (r.phase !== "fighting") return;
 
     const rod = FishingDB.getRod(GameState.profile.equippedRodId || GameState.profile.rodLevel);
+    if (r.isTreasure && r.activeTreasure) {
+      const relAngle = r.floatAngle - r.rodAngle;
+      SpatialAudio.playEventAt("combat/reel.mp3", "combat", relAngle, r.fishDistance, { gainScale: 0.85 });
+      const gain = (16 + r.pullLevel * 2.5) * rod.power;
+      r.reelProgress = Math.min(100, r.reelProgress + gain);
+      r.fishDistance = Math.max(3, r.floatDistance * (1 - r.reelProgress / 100));
+      r.tension = Math.min(55, r.tension + r.pullLevel * 1.1);
+      if (r.reelProgress >= 100 || r.fishDistance <= 3) {
+        winTreasure();
+      }
+      return;
+    }
+
+    if (!r.activeFish) return;
     const line = FishingDB.getLine(GameState.profile.equippedLineId || GameState.profile.lineLevel);
     const beh = r.activeFish.behavior;
     const cfg = getCastConfig();
@@ -122,14 +156,16 @@ window.Combat = (function () {
     const angleReelMult = offAngle ? cfg.offAngleReelPenalty : 1.0;
     SpatialAudio.playEventAt("combat/reel.mp3", "combat", relAngle, r.fishDistance, { gainScale: 0.85 });
 
-    // ถ้าปลาพุ่งหนีอยู่ การฝืนหมุนเก็บสายแรงๆ จะทำให้สายตึงเพิ่มขึ้น (อิงขนาดตัวปลา ระยะเหวี่ยง มุม และสไตล์คันเบ็ด)
+    // ถ้าปลาพุ่งหนีอยู่ การฝืนหมุนเก็บสายแรงๆ จะทำให้สายตึงเพิ่มขึ้น (อิงขนาดตัวปลา ระยะเหวี่ยง มุม สไตล์คันเบ็ด และสภาพอากาศ)
     const effectivePull = beh.maxPull * (r.fishSizeScale || 1.0);
+    const weatherTension = FishingDB.getWeather(r.weatherId).tensionMult || 1.0;
     const runPenalty = r.isFishRunning ? 1.4 : 1.0;
     const tensionGain =
       (((r.pullLevel * 2.0 + effectivePull * 0.1) * runPenalty) / line.maxTensionResist) *
       cfg.tensionScale *
       angleTensionMult *
-      (rod.tensionFactor || 1.0);
+      (rod.tensionFactor || 1.0) *
+      weatherTension;
     r.tension = Math.min(100, r.tension + tensionGain);
 
     // ความคืบหน้าการเก็บสายขึ้นกับพลังคันเบ็ด แรงดึง ความเหนื่อย ขนาดตัวปลา ระยะเหวี่ยง มุม และสไตล์สายเบ็ด
@@ -158,7 +194,14 @@ window.Combat = (function () {
 
   function update(dt) {
     const r = GameState.round;
-    if (r.phase !== "fighting" || !r.activeFish) return;
+    if (r.phase !== "fighting") return;
+
+    if (r.isTreasure) {
+      r.tension = Math.max(0, r.tension - 8 * dt);
+      return;
+    }
+
+    if (!r.activeFish) return;
 
     const beh = r.activeFish.behavior;
     const rod = FishingDB.getRod(GameState.profile.equippedRodId || GameState.profile.rodLevel);
@@ -184,14 +227,16 @@ window.Combat = (function () {
       }
     }
 
-    // คำนวณความตึงสายต่อเนื่อง (อิงขนาดตัวปลาและระยะเหวี่ยง)
+    // คำนวณความตึงสายต่อเนื่อง (อิงขนาดตัวปลา ระยะเหวี่ยง และสภาพอากาศ)
     const effectivePull = beh.maxPull * (r.fishSizeScale || 1.0);
+    const weatherTension = FishingDB.getWeather(r.weatherId).tensionMult || 1.0;
     const pullStress =
       (r.isFishRunning
         ? (effectivePull * 0.16 + r.pullLevel * 1.6) / line.maxTensionResist
         : (r.pullLevel * 1.0) / line.maxTensionResist) *
       cfg.tensionScale *
-      (rod.tensionFactor || 1.0);
+      (rod.tensionFactor || 1.0) *
+      weatherTension;
 
     // ถ้าผู้เล่นลดแรงดึง (1-2) สายจะคลายตัวได้จริงแม้สู้กับปลาใหญ่
     const relax = r.pullLevel === 1 ? 15.0 : r.pullLevel === 2 ? 11.0 : r.pullLevel === 3 ? 5.5 : 1.5;
@@ -291,6 +336,11 @@ window.Combat = (function () {
     if (fish.rarityTier >= 2) profile.stats.tier2PlusCount = (profile.stats.tier2PlusCount || 0) + 1;
     if (fish.rarityTier >= 3) profile.stats.tier3PlusCount = (profile.stats.tier3PlusCount || 0) + 1;
 
+    if (!profile.fishMeat) profile.fishMeat = { common: 0, uncommon: 0, rare: 0 };
+    if (fish.rarityTier >= 3) profile.fishMeat.rare = (profile.fishMeat.rare || 0) + 1;
+    else if (fish.rarityTier === 2) profile.fishMeat.uncommon = (profile.fishMeat.uncommon || 0) + 1;
+    else profile.fishMeat.common = (profile.fishMeat.common || 0) + 1;
+
     if (!profile.dex[fish.id]) {
       profile.dex[fish.id] = { count: 0, maxWeight: 0, maxLengthCm: 0 };
     }
@@ -349,8 +399,54 @@ window.Combat = (function () {
     }
   }
 
+  function winTreasure() {
+    const r = GameState.round;
+    const tr = r.activeTreasure;
+    const p = GameState.profile;
+    let msg = "";
+
+    if (tr.kind === "junk") {
+      AudioEngine.play("system/fail.mp3", "alerts");
+      msg = `ดึง${tr.name}ขึ้นมาได้... แต่ไม่มีอะไรข้างในเลย`;
+    } else if (tr.kind === "supplies") {
+      if (!p.supplies) p.supplies = {};
+      const pool = FishingDB.SUPPLIES;
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      const qty = Math.random() < 0.45 ? 2 : 1;
+      p.supplies[pick.id] = (p.supplies[pick.id] || 0) + qty;
+      AudioEngine.play("system/success.mp3", "alerts", { duck: true });
+      msg = `พบ${tr.name}! ได้รับ ${pick.name} ${qty} ชิ้นเข้ากระเป๋า`;
+    } else if (tr.kind === "baits") {
+      const baitId = Math.random() < 0.5 ? "minnow" : "lure";
+      const qty = baitId === "minnow" ? 3 : 2;
+      p.baits[baitId] = (p.baits[baitId] || 0) + qty;
+      const bObj = FishingDB.getBait(baitId);
+      AudioEngine.play("system/success.mp3", "alerts", { duck: true });
+      msg = `พบ${tr.name}! ได้รับเหยื่อ${bObj.name} ${qty} ชิ้น`;
+    } else if (tr.kind === "chest") {
+      const coins = 80 + Math.floor(Math.random() * 101);
+      const tokens = Math.random() < 0.35 ? 2 : 1;
+      const gotGold = Math.random() < 0.35;
+      p.coins += coins;
+      p.tokens += tokens;
+      if (gotGold) p.baits.golden_bait = (p.baits.golden_bait || 0) + 1;
+      AudioEngine.play("system/treasure_open.mp3", "alerts", { duck: true });
+      msg = `เปิด${tr.name}! ได้รับ ${coins} Coins และ ${tokens} Rare Tokens${gotGold ? " พร้อมเหยื่อทองคำ 1 ชิ้น" : ""}`;
+    }
+
+    GameState.save();
+    ScreenReader.announceResult(msg);
+    r.phase = "idle";
+    r.isTreasure = false;
+    r.activeTreasure = null;
+    r.tension = 0;
+    r.reelProgress = 0;
+    r.lockoutUntil = Date.now() + 2500;
+  }
+
   return {
     startFight,
+    startTreasurePull,
     adjustPull,
     reelStep,
     update,

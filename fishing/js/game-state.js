@@ -11,6 +11,11 @@ window.GameState = (function () {
       meal: 1,
       feast: 0
     },
+    fishMeat: {
+      common: 0,
+      uncommon: 0,
+      rare: 0
+    },
     rodLevel: 1,
     lineLevel: 1,
     equippedRodId: "rod_1",
@@ -34,6 +39,8 @@ window.GameState = (function () {
       minnow: 3,
       insect: 8,
       lure: 2,
+      spinner_bait: 0,
+      chum_bait: 0,
       golden_bait: 0
     },
     dex: {},
@@ -69,6 +76,8 @@ window.GameState = (function () {
     floatAngle: 0,
     ambientFish: [], // ปลาที่ว่ายอยู่ในจุดปัจจุบัน
     activeFish: null, // ปลาที่กำลังสนใจ/กิน/ต่อสู้
+    isTreasure: false,
+    activeTreasure: null,
     biteStage: 0, // 0=none, 1=interested, 2=near, 3=nibble, 4=bite!
     biteTimer: 0,
     tension: 0, // 0..100
@@ -82,6 +91,10 @@ window.GameState = (function () {
     isFishRunning: false,
     timeIndex: 0,
     timeElapsed: 0,
+    weatherId: "clear",
+    weatherElapsed: 0,
+    thunderTimer: 14,
+    lightningAlpha: 0,
     lockoutUntil: 0,
     travelTimer: 0,
     isUnlockPaused: false
@@ -95,6 +108,7 @@ window.GameState = (function () {
         profile = Object.assign(defaultProfile(), parsed);
         profile.baits = Object.assign(defaultProfile().baits, parsed.baits || {});
         profile.supplies = Object.assign(defaultProfile().supplies, parsed.supplies || {});
+        profile.fishMeat = Object.assign(defaultProfile().fishMeat, parsed.fishMeat || {});
         profile.settings = Object.assign(defaultProfile().settings, parsed.settings || {});
         if (typeof profile.playerHp !== "number" || Number.isNaN(profile.playerHp)) {
           profile.playerHp = 100;

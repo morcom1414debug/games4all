@@ -226,6 +226,7 @@ window.UI = (function () {
     const spot = FishingDB.getSpot(p.spotId);
     const bait = FishingDB.getBait(p.selectedBaitId);
     const timeObj = FishingDB.TIMES_OF_DAY[r.timeIndex] || FishingDB.TIMES_OF_DAY[0];
+    const weather = FishingDB.getWeather(r.weatherId);
     const rod = FishingDB.getRod(p.equippedRodId || p.rodLevel);
     const line = FishingDB.getLine(p.equippedLineId || p.lineLevel);
     const hp = Math.round(typeof p.playerHp === "number" ? p.playerHp : 100);
@@ -263,12 +264,12 @@ window.UI = (function () {
     const phaseLabels = {
       idle: "พร้อมเหวี่ยงเบ็ด",
       cast_waiting: r.biteStage >= 3 ? "ปลาแตะเหยื่อ!" : "รอปลากินเหยื่อ",
-      biting: "ปลากินเหยื่อแล้ว! กด Space เกี่ยวปลา",
-      fighting: `กำลังสู้กับปลา (แรงดึงระดับ ${r.pullLevel}/5)`
+      biting: r.isTreasure ? "มีวัตถุเกี่ยวสาย! กดเกี่ยว" : "ปลากินเหยื่อแล้ว! กดเกี่ยวปลา",
+      fighting: r.isTreasure ? "กำลังดึงวัตถุลอยน้ำ" : `กำลังสู้กับปลา (แรงดึงระดับ ${r.pullLevel}/5)`
     };
 
     const castShort = r.castLevel === 1 ? "ระยะใกล้" : r.castLevel === 3 ? "ระยะไกล" : "ระยะกลาง";
-    const overviewText = `${spot.name} ${timeObj.name} | HP ${hp}% | จับได้ ${p.caughtTotal} ตัว | ${p.coins.toLocaleString()} Coins | คันเบ็ด ${ScreenReader.describeRodAngle(
+    const overviewText = `${spot.name} ${timeObj.name} อากาศ${weather.name} | HP ${hp}% | จับได้ ${p.caughtTotal} ตัว | ${p.coins.toLocaleString()} Coins | คันเบ็ด ${ScreenReader.describeRodAngle(
       r.rodAngle
     )} | เหยื่อ${bait.name} (${p.baits[bait.id] || 0}) | ${castShort} | ${phaseLabels[r.phase] || r.phase}`;
     document.getElementById("ui-status-overview").textContent = overviewText;
@@ -284,6 +285,7 @@ window.UI = (function () {
     renderHudChips("fishing-hud", [
       { icon: "📍", val: spot.name, title: "สถานที่" },
       { icon: timeIcons[timeObj.id] || "🕒", val: timeObj.name, title: "ช่วงเวลา" },
+      { icon: weather.icon, val: weather.name, title: weather.desc, cls: weather.id === "storm" ? "danger" : weather.id === "rain" || weather.id === "windy" ? "warn" : "" },
       { icon: "❤️", val: `${hp}%`, title: "พลังกาย (HP)", cls: hp <= 25 ? "danger" : hp <= 50 ? "warn" : "" },
       { icon: "🪙", val: p.coins.toLocaleString(), title: "Coins" },
       { icon: "🐟", val: `${p.caughtTotal}`, title: "จับได้" },
@@ -700,11 +702,74 @@ window.UI = (function () {
 
   function openSpotPicker() {
     if (GameState.round.phase !== "idle") {
-      ScreenReader.announceAlert("กรุณาเก็บสายเบ็ดหรือจับปลาให้เสร็จก่อนเปลี่ยนสถานที่");
+      ScreenReader.announceAlert("กรุณาเก็บสายเบ็ดหรือจับปลาให้เสร็จก่อนเปลี่ยนจุด เหยื่อ หรือระยะ");
       return;
     }
-    openModal("เปลี่ยนสถานที่ตกปลา", (body) => {
-      const currentId = GameState.profile.spotId;
+    openModal("เปลี่ยนจุด / เหยื่อ / ระยะ", (body) => {
+      const p = GameState.profile;
+      const r = GameState.round;
+
+      // ส่วนบน: เปลี่ยนเหยื่อและระยะเหวี่ยงได้ทันทีโดยไม่ต้องเดิน
+      const quickBox = document.createElement("div");
+      quickBox.className = "setup-controls";
+
+      const baitField = document.createElement("div");
+      baitField.className = "control-field";
+      const baitLabel = document.createElement("label");
+      baitLabel.setAttribute("for", "modal-select-bait");
+      baitLabel.textContent = "เหยื่อที่ใช้:";
+      const baitSel = document.createElement("select");
+      baitSel.id = "modal-select-bait";
+      FishingDB.BAITS.forEach((b) => {
+        const qty = p.baits[b.id] || 0;
+        const opt = document.createElement("option");
+        opt.value = b.id;
+        opt.textContent = `${b.name} (เหลือ ${qty}) - เหมาะกับ: ${b.suitable}`;
+        baitSel.appendChild(opt);
+      });
+      baitSel.value = p.selectedBaitId;
+      baitSel.addEventListener("change", () => {
+        p.selectedBaitId = baitSel.value;
+        GameState.save();
+        refreshBaitSelector();
+        const b = FishingDB.getBait(baitSel.value);
+        AudioEngine.play("equipment/bait.mp3", "ui");
+        ScreenReader.announceStatus(`เปลี่ยนเป็นเหยื่อ${b.name} (เหลือ ${p.baits[b.id] || 0})`);
+        render();
+      });
+      baitField.appendChild(baitLabel);
+      baitField.appendChild(baitSel);
+
+      const castField = document.createElement("div");
+      castField.className = "control-field";
+      const castLabel = document.createElement("label");
+      castLabel.setAttribute("for", "modal-select-cast");
+      castLabel.textContent = "ระยะเหวี่ยงเบ็ด:";
+      const castSel = document.createElement("select");
+      castSel.id = "modal-select-cast";
+      [
+        { v: "1", t: "1. ใกล้ (ริมฝั่ง)" },
+        { v: "2", t: "2. กลาง (มาตรฐาน)" },
+        { v: "3", t: "3. ไกล (น้ำลึก)" }
+      ].forEach((c) => {
+        const opt = document.createElement("option");
+        opt.value = c.v;
+        opt.textContent = c.t;
+        castSel.appendChild(opt);
+      });
+      castSel.value = String(r.castLevel || 1);
+      castSel.addEventListener("change", () => {
+        Fishing.setCastLevel(castSel.value);
+        render();
+      });
+      castField.appendChild(castLabel);
+      castField.appendChild(castSel);
+
+      quickBox.appendChild(baitField);
+      quickBox.appendChild(castField);
+      body.appendChild(quickBox);
+
+      const currentId = p.spotId;
       FishingDB.SPOTS.forEach((sp) => {
         const isHere = sp.id === currentId;
         const unlocked = Missions.isSpotUnlocked(sp.id);
@@ -761,6 +826,7 @@ window.UI = (function () {
     setTimeout(() => {
       FishAI.populateSpot();
       AudioEngine.setBgmForContext();
+      AudioEngine.updateEnvironmentByTime();
       AudioEngine.play("environment/splash.mp3", "environment", { volume: 0.55 });
       ScreenReader.announceStatus(`ถึง${spot.name} (${spot.desc}) แล้ว พร้อมตกปลา`);
       render();
@@ -1165,12 +1231,14 @@ window.UI = (function () {
     }
     const p = GameState.profile;
     if (!p.supplies) p.supplies = { water: 0, meal: 0, feast: 0 };
+    if (!p.fishMeat) p.fishMeat = { common: 0, uncommon: 0, rare: 0 };
     const curHp = Math.round(typeof p.playerHp === "number" ? p.playerHp : 100);
 
     openModal(`พักผ่อน & อาหาร (พลังกาย: ${curHp}% | Coins: ${p.coins})`, (body) => {
       const tabs = [
         { id: "drinks", label: "น้ำ" },
         { id: "foods", label: "อาหาร" },
+        { id: "cook", label: "ทำอาหาร" },
         { id: "sleep", label: "เข้านอน" }
       ];
 
@@ -1229,6 +1297,71 @@ window.UI = (function () {
             render();
             openRestAndFood(activeTab);
           });
+          card.appendChild(btn);
+          body.appendChild(card);
+        });
+        return;
+      }
+
+      if (activeTab === "cook") {
+        const meat = p.fishMeat;
+        const stockBar = document.createElement("div");
+        stockBar.className = "summary-strip";
+        stockBar.textContent = `วัตถุดิบ: เนื้อปลาทั่วไป ${meat.common || 0} | ชั้นดี ${meat.uncommon || 0} | ชั้นเลิศ ${meat.rare || 0}`;
+        body.appendChild(stockBar);
+
+        const meatLabels = { common: "ทั่วไป", uncommon: "ชั้นดี", rare: "ชั้นเลิศ" };
+        FishingDB.COOK_RECIPES.forEach((rec) => {
+          const canCook = Object.entries(rec.req).every(([k, need]) => (meat[k] || 0) >= need);
+          const reqText = Object.entries(rec.req)
+            .map(([k, need]) => `${meatLabels[k]} ${need}`)
+            .join(" + ");
+
+          const card = document.createElement("div");
+          card.className = "modal-card";
+          card.innerHTML = `<div class="modal-card-info" aria-hidden="true">
+            <h3>${rec.name}</h3>
+            <p>ใช้: ${reqText} | +${rec.hpRestore} HP</p>
+          </div>`;
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = canCook && curHp < 100 ? "btn btn-primary" : "btn btn-secondary";
+          btn.textContent = curHp >= 100 ? "HP เต็มแล้ว" : canCook ? `ปรุงและทาน (+${rec.hpRestore} HP)` : "วัตถุดิบไม่พอ";
+          btn.disabled = !canCook || curHp >= 100;
+          btn.setAttribute(
+            "aria-label",
+            curHp >= 100
+              ? `${rec.name} ใช้ ${reqText} เพิ่ม +${rec.hpRestore} HP พลังกายเต็ม 100% แล้ว`
+              : `${rec.name} ใช้ ${reqText} เพิ่ม +${rec.hpRestore} HP ${canCook ? "กดเพื่อปรุงและทานทันที" : "วัตถุดิบไม่พอ"}`
+          );
+
+          btn.addEventListener("click", () => {
+            if (!canCook || curHp >= 100) return;
+            Object.entries(rec.req).forEach(([k, need]) => {
+              meat[k] = Math.max(0, (meat[k] || 0) - need);
+            });
+            const prevHp = curHp;
+            const nextHp = Fishing.changePlayerHp(rec.hpRestore, true);
+            const gained = Math.max(0, nextHp - prevHp);
+
+            const cookSfx =
+              rec.style === "boil"
+                ? "supplies/cook_boil.mp3"
+                : rec.style === "prep"
+                ? "supplies/cook_prep.mp3"
+                : "supplies/cook_fry.mp3";
+
+            AudioEngine.play(cookSfx, "ui", { volume: 0.95 });
+            setTimeout(() => {
+              AudioEngine.play("supplies/eat.mp3", "ui", { volume: 0.95 });
+            }, 1550);
+
+            ScreenReader.announceResult(`ปรุงและทาน${rec.name}แล้ว เพิ่ม +${gained} HP จาก ${prevHp}% เป็น ${nextHp}%`);
+            render();
+            openRestAndFood("cook");
+          });
+
           card.appendChild(btn);
           body.appendChild(card);
         });

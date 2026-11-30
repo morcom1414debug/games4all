@@ -58,6 +58,45 @@ window.FishingDB = (function () {
         minSpecies: 5,
         label: "จับปลาครบ 30 ตัว, ปลาระดับไม่ธรรมดา 5 ตัว และสะสมปลา 5 ชนิด"
       }
+    },
+    {
+      id: "waterfall",
+      name: "น้ำตกลึกลับ",
+      desc: "น้ำไหลเชี่ยว เย็นสดชื่น",
+      featuredFish: "ปลากระสูบจุด",
+      depthBonus: 1.25,
+      unlock: {
+        minCaught: 70,
+        minSpecies: 8,
+        minMaxWeight: 10.0,
+        label: "จับปลาครบ 70 ตัว, สะสมปลา 8 ชนิด และปลาหนักเกิน 10.0 กก."
+      }
+    },
+    {
+      id: "lotus",
+      name: "บึงบัวโบราณ",
+      desc: "เงียบสงบ มีกอบัวซ่อนตัว",
+      featuredFish: "ปลากราย",
+      depthBonus: 1.3,
+      unlock: {
+        minCaught: 95,
+        minTier3Plus: 5,
+        minSpecies: 10,
+        label: "จับปลาครบ 95 ตัว, ปลาหายากขึ้นไป 5 ตัว และสะสมปลา 10 ชนิด"
+      }
+    },
+    {
+      id: "dam",
+      name: "เขื่อนหินน้ำลึก",
+      desc: "น้ำลึกที่สุด แหล่งปลายักษ์",
+      featuredFish: "ปลาบึกยักษ์",
+      depthBonus: 1.4,
+      unlock: {
+        minCaught: 125,
+        minMaxWeight: 18.0,
+        minTier3Plus: 10,
+        label: "จับปลาครบ 125 ตัว, ปลาหนักเกิน 18.0 กก. และปลาหายากขึ้นไป 10 ตัว"
+      }
     }
   ];
 
@@ -69,7 +108,7 @@ window.FishingDB = (function () {
       attraction: 1.1,
       price: 15,
       packSize: 5,
-      targets: ["tilapia", "catfish", "kang"]
+      targets: ["tilapia", "catfish", "kang", "krai"]
     },
     {
       id: "bread",
@@ -78,7 +117,7 @@ window.FishingDB = (function () {
       attraction: 1.15,
       price: 15,
       packSize: 5,
-      targets: ["carp", "barb", "yisok", "wien"]
+      targets: ["carp", "barb", "yisok", "wien", "mekong"]
     },
     {
       id: "minnow",
@@ -87,7 +126,7 @@ window.FishingDB = (function () {
       attraction: 1.25,
       price: 30,
       packSize: 5,
-      targets: ["snakehead", "chado", "catfish", "kang"]
+      targets: ["snakehead", "chado", "catfish", "kang", "krasoop", "krai"]
     },
     {
       id: "insect",
@@ -105,7 +144,25 @@ window.FishingDB = (function () {
       attraction: 1.3,
       price: 45,
       packSize: 3,
-      targets: ["snakehead", "chado", "wien", "yisok", "barb"]
+      targets: ["snakehead", "chado", "wien", "yisok", "barb", "krasoop"]
+    },
+    {
+      id: "spinner_bait",
+      name: "เหยื่อสปินเนอร์น้ำเชี่ยว",
+      suitable: "ปลากระสูบจุด, ปลาชะโด, ปลากราย, ปลาเวียน",
+      attraction: 1.4,
+      price: 60,
+      packSize: 3,
+      targets: ["krasoop", "chado", "krai", "wien", "snakehead"]
+    },
+    {
+      id: "chum_bait",
+      name: "รำหอมสูตรเขื่อน",
+      suitable: "ปลาบึกยักษ์, ปลายี่สก, ปลากดคัง, ปลาคาร์ป",
+      attraction: 1.42,
+      price: 65,
+      packSize: 3,
+      targets: ["mekong", "yisok", "kang", "carp", "catfish"]
     },
     {
       id: "golden_bait",
@@ -114,7 +171,7 @@ window.FishingDB = (function () {
       attraction: 1.6,
       price: 120,
       packSize: 1,
-      targets: ["legendary", "golden", "chado", "kang"]
+      targets: ["legendary", "golden", "chado", "kang", "mekong"]
     }
   ];
 
@@ -295,13 +352,61 @@ window.FishingDB = (function () {
       minWeight: 2.0,
       maxWeight: 8.0,
       sound: "fish_golden",
-      spots: ["dock", "reeds", "trees", "deep", "rocks"],
+      spots: ["dock", "reeds", "trees", "deep", "rocks", "lotus"],
       preferredTime: ["morning", "night"],
       preferredRanges: [2, 3],
       baseCoins: 650,
       tokens: 3,
       color: "#ffd166",
       behavior: { swimSpeed: 1.4, baitInterest: 0.6, biteChance: 0.52, maxPull: 62, stamina: 150, directionChangeFreq: 0.65 }
+    },
+    {
+      id: "krasoop",
+      name: "ปลากระสูบจุด",
+      rarity: "หายาก",
+      rarityTier: 3,
+      minWeight: 2.0,
+      maxWeight: 10.0,
+      sound: "fish_krasoop",
+      spots: ["waterfall", "rocks"],
+      preferredTime: ["morning", "day"],
+      preferredRanges: [2, 3],
+      baseCoins: 175,
+      tokens: 1,
+      color: "#c9b47a",
+      behavior: { swimSpeed: 1.5, baitInterest: 0.76, biteChance: 0.64, maxPull: 52, stamina: 120, directionChangeFreq: 0.58 }
+    },
+    {
+      id: "krai",
+      name: "ปลากราย",
+      rarity: "หายาก",
+      rarityTier: 3,
+      minWeight: 3.0,
+      maxWeight: 14.0,
+      sound: "fish_krai",
+      spots: ["lotus", "reeds", "trees"],
+      preferredTime: ["evening", "night"],
+      preferredRanges: [2, 3],
+      baseCoins: 210,
+      tokens: 1,
+      color: "#9aa8b8",
+      behavior: { swimSpeed: 1.25, baitInterest: 0.72, biteChance: 0.6, maxPull: 58, stamina: 135, directionChangeFreq: 0.5 }
+    },
+    {
+      id: "mekong",
+      name: "ปลาบึกยักษ์",
+      rarity: "ระดับตำนาน",
+      rarityTier: 4,
+      minWeight: 30.0,
+      maxWeight: 80.0,
+      sound: "fish_mekong",
+      spots: ["dam", "deep"],
+      preferredTime: ["day", "evening", "night"],
+      preferredRanges: [3],
+      baseCoins: 820,
+      tokens: 4,
+      color: "#4e5d6c",
+      behavior: { swimSpeed: 0.95, baitInterest: 0.62, biteChance: 0.48, maxPull: 82, stamina: 195, directionChangeFreq: 0.42 }
     }
   ];
 
@@ -317,7 +422,8 @@ window.FishingDB = (function () {
     { id: "rod_4_spd", level: 4, style: "สปีด", name: "คันเบ็ดโปรซีรีส์ (สปีด)", power: 1.85, tensionFactor: 1.08, price: 1450, tokenPrice: 0 },
     { id: "rod_4_ctl", level: 4, style: "คุมสาย", name: "คันเบ็ดโปรซีรีส์ (คุมสาย)", power: 1.62, tensionFactor: 0.86, price: 1430, tokenPrice: 0 },
     { id: "rod_token_pro", level: 4, style: "พิเศษ", name: "คันเบ็ดเรซิ่นคาร์บอน (พิเศษ)", power: 1.82, tensionFactor: 0.88, price: 0, tokenPrice: 8 },
-    { id: "rod_5", level: 5, style: "ตำนาน", name: "คันเบ็ดทองคำแห่งตำนาน", power: 2.05, tensionFactor: 0.9, price: 2600, tokenPrice: 0 }
+    { id: "rod_5", level: 5, style: "ตำนาน", name: "คันเบ็ดทองคำแห่งตำนาน", power: 2.05, tensionFactor: 0.9, price: 2600, tokenPrice: 0 },
+    { id: "rod_6", level: 6, style: "จ้าวเขื่อน", name: "คันเบ็ดจ้าวเขื่อนยักษ์", power: 2.35, tensionFactor: 0.84, price: 4800, tokenPrice: 0 }
   ];
 
   const LINES = [
@@ -332,7 +438,8 @@ window.FishingDB = (function () {
     { id: "line_4_spd", level: 4, style: "สปีด", name: "สายฟลูออโรคาร์บอน (สปีด)", maxTensionResist: 1.56, reelBonus: 1.12, price: 1290, tokenPrice: 0 },
     { id: "line_4_ctl", level: 4, style: "เหนียว", name: "สายฟลูออโรคาร์บอน (เหนียว)", maxTensionResist: 1.76, reelBonus: 0.95, price: 1310, tokenPrice: 0 },
     { id: "line_token_pro", level: 4, style: "พิเศษ", name: "สายถักไทเทเนียม (พิเศษ)", maxTensionResist: 1.78, reelBonus: 1.08, price: 0, tokenPrice: 7 },
-    { id: "line_5", level: 5, style: "ตำนาน", name: "สายไหมจักรพรรดิ", maxTensionResist: 1.95, reelBonus: 1.05, price: 2400, tokenPrice: 0 }
+    { id: "line_5", level: 5, style: "ตำนาน", name: "สายไหมจักรพรรดิ", maxTensionResist: 1.95, reelBonus: 1.05, price: 2400, tokenPrice: 0 },
+    { id: "line_6", level: 6, style: "จ้าวเขื่อน", name: "สายเคฟลาร์ถักพิเศษ", maxTensionResist: 2.25, reelBonus: 1.15, price: 4500, tokenPrice: 0 }
   ];
 
   const FLOATS = [
@@ -340,6 +447,7 @@ window.FishingDB = (function () {
     { id: "float_2", name: "ทุ่นไวต่อการแตะเหยื่อ", desc: "ปลาเข้ามากินเร็วขึ้น 15% | +0.3 วิ ตอนเกี่ยว", biteSpeedMult: 0.85, hookWindowBonus: 0.3, rareBonus: 1.0, price: 180, tokenPrice: 0 },
     { id: "float_3", name: "ทุ่นเรืองแสง", desc: "ปลาเข้ามากินเร็วขึ้น 20% | +0.45 วิ | เด่นช่วงเย็น/กลางคืน", biteSpeedMult: 0.8, hookWindowBonus: 0.45, rareBonus: 1.18, nightBonus: true, price: 450, tokenPrice: 0 },
     { id: "float_4", name: "ทุ่นน้ำลึกแม่นยำ", desc: "ปลาเข้ามากินเร็วขึ้น 22% | +0.6 วิ | เพิ่มโอกาสปลาหายาก", biteSpeedMult: 0.78, hookWindowBonus: 0.6, rareBonus: 1.25, price: 950, tokenPrice: 0 },
+    { id: "float_6", name: "ทุ่นไทเทเนียมน้ำลึก", desc: "ปลาเข้ามากินเร็วขึ้น 30% | +0.9 วิ | ดึงดูดปลาหายากสูง", biteSpeedMult: 0.7, hookWindowBonus: 0.9, rareBonus: 1.45, price: 2800, tokenPrice: 0 },
     { id: "float_token_gold", name: "ทุ่นทองคำนำโชค (พิเศษ)", desc: "ปลาเข้ามากินเร็วขึ้น 28% | +0.75 วิ | ดึงดูดปลาหายากสูง", biteSpeedMult: 0.72, hookWindowBonus: 0.75, rareBonus: 1.4, price: 0, tokenPrice: 6 }
   ];
 
@@ -474,6 +582,45 @@ window.FishingDB = (function () {
     { id: "night", name: "กลางคืน", skyTop: "#090f1d", skyBottom: "#182947", waterTop: "#0e2238", waterBottom: "#050d17" }
   ];
 
+  const WEATHERS = [
+    { id: "clear", name: "แจ่มใส", icon: "☀️", tensionMult: 1.0, biteMult: 1.0, desc: "อากาศปลอดโปร่ง ตกปลาได้ตามปกติ" },
+    { id: "windy", name: "ลมแรง", icon: "💨", tensionMult: 1.08, biteMult: 0.96, desc: "ปลานักล่าคึกคัก สายเบ็ดตึงขึ้นเล็กน้อย" },
+    { id: "rain", name: "ฝนตก", icon: "🌧️", tensionMult: 1.1, biteMult: 0.85, desc: "ปลาน้ำลึกและปลาหายากกินเหยื่อดีขึ้น" },
+    { id: "storm", name: "พายุฝน", icon: "⛈️", tensionMult: 1.18, biteMult: 0.8, desc: "ปลาหายากและตำนานออกชุก แต่สายเบ็ดเสี่ยงขาดสูง" }
+  ];
+
+  const COOK_RECIPES = [
+    { id: "cook_1", name: "ปลาทอดน้ำปลา", style: "fry", hpRestore: 20, req: { common: 1 } },
+    { id: "cook_2", name: "ปลาย่างสมุนไพร", style: "fry", hpRestore: 32, req: { common: 2 } },
+    { id: "cook_3", name: "ข้าวต้มปลาร้อนๆ", style: "boil", hpRestore: 35, req: { common: 2 } },
+    { id: "cook_4", name: "แกงส้มปลาสด", style: "boil", hpRestore: 48, req: { common: 1, uncommon: 1 } },
+    { id: "cook_5", name: "ต้มยำปลารวมมิตร", style: "boil", hpRestore: 58, req: { common: 2, uncommon: 1 } },
+    { id: "cook_6", name: "ปลาลุยสวน", style: "prep", hpRestore: 65, req: { uncommon: 2 } },
+    { id: "cook_7", name: "ปลาเผาเกลือจัมโบ้", style: "fry", hpRestore: 72, req: { uncommon: 2 } },
+    { id: "cook_8", name: "ปลานึ่งมะนาว", style: "boil", hpRestore: 85, req: { uncommon: 1, rare: 1 } },
+    { id: "cook_9", name: "ซาชิมิปลาน้ำจืดพรีเมียม", style: "prep", hpRestore: 90, req: { rare: 1 } },
+    { id: "cook_10", name: "ชุดสเต็กปลาระดับตำนาน", style: "fry", hpRestore: 100, req: { common: 1, uncommon: 1, rare: 1 } }
+  ];
+
+  const TREASURES = [
+    { id: "empty_bottle", name: "ขวดแก้วเปล่า", kind: "junk", weight: 16 },
+    { id: "old_boot", name: "รองเท้าบูทเก่าขาดๆ", kind: "junk", weight: 14 },
+    { id: "driftwood", name: "กิ่งไม้ผุและเศษสาหร่าย", kind: "junk", weight: 14 },
+    { id: "supply_pack", name: "ห่อเสบียงกันน้ำ", kind: "supplies", weight: 22 },
+    { id: "bait_box", name: "กล่องเหยื่อหลงทาง", kind: "baits", weight: 19 },
+    { id: "treasure_chest", name: "หีบสมบัติจมน้ำ", kind: "chest", weight: 15 }
+  ];
+
+  function pickTreasure() {
+    const total = TREASURES.reduce((s, t) => s + t.weight, 0);
+    let r = Math.random() * total;
+    for (const t of TREASURES) {
+      r -= t.weight;
+      if (r <= 0) return t;
+    }
+    return TREASURES[0];
+  }
+
   return {
     SPOTS,
     BAITS,
@@ -482,10 +629,15 @@ window.FishingDB = (function () {
     LINES,
     FLOATS,
     SUPPLIES,
+    COOK_RECIPES,
+    TREASURES,
+    pickTreasure,
     MISSIONS,
     DAILY_MISSIONS,
     TIMES_OF_DAY,
+    WEATHERS,
     getSpot: (id) => SPOTS.find((s) => s.id === id) || SPOTS[0],
+    getWeather: (id) => WEATHERS.find((w) => w.id === id) || WEATHERS[0],
     getBait: (id) => BAITS.find((b) => b.id === id) || BAITS[0],
     getSupply: (id) => SUPPLIES.find((s) => s.id === id) || SUPPLIES[0],
     getFish: (id) => FISH.find((f) => f.id === id) || FISH[0],
