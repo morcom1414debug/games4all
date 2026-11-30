@@ -344,23 +344,49 @@ window.FishingDB = (function () {
   ];
 
   const SUPPLIES = [
-    // เครื่องดื่ม 7 อย่าง
+    // เครื่องดื่ม 20 อย่าง (คง 7 เดิม + เพิ่ม 13 ใหม่)
+    { id: "water_plain", category: "drink", name: "น้ำเปล่าอุณหภูมิห้อง", hpRestore: 12, price: 8, desc: "เครื่องดื่ม | ดับกระหายเบาๆ ฟื้นพลังกาย +12% HP" },
     { id: "water", category: "drink", name: "น้ำดื่มเย็นๆ", hpRestore: 15, price: 10, desc: "เครื่องดื่ม | ฟื้นพลังกาย +15% HP" },
     { id: "soda_lime", category: "drink", name: "น้ำมะนาวโซดา", hpRestore: 20, price: 14, desc: "เครื่องดื่ม | ซ่าสดชื่น ฟื้นพลังกาย +20% HP" },
+    { id: "pandan_water", category: "drink", name: "น้ำใบเตยหอมเย็น", hpRestore: 22, price: 16, desc: "เครื่องดื่ม | หอมใบเตย ฟื้นพลังกาย +22% HP" },
     { id: "herbal_tea", category: "drink", name: "น้ำเก๊กฮวยเย็น", hpRestore: 25, price: 18, desc: "เครื่องดื่ม | หอมเย็น ฟื้นพลังกาย +25% HP" },
+    { id: "roselle_juice", category: "drink", name: "น้ำกระเจี๊ยบเปรี้ยวหวาน", hpRestore: 27, price: 20, desc: "เครื่องดื่ม | ชุ่มคอ ฟื้นพลังกาย +27% HP" },
+    { id: "lemon_tea", category: "drink", name: "ชามะนาวเย็น", hpRestore: 30, price: 22, desc: "เครื่องดื่ม | เปรี้ยวหวานสดชื่น ฟื้นพลังกาย +30% HP" },
     { id: "coconut", category: "drink", name: "น้ำมะพร้าวสด", hpRestore: 32, price: 24, desc: "เครื่องดื่ม | เกลือแร่ธรรมชาติ ฟื้นพลังกาย +32% HP" },
+    { id: "iced_green_tea", category: "drink", name: "ชาเขียวเย็นน้ำผึ้ง", hpRestore: 35, price: 26, desc: "เครื่องดื่ม | หอมละมุน ฟื้นพลังกาย +35% HP" },
+    { id: "pink_milk", category: "drink", name: "นมชมพูเย็น", hpRestore: 38, price: 28, desc: "เครื่องดื่ม | หวานเย็นชื่นใจ ฟื้นพลังกาย +38% HP" },
     { id: "coffee", category: "drink", name: "กาแฟเย็นชูกำลัง", hpRestore: 40, price: 30, desc: "เครื่องดื่ม | ตาสว่าง ฟื้นพลังกาย +40% HP" },
+    { id: "iced_cocoa", category: "drink", name: "โกโก้เย็นเข้มข้น", hpRestore: 44, price: 33, desc: "เครื่องดื่ม | เติมพลังงาน ฟื้นพลังกาย +44% HP" },
     { id: "thai_tea", category: "drink", name: "ชาไทยเย็นหวานมัน", hpRestore: 48, price: 36, desc: "เครื่องดื่ม | เติมความหวาน ฟื้นพลังกาย +48% HP" },
+    { id: "caramel_milk", category: "drink", name: "นมสดคาราเมลปั่น", hpRestore: 50, price: 38, desc: "เครื่องดื่ม | หอมมัน ฟื้นพลังกาย +50% HP" },
+    { id: "orange_juice", category: "drink", name: "น้ำส้มคั้นสด", hpRestore: 54, price: 41, desc: "เครื่องดื่ม | วิตามินซีสูง ฟื้นพลังกาย +54% HP" },
+    { id: "watermelon_shake", category: "drink", name: "น้ำแตงโมปั่น", hpRestore: 57, price: 44, desc: "เครื่องดื่ม | เย็นฉ่ำ ฟื้นพลังกาย +57% HP" },
     { id: "smoothie", category: "drink", name: "น้ำผลไม้ปั่นรวมพลัง", hpRestore: 60, price: 46, desc: "เครื่องดื่ม | วิตามินเข้มข้น ฟื้นพลังกาย +60% HP" },
+    { id: "mango_smoothie", category: "drink", name: "มะม่วงสุกปั่น", hpRestore: 65, price: 50, desc: "เครื่องดื่ม | หวานหอม ฟื้นพลังกาย +65% HP" },
+    { id: "matcha_latte", category: "drink", name: "ชาเขียวมัทฉะลาเต้", hpRestore: 70, price: 55, desc: "เครื่องดื่ม | สูตรพรีเมียม ฟื้นพลังกาย +70% HP" },
+    { id: "berry_smoothie", category: "drink", name: "สมูทตี้เบอร์รี่รวม", hpRestore: 75, price: 60, desc: "เครื่องดื่ม | ฟื้นพลังสูงสุด ฟื้นพลังกาย +75% HP" },
 
-    // อาหาร 7 อย่าง
+    // อาหาร 20 อย่าง (คง 7 เดิม + เพิ่ม 13 ใหม่)
+    { id: "meatballs", category: "food", name: "ลูกชิ้นปิ้งน้ำจิ้มรสเด็ด", hpRestore: 30, price: 20, desc: "อาหาร | รองท้องไว ฟื้นพลังกาย +30% HP" },
+    { id: "toast_butter", category: "food", name: "ขนมปังปิ้งเนยนม", hpRestore: 32, price: 22, desc: "อาหาร | หอมเนย ฟื้นพลังกาย +32% HP" },
     { id: "rice_ball", category: "food", name: "ข้าวเหนียวหมูปิ้ง", hpRestore: 35, price: 25, desc: "อาหาร | อิ่มไวพกง่าย ฟื้นพลังกาย +35% HP" },
+    { id: "pork_porridge", category: "food", name: "ข้าวต้มหมูทรงเครื่อง", hpRestore: 40, price: 29, desc: "อาหาร | อุ่นท้อง ฟื้นพลังกาย +40% HP" },
     { id: "omelet_rice", category: "food", name: "ข้าวไข่เจียวทรงเครื่อง", hpRestore: 45, price: 34, desc: "อาหาร | หอมกรุ่น ฟื้นพลังกาย +45% HP" },
+    { id: "pad_see_ew", category: "food", name: "ผัดซีอิ๊วหมูนุ่ม", hpRestore: 48, price: 36, desc: "อาหาร | เส้นเหนียวนุ่ม ฟื้นพลังกาย +48% HP" },
+    { id: "hainanese_chicken", category: "food", name: "ข้าวมันไก่เนื้อนุ่ม", hpRestore: 52, price: 39, desc: "อาหาร | น้ำซุปร้อนๆ ฟื้นพลังกาย +52% HP" },
     { id: "meal", category: "food", name: "ข้าวผัดกะเพราไข่ดาว", hpRestore: 55, price: 42, desc: "อาหาร | อิ่มอร่อย ฟื้นพลังกาย +55% HP" },
+    { id: "red_pork_rice", category: "food", name: "ข้าวหมูแดงหมูกรอบ", hpRestore: 60, price: 46, desc: "อาหาร | ราดน้ำฉ่ำๆ ฟื้นพลังกาย +60% HP" },
+    { id: "american_fried_rice", category: "food", name: "ข้าวผัดอเมริกัน", hpRestore: 64, price: 49, desc: "อาหาร | ครบเครื่อง ฟื้นพลังกาย +64% HP" },
+    { id: "somtum_chicken", category: "food", name: "ส้มตำไทยไก่ย่าง", hpRestore: 67, price: 52, desc: "อาหาร | แซ่บครบรส ฟื้นพลังกาย +67% HP" },
     { id: "noodle_soup", category: "food", name: "ก๋วยเตี๋ยวต้มยำร้อนๆ", hpRestore: 70, price: 55, desc: "อาหาร | ซดร้อนๆ ริมน้ำ ฟื้นพลังกาย +70% HP" },
+    { id: "pad_thai", category: "food", name: "ผัดไทยกุ้งสด", hpRestore: 74, price: 58, desc: "อาหาร | กุ้งตัวโต ฟื้นพลังกาย +74% HP" },
+    { id: "khao_soi", category: "food", name: "ข้าวซอยไก่น่องใหญ่", hpRestore: 77, price: 61, desc: "อาหาร | เข้มข้นถึงเครื่อง ฟื้นพลังกาย +77% HP" },
     { id: "fried_fish", category: "food", name: "ข้าวหน้าปลาทอดน้ำปลา", hpRestore: 80, price: 64, desc: "อาหาร | กรอบอร่อย ฟื้นพลังกาย +80% HP" },
+    { id: "green_curry", category: "food", name: "แกงเขียวหวานไก่ยอดมะพร้าว", hpRestore: 84, price: 68, desc: "อาหาร | หอมกะทิ ฟื้นพลังกาย +84% HP" },
+    { id: "tom_kha", category: "food", name: "ต้มข่าไก่หม้อดิน", hpRestore: 87, price: 70, desc: "อาหาร | กลมกล่อม ฟื้นพลังกาย +87% HP" },
     { id: "curry_crab", category: "food", name: "ข้าวผัดปูริมทะเลสาบ", hpRestore: 90, price: 72, desc: "อาหาร | เมนูเด็ด ฟื้นพลังกาย +90% HP" },
-    { id: "feast", category: "food", name: "ชุดปลาย่าง & ต้มยำหม้อไฟ", hpRestore: 100, price: 80, desc: "อาหาร | มื้อใหญ่ ฟื้นพลังกายเต็ม 100% HP" }
+    { id: "grilled_prawn", category: "food", name: "กุ้งแม่น้ำเผาน้ำจิ้มซีฟู้ด", hpRestore: 95, price: 76, desc: "อาหาร | มันเยิ้มจุใจ ฟื้นพลังกาย +95% HP" },
+    { id: "feast", category: "food", name: "ชุดปลาย่าง & ต้มยำหม้อไฟ", hpRestore: 100, price: 85, desc: "อาหาร | มื้อใหญ่ ฟื้นพลังกายเต็ม 100% HP" }
   ];
 
   const MISSIONS = [

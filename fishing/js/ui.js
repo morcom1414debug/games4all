@@ -299,25 +299,40 @@ window.UI = (function () {
   function openModal(title, renderBodyFn, options = {}) {
     const backdrop = document.getElementById("modal-backdrop");
     const modalEl = document.getElementById("game-modal");
-    if (backdrop.hidden) {
+    const body = document.getElementById("modal-body");
+    const wasHidden = backdrop.hidden;
+    let prevFocusIndex = -1;
+
+    if (wasHidden) {
       lastFocusedEl = document.activeElement;
       wasInFocusModeBeforeModal = inFocusMode;
       if (inFocusMode) {
         // ปลด role="application" ชั่วคราวเพื่อให้ Screen Reader อ่านและเลือกปุ่มใน Dialog ได้ลื่นไหล
         exitFocusMode(false);
       }
+    } else if (body.contains(document.activeElement)) {
+      prevFocusIndex = Array.from(body.querySelectorAll("button")).indexOf(document.activeElement);
     }
+
     document.getElementById("modal-title").textContent = title;
     if (options.describedById) {
       modalEl.setAttribute("aria-describedby", options.describedById);
     } else {
       modalEl.removeAttribute("aria-describedby");
     }
-    const body = document.getElementById("modal-body");
     body.innerHTML = "";
     renderBodyFn(body);
     backdrop.hidden = false;
     AudioEngine.play("system/select.mp3", "ui", { volume: 0.6 });
+
+    if (!wasHidden && prevFocusIndex >= 0) {
+      const btns = body.querySelectorAll("button");
+      const targetBtn = btns[Math.min(prevFocusIndex, btns.length - 1)];
+      if (targetBtn) {
+        targetBtn.focus();
+        return;
+      }
+    }
     document.getElementById("btn-close-modal").focus();
   }
 
@@ -935,6 +950,12 @@ window.UI = (function () {
     const totalCoins = missions.reduce((s, m) => s + m.rewardCoins, 0);
     const totalTokens = missions.reduce((s, m) => s + m.rewardTokens, 0);
     const titlesText = missions.map((m) => m.title).join(", ");
+    const bonusSupplies = [];
+    missions.forEach((m) => {
+      const isDaily = String(m.id).startsWith("d_");
+      bonusSupplies.push(...Missions.getMissionBonusSupplies(m, isDaily));
+    });
+    const suppliesText = bonusSupplies.length ? Missions.formatSuppliesText(bonusSupplies) : "";
 
     // เสียงเฉพาะสำหรับภารกิจสำเร็จ
     AudioEngine.play("multiplayer/rank.mp3", "alerts", { duck: true, volume: 0.9 });
@@ -943,7 +964,9 @@ window.UI = (function () {
     }, 220);
 
     ScreenReader.announceAlert(
-      `ภารกิจสำเร็จ ${missions.length} รายการ! ${titlesText} กดรับรางวัลรวม ${totalCoins} Coins และ ${totalTokens} Rare Tokens`
+      `ภารกิจสำเร็จ ${missions.length} รายการ! ${titlesText} กดรับรางวัลรวม ${totalCoins} Coins, ${totalTokens} Rare Tokens${
+        suppliesText ? ` และโบนัสเสบียง: ${suppliesText}` : ""
+      }`
     );
 
     openModal(
@@ -955,7 +978,9 @@ window.UI = (function () {
         card.innerHTML = `
         <div class="mission-badge" aria-hidden="true">ภารกิจสำเร็จ (${missions.length})</div>
         <ul class="mission-complete-list">${listHtml}</ul>
-        <p id="mission-complete-desc" class="mission-reward-total">ภารกิจสำเร็จ ${missions.length} รายการ: ${titlesText} — รางวัลรวม <strong>+${totalCoins} Coins</strong> และ <strong>+${totalTokens} Rare Tokens</strong></p>
+        <p id="mission-complete-desc" class="mission-reward-total">ภารกิจสำเร็จ ${missions.length} รายการ: ${titlesText} — รางวัลรวม <strong>+${totalCoins} Coins</strong>, <strong>+${totalTokens} Rare Tokens</strong>${
+          suppliesText ? ` และโบนัสเสบียงเข้ากระเป๋า: <strong>${suppliesText}</strong>` : ""
+        }</p>
       `;
 
         const claimBtn = document.createElement("button");
@@ -1064,7 +1089,18 @@ window.UI = (function () {
     );
   }
 
-  function openRestAndFood() {
+  function playSupplySfx(soundFile, paid) {
+    if (paid) {
+      AudioEngine.play("supplies/coin_pay.mp3", "ui", { volume: 0.9 });
+      setTimeout(() => {
+        AudioEngine.play(soundFile, "ui", { volume: 0.95 });
+      }, 650);
+    } else {
+      AudioEngine.play(soundFile, "ui", { volume: 0.95 });
+    }
+  }
+
+  function openRestAndFood(activeTab = "drinks") {
     const r = GameState.round;
     if (r.phase !== "idle") {
       ScreenReader.announceAlert("กรุณาเก็บสายเบ็ดหรือจับปลาให้เสร็จก่อนพักผ่อนหรือทานอาหาร");
@@ -1074,62 +1110,88 @@ window.UI = (function () {
     if (!p.supplies) p.supplies = { water: 0, meal: 0, feast: 0 };
     const curHp = Math.round(typeof p.playerHp === "number" ? p.playerHp : 100);
 
-    openModal(`พักผ่อน & อาหาร (พลังกาย: ${curHp}%)`, (body) => {
-      // 1) เสบียง (ดื่มน้ำ / ทานอาหาร) - 1 ปัด = 1 รายการ
-      FishingDB.SUPPLIES.forEach((sup) => {
-        const qty = p.supplies[sup.id] || 0;
-        const card = document.createElement("div");
-        card.className = "modal-card";
-        card.innerHTML = `<div class="modal-card-info" aria-hidden="true">
-          <h3>${sup.name} (มีอยู่ ${qty})</h3>
-          <p>${sup.desc} | ราคาซื้อ ${sup.price} Coins</p>
-        </div>`;
+    openModal(`พักผ่อน & อาหาร (พลังกาย: ${curHp}% | Coins: ${p.coins})`, (body) => {
+      const tabs = [
+        { id: "drinks", label: "น้ำ" },
+        { id: "foods", label: "อาหาร" },
+        { id: "sleep", label: "เข้านอน" }
+      ];
 
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = qty > 0 ? "btn btn-primary" : "btn btn-secondary";
-
-        if (qty > 0) {
-          btn.textContent = `ทาน/ดื่ม (+${sup.hpRestore}% HP)`;
-          btn.disabled = curHp >= 100;
-          btn.setAttribute(
-            "aria-label",
-            curHp >= 100
-              ? `${sup.name}, มีอยู่ ${qty} ชิ้น, พลังกายเต็ม 100% แล้ว`
-              : `${sup.name}, มีอยู่ ${qty} ชิ้น, ${sup.desc}, กดเพื่อทานหรือดื่มทันที`
-          );
-          btn.addEventListener("click", () => {
-            p.supplies[sup.id] -= 1;
-            const nextHp = Fishing.changePlayerHp(sup.hpRestore, true);
-            AudioEngine.play("system/success.mp3", "ui");
-            ScreenReader.announceResult(`ทาน${sup.name}แล้ว พลังกายฟื้นฟูเป็น ${nextHp}%`);
-            render();
-            openRestAndFood();
-          });
-        } else {
-          btn.textContent = `ซื้อและทาน (${sup.price} Coins)`;
-          btn.disabled = p.coins < sup.price || curHp >= 100;
-          btn.setAttribute(
-            "aria-label",
-            curHp >= 100
-              ? `${sup.name}, หมด, พลังกายเต็ม 100% แล้ว`
-              : `${sup.name}, หมด, ${sup.desc}, กดเพื่อซื้อและทานทันที ราคา ${sup.price} Coins`
-          );
-          btn.addEventListener("click", () => {
-            if (p.coins < sup.price) return;
-            p.coins -= sup.price;
-            const nextHp = Fishing.changePlayerHp(sup.hpRestore, true);
-            AudioEngine.play("equipment/buy.mp3", "ui");
-            ScreenReader.announceResult(`ซื้อและทาน${sup.name}แล้ว พลังกายฟื้นฟูเป็น ${nextHp}%`);
-            render();
-            openRestAndFood();
-          });
-        }
-        card.appendChild(btn);
-        body.appendChild(card);
+      const tabBar = document.createElement("div");
+      tabBar.className = "screen-nav-actions";
+      tabBar.style.marginTop = "0";
+      tabs.forEach((t) => {
+        const tBtn = document.createElement("button");
+        tBtn.type = "button";
+        tBtn.className = activeTab === t.id ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm";
+        tBtn.textContent = t.label;
+        tBtn.setAttribute("aria-pressed", activeTab === t.id ? "true" : "false");
+        tBtn.addEventListener("click", () => openRestAndFood(t.id));
+        tabBar.appendChild(tBtn);
       });
+      body.appendChild(tabBar);
 
-      // 2) พักผ่อนฟรี (กันเงินหมดติดล็อก)
+      if (activeTab === "drinks" || activeTab === "foods") {
+        const targetCat = activeTab === "drinks" ? "drink" : "food";
+        const list = FishingDB.SUPPLIES.filter((s) => s.category === targetCat);
+        list.forEach((sup) => {
+          const qty = p.supplies[sup.id] || 0;
+          const card = document.createElement("div");
+          card.className = "modal-card";
+          card.innerHTML = `<div class="modal-card-info" aria-hidden="true">
+            <h3>${sup.name} (มีอยู่ ${qty})</h3>
+            <p>${sup.desc} | ราคาซื้อ ${sup.price} Coins</p>
+          </div>`;
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = qty > 0 ? "btn btn-primary" : "btn btn-secondary";
+
+          if (qty > 0) {
+            btn.textContent = `ทาน/ดื่ม (+${sup.hpRestore}% HP)`;
+            btn.disabled = curHp >= 100;
+            btn.setAttribute(
+              "aria-label",
+              curHp >= 100
+                ? `${sup.name}, มีอยู่ ${qty} ชิ้น, พลังกายเต็ม 100% แล้ว`
+                : `${sup.name}, มีอยู่ ${qty} ชิ้น, ${sup.desc}, กดเพื่อทานหรือดื่มทันที`
+            );
+            btn.addEventListener("click", () => {
+              p.supplies[sup.id] -= 1;
+              const nextHp = Fishing.changePlayerHp(sup.hpRestore, true);
+              const sfx = sup.category === "drink" ? "supplies/drink.mp3" : "supplies/eat.mp3";
+              playSupplySfx(sfx, false);
+              ScreenReader.announceResult(`ทาน${sup.name}แล้ว พลังกายฟื้นฟูเป็น ${nextHp}%`);
+              render();
+              openRestAndFood(activeTab);
+            });
+          } else {
+            btn.textContent = `ซื้อและทาน (${sup.price} Coins)`;
+            btn.disabled = p.coins < sup.price || curHp >= 100;
+            btn.setAttribute(
+              "aria-label",
+              curHp >= 100
+                ? `${sup.name}, มีอยู่ 0 ชิ้น, พลังกายเต็ม 100% แล้ว`
+                : `${sup.name}, มีอยู่ 0 ชิ้น, ${sup.desc}, กดเพื่อซื้อและทานทันที ราคา ${sup.price} Coins`
+            );
+            btn.addEventListener("click", () => {
+              if (p.coins < sup.price) return;
+              p.coins -= sup.price;
+              const nextHp = Fishing.changePlayerHp(sup.hpRestore, true);
+              const sfx = sup.category === "drink" ? "supplies/drink.mp3" : "supplies/eat.mp3";
+              playSupplySfx(sfx, true);
+              ScreenReader.announceResult(`ซื้อและทาน${sup.name}แล้ว พลังกายฟื้นฟูเป็น ${nextHp}%`);
+              render();
+              openRestAndFood(activeTab);
+            });
+          }
+          card.appendChild(btn);
+          body.appendChild(card);
+        });
+        return;
+      }
+
+      // แท็บ เข้านอน (3 ตัวเลือกเดิม)
       const napCard = document.createElement("div");
       napCard.className = "modal-card";
       napCard.innerHTML = `<div class="modal-card-info" aria-hidden="true">
@@ -1148,7 +1210,7 @@ window.UI = (function () {
       napBtn.addEventListener("click", () => {
         closeModal();
         r.lockoutUntil = Date.now() + 3000;
-        AudioEngine.play("environment/wind.mp3", "environment", { volume: 0.65 });
+        playSupplySfx("supplies/snore.mp3", false);
         ScreenReader.announceStatus("กำลังงีบพักสั้นๆ 3 วินาที...");
         render();
         setTimeout(() => {
@@ -1182,6 +1244,7 @@ window.UI = (function () {
         r.timeIndex = (r.timeIndex + 1) % FishingDB.TIMES_OF_DAY.length;
         const nextTime = FishingDB.TIMES_OF_DAY[r.timeIndex];
         AudioEngine.updateEnvironmentByTime();
+        playSupplySfx("supplies/snore.mp3", false);
         ScreenReader.announceStatus(`กำลังพักผ่อนจนถึง${nextTime.name}...`);
         render();
         setTimeout(() => {
@@ -1216,10 +1279,10 @@ window.UI = (function () {
         if (p.coins < vipRestPrice || curHp >= 100) return;
         p.coins -= vipRestPrice;
         const nextHp = Fishing.changePlayerHp(100, true);
-        AudioEngine.play("system/success.mp3", "ui");
+        playSupplySfx("supplies/snore.mp3", true);
         ScreenReader.announceResult(`พักห้องรับรอง VIP เรียบร้อย พลังกายฟื้นเต็ม ${nextHp}% พร้อมตกปลาต่อทันที`);
         render();
-        openRestAndFood();
+        openRestAndFood("sleep");
       });
       vipCard.appendChild(vipBtn);
       body.appendChild(vipCard);

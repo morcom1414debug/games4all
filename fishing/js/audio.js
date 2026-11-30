@@ -229,7 +229,11 @@ window.AudioEngine = (function () {
       "combat/tension.mp3",
       "combat/warning.mp3",
       "combat/critical.mp3",
-      "combat/escape.mp3"
+      "combat/escape.mp3",
+      "supplies/coin_pay.mp3",
+      "supplies/drink.mp3",
+      "supplies/eat.mp3",
+      "supplies/snore.mp3"
     ];
     core.forEach((p) => loadBuffer(p));
   }

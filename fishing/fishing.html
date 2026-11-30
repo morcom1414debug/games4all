@@ -126,13 +126,14 @@
         <button type="button" id="btn-close-modal" class="btn btn-secondary" aria-label="ปิดหน้าต่าง">ปิด (Esc)</button>
       </div>
       <div id="modal-body" class="modal-body"></div>
+      <div id="modal-live" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
     </div>
   </div>
 
   <!-- Live Regions สำหรับ Screen Reader (วางท้ายเอกสารและล้างอัตโนมัติหลังอ่านจบ) -->
   <div id="status-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
   <div id="alert-live" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
-  <div id="result-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <div id="result-live" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
 
   <script src="js/fish-database.js"></script>
   <script src="js/game-state.js"></script>

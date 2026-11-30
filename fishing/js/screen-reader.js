@@ -2,11 +2,20 @@ window.ScreenReader = (function () {
   const elStatus = () => document.getElementById("status-live");
   const elAlert = () => document.getElementById("alert-live");
   const elResult = () => document.getElementById("result-live");
+  const elModalLive = () => document.getElementById("modal-live");
+  const elModalBackdrop = () => document.getElementById("modal-backdrop");
   const elLastMsg = () => document.getElementById("ui-last-message");
 
-  const lastSent = { status: "", alert: "", result: "" };
-  const lastTime = { status: 0, alert: 0, result: 0 };
-  const clearTimers = { status: null, alert: null, result: null };
+  function isModalOpen() {
+    const b = elModalBackdrop();
+    return !!(b && !b.hidden);
+  }
+
+  const lastSent = { status: "", alert: "", result: "", modal: "" };
+  const lastTime = { status: 0, alert: 0, result: 0, modal: 0 };
+  const clearTimers = { status: null, alert: null, result: null, modal: null };
+  let resultLockUntil = 0;
+  let resultDelayTimer = null;
 
   function setLiveText(el, key, text, minGapMs) {
     if (!el || !text) return;
@@ -31,10 +40,16 @@ window.ScreenReader = (function () {
   }
 
   function clearAll() {
+    resultLockUntil = 0;
+    if (resultDelayTimer) {
+      clearTimeout(resultDelayTimer);
+      resultDelayTimer = null;
+    }
     [
       { el: elStatus(), key: "status" },
       { el: elAlert(), key: "alert" },
-      { el: elResult(), key: "result" }
+      { el: elResult(), key: "result" },
+      { el: elModalLive(), key: "modal" }
     ].forEach(({ el, key }) => {
       if (clearTimers[key]) {
         clearTimeout(clearTimers[key]);
@@ -45,15 +60,46 @@ window.ScreenReader = (function () {
   }
 
   function announceStatus(text, minGapMs = 450) {
+    if (Date.now() < resultLockUntil) return;
+    if (isModalOpen() && elModalLive()) {
+      setLiveText(elModalLive(), "modal", text, minGapMs);
+      return;
+    }
     setLiveText(elStatus(), "status", text, minGapMs);
   }
 
   function announceAlert(text, minGapMs = 300) {
+    if (isModalOpen() && elModalLive()) {
+      setLiveText(elModalLive(), "modal", text, minGapMs);
+      return;
+    }
     setLiveText(elAlert(), "alert", text, minGapMs);
   }
 
   function announceResult(text) {
-    setLiveText(elResult(), "result", text, 200);
+    if (!text) return;
+    resultLockUntil = Date.now() + 1800;
+    const visibleMsg = elLastMsg();
+    if (visibleMsg) visibleMsg.textContent = text;
+
+    if (isModalOpen() && elModalLive()) {
+      const mEl = elModalLive();
+      mEl.textContent = "";
+      if (resultDelayTimer) clearTimeout(resultDelayTimer);
+      resultDelayTimer = setTimeout(() => {
+        resultDelayTimer = null;
+        setLiveText(elModalLive(), "modal", text, 80);
+      }, 60);
+      return;
+    }
+
+    const rEl = elResult();
+    if (rEl) rEl.textContent = "";
+    if (resultDelayTimer) clearTimeout(resultDelayTimer);
+    resultDelayTimer = setTimeout(() => {
+      resultDelayTimer = null;
+      setLiveText(elResult(), "result", text, 150);
+    }, 180);
   }
 
   function describeDirection(relativeAngleDeg) {

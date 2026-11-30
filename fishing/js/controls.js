@@ -130,6 +130,8 @@ window.Controls = (function () {
         case " ":
         case "Spacebar":
           e.preventDefault();
+          if (e.repeat) return;
+          if (GameState.round.isUnlockPaused || Date.now() < (GameState.round.lockoutUntil || 0)) return;
           if (!UI.isFocusMode()) UI.enterFocusMode(false);
           if (GameState.round.phase === "biting") Fishing.hook();
           else Fishing.cast();
@@ -138,12 +140,15 @@ window.Controls = (function () {
         case "r":
         case "R":
           e.preventDefault();
+          if (e.repeat) return;
+          if (GameState.round.isUnlockPaused || Date.now() < (GameState.round.lockoutUntil || 0)) return;
           Combat.reelStep();
           UI.render();
           break;
         case "s":
         case "S":
           e.preventDefault();
+          if (e.repeat) return;
           Fishing.checkStatusAndDirection();
           break;
       }

@@ -118,6 +118,44 @@ window.Missions = (function () {
     return null;
   }
 
+  function getMissionBonusSupplies(m, isDaily) {
+    const supplies = FishingDB.SUPPLIES || [];
+    const drinks = supplies.filter((s) => s.category === "drink");
+    const foods = supplies.filter((s) => s.category === "food");
+    if (!drinks.length || !foods.length) return [];
+
+    let tier = m.difficulty;
+    if (!tier) {
+      tier = m.rewardCoins >= 250 ? "hard" : m.rewardCoins >= 170 ? "medium" : "easy";
+    }
+    const sliceByTier = (list) => {
+      const len = list.length;
+      if (tier === "hard") return list.slice(Math.floor(len * 0.6));
+      if (tier === "medium") return list.slice(Math.floor(len * 0.3), Math.ceil(len * 0.75));
+      return list.slice(0, Math.ceil(len * 0.4));
+    };
+    const drinkPool = sliceByTier(drinks);
+    const foodPool = sliceByTier(foods);
+
+    const p = GameState.profile;
+    const slotKey = isDaily && p.daily ? p.daily.slotId : "main";
+    const drinkPick = drinkPool[hashString(`${slotKey}_${m.id}_drink`) % drinkPool.length] || drinks[0];
+    const foodPick = foodPool[hashString(`${slotKey}_${m.id}_food`) % foodPool.length] || foods[0];
+    return [drinkPick, foodPick];
+  }
+
+  function formatSuppliesText(list) {
+    const counts = {};
+    const names = {};
+    list.forEach((s) => {
+      counts[s.id] = (counts[s.id] || 0) + 1;
+      names[s.id] = s.name;
+    });
+    return Object.keys(counts)
+      .map((id) => `${names[id]} x${counts[id]}`)
+      .join(", ");
+  }
+
   function claimSingleInternal(p, entry) {
     const { mission: m, isDaily } = entry;
     const claimedMap = isDaily ? p.daily.claimed : p.claimedMissions;
@@ -127,20 +165,27 @@ window.Missions = (function () {
     claimedMap[m.id] = true;
     p.coins += m.rewardCoins;
     p.tokens += m.rewardTokens;
-    return m;
+    if (!p.supplies) p.supplies = {};
+    const bonusSupplies = getMissionBonusSupplies(m, isDaily);
+    bonusSupplies.forEach((s) => {
+      p.supplies[s.id] = (p.supplies[s.id] || 0) + 1;
+    });
+    return { mission: m, bonusSupplies };
   }
 
   function claim(missionId) {
     const p = GameState.profile;
     const entry = findMissionEntry(missionId);
     if (!entry) return false;
-    const claimed = claimSingleInternal(p, entry);
-    if (!claimed) return false;
+    const res = claimSingleInternal(p, entry);
+    if (!res) return false;
 
+    const { mission: claimed, bonusSupplies } = res;
+    const supText = bonusSupplies.length ? ` และโบนัสเสบียง: ${formatSuppliesText(bonusSupplies)}` : "";
     GameState.save();
     AudioEngine.play("system/success.mp3", "ui");
     ScreenReader.announceResult(
-      `รับรางวัลภารกิจ "${claimed.title}" สำเร็จ! ได้รับ ${claimed.rewardCoins} Coins และ ${claimed.rewardTokens} Rare Tokens`
+      `รับรางวัลภารกิจ "${claimed.title}" สำเร็จ! ได้รับ ${claimed.rewardCoins} Coins, ${claimed.rewardTokens} Rare Tokens${supText}`
     );
     return true;
   }
@@ -162,22 +207,25 @@ window.Missions = (function () {
     let totalCoins = 0;
     let totalTokens = 0;
     const claimedTitles = [];
+    const allSupplies = [];
 
     missionIds.forEach((id) => {
       const entry = findMissionEntry(id);
       if (!entry) return;
-      const m = claimSingleInternal(p, entry);
-      if (!m) return;
-      totalCoins += m.rewardCoins;
-      totalTokens += m.rewardTokens;
-      claimedTitles.push(m.title);
+      const res = claimSingleInternal(p, entry);
+      if (!res) return;
+      totalCoins += res.mission.rewardCoins;
+      totalTokens += res.mission.rewardTokens;
+      claimedTitles.push(res.mission.title);
+      allSupplies.push(...res.bonusSupplies);
     });
 
     if (!claimedTitles.length) return false;
+    const supText = allSupplies.length ? ` และโบนัสเสบียง: ${formatSuppliesText(allSupplies)}` : "";
     GameState.save();
     AudioEngine.play("system/success.mp3", "ui");
     ScreenReader.announceResult(
-      `รับรางวัลภารกิจ ${claimedTitles.length} รายการสำเร็จ! ได้รับ ${totalCoins} Coins และ ${totalTokens} Rare Tokens`
+      `รับรางวัลภารกิจ ${claimedTitles.length} รายการสำเร็จ! ได้รับ ${totalCoins} Coins, ${totalTokens} Rare Tokens${supText}`
     );
     return true;
   }
@@ -239,6 +287,8 @@ window.Missions = (function () {
     claimMany,
     getClaimableMissions,
     getDailyMissionsStatus,
+    getMissionBonusSupplies,
+    formatSuppliesText,
     isSpotUnlocked,
     checkSpotUnlocks
   };

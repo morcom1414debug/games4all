@@ -326,7 +326,7 @@ window.Combat = (function () {
     r.tension = 0;
     r.reelProgress = 0;
     const hasCelebration = claimableMissions.length > 0 || newlyUnlockedSpots.length > 0;
-    r.lockoutUntil = Date.now() + (hasCelebration ? 4000 : 2900);
+    r.lockoutUntil = Date.now() + (hasCelebration ? 4500 : 2900);
     FishAI.populateSpot();
 
     if (hasCelebration && window.UI) {
@@ -342,7 +342,7 @@ window.Combat = (function () {
         } else {
           showSpotUnlock();
         }
-      }, 650);
+      }, 2600);
     }
   }
 
