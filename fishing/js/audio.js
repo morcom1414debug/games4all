@@ -83,12 +83,18 @@ window.AudioEngine = (function () {
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
+  const AUDIO_VERSION = "20261202m";
+
+  function audioUrl(relPath) {
+    return "audio/" + relPath + "?v=" + AUDIO_VERSION;
+  }
+
   async function loadBuffer(relPath) {
     if (!ctx) return null;
     if (bufferCache.has(relPath)) return bufferCache.get(relPath);
     if (loadingMap.has(relPath)) return loadingMap.get(relPath);
 
-    const p = fetch("audio/" + relPath)
+    const p = fetch(audioUrl(relPath))
       .then((res) => {
         if (!res.ok) throw new Error("Audio load failed: " + relPath);
         return res.arrayBuffer();
@@ -111,7 +117,7 @@ window.AudioEngine = (function () {
   // Fallback ผ่าน HTMLAudioElement กรณีเปิดไฟล์ตรงแบบ file:// แล้วเบราว์เซอร์บล็อก fetch
   function playHtmlFallback(relPath, volume = 0.8) {
     try {
-      const a = new Audio("audio/" + relPath);
+      const a = new Audio(audioUrl(relPath));
       a.volume = Math.max(0, Math.min(1, volume * GameState.profile.settings.masterVolume));
       a.play().catch(() => {});
     } catch (e) {}
