@@ -56,6 +56,14 @@ window.GameState = (function () {
     equippedBagId: "bag_1",
     ownedBags: ["bag_1"],
     trashBag: {},
+    coinGiftLog: {},
+    giftsSentCount: 0,
+    equippedTitleId: "rookie",
+    unlockedTitles: ["rookie"],
+    duelStats: {
+      total: { wins: 0, losses: 0, ties: 0 },
+      byFriend: {}
+    },
     spotId: "dock",
     unlockedSpots: ["dock"],
     stats: {
@@ -129,7 +137,8 @@ window.GameState = (function () {
     lightningAlpha: 0,
     lockoutUntil: 0,
     travelTimer: 0,
-    isUnlockPaused: false
+    isUnlockPaused: false,
+    duel: null
   };
 
   function normalizeProfile(parsed) {
@@ -156,6 +165,19 @@ window.GameState = (function () {
     next.daily.claimed = Object.assign({}, (parsed.daily && parsed.daily.claimed) || {});
     next.dex = Object.assign({}, parsed.dex || {});
     next.missionsClaimed = Object.assign({}, parsed.missionsClaimed || {});
+    next.coinGiftLog = Object.assign({}, parsed.coinGiftLog || {});
+    next.giftsSentCount = Number(parsed.giftsSentCount) || 0;
+    next.equippedTitleId = parsed.equippedTitleId || "rookie";
+    next.unlockedTitles = Array.isArray(parsed.unlockedTitles) && parsed.unlockedTitles.length
+      ? parsed.unlockedTitles.slice()
+      : ["rookie"];
+    if (!next.unlockedTitles.includes("rookie")) next.unlockedTitles.unshift("rookie");
+    if (!next.unlockedTitles.includes(next.equippedTitleId)) next.equippedTitleId = "rookie";
+    const parsedDuel = parsed.duelStats || {};
+    next.duelStats = {
+      total: Object.assign({ wins: 0, losses: 0, ties: 0 }, parsedDuel.total || {}),
+      byFriend: Object.assign({}, parsedDuel.byFriend || {})
+    };
     if (!Array.isArray(next.unlockedSpots) || !next.unlockedSpots.length) {
       next.unlockedSpots = ["dock"];
     }
@@ -223,7 +245,63 @@ window.GameState = (function () {
     }
   }
 
+  let newlyUnlockedTitlesQueue = [];
+
+  function syncUnlockedTitles() {
+    if (!Array.isArray(profile.unlockedTitles)) profile.unlockedTitles = ["rookie"];
+    const dWins = (profile.duelStats && profile.duelStats.total && profile.duelStats.total.wins) || 0;
+    const checks = {
+      rookie: true,
+      regular: (profile.caughtTotal || 0) >= 50,
+      rare_hunter: ((profile.stats && profile.stats.tier3PlusCount) || 0) >= 10,
+      legend_slayer: !!(profile.dex && profile.dex.mekong && profile.dex.mekong.count >= 1),
+      duel_novice: dWins >= 1,
+      duel_master: dWins >= 5,
+      generous_friend: (profile.giftsSentCount || 0) >= 5
+    };
+    Object.keys(checks).forEach((tid) => {
+      if (checks[tid] && !profile.unlockedTitles.includes(tid)) {
+        profile.unlockedTitles.push(tid);
+        const tObj = FishingDB.getTitle(tid);
+        if (tObj && !newlyUnlockedTitlesQueue.some((x) => x.id === tid)) {
+          newlyUnlockedTitlesQueue.push(tObj);
+        }
+      }
+    });
+  }
+
+  function consumeNewlyUnlockedTitles() {
+    const out = newlyUnlockedTitlesQueue.slice();
+    newlyUnlockedTitlesQueue = [];
+    return out;
+  }
+
+  function recordDuelOutcome(opponentKey, outcome) {
+    if (!profile.duelStats) {
+      profile.duelStats = { total: { wins: 0, losses: 0, ties: 0 }, byFriend: {} };
+    }
+    if (!profile.duelStats.total) profile.duelStats.total = { wins: 0, losses: 0, ties: 0 };
+    if (!profile.duelStats.byFriend) profile.duelStats.byFriend = {};
+    if (opponentKey && !profile.duelStats.byFriend[opponentKey]) {
+      profile.duelStats.byFriend[opponentKey] = { wins: 0, losses: 0, ties: 0 };
+    }
+    const field = outcome === "win" ? "wins" : outcome === "loss" ? "losses" : "ties";
+    profile.duelStats.total[field] = (profile.duelStats.total[field] || 0) + 1;
+    if (opponentKey) {
+      profile.duelStats.byFriend[opponentKey][field] =
+        (profile.duelStats.byFriend[opponentKey][field] || 0) + 1;
+    }
+    save();
+    return opponentKey ? profile.duelStats.byFriend[opponentKey] : profile.duelStats.total;
+  }
+
+  function incrementGiftsSentCount() {
+    profile.giftsSentCount = (Number(profile.giftsSentCount) || 0) + 1;
+    save();
+  }
+
   function save() {
+    syncUnlockedTitles();
     saveLocalOnly();
     if (window.CloudAuth && CloudAuth.getCurrentUsername()) {
       CloudAuth.saveProfile(profile);
@@ -260,6 +338,116 @@ window.GameState = (function () {
     }
   }
 
+  function canGiftItem(category, itemId, qty = 1) {
+    if (!itemId) return { ok: false, reason: "ไม่พบรายการสิ่งของ" };
+    if (category === "rod") {
+      const rod = FishingDB.getRod(itemId);
+      if (!profile.ownedRods.includes(itemId)) return { ok: false, reason: "คุณไม่มีคันเบ็ดนี้" };
+      if (profile.equippedRodId === itemId) return { ok: false, reason: "ไม่สามารถส่งคันเบ็ดที่สวมใส่อยู่ได้" };
+      if (rod.level < 2 || rod.level > 3) {
+        return { ok: false, reason: "ส่งได้เฉพาะคันเบ็ดระดับ 2–3 เท่านั้น" };
+      }
+      return { ok: true, itemName: rod.name };
+    }
+    if (category === "line") {
+      const line = FishingDB.getLine(itemId);
+      if (!profile.ownedLines.includes(itemId)) return { ok: false, reason: "คุณไม่มีสายเบ็ดนี้" };
+      if (profile.equippedLineId === itemId) return { ok: false, reason: "ไม่สามารถส่งสายเบ็ดที่สวมใส่อยู่ได้" };
+      if (line.level < 2 || line.level > 3) {
+        return { ok: false, reason: "ส่งได้เฉพาะสายเบ็ดระดับ 2–3 เท่านั้น" };
+      }
+      return { ok: true, itemName: line.name };
+    }
+    if (category === "float") {
+      const fl = FishingDB.getFloat(itemId);
+      if (!profile.ownedFloats.includes(itemId)) return { ok: false, reason: "คุณไม่มีทุ่นนี้" };
+      if (profile.equippedFloatId === itemId) return { ok: false, reason: "ไม่สามารถส่งทุ่นที่สวมใส่อยู่ได้" };
+      if (!["float_2", "float_3"].includes(itemId)) {
+        return { ok: false, reason: "ส่งได้เฉพาะทุ่นระดับ 2–3 เท่านั้น" };
+      }
+      return { ok: true, itemName: fl.name };
+    }
+    if (category === "bait") {
+      const count = profile.baits[itemId] || 0;
+      const bait = FishingDB.getBait(itemId);
+      if (count < qty) return { ok: false, reason: "เหยื่อในกระเป๋าไม่พอ" };
+      return { ok: true, itemName: bait.name };
+    }
+    if (category === "supply") {
+      const count = profile.supplies[itemId] || 0;
+      const sup = FishingDB.SUPPLIES.find((s) => s.id === itemId);
+      if (!sup || count < qty) return { ok: false, reason: "เสบียงในกระเป๋าไม่พอ" };
+      return { ok: true, itemName: sup.name };
+    }
+    return { ok: false, reason: "ประเภทสิ่งของไม่ถูกต้อง" };
+  }
+
+  function consumeGiftableItem(category, itemId, qty = 1) {
+    const check = canGiftItem(category, itemId, qty);
+    if (!check.ok) return check;
+    if (category === "rod") {
+      profile.ownedRods = profile.ownedRods.filter((id) => id !== itemId);
+    } else if (category === "line") {
+      profile.ownedLines = profile.ownedLines.filter((id) => id !== itemId);
+    } else if (category === "float") {
+      profile.ownedFloats = profile.ownedFloats.filter((id) => id !== itemId);
+    } else if (category === "bait") {
+      profile.baits[itemId] = Math.max(0, (profile.baits[itemId] || 0) - qty);
+    } else if (category === "supply") {
+      profile.supplies[itemId] = Math.max(0, (profile.supplies[itemId] || 0) - qty);
+    }
+    save();
+    return check;
+  }
+
+  function getTodayDateKey() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  function hasSentCoinsToday(friendKey) {
+    if (!friendKey) return false;
+    if (!profile.coinGiftLog || typeof profile.coinGiftLog !== "object") return false;
+    return profile.coinGiftLog[friendKey] === getTodayDateKey();
+  }
+
+  function recordCoinGiftSent(friendKey, amount) {
+    const qty = Math.max(1, Number(amount) || 0);
+    if (!friendKey || hasSentCoinsToday(friendKey) || profile.coins < qty) return false;
+    if (!profile.coinGiftLog || typeof profile.coinGiftLog !== "object") {
+      profile.coinGiftLog = {};
+    }
+    profile.coins -= qty;
+    profile.coinGiftLog[friendKey] = getTodayDateKey();
+    save();
+    return true;
+  }
+
+  function receiveGiftItem(gift) {
+    if (!gift || !gift.category || !gift.itemId) return false;
+    const qty = Math.max(1, Number(gift.qty) || 1);
+    if (gift.category === "coins") {
+      profile.coins = (Number(profile.coins) || 0) + qty;
+    } else if (gift.category === "rod") {
+      if (!profile.ownedRods.includes(gift.itemId)) profile.ownedRods.push(gift.itemId);
+    } else if (gift.category === "line") {
+      if (!profile.ownedLines.includes(gift.itemId)) profile.ownedLines.push(gift.itemId);
+    } else if (gift.category === "float") {
+      if (!profile.ownedFloats.includes(gift.itemId)) profile.ownedFloats.push(gift.itemId);
+    } else if (gift.category === "bait") {
+      profile.baits[gift.itemId] = (profile.baits[gift.itemId] || 0) + qty;
+    } else if (gift.category === "supply") {
+      profile.supplies[gift.itemId] = (profile.supplies[gift.itemId] || 0) + qty;
+    } else {
+      return false;
+    }
+    save();
+    return true;
+  }
+
   clearOldLocalSavesOnce();
   load();
 
@@ -272,6 +460,14 @@ window.GameState = (function () {
     load,
     resetSave,
     createFreshProfile: defaultProfile,
-    applyCloudProfile
+    applyCloudProfile,
+    canGiftItem,
+    consumeGiftableItem,
+    hasSentCoinsToday,
+    recordCoinGiftSent,
+    receiveGiftItem,
+    consumeNewlyUnlockedTitles,
+    recordDuelOutcome,
+    incrementGiftsSentCount
   };
 })();

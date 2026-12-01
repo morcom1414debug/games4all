@@ -7,9 +7,20 @@ window.FishAI = (function () {
     const lv = Math.max(1, Math.min(3, Number(castLevel || GameState.round.castLevel) || 1));
     const bait = FishingDB.getBait(baitId);
     const flt = FishingDB.getFloat(GameState.profile.equippedFloatId);
-    const candidates = FishingDB.FISH.map((f) => {
+    const duelFishIds =
+      spotId === "duel_arena" &&
+      GameState.round.duel &&
+      GameState.round.duel.arena &&
+      Array.isArray(GameState.round.duel.arena.fishIds)
+        ? GameState.round.duel.arena.fishIds
+        : null;
+    const pool = duelFishIds
+      ? FishingDB.FISH.filter((f) => duelFishIds.includes(f.id))
+      : FishingDB.FISH;
+    const candidates = (pool.length ? pool : FishingDB.FISH).map((f) => {
       let weight = f.rarityTier === 1 ? 45 : f.rarityTier === 2 ? 22 : f.rarityTier === 3 ? 8 : 1.5;
-      if (f.spots.includes(spotId)) weight *= 2.2;
+      if (duelFishIds) weight *= 1.8;
+      else if (f.spots.includes(spotId)) weight *= 2.2;
       else weight *= 0.35;
 
       if (f.preferredTime.includes(timeId)) weight *= 1.45;

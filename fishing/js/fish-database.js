@@ -632,6 +632,16 @@ window.FishingDB = (function () {
     { id: "brown", name: "น้ำตาล", hex: "#8b5a2b" }
   ];
 
+  const TITLES = [
+    { id: "rookie", name: "มือใหม่ริมท่าเรือ", desc: "ฉายาเริ่มต้นของนักตกปลา" },
+    { id: "regular", name: "นักตกปลาขาประจำ", desc: "จับปลาครบ 50 ตัว" },
+    { id: "rare_hunter", name: "นักล่าปลาหายาก", desc: "จับปลาหายากหรือระดับตำนานครบ 10 ตัว" },
+    { id: "legend_slayer", name: "ผู้พิชิตปลาบึกยักษ์", desc: "จับปลาบึกยักษ์ระดับตำนานได้สำเร็จ" },
+    { id: "duel_novice", name: "นักประลองมือใหม่", desc: "ชนะการดวลตกปลา 1 ครั้ง" },
+    { id: "duel_master", name: "เจ้าแห่งลานประลอง", desc: "ชนะการดวลตกปลาครบ 5 ครั้ง" },
+    { id: "generous_friend", name: "สายเปย์ใจดี", desc: "ส่งของขวัญหรือ Coins ให้เพื่อนครบ 5 ครั้ง" }
+  ];
+
   function pickTreasure() {
     const total = TREASURES.reduce((s, t) => s + t.weight, 0);
     let r = Math.random() * total;
@@ -659,7 +669,18 @@ window.FishingDB = (function () {
     TIMES_OF_DAY,
     WEATHERS,
     AVATAR_COLORS,
-    getSpot: (id) => SPOTS.find((s) => s.id === id) || SPOTS[0],
+    TITLES,
+    getTitle: (id) => TITLES.find((t) => t.id === id) || TITLES[0],
+    getSpot: (id) =>
+      id === "duel_arena"
+        ? {
+            id: "duel_arena",
+            name: "ลานประลองน้ำใส (สุ่มพิเศษ)",
+            desc: "สนามดวล 3 นาที เหยื่อและ HP ไม่ลด",
+            featuredFish: "ปลาสุ่มพิเศษ",
+            depthBonus: 1.25
+          }
+        : SPOTS.find((s) => s.id === id) || SPOTS[0],
     getWeather: (id) => WEATHERS.find((w) => w.id === id) || WEATHERS[0],
     getAvatarColor: (id) => AVATAR_COLORS.find((c) => c.id === id) || AVATAR_COLORS[0],
     getBait: (id) => BAITS.find((b) => b.id === id) || BAITS[0],

@@ -44,6 +44,9 @@ window.Controls = (function () {
         AudioEngine.init();
         GameState.profile.spotId = spotSelect.value;
         GameState.save();
+        if (window.CloudAuth && CloudAuth.getCurrentUsername()) {
+          CloudAuth.setPresence(spotSelect.value);
+        }
         FishAI.populateSpot();
         const spot = FishingDB.getSpot(spotSelect.value);
         AudioEngine.play("environment/splash.mp3", "environment", { volume: 0.6 });

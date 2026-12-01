@@ -115,7 +115,7 @@ window.Combat = (function () {
   }
 
   function adjustPull(delta) {
-    if (Date.now() < (GameState.round.lockoutUntil || 0)) return;
+    if (GameState.round.isUnlockPaused || Date.now() < (GameState.round.lockoutUntil || 0)) return;
     const r = GameState.round;
     const next = Math.max(1, Math.min(5, r.pullLevel + delta));
     if (next === r.pullLevel) {
@@ -127,7 +127,7 @@ window.Combat = (function () {
   }
 
   function reelStep() {
-    if (Date.now() < (GameState.round.lockoutUntil || 0)) return;
+    if (GameState.round.isUnlockPaused || Date.now() < (GameState.round.lockoutUntil || 0)) return;
     const r = GameState.round;
     if (r.phase !== "fighting") return;
 
@@ -353,14 +353,21 @@ window.Combat = (function () {
     Missions.onFishCaught(fish, weight, profile.selectedBaitId, r.castLevel);
     const claimableMissions = Missions.getClaimableMissions();
     const newlyUnlockedSpots = Missions.checkSpotUnlocks();
-    if (window.Fishing && typeof Fishing.changePlayerHp === "function") {
+    const inDuel = !!(r.duel && r.duel.status === "active");
+    if (!inDuel && window.Fishing && typeof Fishing.changePlayerHp === "function") {
       const fightDrain = Math.min(12, 4 + (fish.rarityTier || 1) * 2);
       Fishing.changePlayerHp(-fightDrain);
+    }
+    if (inDuel && window.CloudAuth && CloudAuth.getCurrentUsername()) {
+      CloudAuth.reportDuelCatch(r.duel.id, weight);
     }
     GameState.save();
 
     if (fish.rarityTier >= 3) {
       AudioEngine.play("system/rare.mp3", "alerts", { duck: true });
+      if (window.CloudAuth && CloudAuth.getCurrentUsername()) {
+        CloudAuth.broadcastRareCatch(profile.spotId, fish.name, weight);
+      }
     } else {
       AudioEngine.play("system/catch.mp3", "alerts", { duck: true });
     }
@@ -403,6 +410,7 @@ window.Combat = (function () {
     const p = GameState.profile;
     let msg = "";
 
+    let bagFull = false;
     if (tr.kind === "junk") {
       if (!p.trashBag) p.trashBag = {};
       const bag = FishingDB.getBag(p.equippedBagId);
@@ -412,6 +420,7 @@ window.Combat = (function () {
         AudioEngine.play("equipment/equip.mp3", "alerts", { duck: true });
         msg = `ดึงขยะรีไซเคิล: ${tr.name} ขึ้นมาได้! เก็บไว้ในกระเป๋าแล้ว (${currentTotal + 1}/${bag.capacity} ชิ้น)`;
       } else {
+        bagFull = true;
         AudioEngine.play("supplies/trash_drop.mp3", "alerts", { duck: true });
         msg = `ดึง${tr.name}ขึ้นมาได้ แต่กระเป๋ารีไซเคิลเต็มแล้ว (${currentTotal}/${bag.capacity} ชิ้น)! ทิ้งลงพื้นไปแล้ว แนะนำให้ไปขายที่ร้านค้าทันที`;
       }
@@ -446,6 +455,7 @@ window.Combat = (function () {
     }
     GameState.save();
     ScreenReader.announceResult(msg);
+    r.lastTreasureResult = { treasure: tr, bagFull, ts: Date.now() };
     r.phase = "idle";
     r.isTreasure = false;
     r.activeTreasure = null;

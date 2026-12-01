@@ -4,7 +4,20 @@
  * ใช้ Firebase Realtime Database (โปรเจกต์ xo-game-134ec) แยกโหนด GAME_ID = "FishingWorld"
  */
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-import { getDatabase, ref, get, set, update } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+import {
+  getDatabase,
+  ref,
+  get,
+  set,
+  update,
+  remove,
+  push,
+  onValue,
+  onDisconnect,
+  serverTimestamp,
+  query,
+  limitToLast
+} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDvcdgsyT5sDdYTYKIqetzNL9Be-MFC0l4",
@@ -109,8 +122,8 @@ async function register(username, password, initialProfile) {
   if (cleanName.length < 2) {
     throw new Error("กรุณาตั้งชื่อผู้เล่นอย่างน้อย 2 ตัวอักษร");
   }
-  if (cleanPass.length < 4) {
-    throw new Error("กรุณาตั้งรหัสผ่านอย่างน้อย 4 ตัวอักษร");
+  if (!/^\d{4}$/.test(cleanPass)) {
+    throw new Error("กรุณาตั้งรหัสผ่านเป็นตัวเลข 0–9 จำนวน 4 หลักเท่านั้น");
   }
 
   const existing = await findUser(cleanName);
@@ -138,6 +151,9 @@ async function login(username, password) {
   const cleanPass = String(password || "");
   if (!cleanName || !cleanPass) {
     throw new Error("กรุณากรอกชื่อผู้เล่นและรหัสผ่านให้ครบถ้วน");
+  }
+  if (!/^\d{4}$/.test(cleanPass)) {
+    throw new Error("กรุณากรอกรหัสผ่านเป็นตัวเลข 0–9 จำนวน 4 หลักเท่านั้น");
   }
 
   const user = await findUser(cleanName);
@@ -177,11 +193,497 @@ function saveProfile(profile) {
   }, 800);
 }
 
+let activeSocialUnsubs = [];
+
+function getCurrentUserKey() {
+  return currentUser && currentUser.username ? encodeUserKey(currentUser.username) : null;
+}
+
+function getChatPairKey(keyA, keyB) {
+  return [keyA, keyB].sort().join("__");
+}
+
+function clearSocialListeners() {
+  activeSocialUnsubs.forEach((unsub) => {
+    try {
+      if (typeof unsub === "function") unsub();
+    } catch (e) {
+      // ignore
+    }
+  });
+  activeSocialUnsubs = [];
+}
+
+async function setPresence(spotId) {
+  const myKey = getCurrentUserKey();
+  if (!myKey) return;
+  const presRef = ref(database, `${GAME_ID}/players/${myKey}/presence`);
+  try {
+    await onDisconnect(presRef).update({
+      online: false,
+      lastSeen: serverTimestamp()
+    });
+    await set(presRef, {
+      online: true,
+      spotId: spotId || "dock",
+      lastSeen: serverTimestamp()
+    });
+  } catch (e) {
+    console.warn("อัปเดตสถานะออนไลน์ไม่สำเร็จ:", e);
+  }
+}
+
+function subscribeSocial(handlers) {
+  clearSocialListeners();
+  const myKey = getCurrentUserKey();
+  if (!myKey || !handlers) return () => {};
+
+  const attach = (path, cb) => {
+    if (typeof cb !== "function") return;
+    const unsub = onValue(ref(database, path), (snap) => {
+      cb(snap.exists() ? snap.val() : {});
+    });
+    activeSocialUnsubs.push(unsub);
+  };
+
+  attach(`${GAME_ID}/players/${myKey}/friends`, handlers.onFriends);
+  attach(`${GAME_ID}/players/${myKey}/friendRequests`, handlers.onRequests);
+  attach(`${GAME_ID}/players/${myKey}/sentRequests`, handlers.onSent);
+  attach(`${GAME_ID}/gifts/${myKey}`, handlers.onGifts);
+
+  return clearSocialListeners;
+}
+
+async function listAllPlayers() {
+  const myKey = getCurrentUserKey();
+  const snap = await get(ref(database, `${GAME_ID}/players`));
+  if (!snap.exists()) return [];
+  const all = snap.val() || {};
+  return Object.keys(all)
+    .filter((k) => k !== myKey)
+    .map((k) => {
+      const u = all[k] || {};
+      const pres = u.presence || {};
+      const prof = u.profile || {};
+      return {
+        userKey: k,
+        username: u.username || k,
+        online: !!pres.online,
+        spotId: pres.spotId || prof.spotId || "dock",
+        lastSeen: pres.lastSeen || 0,
+        caughtTotal: prof.caughtTotal || 0,
+        titleId: prof.equippedTitleId || "rookie",
+        avatar: prof.avatar || null
+      };
+    })
+    .sort((a, b) => {
+      if (a.online !== b.online) return a.online ? -1 : 1;
+      return a.username.localeCompare(b.username, "th");
+    });
+}
+
+async function getLeaderboardPlayers() {
+  const myKey = getCurrentUserKey();
+  const snap = await get(ref(database, `${GAME_ID}/players`));
+  if (!snap.exists()) return [];
+  const all = snap.val() || {};
+  return Object.keys(all).map((k) => {
+    const u = all[k] || {};
+    const prof = u.profile || {};
+    const stats = prof.stats || {};
+    return {
+      userKey: k,
+      username: u.username || k,
+      isMe: k === myKey,
+      caughtTotal: Number(prof.caughtTotal) || 0,
+      maxWeight: Number(stats.maxWeight) || 0,
+      tier3PlusCount: Number(stats.tier3PlusCount) || 0,
+      titleId: prof.equippedTitleId || "rookie",
+      avatar: prof.avatar || null
+    };
+  });
+}
+
+async function sendFriendRequest(targetKey, targetUsername) {
+  const myKey = getCurrentUserKey();
+  if (!myKey || !currentUser) throw new Error("กรุณาเข้าสู่ระบบก่อน");
+  if (!targetKey || targetKey === myKey) throw new Error("ไม่สามารถส่งคำขอหาตัวเองได้");
+  const now = Date.now();
+  await update(ref(database), {
+    [`${GAME_ID}/players/${targetKey}/friendRequests/${myKey}`]: {
+      username: currentUser.username,
+      createdAt: now
+    },
+    [`${GAME_ID}/players/${myKey}/sentRequests/${targetKey}`]: {
+      username: targetUsername || targetKey,
+      createdAt: now
+    }
+  });
+}
+
+async function acceptFriendRequest(fromKey, fromUsername) {
+  const myKey = getCurrentUserKey();
+  if (!myKey || !currentUser) throw new Error("กรุณาเข้าสู่ระบบก่อน");
+  const now = Date.now();
+  await update(ref(database), {
+    [`${GAME_ID}/players/${myKey}/friends/${fromKey}`]: {
+      username: fromUsername || fromKey,
+      since: now
+    },
+    [`${GAME_ID}/players/${fromKey}/friends/${myKey}`]: {
+      username: currentUser.username,
+      since: now
+    },
+    [`${GAME_ID}/players/${myKey}/friendRequests/${fromKey}`]: null,
+    [`${GAME_ID}/players/${fromKey}/sentRequests/${myKey}`]: null,
+    [`${GAME_ID}/players/${myKey}/sentRequests/${fromKey}`]: null,
+    [`${GAME_ID}/players/${fromKey}/friendRequests/${myKey}`]: null
+  });
+}
+
+async function declineFriendRequest(fromKey) {
+  const myKey = getCurrentUserKey();
+  if (!myKey) return;
+  await update(ref(database), {
+    [`${GAME_ID}/players/${myKey}/friendRequests/${fromKey}`]: null,
+    [`${GAME_ID}/players/${fromKey}/sentRequests/${myKey}`]: null
+  });
+}
+
+async function removeFriend(friendKey) {
+  const myKey = getCurrentUserKey();
+  if (!myKey) return;
+  await update(ref(database), {
+    [`${GAME_ID}/players/${myKey}/friends/${friendKey}`]: null,
+    [`${GAME_ID}/players/${friendKey}/friends/${myKey}`]: null
+  });
+}
+
+function subscribeChat(friendKey, onMessages) {
+  const myKey = getCurrentUserKey();
+  if (!myKey || !friendKey) return () => {};
+  const pairKey = getChatPairKey(myKey, friendKey);
+  const q = query(ref(database, `${GAME_ID}/chats/${pairKey}`), limitToLast(50));
+  return onValue(q, (snap) => {
+    const val = snap.exists() ? snap.val() : {};
+    const list = Object.keys(val)
+      .map((id) => Object.assign({ id }, val[id]))
+      .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    onMessages(list);
+  });
+}
+
+async function sendChatMessage(friendKey, text) {
+  const myKey = getCurrentUserKey();
+  if (!myKey || !currentUser) throw new Error("กรุณาเข้าสู่ระบบก่อน");
+  const clean = String(text || "").trim();
+  if (!clean) return;
+  const pairKey = getChatPairKey(myKey, friendKey);
+  const msgRef = push(ref(database, `${GAME_ID}/chats/${pairKey}`));
+  await set(msgRef, {
+    fromKey: myKey,
+    fromUsername: currentUser.username,
+    text: clean.slice(0, 300),
+    createdAt: Date.now()
+  });
+}
+
+async function sendGift(recipientKey, giftPayload) {
+  const myKey = getCurrentUserKey();
+  if (!myKey || !currentUser) throw new Error("กรุณาเข้าสู่ระบบก่อน");
+  if (!recipientKey || recipientKey === myKey) throw new Error("ไม่สามารถส่งของให้ตัวเองได้");
+
+  const { category, itemId, itemName, qty } = giftPayload;
+  if (category === "rod" || category === "line" || category === "float") {
+    const ownerField =
+      category === "rod" ? "ownedRods" : category === "line" ? "ownedLines" : "ownedFloats";
+    const recSnap = await get(ref(database, `${GAME_ID}/players/${recipientKey}/profile/${ownerField}`));
+    const recOwned = recSnap.exists() && Array.isArray(recSnap.val()) ? recSnap.val() : [];
+    if (recOwned.includes(itemId)) {
+      throw new Error("เพื่อนมีอุปกรณ์ชิ้นนี้อยู่แล้ว ไม่สามารถส่งซ้ำได้");
+    }
+    const inboxSnap = await get(ref(database, `${GAME_ID}/gifts/${recipientKey}`));
+    if (inboxSnap.exists()) {
+      const inbox = inboxSnap.val() || {};
+      const dup = Object.values(inbox).some(
+        (g) => g && g.category === category && g.itemId === itemId
+      );
+      if (dup) {
+        throw new Error("มีคนส่งอุปกรณ์ชิ้นนี้ให้เพื่อนรอรับอยู่แล้ว");
+      }
+    }
+  }
+
+  const giftRef = push(ref(database, `${GAME_ID}/gifts/${recipientKey}`));
+  await set(giftRef, {
+    id: giftRef.key,
+    fromKey: myKey,
+    fromUsername: currentUser.username,
+    category,
+    itemId,
+    itemName,
+    qty: Math.max(1, Number(qty) || 1),
+    createdAt: Date.now()
+  });
+}
+
+async function removeGift(giftId) {
+  const myKey = getCurrentUserKey();
+  if (!myKey || !giftId) return;
+  await remove(ref(database, `${GAME_ID}/gifts/${myKey}/${giftId}`));
+}
+
+async function broadcastRareCatch(spotId, fishName, weightKg) {
+  const myKey = getCurrentUserKey();
+  if (!myKey || !currentUser) return;
+  const now = Date.now();
+  try {
+    await set(ref(database, `${GAME_ID}/players/${myKey}/lastRareCatch`), {
+      id: `${myKey}_${now}`,
+      username: currentUser.username,
+      spotId: spotId || "dock",
+      fishName,
+      weightKg,
+      createdAt: now
+    });
+  } catch (e) {
+    // ignore
+  }
+}
+
+function watchFriendsPresence(friendKeys, onPresenceUpdate, onRareCatch) {
+  const unsubs = [];
+  const presenceMap = {};
+  const avatarCache = {};
+  const keys = Array.isArray(friendKeys) ? friendKeys : [];
+  keys.forEach((fk) => {
+    get(ref(database, `${GAME_ID}/players/${fk}/profile/avatar`))
+      .then((aSnap) => {
+        if (aSnap.exists()) {
+          avatarCache[fk] = aSnap.val();
+          if (presenceMap[fk]) {
+            presenceMap[fk].avatar = avatarCache[fk];
+            if (typeof onPresenceUpdate === "function") {
+              onPresenceUpdate(Object.assign({}, presenceMap));
+            }
+          }
+        }
+      })
+      .catch(() => {});
+
+    const u1 = onValue(ref(database, `${GAME_ID}/players/${fk}/presence`), (snap) => {
+      const val = snap.exists() ? snap.val() : { online: false };
+      presenceMap[fk] = Object.assign({}, val, { avatar: avatarCache[fk] || null });
+      if (typeof onPresenceUpdate === "function") {
+        onPresenceUpdate(Object.assign({}, presenceMap));
+      }
+    });
+    unsubs.push(u1);
+
+    if (typeof onRareCatch === "function") {
+      const u2 = onValue(ref(database, `${GAME_ID}/players/${fk}/lastRareCatch`), (snap) => {
+        if (!snap.exists()) return;
+        const val = snap.val();
+        if (val && val.id && Date.now() - (val.createdAt || 0) < 60000) {
+          onRareCatch(fk, val);
+        }
+      });
+      unsubs.push(u2);
+    }
+  });
+  return () => {
+    unsubs.forEach((u) => {
+      try {
+        if (typeof u === "function") u();
+      } catch (e) {
+        // ignore
+      }
+    });
+  };
+}
+
+function createRandomDuelArena() {
+  const weatherIds = ["clear", "windy", "rain", "storm"];
+  const weatherId = weatherIds[Math.floor(Math.random() * weatherIds.length)];
+  const timeIndex = Math.floor(Math.random() * 4);
+  const allFish = (window.FishingDB && FishingDB.FISH) || [];
+  const shuffled = allFish
+    .map((f) => ({ id: f.id, r: Math.random() }))
+    .sort((a, b) => a.r - b.r)
+    .slice(0, Math.min(7, allFish.length))
+    .map((x) => x.id);
+  return {
+    spotId: "duel_arena",
+    spotName: "ลานประลองน้ำใส (สุ่มพิเศษ)",
+    weatherId,
+    timeIndex,
+    fishIds: shuffled.length ? shuffled : ["tilapia", "carp", "catfish", "snakehead", "chado"]
+  };
+}
+
+async function sendDuelInvite(targetKey, targetUsername, myCoins) {
+  const myKey = getCurrentUserKey();
+  if (!myKey || !currentUser) throw new Error("กรุณาเข้าสู่ระบบก่อน");
+  if (!targetKey || targetKey === myKey) throw new Error("ไม่สามารถท้าดวลตัวเองได้");
+  if ((Number(myCoins) || 0) < 50) {
+    throw new Error("คุณต้องมีอย่างน้อย 50 Coins จึงจะท้าดวลได้");
+  }
+
+  const decSnap = await get(ref(database, `${GAME_ID}/duelDeclines/${myKey}/${targetKey}`));
+  if (decSnap.exists()) {
+    const until = Number((decSnap.val() || {}).until) || 0;
+    if (Date.now() < until) {
+      const minsLeft = Math.ceil((until - Date.now()) / 60000);
+      throw new Error(`${targetUsername} เพิ่งปฏิเสธคำท้า กรุณารออีกประมาณ ${minsLeft} นาที`);
+    }
+  }
+
+  const busySnap = await get(ref(database, `${GAME_ID}/duelActive/${targetKey}`));
+  if (busySnap.exists() && busySnap.val()) {
+    throw new Error(`${targetUsername} กำลังอยู่ในการดวลอื่น`);
+  }
+
+  const targetCoinsSnap = await get(ref(database, `${GAME_ID}/players/${targetKey}/profile/coins`));
+  const targetCoins = targetCoinsSnap.exists() ? Number(targetCoinsSnap.val()) || 0 : 0;
+  if (targetCoins < 50) {
+    throw new Error(`ระบบปฏิเสธคำท้า: เพื่อนชื่อ ${targetUsername} มี Coins ไม่ถึง 50 Coins (${targetCoins} Coins)`);
+  }
+
+  const now = Date.now();
+  const arena = createRandomDuelArena();
+  await set(ref(database, `${GAME_ID}/duelInvites/${targetKey}/${myKey}`), {
+    fromKey: myKey,
+    fromUsername: currentUser.username,
+    fromAvatar: (window.GameState && GameState.profile && GameState.profile.avatar) || null,
+    arena,
+    createdAt: now,
+    expiresAt: now + 60000
+  });
+}
+
+async function respondDuelInvite(fromKey, accept, inviteData) {
+  const myKey = getCurrentUserKey();
+  if (!myKey || !currentUser) return null;
+  await remove(ref(database, `${GAME_ID}/duelInvites/${myKey}/${fromKey}`));
+
+  if (!accept) {
+    await set(ref(database, `${GAME_ID}/duelDeclines/${fromKey}/${myKey}`), {
+      until: Date.now() + 5 * 60 * 1000
+    });
+    return null;
+  }
+
+  const now = Date.now();
+  const duelId = `duel_${[myKey, fromKey].sort().join("_")}_${now}`;
+  const duelObj = {
+    id: duelId,
+    status: "active",
+    countdownStartAt: now,
+    startAt: now + 5000,
+    endAt: now + 5000 + 180000,
+    arena: (inviteData && inviteData.arena) || createRandomDuelArena(),
+    players: {
+      [fromKey]: {
+        username: (inviteData && inviteData.fromUsername) || fromKey,
+        avatar: (inviteData && inviteData.fromAvatar) || null,
+        score: 0,
+        count: 0
+      },
+      [myKey]: {
+        username: currentUser.username,
+        avatar: (window.GameState && GameState.profile && GameState.profile.avatar) || null,
+        score: 0,
+        count: 0
+      }
+    }
+  };
+
+  await set(ref(database, `${GAME_ID}/duels/${duelId}`), duelObj);
+  await update(ref(database), {
+    [`${GAME_ID}/duelActive/${fromKey}`]: duelId,
+    [`${GAME_ID}/duelActive/${myKey}`]: duelId
+  });
+  return duelObj;
+}
+
+function subscribeDuelState(handlers) {
+  const myKey = getCurrentUserKey();
+  if (!myKey || !handlers) return () => {};
+  let activeDuelRoomUnsub = null;
+  let currentDuelId = null;
+
+  const uInvites = onValue(ref(database, `${GAME_ID}/duelInvites/${myKey}`), (snap) => {
+    const val = snap.exists() ? snap.val() : {};
+    if (typeof handlers.onInvites === "function") handlers.onInvites(val || {});
+  });
+
+  const uActive = onValue(ref(database, `${GAME_ID}/duelActive/${myKey}`), (snap) => {
+    const duelId = snap.exists() ? snap.val() : null;
+    if (duelId === currentDuelId) return;
+    currentDuelId = duelId;
+    if (activeDuelRoomUnsub) {
+      try {
+        activeDuelRoomUnsub();
+      } catch (e) {
+        // ignore
+      }
+      activeDuelRoomUnsub = null;
+    }
+    if (!duelId) {
+      if (typeof handlers.onDuelUpdate === "function") handlers.onDuelUpdate(null);
+      return;
+    }
+    activeDuelRoomUnsub = onValue(ref(database, `${GAME_ID}/duels/${duelId}`), (dSnap) => {
+      const duel = dSnap.exists() ? dSnap.val() : null;
+      if (typeof handlers.onDuelUpdate === "function") handlers.onDuelUpdate(duel);
+    });
+  });
+
+  return () => {
+    try {
+      uInvites();
+    } catch (e) {}
+    try {
+      uActive();
+    } catch (e) {}
+    if (activeDuelRoomUnsub) {
+      try {
+        activeDuelRoomUnsub();
+      } catch (e) {}
+    }
+  };
+}
+
+async function reportDuelCatch(duelId, weightKg) {
+  const myKey = getCurrentUserKey();
+  if (!myKey || !duelId) return;
+  const pRef = ref(database, `${GAME_ID}/duels/${duelId}/players/${myKey}`);
+  const snap = await get(pRef);
+  const cur = snap.exists() ? snap.val() : { username: currentUser ? currentUser.username : myKey, score: 0, count: 0 };
+  const nextScore = Math.round(((Number(cur.score) || 0) + (Number(weightKg) || 0)) * 100) / 100;
+  const nextCount = (Number(cur.count) || 0) + 1;
+  await update(pRef, { score: nextScore, count: nextCount });
+}
+
+async function clearMyActiveDuel() {
+  const myKey = getCurrentUserKey();
+  if (!myKey) return;
+  await remove(ref(database, `${GAME_ID}/duelActive/${myKey}`));
+}
+
 function logout() {
   if (saveDebounceTimer) {
     clearTimeout(saveDebounceTimer);
     saveDebounceTimer = null;
   }
+  const myKey = getCurrentUserKey();
+  if (myKey) {
+    set(ref(database, `${GAME_ID}/players/${myKey}/presence`), {
+      online: false,
+      lastSeen: Date.now()
+    }).catch(() => {});
+  }
+  clearSocialListeners();
   currentUser = null;
   SessionStorage.clear();
 }
@@ -190,10 +692,30 @@ window.CloudAuth = {
   GAME_ID,
   hasSavedSession: () => !!SessionStorage.getSavedKey(),
   getCurrentUsername: () => (currentUser ? currentUser.username : null),
+  getCurrentUserKey,
   restoreSession,
   register,
   login,
   saveProfile,
   saveProfileNow,
-  logout
+  logout,
+  setPresence,
+  subscribeSocial,
+  listAllPlayers,
+  getLeaderboardPlayers,
+  sendFriendRequest,
+  acceptFriendRequest,
+  declineFriendRequest,
+  removeFriend,
+  subscribeChat,
+  sendChatMessage,
+  sendGift,
+  removeGift,
+  broadcastRareCatch,
+  watchFriendsPresence,
+  sendDuelInvite,
+  respondDuelInvite,
+  subscribeDuelState,
+  reportDuelCatch,
+  clearMyActiveDuel
 };

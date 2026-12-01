@@ -7,8 +7,10 @@ window.AudioEngine = (function () {
   let initialized = false;
   let bgmSource = null;
   let currentBgmTrack = null;
+  let bgmRequestId = 0;
   let envSources = {};
   let currentEnvTimeId = null;
+  let envRequestId = 0;
 
   const BUS_NAMES = ["music", "environment", "fish", "fishing", "combat", "ui", "alerts"];
   const BUS_DEFAULT_GAINS = {
@@ -171,12 +173,24 @@ window.AudioEngine = (function () {
     const track = getTargetBgmTrack();
     if (currentBgmTrack === track && bgmSource) return;
 
+    const reqId = ++bgmRequestId;
     currentBgmTrack = track;
     if (bgmSource && bgmSource.src) {
       try { bgmSource.src.stop(); } catch (e) {}
       bgmSource = null;
     }
-    bgmSource = await play(track, "music", { loop: true, volume: 0.75 });
+    const nextSource = await play(track, "music", { loop: true, volume: 0.75 });
+    if (!nextSource) return;
+    if (reqId !== bgmRequestId || !GameState.profile.settings.bgmEnabled) {
+      if (nextSource.src) {
+        try { nextSource.src.stop(); } catch (e) {}
+      }
+      return;
+    }
+    if (bgmSource && bgmSource.src) {
+      try { bgmSource.src.stop(); } catch (e) {}
+    }
+    bgmSource = nextSource;
   }
 
   function toggleBgm(enabled) {
@@ -184,8 +198,8 @@ window.AudioEngine = (function () {
     if (!buses.music || !ctx) return;
     const target = enabled ? BUS_DEFAULT_GAINS.music : 0;
     buses.music.gain.setTargetAtTime(target, ctx.currentTime, 0.15);
-    if (enabled && !bgmSource) {
-      startAmbience();
+    if (enabled) {
+      setBgmForContext();
     }
   }
 
@@ -198,6 +212,7 @@ window.AudioEngine = (function () {
     if (currentEnvTimeId === envKey && envSources.water) return;
     currentEnvTimeId = envKey;
 
+    const reqId = ++envRequestId;
     // หยุดเสียงธรรมชาติชุดเก่าอย่างนุ่มนวล
     Object.values(envSources).forEach((entry) => {
       if (entry && entry.src) {
@@ -206,30 +221,42 @@ window.AudioEngine = (function () {
     });
     envSources = {};
 
-    envSources.water = await play("environment/water.mp3", "environment", { loop: true, volume: 0.7 });
+    const assignEnv = (key, entry) => {
+      if (!entry) return reqId === envRequestId;
+      if (reqId !== envRequestId) {
+        if (entry.src) {
+          try { entry.src.stop(); } catch (e) {}
+        }
+        return false;
+      }
+      envSources[key] = entry;
+      return true;
+    };
+
+    if (!assignEnv("water", await play("environment/water.mp3", "environment", { loop: true, volume: 0.7 }))) return;
     if (spotId === "waterfall") {
-      envSources.waterfall = await play("environment/waterfall_amb.mp3", "environment", { loop: true, volume: 0.5 });
+      if (!assignEnv("waterfall", await play("environment/waterfall_amb.mp3", "environment", { loop: true, volume: 0.5 }))) return;
     }
     const windVol = weatherId === "storm" ? 0.85 : weatherId === "windy" ? 0.75 : 0.42;
-    envSources.wind = await play("environment/wind.mp3", "environment", { loop: true, volume: windVol });
+    if (!assignEnv("wind", await play("environment/wind.mp3", "environment", { loop: true, volume: windVol }))) return;
 
     if (weatherId === "rain" || weatherId === "storm") {
-      envSources.rain = await play("environment/rain.mp3", "environment", {
+      if (!assignEnv("rain", await play("environment/rain.mp3", "environment", {
         loop: true,
         volume: weatherId === "storm" ? 0.65 : 0.48
-      });
+      }))) return;
     }
 
     if (timeObj.id === "morning" || timeObj.id === "day") {
-      envSources.wildlife = await play("environment/birds.mp3", "environment", {
+      assignEnv("wildlife", await play("environment/birds.mp3", "environment", {
         loop: true,
         volume: weatherId === "storm" ? 0.22 : 0.5
-      });
+      }));
     } else {
-      envSources.wildlife = await play("environment/insects.mp3", "environment", {
+      assignEnv("wildlife", await play("environment/insects.mp3", "environment", {
         loop: true,
         volume: weatherId === "storm" ? 0.25 : 0.55
-      });
+      }));
     }
   }
 
@@ -264,7 +291,17 @@ window.AudioEngine = (function () {
       "equipment/sell.mp3",
       "supplies/cook_fry.mp3",
       "supplies/cook_boil.mp3",
-      "supplies/cook_prep.mp3"
+      "supplies/cook_prep.mp3",
+      "social/friend_request.mp3",
+      "social/friend_accept.mp3",
+      "social/chat_send.mp3",
+      "social/chat_receive.mp3",
+      "social/gift_send.mp3",
+      "social/gift_receive.mp3",
+      "social/friend_rare.mp3",
+      "social/duel_countdown.mp3",
+      "social/duel_win.mp3",
+      "social/duel_lose.mp3"
     ];
     core.forEach((p) => loadBuffer(p));
   }

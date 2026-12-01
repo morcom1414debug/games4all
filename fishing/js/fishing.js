@@ -170,19 +170,24 @@ window.Fishing = (function () {
     }
 
     const p = GameState.profile;
-    const curHp = typeof p.playerHp === "number" ? p.playerHp : 100;
-    if (curHp < 30) {
-      AudioEngine.play("system/fail.mp3", "alerts");
-      ScreenReader.announceAlert(
-        `คุณเหนื่อยล้าเกินขีดจำกัด (HP ${curHp}% / ต้องมีอย่างน้อย 30%) ไม่สามารถเหวี่ยงเบ็ดได้ กรุณาทานอาหาร ปรุงอาหาร หรือพักผ่อนก่อน`
-      );
-      return;
+    const inDuel = !!(r.duel && r.duel.status === "active");
+    if (!inDuel) {
+      const curHp = typeof p.playerHp === "number" ? p.playerHp : 100;
+      if (curHp < 30) {
+        AudioEngine.play("system/fail.mp3", "alerts");
+        ScreenReader.announceAlert(
+          `คุณเหนื่อยล้าเกินขีดจำกัด (HP ${curHp}% / ต้องมีอย่างน้อย 30%) ไม่สามารถเหวี่ยงเบ็ดได้ กรุณาทานอาหาร ปรุงอาหาร หรือพักผ่อนก่อน`
+        );
+        return;
+      }
     }
 
     if (!ensureBaitOrFallback()) return;
 
-    p.baits[p.selectedBaitId] -= 1;
-    changePlayerHp(-3);
+    if (!inDuel) {
+      p.baits[p.selectedBaitId] -= 1;
+      changePlayerHp(-3);
+    }
 
     r.phase = "cast_waiting";
     r.floatAngle = r.rodAngle;

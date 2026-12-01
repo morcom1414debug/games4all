@@ -3,6 +3,188 @@ window.GameMain = (function () {
   let uiSyncTimer = 0;
   let fatigueTimer = 0;
   let wavePhase = 0;
+  let prevPhase = "idle";
+  let prevCaughtTotal = -1;
+  let prevBiteStage = 0;
+  let lastActiveFish = null;
+  let lastTreasureTs = 0;
+  let screenShakeTimer = 0;
+  const splashParticles = [];
+  const goldSparkles = [];
+  let catchAnim = null;
+  let treasureAnim = null;
+
+  function spawnGoldSparkles(x, y, count = 22) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 35 + Math.random() * 110;
+      goldSparkles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 25,
+        life: 0.7 + Math.random() * 0.7,
+        maxLife: 1.4,
+        r: 2.2 + Math.random() * 2.8,
+        color: i % 3 === 0 ? "#ffffff" : i % 2 === 0 ? "#facc15" : "#fde047"
+      });
+    }
+  }
+
+  function spawnSplash(x, y, count = 10) {
+    for (let i = 0; i < count; i++) {
+      const ang = -Math.PI * (0.15 + Math.random() * 0.7);
+      const spd = 45 + Math.random() * 95;
+      splashParticles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 0.45 + Math.random() * 0.35,
+        maxLife: 0.8,
+        r: 2 + Math.random() * 2.5
+      });
+    }
+  }
+
+  function drawAtmosphere(ctx, w, h, timeObj, reduceMotion) {
+    if (timeObj.id === "night" || timeObj.id === "evening") {
+      // ดาวบนท้องฟ้า
+      ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+      for (let i = 0; i < 18; i++) {
+        const sx = ((i * 137 + 41) % w);
+        const sy = ((i * 73 + 17) % (h * 0.38));
+        const tw = reduceMotion ? 1 : 0.45 + 0.55 * Math.sin(wavePhase * 1.8 + i);
+        ctx.globalAlpha = tw * (timeObj.id === "night" ? 0.85 : 0.4);
+        ctx.beginPath();
+        ctx.arc(sx, sy, (i % 3 === 0 ? 1.8 : 1.1), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // หิ่งห้อยเหนือผิวน้ำ
+      if (!reduceMotion) {
+        for (let i = 0; i < 8; i++) {
+          const fx = ((i * 113 + wavePhase * 14) % w);
+          const fy = h * 0.48 + Math.sin(wavePhase * 1.3 + i * 2) * 18;
+          const glow = 0.35 + 0.65 * Math.abs(Math.sin(wavePhase * 2.5 + i));
+          ctx.fillStyle = `rgba(217, 249, 157, ${glow.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(fx, fy, 2.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    if (timeObj.id !== "night") {
+      // ก้อนเมฆลอย
+      ctx.fillStyle = timeObj.id === "evening" ? "rgba(255, 200, 170, 0.35)" : "rgba(255, 255, 255, 0.42)";
+      for (let i = 0; i < 4; i++) {
+        const speed = reduceMotion ? 0 : wavePhase * (6 + i * 1.5);
+        const cx = ((i * 230 + speed) % (w + 140)) - 70;
+        const cy = h * (0.12 + (i % 2) * 0.09);
+        ctx.beginPath();
+        ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+        ctx.arc(cx + 18, cy - 5, 22, 0, Math.PI * 2);
+        ctx.arc(cx + 38, cy, 16, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  function drawBambooBasket(ctx, bx, by) {
+    ctx.save();
+    ctx.translate(bx, by);
+    ctx.fillStyle = "rgba(0,0,0,0.28)";
+    ctx.beginPath();
+    ctx.ellipse(0, 14, 24, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // ตัวกระชังไม้ไผ่
+    ctx.fillStyle = "#9c6644";
+    ctx.beginPath();
+    ctx.moveTo(-18, -12);
+    ctx.lineTo(18, -12);
+    ctx.lineTo(14, 12);
+    ctx.lineTo(-14, 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#582f0e";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // ลายสานไม้ไผ่
+    ctx.strokeStyle = "#7f4f24";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-16, -3);
+    ctx.lineTo(16, -3);
+    ctx.moveTo(-15, 5);
+    ctx.lineTo(15, 5);
+    ctx.stroke();
+
+    // ปากกระชัง
+    ctx.fillStyle = "#3d2514";
+    ctx.beginPath();
+    ctx.ellipse(0, -12, 18, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawNearbyFriend(ctx, x, y, friend) {
+    const av = friend.avatar || { gender: "male", shirtColor: "blue", pantsColor: "black" };
+    const shirtHex = FishingDB.getAvatarColor(av.shirtColor).hex;
+    const pantsHex = FishingDB.getAvatarColor(av.pantsColor).hex;
+    const isFemale = av.gender === "female";
+
+    ctx.save();
+    ctx.translate(x, y);
+    // เงา
+    ctx.fillStyle = "rgba(0,0,0,0.25)";
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 12, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // ขา
+    ctx.strokeStyle = pantsHex;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(-3, -14);
+    ctx.lineTo(-4, 0);
+    ctx.moveTo(3, -14);
+    ctx.lineTo(4, 0);
+    ctx.stroke();
+    // ตัว
+    ctx.fillStyle = shirtHex;
+    ctx.beginPath();
+    ctx.roundRect(-8, -32, 16, 20, 4);
+    ctx.fill();
+    // หัว
+    ctx.fillStyle = "#f2c6a0";
+    ctx.beginPath();
+    ctx.arc(0, -39, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    // ผม
+    ctx.fillStyle = isFemale ? "#2b1e16" : "#1e1b18";
+    ctx.beginPath();
+    ctx.arc(0, -41, 8, Math.PI * 0.9, Math.PI * 2.1);
+    ctx.fill();
+    // คันเบ็ดเพื่อน
+    ctx.strokeStyle = "#d4a373";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(6, -24);
+    ctx.lineTo(30, -40);
+    ctx.stroke();
+    // ชื่อเพื่อนเหนือหัว
+    ctx.font = "600 11px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+    const tw = ctx.measureText(friend.username).width + 10;
+    ctx.fillRect(-tw / 2, -62, tw, 15);
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillText(friend.username, 0, -51);
+    ctx.restore();
+  }
 
   function drawWalkingCharacter(ctx, w, h, progress, avatar, reduceMotion) {
     const shirtHex = FishingDB.getAvatarColor(avatar.shirtColor).hex;
@@ -76,8 +258,11 @@ window.GameMain = (function () {
     ctx.fillStyle = "#a47148";
     ctx.fillRect(-torsoW - 6, -48, 12, 14);
 
-    // คันเบ็ดที่พาดบ่า
-    ctx.strokeStyle = "#d4a373";
+    // คันเบ็ดที่พาดบ่า (สีตามคันเบ็ดที่สวมใส่อยู่)
+    const walkRodStyle = window.FishArt
+      ? FishArt.getRodStyle(GameState.profile.equippedRodId)
+      : { blank: "#d4a373" };
+    ctx.strokeStyle = walkRodStyle.blank;
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(-26, -48);
@@ -133,6 +318,209 @@ window.GameMain = (function () {
     ctx.restore();
   }
 
+  const SPOT_WATER_THEMES = {
+    dock: { top: "#2b7391", bottom: "#133a4f", waveAmp: 10 },
+    reeds: { top: "#27786e", bottom: "#113b36", waveAmp: 12 },
+    trees: { top: "#21676c", bottom: "#0e3338", waveAmp: 9 },
+    rocks: { top: "#2b698a", bottom: "#133349", waveAmp: 15 },
+    deep: { top: "#184f78", bottom: "#081f36", waveAmp: 18 },
+    waterfall: { top: "#2d94ba", bottom: "#114963", waveAmp: 20 },
+    lotus: { top: "#247664", bottom: "#0f3831", waveAmp: 8 },
+    dam: { top: "#1b4a6e", bottom: "#081b30", waveAmp: 16 },
+    duel_arena: { top: "#2380ad", bottom: "#0e3e5c", waveAmp: 14 }
+  };
+
+  function drawSpotBackdropAndWater(ctx, w, h, spotId, timeObj, weatherId, parallax, reduceMotion) {
+    const isNight = timeObj.id === "night";
+    const isEvening = timeObj.id === "evening";
+    const horY = h * 0.48;
+    const pMid = parallax * 0.5;
+    const pNear = parallax * 0.85;
+
+    // ภูเขาไกลๆ พื้นฐาน
+    ctx.fillStyle = isNight ? "#0d1b2a" : "#1f4756";
+    ctx.beginPath();
+    ctx.moveTo(0, horY);
+    ctx.lineTo(w * 0.2 + parallax * 0.35, h * 0.35);
+    ctx.lineTo(w * 0.48 + parallax * 0.35, h * 0.44);
+    ctx.lineTo(w * 0.75 + parallax * 0.35, h * 0.33);
+    ctx.lineTo(w, horY);
+    ctx.closePath();
+    ctx.fill();
+
+    // ฉากหลังเฉพาะตามสถานที่ทั้ง 8 แห่ง + ลานประลอง
+    if (spotId === "waterfall") {
+      // หน้าผาหินและสายน้ำตกไหลเชี่ยว
+      const wfX = w * 0.56 + pMid;
+      ctx.fillStyle = isNight ? "#1e293b" : "#475569";
+      ctx.beginPath();
+      ctx.moveTo(wfX - 95, horY);
+      ctx.lineTo(wfX - 70, h * 0.16);
+      ctx.lineTo(wfX + 75, h * 0.14);
+      ctx.lineTo(wfX + 100, horY);
+      ctx.closePath();
+      ctx.fill();
+
+      // สายน้ำตก
+      const wfGrad = ctx.createLinearGradient(wfX, h * 0.16, wfX, horY);
+      wfGrad.addColorStop(0, isNight ? "#7dd3fc" : "#e0f2fe");
+      wfGrad.addColorStop(1, isNight ? "#0284c7" : "#38bdf8");
+      ctx.fillStyle = wfGrad;
+      ctx.fillRect(wfX - 28, h * 0.17, 56, horY - h * 0.17);
+    } else if (spotId === "dam") {
+      // สันเขื่อนหินขนาดใหญ่
+      const damX = pMid * 0.6;
+      ctx.fillStyle = isNight ? "#1e293b" : "#64748b";
+      ctx.fillRect(-120 + damX, h * 0.3, w + 240, horY - h * 0.3);
+      ctx.fillStyle = isNight ? "#0f172a" : "#334155";
+      for (let gx = 40; gx < w; gx += 110) {
+        ctx.fillRect(gx + damX, h * 0.35, 36, horY - h * 0.35);
+        // ไฟเตือนบนสันเขื่อนตอนเย็น/กลางคืน
+        if (isNight || isEvening) {
+          ctx.fillStyle = "#ef4444";
+          ctx.beginPath();
+          ctx.arc(gx + 18 + damX, h * 0.29, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = isNight ? "#0f172a" : "#334155";
+        }
+      }
+    } else if (spotId === "dock") {
+      // เสาไม้ท่าเรือและโคมไฟริมฝั่ง
+      for (let i = 0; i < 4; i++) {
+        const px = w * (0.18 + i * 0.22) + pMid;
+        ctx.fillStyle = "#5c4033";
+        ctx.fillRect(px - 5, horY - 26, 10, 28);
+        if (i % 2 === 1) {
+          ctx.fillStyle = isNight || isEvening ? "#fde047" : "#cbd5e1";
+          ctx.beginPath();
+          ctx.arc(px, horY - 30, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else if (spotId === "trees") {
+      // ต้นไม้ใหญ่แผ่กิ่งก้านร่มเงาด้านบน
+      const tx = w * 0.22 + pMid;
+      ctx.fillStyle = "#3f2e1d";
+      ctx.fillRect(tx - 10, h * 0.18, 20, horY - h * 0.18);
+      ctx.fillStyle = isNight ? "#0f2e1d" : "#166534";
+      ctx.beginPath();
+      ctx.arc(tx, h * 0.16, 48, 0, Math.PI * 2);
+      ctx.arc(tx + 44, h * 0.19, 36, 0, Math.PI * 2);
+      ctx.arc(tx - 38, h * 0.2, 34, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (spotId === "reeds") {
+      // กอหญ้าและต้นกกริมตลิ่ง
+      const sway = reduceMotion ? 0 : Math.sin(wavePhase * (weatherId === "windy" ? 3.5 : 1.5)) * 5;
+      ctx.strokeStyle = isNight ? "#14532d" : "#22c55e";
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 14; i++) {
+        const rx = w * (0.06 + i * 0.07) + pMid;
+        ctx.beginPath();
+        ctx.moveTo(rx, horY + 4);
+        ctx.quadraticCurveTo(rx + sway * 0.5, horY - 16, rx + sway, horY - 32 - (i % 3) * 8);
+        ctx.stroke();
+      }
+    } else if (spotId === "rocks") {
+      // แนวโขดหินริมฝั่ง
+      ctx.fillStyle = isNight ? "#1e293b" : "#64748b";
+      [0.18, 0.42, 0.72, 0.88].forEach((xr, idx) => {
+        const rx = w * xr + pMid;
+        ctx.beginPath();
+        ctx.ellipse(rx, horY, 28 + (idx % 2) * 14, 18 + (idx % 3) * 6, 0, Math.PI, 0);
+        ctx.fill();
+      });
+    } else if (spotId === "duel_arena") {
+      // ธงประลอง 2 ฝั่ง
+      [0.2, 0.8].forEach((xr) => {
+        const fx = w * xr + pMid;
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(fx, horY);
+        ctx.lineTo(fx, horY - 46);
+        ctx.stroke();
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.moveTo(fx, horY - 46);
+        ctx.lineTo(fx + 24, horY - 37);
+        ctx.lineTo(fx, horY - 28);
+        ctx.closePath();
+        ctx.fill();
+      });
+    }
+
+    // ผิวน้ำประจำสถานที่ (ผสานโทนมืดลงเมื่อเป็นตอนกลางคืน)
+    const theme = SPOT_WATER_THEMES[spotId] || SPOT_WATER_THEMES.dock;
+    const waterGrad = ctx.createLinearGradient(0, horY, 0, h);
+    waterGrad.addColorStop(0, isNight ? timeObj.waterTop : theme.top);
+    waterGrad.addColorStop(1, isNight ? timeObj.waterBottom : theme.bottom);
+    ctx.fillStyle = waterGrad;
+    ctx.fillRect(0, horY, w, h - horY);
+
+    // คลื่นผิวน้ำ (ลมแรงคลื่นถี่และแรงขึ้น)
+    const windMult = weatherId === "windy" || weatherId === "storm" ? 1.7 : 1.0;
+    const amp = theme.waveAmp * windMult;
+    ctx.strokeStyle = "rgba(255,255,255,0.14)";
+    ctx.lineWidth = 2;
+    for (let row = 0; row < 7; row++) {
+      const y = h * 0.52 + row * 28;
+      const offset = reduceMotion ? 0 : Math.sin(wavePhase * windMult + row) * amp;
+      ctx.beginPath();
+      ctx.moveTo(40 + offset, y);
+      ctx.lineTo(w - 40 + offset, y);
+      ctx.stroke();
+    }
+
+    // รายละเอียดบนผิวน้ำตามสถานที่
+    if (spotId === "waterfall") {
+      // ฟองละอองขาวที่ฐานน้ำตก
+      const wfX = w * 0.56 + pMid;
+      ctx.fillStyle = "rgba(240, 249, 255, 0.72)";
+      for (let i = -2; i <= 2; i++) {
+        const rFoam = 10 + (reduceMotion ? 0 : Math.sin(wavePhase * 4 + i) * 3);
+        ctx.beginPath();
+        ctx.arc(wfX + i * 16, horY + 4, rFoam, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (spotId === "lotus") {
+      // ใบบัวและดอกบัวลอยบนผิวน้ำ
+      [
+        { x: 0.24, y: 0.62, bloom: true },
+        { x: 0.34, y: 0.57, bloom: false },
+        { x: 0.68, y: 0.64, bloom: true },
+        { x: 0.78, y: 0.58, bloom: false }
+      ].forEach((lt) => {
+        const lx = w * lt.x + pNear * 0.6;
+        const ly = h * lt.y;
+        ctx.fillStyle = isNight ? "#14532d" : "#15803d";
+        ctx.beginPath();
+        ctx.ellipse(lx, ly, 16, 7, 0, 0.2, Math.PI * 1.9);
+        ctx.fill();
+        if (lt.bloom) {
+          ctx.fillStyle = "#f472b6";
+          ctx.beginPath();
+          ctx.arc(lx, ly - 4, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+    } else if (spotId === "rocks") {
+      // โขดหินโผล่กลางน้ำพร้อมวงคลื่นรอบหิน
+      [0.32, 0.74].forEach((xr, idx) => {
+        const rx = w * xr + pNear * 0.7;
+        const ry = h * (0.61 + idx * 0.08);
+        ctx.strokeStyle = "rgba(255,255,255,0.3)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(rx, ry + 5, 22, 7, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = isNight ? "#1e293b" : "#475569";
+        ctx.beginPath();
+        ctx.ellipse(rx, ry, 16, 10, 0, Math.PI, 0);
+        ctx.fill();
+      });
+    }
+  }
+
   function drawScene(dt) {
     const canvas = document.getElementById("lake-canvas");
     if (!canvas) return;
@@ -145,12 +533,17 @@ window.GameMain = (function () {
 
     if (!reduceMotion) wavePhase += dt * 1.6;
 
-    // Animation เดินเปลี่ยนสถานที่ (~2.9 วินาที)
+    // Animation เดินเปลี่ยนสถานที่ (~3.15 วินาที ตรงกับเสียงเดิน)
     const isTraveling = r.travelTimer > 0;
+    const travelDur = r.travelDuration || 3.15;
+    const travelProg = isTraveling ? Math.max(0, Math.min(1, 1 - r.travelTimer / travelDur)) : 0;
     const walkBobY = isTraveling && !reduceMotion ? Math.sin(r.travelTimer * 13) * 8 : 0;
     const walkBobX = isTraveling && !reduceMotion ? Math.cos(r.travelTimer * 6.5) * 6 : 0;
+    if (screenShakeTimer > 0) screenShakeTimer = Math.max(0, screenShakeTimer - dt);
+    const shakeX = screenShakeTimer > 0 && !reduceMotion ? (Math.random() - 0.5) * 10 * (screenShakeTimer / 0.55) : 0;
+    const shakeY = screenShakeTimer > 0 && !reduceMotion ? (Math.random() - 0.5) * 8 * (screenShakeTimer / 0.55) : 0;
     ctx.save();
-    ctx.translate(walkBobX, walkBobY);
+    ctx.translate(walkBobX + shakeX, walkBobY + shakeY);
 
     // ท้องฟ้า
     const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.48);
@@ -167,48 +560,99 @@ window.GameMain = (function () {
     ctx.arc(sunX, sunY, timeObj.id === "night" ? 22 : 30, 0, Math.PI * 2);
     ctx.fill();
 
-    // ภูเขาและทิวไม้ไกลๆ (เลื่อน Parallax ตามมุมคันเบ็ด)
+    drawAtmosphere(ctx, w, h, timeObj, reduceMotion);
+
+    // ฉากหลังและผิวน้ำเฉพาะสถานที่ทั้ง 8 แห่ง + ลานประลอง (ช่วงเดินสลับจากฉากเดิม -> ฉากใหม่)
     const parallax = -(r.rodAngle / 90) * 90;
-    ctx.fillStyle = timeObj.id === "night" ? "#0d1b2a" : "#1f4756";
-    ctx.beginPath();
-    ctx.moveTo(0, h * 0.48);
-    ctx.lineTo(w * 0.2 + parallax * 0.4, h * 0.34);
-    ctx.lineTo(w * 0.45 + parallax * 0.4, h * 0.44);
-    ctx.lineTo(w * 0.72 + parallax * 0.4, h * 0.32);
-    ctx.lineTo(w, h * 0.48);
-    ctx.closePath();
-    ctx.fill();
+    const spotId = isTraveling
+      ? travelProg < 0.5
+        ? r.travelFromSpotId || GameState.profile.spotId || "dock"
+        : r.travelToSpotId || GameState.profile.spotId || "dock"
+      : GameState.profile.spotId || "dock";
+    const weatherId = r.weatherId || "clear";
+    drawSpotBackdropAndWater(ctx, w, h, spotId, timeObj, weatherId, parallax, reduceMotion);
 
-    // ผิวน้ำทะเลสาบ
-    const waterGrad = ctx.createLinearGradient(0, h * 0.48, 0, h);
-    waterGrad.addColorStop(0, timeObj.waterTop);
-    waterGrad.addColorStop(1, timeObj.waterBottom);
-    ctx.fillStyle = waterGrad;
-    ctx.fillRect(0, h * 0.48, w, h * 0.52);
-
-    // คลื่นผิวน้ำและแสงสะท้อน
-    ctx.strokeStyle = "rgba(255,255,255,0.13)";
-    ctx.lineWidth = 2;
-    for (let row = 0; row < 7; row++) {
-      const y = h * 0.52 + row * 28;
-      const offset = Math.sin(wavePhase + row) * 14;
-      ctx.beginPath();
-      ctx.moveTo(40 + offset, y);
-      ctx.lineTo(w - 40 + offset, y);
-      ctx.stroke();
-    }
-
-    // วาดปลาที่ว่ายอยู่ใต้น้ำ (เงาจางๆ)
+    // วาดปลาที่ว่ายอยู่ใต้น้ำ (ใช้รูปปลาการ์ตูน 2D จางๆ ใต้น้ำ)
     r.ambientFish.forEach((f) => {
       const rel = f.angle - r.rodAngle;
       if (Math.abs(rel) > 65) return;
       const fx = w * 0.5 + (rel / 65) * (w * 0.44);
       const fy = h * 0.52 + (1 - f.distance / 100) * (h * 0.38);
-      ctx.fillStyle = "rgba(10, 20, 30, 0.32)";
-      ctx.beginPath();
-      ctx.ellipse(fx, fy, 12, 5, 0, 0, Math.PI * 2);
-      ctx.fill();
+      if (window.FishArt) {
+        ctx.save();
+        ctx.globalAlpha = 0.36;
+        FishArt.drawFish(ctx, f, fx, fy, 0.52, {
+          dir: f.swimDir >= 0 ? 1 : -1,
+          tailPhase: wavePhase * 3 + fx * 0.05
+        });
+        ctx.restore();
+      } else {
+        ctx.fillStyle = "rgba(10, 20, 30, 0.32)";
+        ctx.beginPath();
+        ctx.ellipse(fx, fy, 12, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     });
+
+    // วาดเพื่อนร่วมบ่อบนตลิ่งไกล
+    if (!isTraveling && window.UI && typeof UI.getNearbyOnlineFriends === "function") {
+      const nearby = UI.getNearbyOnlineFriends().slice(0, 3);
+      if (nearby.length) {
+        ctx.fillStyle = "#3f2e1d";
+        ctx.fillRect(14, h * 0.46, 40 + nearby.length * 46, 12);
+        nearby.forEach((fr, idx) => {
+          drawNearbyFriend(ctx, 42 + idx * 46, h * 0.48, fr);
+        });
+      }
+    }
+
+    // ตรวจจับจังหวะเหวี่ยง / ฮุบ / ตกปลาสำเร็จ เพื่อสร้างละอองน้ำและแอนิเมชันปลาลงกระชัง
+    const curCaught = GameState.profile.caughtTotal || 0;
+    if (prevCaughtTotal < 0) prevCaughtTotal = curCaught;
+    if (r.activeFish && !r.isTreasure) lastActiveFish = r.activeFish;
+
+    const relFloat = r.floatAngle - r.rodAngle;
+    const curFloatX = w * 0.5 + (relFloat / 75) * (w * 0.42);
+    const curDistNorm = r.phase === "fighting" ? r.fishDistance : r.floatDistance;
+    const curFloatY = h * 0.52 + (1 - curDistNorm / 100) * (h * 0.36);
+
+    if (!reduceMotion) {
+      if (prevPhase === "idle" && r.phase === "cast_waiting") {
+        spawnSplash(curFloatX, curFloatY, 10);
+      } else if (r.biteStage >= 3 && prevBiteStage < 3) {
+        spawnSplash(curFloatX, curFloatY, 8);
+      } else if (prevPhase === "fighting" && r.phase === "idle" && curCaught > prevCaughtTotal && lastActiveFish) {
+        const isLegend = (lastActiveFish.rarityTier || 1) >= 4 || lastActiveFish.id === "mekong";
+        spawnSplash(curFloatX, curFloatY, isLegend ? 36 : 14);
+        if (isLegend) {
+          spawnGoldSparkles(curFloatX, curFloatY - 10, 28);
+          screenShakeTimer = 0.55;
+        }
+        catchAnim = {
+          fish: lastActiveFish,
+          isLegend,
+          elapsed: 0,
+          duration: isLegend ? 2.2 : 1.2,
+          startX: curFloatX,
+          startY: curFloatY
+        };
+      }
+      if (r.lastTreasureResult && r.lastTreasureResult.ts !== lastTreasureTs) {
+        lastTreasureTs = r.lastTreasureResult.ts;
+        spawnSplash(curFloatX, curFloatY, 12);
+        treasureAnim = {
+          treasure: r.lastTreasureResult.treasure,
+          bagFull: !!r.lastTreasureResult.bagFull,
+          elapsed: 0,
+          duration: r.lastTreasureResult.treasure.kind === "junk" ? 1.15 : 1.55,
+          startX: curFloatX,
+          startY: curFloatY
+        };
+      }
+    }
+    prevPhase = r.phase;
+    prevBiteStage = r.biteStage;
+    prevCaughtTotal = curCaught;
 
     // วาดลูกลอย / ปลาที่กำลังสู้
     const rodBaseX = w * 0.5;
@@ -218,10 +662,8 @@ window.GameMain = (function () {
     const rodTipY = h * 0.58 + bend;
 
     if (r.phase !== "idle") {
-      const relFloat = r.floatAngle - r.rodAngle;
-      const floatX = w * 0.5 + (relFloat / 75) * (w * 0.42);
-      const distNorm = r.phase === "fighting" ? r.fishDistance : r.floatDistance;
-      const floatY = h * 0.52 + (1 - distNorm / 100) * (h * 0.36);
+      const floatX = curFloatX;
+      const floatY = curFloatY;
 
       // วงน้ำกระเพื่อมรอบลูกลอย
       const rippleR = r.phase === "biting" ? 18 + Math.sin(wavePhase * 4) * 6 : 10 + Math.sin(wavePhase * 2) * 3;
@@ -231,55 +673,263 @@ window.GameMain = (function () {
       ctx.ellipse(floatX, floatY, rippleR * 1.6, rippleR * 0.55, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      // สายเบ็ด
-      ctx.strokeStyle = r.tension >= 70 ? "#ff6b6b" : "rgba(230, 245, 255, 0.75)";
-      ctx.lineWidth = r.phase === "fighting" ? 2.2 : 1.3;
+      // สายเบ็ด (สีและความหนาตามสายที่สวมใส่อยู่)
+      const lineStyle = window.FishArt
+        ? FishArt.getLineStyle(GameState.profile.equippedLineId)
+        : { color: "rgba(230, 245, 255, 0.75)", width: 1.4 };
+      ctx.strokeStyle = r.tension >= 70 ? "#ff6b6b" : lineStyle.color;
+      ctx.lineWidth = r.phase === "fighting" ? Math.max(2.0, lineStyle.width + 0.4) : lineStyle.width;
       ctx.beginPath();
       ctx.moveTo(rodTipX, rodTipY);
       ctx.quadraticCurveTo((rodTipX + floatX) * 0.5, Math.max(rodTipY, floatY) + (r.phase === "fighting" ? 0 : 25), floatX, floatY);
       ctx.stroke();
 
-      // ตัวลูกลอย
+      // ปลาโผล่สะบัดตัวขณะสู้ หรือวัตถุที่กำลังดึงขึ้นจากน้ำ
+      if (r.phase === "fighting" && !r.isTreasure && r.activeFish && window.FishArt) {
+        const jumpY = reduceMotion ? 0 : Math.max(0, Math.sin(wavePhase * 5)) * 12;
+        FishArt.drawFish(ctx, r.activeFish, floatX, floatY + 6 - jumpY, 0.75, {
+          dir: r.isFishRunning ? 1 : -1,
+          tailPhase: wavePhase * 9,
+          angle: jumpY > 4 ? -0.25 : 0.1
+        });
+      } else if (r.phase === "fighting" && r.isTreasure && r.activeTreasure && window.ItemArt) {
+        ItemArt.drawTreasureItem(ctx, r.activeTreasure, floatX, floatY + 4, 0.85, 0);
+      }
+
+      // ตัวลูกลอย (รูปร่างและสีตามทุ่นที่สวมใส่อยู่)
       const bobOffset = r.phase === "biting" ? Math.sin(wavePhase * 8) * 6 : Math.sin(wavePhase * 2) * 2;
-      ctx.fillStyle = "#e63946";
-      ctx.beginPath();
-      ctx.arc(floatX, floatY + bobOffset - 3, 6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.arc(floatX, floatY + bobOffset + 2, 5, 0, Math.PI, false);
-      ctx.fill();
+      if (window.FishArt) {
+        FishArt.drawFloat(
+          ctx,
+          GameState.profile.equippedFloatId,
+          floatX,
+          floatY,
+          1,
+          bobOffset,
+          timeObj.id === "night" || timeObj.id === "evening"
+        );
+      } else {
+        ctx.fillStyle = "#e63946";
+        ctx.beginPath();
+        ctx.arc(floatX, floatY + bobOffset - 3, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(floatX, floatY + bobOffset + 2, 5, 0, Math.PI, false);
+        ctx.fill();
+      }
     }
 
-    // มุมมองบุคคลที่ 3 เดินเท้าเมื่อกำลังเปลี่ยนสถานที่ / มุมมองบุคคลที่ 1 เมื่อตกปลา
+    // มุมมองบุคคลที่ 3 เดินเท้าเมื่อกำลังเปลี่ยนสถานที่ / มุมมองบุคคลที่ 1 พร้อมกระชังเก็บปลา
+    const basketX = w * 0.16;
+    const basketY = h * 0.88;
+    const bagX = w * 0.25;
+    const bagY = h * 0.88;
     if (isTraveling) {
-      const progress = Math.max(0, Math.min(1, 1 - r.travelTimer / 2.9));
       const avatar = GameState.profile.avatar || { gender: "male", shirtColor: "blue", pantsColor: "black", shoeColor: "brown" };
-      drawWalkingCharacter(ctx, w, h, progress, avatar, reduceMotion);
+      drawWalkingCharacter(ctx, w, h, travelProg, avatar, reduceMotion);
     } else {
-      // คันเบ็ดมุมมองบุคคลที่หนึ่ง
-      ctx.strokeStyle = "#d4a373";
+      drawBambooBasket(ctx, basketX, basketY);
+      if (window.ItemArt && typeof ItemArt.drawRecycleBag === "function") {
+        ItemArt.drawRecycleBag(ctx, GameState.profile.equippedBagId || "bag_1", bagX, bagY, 0.92);
+      }
+      // คันเบ็ดมุมมองบุคคลที่หนึ่ง (สี ลวดลาย และด้ามจับตามรุ่นที่สวมใส่)
+      const rodStyle = window.FishArt
+        ? FishArt.getRodStyle(GameState.profile.equippedRodId)
+        : { blank: "#d4a373", grip: "#582f0e", accent: "#fef08a", bamboo: true, glow: false };
+      ctx.strokeStyle = rodStyle.blank;
       ctx.lineWidth = 7;
       ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(rodBaseX, rodBaseY);
       ctx.quadraticCurveTo(w * 0.51, h * 0.74, rodTipX, rodTipY);
       ctx.stroke();
+
+      // ด้ามจับด้านล่าง
+      ctx.strokeStyle = rodStyle.grip;
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(rodBaseX, rodBaseY);
+      ctx.lineTo(w * 0.503, h * 0.89);
+      ctx.stroke();
+
+      // ข้อปล้องไม้ไผ่หรือจุดไกด์สายเบ็ด
+      ctx.fillStyle = rodStyle.accent;
+      [0.35, 0.6, 0.82].forEach((t) => {
+        const gx = (1 - t) * (1 - t) * rodBaseX + 2 * (1 - t) * t * (w * 0.51) + t * t * rodTipX;
+        const gy = (1 - t) * (1 - t) * rodBaseY + 2 * (1 - t) * t * (h * 0.74) + t * t * rodTipY;
+        ctx.beginPath();
+        ctx.arc(gx, gy, rodStyle.glow ? 3.2 : 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    // แอนิเมชันปลาถูกดึงขึ้นเหนือผิวน้ำและตกลงในกระชังข้างตัวคนตก (ระดับตำนานอลังการพิเศษ)
+    if (catchAnim && window.FishArt) {
+      catchAnim.elapsed += dt;
+      const p = Math.min(1, catchAnim.elapsed / catchAnim.duration);
+      const isLeg = !!catchAnim.isLegend;
+      const flyP = isLeg ? Math.min(1, p / 0.8) : p;
+      const fx = catchAnim.startX + (basketX - catchAnim.startX) * flyP;
+      const linearY = catchAnim.startY + (basketY - 14 - catchAnim.startY) * flyP;
+      const arcLift = Math.sin(flyP * Math.PI) * (isLeg ? 125 : 95);
+      const fy = linearY - arcLift;
+
+      if (isLeg) {
+        // ออร่าแสงทองรอบตัวปลาระดับตำนาน
+        const auraR = 44 + Math.sin(p * 18) * 6;
+        const auraGrad = ctx.createRadialGradient(fx, fy, 6, fx, fy, auraR);
+        auraGrad.addColorStop(0, "rgba(250, 204, 21, 0.72)");
+        auraGrad.addColorStop(1, "rgba(250, 204, 21, 0)");
+        ctx.fillStyle = auraGrad;
+        ctx.beginPath();
+        ctx.arc(fx, fy, auraR, 0, Math.PI * 2);
+        ctx.fill();
+        if (flyP < 0.95 && Math.random() < 0.45) {
+          spawnGoldSparkles(fx, fy, 1);
+        }
+      }
+
+      FishArt.drawFish(ctx, catchAnim.fish, fx, fy, isLeg ? 1.85 - flyP * 0.45 : 0.95 - p * 0.25, {
+        dir: basketX >= catchAnim.startX ? 1 : -1,
+        tailPhase: p * (isLeg ? 24 : 18),
+        angle: (0.5 - flyP) * -0.9
+      });
+
+      if (isLeg) {
+        // แบนเนอร์ฉลองระดับตำนานบน Canvas (จางหายอัตโนมัติ)
+        const bannerAlpha = p < 0.15 ? p / 0.15 : p > 0.8 ? (1 - p) / 0.2 : 1;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, bannerAlpha));
+        const bw = Math.min(w - 40, 300);
+        const bx = (w - bw) * 0.5;
+        const by = h * 0.16;
+        ctx.fillStyle = "rgba(15, 23, 42, 0.86)";
+        ctx.beginPath();
+        ctx.roundRect(bx, by, bw, 40, 12);
+        ctx.fill();
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        ctx.fillStyle = "#fde047";
+        ctx.font = "bold 16px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`★ ระดับตำนาน! ${catchAnim.fish.name} ★`, w * 0.5, by + 26);
+        ctx.restore();
+      }
+      if (p >= 1) catchAnim = null;
+    }
+
+    // ประกายดาวสีทอง
+    for (let i = goldSparkles.length - 1; i >= 0; i--) {
+      const gs = goldSparkles[i];
+      gs.life -= dt;
+      if (gs.life <= 0) {
+        goldSparkles.splice(i, 1);
+        continue;
+      }
+      gs.x += gs.vx * dt;
+      gs.y += gs.vy * dt;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, gs.life / gs.maxLife);
+      ctx.fillStyle = gs.color;
+      ctx.beginPath();
+      ctx.arc(gs.x, gs.y, gs.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // แอนิเมชันของที่ไม่ใช่ปลา 6 ชนิด (ขยะลงกระเป๋า/ตกพื้น, ห่อเสบียง/กล่องเหยื่อ/หีบสมบัติเปิดบนฝั่ง)
+    if (treasureAnim && window.ItemArt) {
+      treasureAnim.elapsed += dt;
+      const p = Math.min(1, treasureAnim.elapsed / treasureAnim.duration);
+      const tr = treasureAnim.treasure;
+      if (tr.kind === "junk") {
+        const destX = treasureAnim.bagFull ? bagX + 36 : bagX;
+        const destY = treasureAnim.bagFull ? bagY + 10 : bagY - 10;
+        const tx = treasureAnim.startX + (destX - treasureAnim.startX) * p;
+        const linearY = treasureAnim.startY + (destY - treasureAnim.startY) * p;
+        const bounce = treasureAnim.bagFull && p > 0.8 ? Math.abs(Math.sin((p - 0.8) * Math.PI * 5)) * 12 : 0;
+        const ty = linearY - Math.sin(p * Math.PI) * 88 - bounce;
+        ItemArt.drawTreasureItem(ctx, tr, tx, ty, 1.0 - p * 0.2, 0);
+      } else {
+        const holdX = w * 0.36;
+        const holdY = h * 0.72;
+        if (p < 0.55) {
+          const flyP = p / 0.55;
+          const tx = treasureAnim.startX + (holdX - treasureAnim.startX) * flyP;
+          const ty = treasureAnim.startY + (holdY - treasureAnim.startY) * flyP - Math.sin(flyP * Math.PI) * 85;
+          ItemArt.drawTreasureItem(ctx, tr, tx, ty, 1.0 + flyP * 0.3, 0);
+        } else {
+          const openP = (p - 0.55) / 0.45;
+          ItemArt.drawTreasureItem(ctx, tr, holdX, holdY, 1.3, openP);
+        }
+      }
+      if (p >= 1) treasureAnim = null;
+    }
+
+    // ละอองน้ำกระเซ็น
+    for (let i = splashParticles.length - 1; i >= 0; i--) {
+      const sp = splashParticles[i];
+      sp.life -= dt;
+      if (sp.life <= 0) {
+        splashParticles.splice(i, 1);
+        continue;
+      }
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.vy += 260 * dt;
+      ctx.fillStyle = `rgba(215, 243, 255, ${(sp.life / sp.maxLife).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     ctx.restore();
 
     // ม่านจางสลับฉากตอนเดินเปลี่ยนสถานที่
     if (isTraveling) {
-      const progress = 1 - r.travelTimer / 2.9;
-      const alpha = Math.sin(progress * Math.PI) * 0.72;
+      const alpha = Math.sin(travelProg * Math.PI) * 0.72;
       ctx.fillStyle = `rgba(8, 18, 28, ${alpha.toFixed(2)})`;
       ctx.fillRect(0, 0, w, h);
     }
 
-    // เอฟเฟกต์ฝนตก / พายุ / ฟ้าแลบ บน Canvas (ซ่อนจาก Screen Reader อยู่แล้ว)
+    // เอฟเฟกต์สภาพอากาศครบทั้ง 4 แบบ (แจ่มใส, ลมแรง, ฝนตก, พายุ) บน Canvas
     const wId = r.weatherId || "clear";
-    if (wId === "rain" || wId === "storm") {
+    if (wId === "clear" && !reduceMotion) {
+      // แสงแดด/แสงจันทร์ระยิบระยับบนผิวน้ำ
+      ctx.fillStyle = timeObj.id === "night" ? "rgba(226, 232, 240, 0.38)" : "rgba(254, 240, 138, 0.45)";
+      for (let i = 0; i < 6; i++) {
+        const gx = w * (0.2 + i * 0.12) + Math.sin(wavePhase + i) * 10;
+        const gy = h * (0.56 + (i % 3) * 0.1);
+        const alpha = 0.25 + 0.55 * Math.abs(Math.sin(wavePhase * 2.2 + i));
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.ellipse(gx, gy, 8, 2.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    } else if (wId === "windy" && !reduceMotion) {
+      // เส้นสายลมพัดและใบไม้ปลิว
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.32)";
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < 6; i++) {
+        const wx = ((i * 150 + wavePhase * 280) % (w + 120)) - 60;
+        const wy = h * (0.18 + i * 0.1);
+        ctx.beginPath();
+        ctx.moveTo(wx, wy);
+        ctx.lineTo(wx + 55, wy + 5);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "rgba(74, 222, 128, 0.65)";
+      for (let i = 0; i < 5; i++) {
+        const lx = ((i * 180 + wavePhase * 220) % (w + 60)) - 30;
+        const ly = h * 0.25 + Math.sin(wavePhase * 3 + i) * 35 + i * 16;
+        ctx.beginPath();
+        ctx.ellipse(lx, ly, 4.5, 2.2, wavePhase + i, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (wId === "rain" || wId === "storm") {
       ctx.fillStyle = wId === "storm" ? "rgba(10, 18, 30, 0.28)" : "rgba(18, 30, 46, 0.16)";
       ctx.fillRect(0, 0, w, h);
 
