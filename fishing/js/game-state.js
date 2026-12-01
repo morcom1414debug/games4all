@@ -1,11 +1,23 @@
 window.GameState = (function () {
   const SAVE_KEY = "fishing_world_save_v1";
 
+  function pickRandomShoeColor() {
+    const colors = FishingDB.AVATAR_COLORS || [{ id: "brown" }];
+    return colors[Math.floor(Math.random() * colors.length)].id;
+  }
+
   const defaultProfile = () => ({
     coins: 90,
     tokens: 0,
     caughtTotal: 0,
     playerHp: 100,
+    avatar: {
+      created: false,
+      gender: "male",
+      shirtColor: "blue",
+      pantsColor: "black",
+      shoeColor: pickRandomShoeColor()
+    },
     supplies: {
       water: 2,
       meal: 1,
@@ -24,6 +36,9 @@ window.GameState = (function () {
     ownedLines: ["line_1"],
     equippedFloatId: "float_1",
     ownedFloats: ["float_1"],
+    equippedBagId: "bag_1",
+    ownedBags: ["bag_1"],
+    trashBag: {},
     spotId: "dock",
     unlockedSpots: ["dock"],
     stats: {
@@ -110,6 +125,10 @@ window.GameState = (function () {
         profile.supplies = Object.assign(defaultProfile().supplies, parsed.supplies || {});
         profile.fishMeat = Object.assign(defaultProfile().fishMeat, parsed.fishMeat || {});
         profile.settings = Object.assign(defaultProfile().settings, parsed.settings || {});
+        profile.avatar = Object.assign(defaultProfile().avatar, parsed.avatar || {});
+        if (!profile.avatar.shoeColor) {
+          profile.avatar.shoeColor = pickRandomShoeColor();
+        }
         if (typeof profile.playerHp !== "number" || Number.isNaN(profile.playerHp)) {
           profile.playerHp = 100;
         }
@@ -151,6 +170,14 @@ window.GameState = (function () {
         if (!profile.ownedFloats.includes(profile.equippedFloatId)) {
           profile.equippedFloatId = profile.ownedFloats[0];
         }
+        if (!Array.isArray(profile.ownedBags) || !profile.ownedBags.length) {
+          profile.ownedBags = ["bag_1"];
+          profile.equippedBagId = "bag_1";
+        }
+        if (!profile.ownedBags.includes(profile.equippedBagId)) {
+          profile.equippedBagId = profile.ownedBags[0];
+        }
+        profile.trashBag = Object.assign({}, parsed.trashBag || {});
         profile.rodLevel = FishingDB.getRod(profile.equippedRodId).level;
         profile.lineLevel = FishingDB.getLine(profile.equippedLineId).level;
       }

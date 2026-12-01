@@ -4,6 +4,135 @@ window.GameMain = (function () {
   let fatigueTimer = 0;
   let wavePhase = 0;
 
+  function drawWalkingCharacter(ctx, w, h, progress, avatar, reduceMotion) {
+    const shirtHex = FishingDB.getAvatarColor(avatar.shirtColor).hex;
+    const pantsHex = FishingDB.getAvatarColor(avatar.pantsColor).hex;
+    const shoeHex = FishingDB.getAvatarColor(avatar.shoeColor).hex;
+    const isFemale = avatar.gender === "female";
+
+    const pathY = h * 0.78;
+    // ทางเดินสะพานไม้ริมทะเลสาบ
+    ctx.fillStyle = "#4b3621";
+    ctx.fillRect(0, pathY, w, h - pathY);
+    ctx.fillStyle = "#694c2e";
+    ctx.fillRect(0, pathY, w, 6);
+    ctx.strokeStyle = "#362515";
+    ctx.lineWidth = 2;
+    for (let px = 0; px < w; px += 48) {
+      ctx.beginPath();
+      ctx.moveTo(px, pathY);
+      ctx.lineTo(px, h);
+      ctx.stroke();
+    }
+
+    const x = w * (0.16 + progress * 0.68);
+    const stepPhase = reduceMotion ? 0 : progress * Math.PI * 10;
+    const stride = Math.sin(stepPhase);
+    const bob = reduceMotion ? 0 : Math.abs(Math.cos(stepPhase)) * 4;
+    const baseY = pathY + 6 - bob;
+
+    ctx.save();
+    ctx.translate(x, baseY);
+
+    // เงาใต้เท้า
+    ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+    ctx.beginPath();
+    ctx.ellipse(0, 2 + bob, 20, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // ขาซ้าย-ขวา + รองเท้า (ตาม shoeColor ที่สุ่มเก็บไว้)
+    const legSwing = stride * 12;
+    const drawLeg = (dx, liftY) => {
+      ctx.strokeStyle = pantsHex;
+      ctx.lineWidth = isFemale ? 9 : 10;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(0, -34);
+      ctx.lineTo(dx, -6 - liftY);
+      ctx.stroke();
+
+      ctx.fillStyle = shoeHex;
+      ctx.beginPath();
+      ctx.ellipse(dx + 4, -3 - liftY, 8, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    drawLeg(-legSwing, Math.max(0, -stride * 4));
+    drawLeg(legSwing, Math.max(0, stride * 4));
+
+    // ลำตัว (สีเสื้อที่เลือก)
+    ctx.fillStyle = shirtHex;
+    ctx.beginPath();
+    const torsoW = isFemale ? 13 : 15;
+    ctx.roundRect(-torsoW, -74, torsoW * 2, 42, 8);
+    ctx.fill();
+
+    // กระเป๋าสะพายอุปกรณ์ตกปลา
+    ctx.strokeStyle = "#8b5a2b";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-torsoW + 3, -72);
+    ctx.lineTo(torsoW - 2, -40);
+    ctx.stroke();
+    ctx.fillStyle = "#a47148";
+    ctx.fillRect(-torsoW - 6, -48, 12, 14);
+
+    // คันเบ็ดที่พาดบ่า
+    ctx.strokeStyle = "#d4a373";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-26, -48);
+    ctx.lineTo(38, -104);
+    ctx.stroke();
+
+    // แขนแกว่งตามจังหวะเดิน
+    ctx.strokeStyle = "#f2c6a0";
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(2, -68);
+    ctx.lineTo(6 - stride * 9, -44);
+    ctx.stroke();
+
+    // ศีรษะและใบหน้า
+    ctx.fillStyle = "#f2c6a0";
+    ctx.beginPath();
+    ctx.arc(0, -90, 15, 0, Math.PI * 2);
+    ctx.fill();
+
+    // ทรงผมตามเพศ (ชาย=ผมสั้น / หญิง=ผมยาว)
+    if (isFemale) {
+      ctx.fillStyle = "#2b1e16";
+      ctx.beginPath();
+      ctx.arc(-2, -92, 16, Math.PI * 0.85, Math.PI * 2.15);
+      ctx.fill();
+      // ผมยาวด้านหลัง
+      ctx.beginPath();
+      ctx.moveTo(-16, -90);
+      ctx.quadraticCurveTo(-24, -68, -18, -50);
+      ctx.lineTo(-6, -54);
+      ctx.quadraticCurveTo(-8, -72, -6, -86);
+      ctx.closePath();
+      ctx.fill();
+      // โบว์เล็กๆ
+      ctx.fillStyle = "#ec4899";
+      ctx.beginPath();
+      ctx.arc(-13, -93, 4, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = "#1e1b18";
+      ctx.beginPath();
+      ctx.arc(0, -94, 15.5, Math.PI * 0.9, Math.PI * 2.15);
+      ctx.fill();
+    }
+
+    // ตา
+    ctx.fillStyle = "#1e293b";
+    ctx.beginPath();
+    ctx.arc(7, -91, 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   function drawScene(dt) {
     const canvas = document.getElementById("lake-canvas");
     if (!canvas) return;
@@ -122,14 +251,21 @@ window.GameMain = (function () {
       ctx.fill();
     }
 
-    // คันเบ็ดมุมมองบุคคลที่หนึ่ง
-    ctx.strokeStyle = "#d4a373";
-    ctx.lineWidth = 7;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(rodBaseX, rodBaseY);
-    ctx.quadraticCurveTo(w * 0.51, h * 0.74, rodTipX, rodTipY);
-    ctx.stroke();
+    // มุมมองบุคคลที่ 3 เดินเท้าเมื่อกำลังเปลี่ยนสถานที่ / มุมมองบุคคลที่ 1 เมื่อตกปลา
+    if (isTraveling) {
+      const progress = Math.max(0, Math.min(1, 1 - r.travelTimer / 2.9));
+      const avatar = GameState.profile.avatar || { gender: "male", shirtColor: "blue", pantsColor: "black", shoeColor: "brown" };
+      drawWalkingCharacter(ctx, w, h, progress, avatar, reduceMotion);
+    } else {
+      // คันเบ็ดมุมมองบุคคลที่หนึ่ง
+      ctx.strokeStyle = "#d4a373";
+      ctx.lineWidth = 7;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(rodBaseX, rodBaseY);
+      ctx.quadraticCurveTo(w * 0.51, h * 0.74, rodTipX, rodTipY);
+      ctx.stroke();
+    }
 
     ctx.restore();
 
@@ -212,13 +348,13 @@ window.GameMain = (function () {
       ScreenReader.announceStatus(`บรรยากาศเปลี่ยนเป็น${tObj.name}`);
     }
 
-    // ลดพลังกาย (HP) ตามระยะเวลาที่ออกตกปลาต่อเนื่อง (ทุก 60 วินาที: ปกติ -1, กลางคืน -2)
+    // ลดพลังกาย (HP) ตามระยะเวลาที่ออกตกปลาต่อเนื่อง (ทุก 45 วินาที: ปกติ -2, กลางคืน -3)
     if (UI.getCurrentScreen() === "fishing" && !r.isUnlockPaused) {
       fatigueTimer += dt;
-      if (fatigueTimer >= 60) {
-        fatigueTimer -= 60;
+      if (fatigueTimer >= 45) {
+        fatigueTimer -= 45;
         const tObj = FishingDB.TIMES_OF_DAY[r.timeIndex] || FishingDB.TIMES_OF_DAY[0];
-        const drain = tObj.id === "night" ? 2 : 1;
+        const drain = tObj.id === "night" ? 3 : 2;
         Fishing.changePlayerHp(-drain);
       }
     }

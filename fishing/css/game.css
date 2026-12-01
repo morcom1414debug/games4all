@@ -422,6 +422,45 @@ body.reduce-motion .mission-celebration-card {
   animation: none;
 }
 
+.color-picker-block {
+  width: 100%;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.color-picker-block h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.color-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+  gap: 0.45rem;
+}
+
+.color-chip {
+  background-color: #163144;
+  border: 2px solid var(--border-color);
+  color: var(--text-main);
+  justify-content: flex-start;
+  gap: 0.45rem;
+}
+
+.color-chip.active {
+  border-color: var(--focus-ring);
+  background-color: #214964;
+  box-shadow: 0 0 0 1px var(--focus-ring);
+}
+
+.color-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  flex-shrink: 0;
+}
+
 @media (max-width: 600px) {
   #screen-lobby:not([hidden]),
   #screen-fishing:not([hidden]) {

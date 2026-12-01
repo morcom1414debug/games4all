@@ -127,6 +127,10 @@ h1, h2, h3 {
   background-color: var(--accent-danger);
 }
 
+.btn[hidden] {
+  display: none !important;
+}
+
 select, input[type="range"] {
   min-height: 44px;
   border-radius: 8px;

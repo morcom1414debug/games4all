@@ -260,6 +260,8 @@ window.AudioEngine = (function () {
       "supplies/drink.mp3",
       "supplies/eat.mp3",
       "supplies/snore.mp3",
+      "supplies/trash_drop.mp3",
+      "equipment/sell.mp3",
       "supplies/cook_fry.mp3",
       "supplies/cook_boil.mp3",
       "supplies/cook_prep.mp3"
