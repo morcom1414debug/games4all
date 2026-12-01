@@ -989,9 +989,10 @@ window.UI = (function () {
     const myTitle = FishingDB.getTitle(p.equippedTitleId || "rookie");
     const userPrefix = cloudUser ? `ผู้เล่น: ${cloudUser} [${myTitle.name}] | ` : "";
     document.getElementById("lobby-summary").textContent =
-      `${userPrefix}HP: ${hp}% | Coins: ${p.coins.toLocaleString()} | Rare Tokens: ${p.tokens.toLocaleString()} | จับได้: ${p.caughtTotal} ตัว | สมุดปลา: ${dexCount}/${FishingDB.FISH.length} | ${rod.name}`;
+      `${userPrefix}สถานที่: ${spot.name} | HP: ${hp}% | Coins: ${p.coins.toLocaleString()} | Rare Tokens: ${p.tokens.toLocaleString()} | จับได้: ${p.caughtTotal} ตัว | สมุดปลา: ${dexCount}/${FishingDB.FISH.length} | ${rod.name}`;
 
     renderHudChips("lobby-hud", [
+      { icon: "📍", val: spot.name, title: "สถานที่ปัจจุบัน" },
       { icon: "❤️", val: `${hp}%`, title: "พลังกาย (HP)", cls: hp <= 25 ? "danger" : hp <= 50 ? "warn" : "" },
       { icon: "🪙", val: p.coins.toLocaleString(), title: "Coins" },
       { icon: "💎", val: p.tokens.toLocaleString(), title: "Rare Tokens" },

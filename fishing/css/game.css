@@ -573,3 +573,134 @@ body:not(.high-contrast) .modal-dialog[data-theme="auth"] {
   border-color: #38bdf8;
   background: linear-gradient(180deg, #132942 0%, #0f172a 100%);
 }
+
+/* ==================== แบนเนอร์แอนิเมชันเข้า/จบมินิเกม ==================== */
+.minigame-banner-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.9rem;
+  background: rgba(6, 14, 26, 0.72);
+  backdrop-filter: blur(4px);
+  z-index: 6;
+  pointer-events: none;
+}
+
+.minigame-banner-overlay[hidden] {
+  display: none;
+}
+
+.minigame-banner-card {
+  width: min(92%, 520px);
+  padding: 0.95rem 1.15rem;
+  border-radius: 16px;
+  border: 2px solid #f59e0b;
+  background: linear-gradient(155deg, rgba(30, 27, 46, 0.96), rgba(15, 23, 42, 0.96));
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  text-align: center;
+  color: #f8fafc;
+  animation: mgBannerPopIn 0.42s cubic-bezier(0.22, 1.28, 0.36, 1);
+}
+
+.minigame-banner-card[data-state="intro"] {
+  border-color: #fbbf24;
+  background: linear-gradient(155deg, rgba(48, 28, 12, 0.96), rgba(19, 25, 42, 0.96));
+}
+
+.minigame-banner-card[data-state="win"] {
+  border-color: #34d399;
+  background: linear-gradient(155deg, rgba(8, 47, 36, 0.96), rgba(15, 32, 46, 0.96));
+  animation: mgBannerPopIn 0.42s cubic-bezier(0.22, 1.28, 0.36, 1), mgWinGlow 1.1s ease-in-out infinite alternate;
+}
+
+.minigame-banner-card[data-state="lose"] {
+  border-color: #818cf8;
+  background: linear-gradient(155deg, rgba(30, 27, 68, 0.96), rgba(17, 24, 39, 0.96));
+  animation: mgBannerPopIn 0.36s ease-out, mgLoseWobble 0.55s ease-in-out 0.25s 2;
+}
+
+.minigame-banner-icon {
+  font-size: 2rem;
+  line-height: 1.15;
+  margin-bottom: 0.25rem;
+  animation: mgIconBounce 0.9s ease-in-out infinite alternate;
+}
+
+.minigame-banner-title {
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: #fde68a;
+  margin-bottom: 0.28rem;
+}
+
+.minigame-banner-card[data-state="win"] .minigame-banner-title {
+  color: #6ee7b7;
+}
+
+.minigame-banner-card[data-state="lose"] .minigame-banner-title {
+  color: #c7d2fe;
+}
+
+.minigame-banner-text {
+  margin: 0 0 0.65rem 0;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: #f1f5f9;
+}
+
+.minigame-banner-progress {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.minigame-banner-progress-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #fbbf24, #fb7185);
+  transform-origin: left center;
+}
+
+.minigame-banner-card[data-state="win"] .minigame-banner-progress-fill {
+  background: linear-gradient(90deg, #34d399, #fde047);
+}
+
+.minigame-banner-card[data-state="lose"] .minigame-banner-progress-fill {
+  background: linear-gradient(90deg, #818cf8, #60a5fa);
+}
+
+@keyframes mgBannerPopIn {
+  0% { opacity: 0; transform: scale(0.84) translateY(10px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes mgIconBounce {
+  0% { transform: translateY(0) scale(1); }
+  100% { transform: translateY(-5px) scale(1.08); }
+}
+
+@keyframes mgWinGlow {
+  0% { box-shadow: 0 10px 28px rgba(52, 211, 153, 0.25); }
+  100% { box-shadow: 0 12px 36px rgba(250, 204, 21, 0.45); }
+}
+
+@keyframes mgLoseWobble {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px) rotate(-1deg); }
+  75% { transform: translateX(6px) rotate(1deg); }
+}
+
+@keyframes mgProgressShrink {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+body.reduce-motion .minigame-banner-card,
+body.reduce-motion .minigame-banner-icon {
+  animation: none !important;
+}

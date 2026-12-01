@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Fishing World – โลกแห่งการตกปลา</title>
-  <link rel="stylesheet" href="css/main.css?v=20261202d">
-  <link rel="stylesheet" href="css/game.css?v=20261202e">
-  <link rel="stylesheet" href="css/controls.css?v=20261202d">
-  <link rel="stylesheet" href="css/accessibility.css?v=20261202d">
+  <link rel="stylesheet" href="css/main.css?v=20261202i">
+  <link rel="stylesheet" href="css/game.css?v=20261202i">
+  <link rel="stylesheet" href="css/controls.css?v=20261202i">
+  <link rel="stylesheet" href="css/accessibility.css?v=20261202i">
 </head>
 <body>
   <header id="app-header" class="app-header">
@@ -26,7 +26,7 @@
     <section id="screen-lobby" class="panel screen-panel" aria-labelledby="heading-lobby">
       <h2 id="heading-lobby">หน้าแรก: เตรียมตัวก่อนตกปลา</h2>
       <p class="intro-text">
-        เลือกสถานที่ เหยื่อ และระยะเหวี่ยง จากนั้นกดลงไปตกปลาได้ทันที
+        เลือกเหยื่อและระยะเหวี่ยง จากนั้นกดลงไปตกปลาได้ทันที
       </p>
 
       <div class="summary-strip" role="region" aria-label="สรุปข้อมูลผู้เล่น">
@@ -34,12 +34,7 @@
         <div id="lobby-hud" class="hud-chips" aria-hidden="true"></div>
       </div>
 
-      <div class="setup-controls">
-        <div class="control-field">
-          <label for="select-spot">สถานที่ตกปลา:</label>
-          <select id="select-spot"></select>
-        </div>
-
+      <div class="setup-controls setup-controls-two">
         <div class="control-field">
           <label for="select-bait">เหยื่อ:</label>
           <select id="select-bait"></select>
@@ -136,6 +131,16 @@
 
       <div class="visual-stage" aria-hidden="true">
         <canvas id="minigame-canvas" width="960" height="380"></canvas>
+        <div id="minigame-banner-overlay" class="minigame-banner-overlay" hidden>
+          <div id="minigame-banner-card" class="minigame-banner-card" data-state="intro">
+            <div id="minigame-banner-icon" class="minigame-banner-icon">⚡</div>
+            <div id="minigame-banner-title" class="minigame-banner-title">มินิเกม: พิทักษ์เสบียง</div>
+            <p id="minigame-banner-text" class="minigame-banner-text"></p>
+            <div class="minigame-banner-progress">
+              <div id="minigame-banner-progress-fill" class="minigame-banner-progress-fill"></div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div id="minigame-swipe" class="swipe-pad" aria-hidden="true">
@@ -170,22 +175,22 @@
   <div id="alert-live" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
   <div id="result-live" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
 
-  <script src="js/fish-database.js?v=20261202f"></script>
-  <script src="js/fish-art.js?v=20261202f"></script>
-  <script src="js/item-art.js?v=20261202f"></script>
-  <script src="js/game-state.js?v=20261202f"></script>
-  <script src="js/screen-reader.js?v=20261202f"></script>
-  <script src="js/audio.js?v=20261202f"></script>
-  <script src="js/spatial-audio.js?v=20261202f"></script>
-  <script src="js/fish-ai.js?v=20261202f"></script>
-  <script src="js/combat.js?v=20261202f"></script>
-  <script src="js/fishing.js?v=20261202f"></script>
-  <script src="js/missions.js?v=20261202f"></script>
-  <script src="js/motion.js?v=20261202f"></script>
-  <script src="js/ui.js?v=20261202h"></script>
-  <script src="js/controls.js?v=20261202h"></script>
-  <script type="module" src="js/cloud-auth.js?v=20261202g"></script>
-  <script src="js/minigame.js?v=20261202h"></script>
-  <script src="js/game.js?v=20261202h"></script>
+  <script src="js/fish-database.js?v=20261202i"></script>
+  <script src="js/fish-art.js?v=20261202i"></script>
+  <script src="js/item-art.js?v=20261202i"></script>
+  <script src="js/game-state.js?v=20261202i"></script>
+  <script src="js/screen-reader.js?v=20261202i"></script>
+  <script src="js/audio.js?v=20261202i"></script>
+  <script src="js/spatial-audio.js?v=20261202i"></script>
+  <script src="js/fish-ai.js?v=20261202i"></script>
+  <script src="js/combat.js?v=20261202i"></script>
+  <script src="js/fishing.js?v=20261202i"></script>
+  <script src="js/missions.js?v=20261202i"></script>
+  <script src="js/motion.js?v=20261202i"></script>
+  <script src="js/ui.js?v=20261202i"></script>
+  <script src="js/controls.js?v=20261202i"></script>
+  <script type="module" src="js/cloud-auth.js?v=20261202i"></script>
+  <script src="js/minigame.js?v=20261202i"></script>
+  <script src="js/game.js?v=20261202i"></script>
 </body>
 </html>

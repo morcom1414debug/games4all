@@ -5,6 +5,16 @@
   margin-bottom: 0.5rem;
 }
 
+.setup-controls-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 600px) {
+  .setup-controls-two {
+    grid-template-columns: 1fr;
+  }
+}
+
 .control-field {
   display: flex;
   flex-direction: column;

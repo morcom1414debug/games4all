@@ -61,6 +61,9 @@ window.MiniGame = (function () {
 
   let active = false;
   let ending = false;
+  let introActive = false;
+  let introTimer = null;
+  let bannerTimer = null;
   let fromSpotId = "dock";
   let toSpotId = "reeds";
   let level = 1;
@@ -228,14 +231,52 @@ window.MiniGame = (function () {
     ScreenReader.announceStatus(`ด่าน ${level} พลังกาย ${hp}% เหลือศัตรู ${remaining} ตัว${nearestText}`, 200);
   }
 
+  function showBanner(state, icon, title, text, durationMs) {
+    const overlay = document.getElementById("minigame-banner-overlay");
+    const card = document.getElementById("minigame-banner-card");
+    const iconEl = document.getElementById("minigame-banner-icon");
+    const titleEl = document.getElementById("minigame-banner-title");
+    const textEl = document.getElementById("minigame-banner-text");
+    const fill = document.getElementById("minigame-banner-progress-fill");
+    if (!overlay || !card) return;
+
+    card.setAttribute("data-state", state);
+    if (iconEl) iconEl.textContent = icon;
+    if (titleEl) titleEl.textContent = title;
+    if (textEl) textEl.textContent = text;
+
+    if (fill) {
+      fill.style.animation = "none";
+      void fill.offsetWidth;
+      fill.style.animation = `mgProgressShrink ${durationMs}ms linear forwards`;
+    }
+    overlay.hidden = false;
+  }
+
+  function hideBanner() {
+    const overlay = document.getElementById("minigame-banner-overlay");
+    if (overlay) overlay.hidden = true;
+  }
+
   function finishWin() {
     if (ending) return;
     ending = true;
+    introActive = false;
+    if (introTimer) {
+      clearTimeout(introTimer);
+      introTimer = null;
+    }
+    if (bannerTimer) {
+      clearTimeout(bannerTimer);
+      bannerTimer = null;
+    }
     AudioEngine.play("minigame/win.mp3", "alerts", { duck: true });
     const spot = FishingDB.getSpot(toSpotId);
-    ScreenReader.announceResult(`ปราบตัวร้ายสำเร็จ! เดินทางถึง${spot.name}แล้ว`);
+    const winText = `🎉 เย้! ปราบตัวป่วนเรียบร้อย! — เสบียงปลอดภัยแล้ว เดินทางถึง${spot.name}แบบหล่อๆ เลย!`;
+    showBanner("win", "🎉", "ชนะแล้ว! พิทักษ์เสบียงสำเร็จ", winText, 3000);
+    ScreenReader.announceResult(winText);
 
-    setTimeout(() => {
+    bannerTimer = setTimeout(() => {
       stop();
       GameState.profile.spotId = toSpotId;
       GameState.save();
@@ -248,12 +289,21 @@ window.MiniGame = (function () {
       AudioEngine.updateEnvironmentByTime();
       UI.enterFocusMode(true);
       ScreenReader.announceStatus(`ถึง${spot.name}แล้ว พร้อมตกปลาต่อได้ทันที`);
-    }, 1700);
+    }, 3000);
   }
 
   function finishLose() {
     if (ending) return;
     ending = true;
+    introActive = false;
+    if (introTimer) {
+      clearTimeout(introTimer);
+      introTimer = null;
+    }
+    if (bannerTimer) {
+      clearTimeout(bannerTimer);
+      bannerTimer = null;
+    }
     AudioEngine.play("minigame/lose.mp3", "alerts", { duck: true });
 
     // เสียวัตถุดิบทำอาหารทั้งหมด แต่ไม่ตาย ฟื้น HP เป็น 50% และส่งกลับสถานที่เดิม
@@ -267,9 +317,11 @@ window.MiniGame = (function () {
     if (spotSel) spotSel.value = fromSpotId;
 
     const prevSpot = FishingDB.getSpot(fromSpotId);
-    ScreenReader.announceResult(`พลังกายหมด! เสียวัตถุดิบทำอาหารทั้งหมดและถูกส่งกลับ${prevSpot.name} (ฟื้นพลัง 50%)`);
+    const loseText = `💫 โอ๊ยย หมดแรงซะแล้ว! — ตัวป่วนแอบฉกเสบียงอาหารไปหมดเลย แต่ไม่เป็นไรนะ รีบวาร์ปกลับ${prevSpot.name} (ฟื้นพลังกาย 50% แล้ว!)`;
+    showBanner("lose", "💫", "หมดแรง! วาร์ปกลับจุดปลอดภัย", loseText, 3000);
+    ScreenReader.announceResult(loseText);
 
-    setTimeout(() => {
+    bannerTimer = setTimeout(() => {
       stop();
       FishAI.populateSpot();
       if (window.CloudAuth && CloudAuth.getCurrentUsername()) {
@@ -280,7 +332,7 @@ window.MiniGame = (function () {
       AudioEngine.updateEnvironmentByTime();
       UI.enterFocusMode(true);
       ScreenReader.announceStatus(`กลับมาที่${prevSpot.name}แล้ว พร้อมตกปลาต่อ`);
-    }, 2000);
+    }, 3000);
   }
 
   function draw(dt) {
@@ -478,7 +530,7 @@ window.MiniGame = (function () {
       if (keys.ArrowLeft) setAngle(playerAngle - 115 * dt);
       if (keys.ArrowRight) setAngle(playerAngle + 115 * dt);
 
-      if (spawnedCount < totalToSpawn) {
+      if (!introActive && spawnedCount < totalToSpawn) {
         spawnTimer -= dt;
         if (spawnTimer <= 0 && enemies.length < 3) {
           spawnEnemy();
@@ -656,7 +708,16 @@ window.MiniGame = (function () {
     particles = [];
     keys = { ArrowLeft: false, ArrowRight: false };
     lastAlpha = null;
+    if (introTimer) {
+      clearTimeout(introTimer);
+      introTimer = null;
+    }
+    if (bannerTimer) {
+      clearTimeout(bannerTimer);
+      bannerTimer = null;
+    }
     ending = false;
+    introActive = true;
     active = true;
     lastTs = 0;
     setAngle(0, true);
@@ -674,15 +735,32 @@ window.MiniGame = (function () {
     if (pad) pad.focus();
 
     const spot = FishingDB.getSpot(toSpotId);
-    ScreenReader.announceAlert(
-      `พบตัวร้ายระหว่างทางไป${spot.name}! ด่าน ${level} ศัตรู ${totalToSpawn} ตัว ปกป้องเสบียงของคุณ!`
-    );
+    const introText = `⚡ ว้าย! ตัวป่วนดักซุ่ม! — มินิเกม: พิทักษ์เสบียง (ด่าน ${level} มุ่งหน้าสู่${spot.name}) เหล่าตัวป่วน ${totalToSpawn} ตัวกำลังบุก เตรียมคันเบ็ดเวทมนตร์ให้พร้อม!`;
+    showBanner("intro", "⚡", "มินิเกม: พิทักษ์เสบียง!", introText, 5000);
+    ScreenReader.announceAlert(introText);
+
+    introTimer = setTimeout(() => {
+      introTimer = null;
+      introActive = false;
+      hideBanner();
+      spawnTimer = 0.25;
+    }, 5000);
 
     rafId = requestAnimationFrame(loop);
   }
 
   function stop() {
     active = false;
+    introActive = false;
+    if (introTimer) {
+      clearTimeout(introTimer);
+      introTimer = null;
+    }
+    if (bannerTimer) {
+      clearTimeout(bannerTimer);
+      bannerTimer = null;
+    }
+    hideBanner();
     keys = { ArrowLeft: false, ArrowRight: false };
     if (rafId) {
       cancelAnimationFrame(rafId);
