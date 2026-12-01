@@ -94,7 +94,9 @@ window.Controls = (function () {
       if (e.key === "Escape") {
         e.preventDefault();
         if (modalOpen) {
-          UI.closeModal();
+          if (typeof UI.isModalDismissible !== "function" || UI.isModalDismissible()) {
+            UI.closeModal();
+          }
         } else if (UI.getCurrentScreen() === "fishing") {
           if (UI.isFocusMode()) UI.exitFocusMode(true);
           else UI.enterFocusMode(true);

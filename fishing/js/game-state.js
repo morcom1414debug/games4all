@@ -24,6 +24,9 @@ window.GameState = (function () {
     ownedLines: ["line_1"],
     equippedFloatId: "float_1",
     ownedFloats: ["float_1"],
+    equippedBagId: "bag_1",
+    ownedBags: ["bag_1"],
+    trashBag: {},
     spotId: "dock",
     unlockedSpots: ["dock"],
     stats: {
@@ -151,6 +154,14 @@ window.GameState = (function () {
         if (!profile.ownedFloats.includes(profile.equippedFloatId)) {
           profile.equippedFloatId = profile.ownedFloats[0];
         }
+        if (!Array.isArray(profile.ownedBags) || !profile.ownedBags.length) {
+          profile.ownedBags = ["bag_1"];
+          profile.equippedBagId = "bag_1";
+        }
+        if (!profile.ownedBags.includes(profile.equippedBagId)) {
+          profile.equippedBagId = profile.ownedBags[0];
+        }
+        profile.trashBag = Object.assign({}, parsed.trashBag || {});
         profile.rodLevel = FishingDB.getRod(profile.equippedRodId).level;
         profile.lineLevel = FishingDB.getLine(profile.equippedLineId).level;
       }
