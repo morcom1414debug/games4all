@@ -14,8 +14,8 @@ window.GameState = (function () {
     avatar: {
       created: false,
       gender: "male",
-      shirtColor: "blue",
-      pantsColor: "black",
+      shirtColor: "white",
+      pantsColor: "white",
       shoeColor: pickRandomShoeColor()
     },
     supplies: {

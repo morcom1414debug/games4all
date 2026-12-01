@@ -1181,7 +1181,7 @@ window.UI = (function () {
       ].forEach((t) => renderToggle(accessGroup, t));
 
       // กลุ่ม 3: ตัวละคร & เครื่องแต่งกาย (เปลี่ยนสีเสื้อและกางเกงได้ แต่เปลี่ยนเพศไม่ได้)
-      const avatar = GameState.profile.avatar || { gender: "male", shirtColor: "blue", pantsColor: "black" };
+      const avatar = GameState.profile.avatar || { gender: "male", shirtColor: "white", pantsColor: "white" };
       const avatarGroup = createGroup("set-grp-avatar", "ตัวละครและเครื่องแต่งกาย");
       const genderCard = document.createElement("div");
       genderCard.className = "modal-card";
@@ -1191,14 +1191,14 @@ window.UI = (function () {
       </div>`;
       avatarGroup.appendChild(genderCard);
 
-      renderColorChips(avatarGroup, "สีเสื้อ", avatar.shirtColor, (colorObj) => {
+      renderColorSelect(avatarGroup, "set-avatar-shirt", "สีเสื้อ", avatar.shirtColor, (colorObj) => {
         avatar.shirtColor = colorObj.id;
         GameState.save();
         AudioEngine.play("equipment/equip.mp3", "ui", { volume: 0.7 });
         ScreenReader.announceStatus(`เปลี่ยนสีเสื้อเป็นสี${colorObj.name}`);
       });
 
-      renderColorChips(avatarGroup, "สีกางเกง", avatar.pantsColor, (colorObj) => {
+      renderColorSelect(avatarGroup, "set-avatar-pants", "สีกางเกง", avatar.pantsColor, (colorObj) => {
         avatar.pantsColor = colorObj.id;
         GameState.save();
         AudioEngine.play("equipment/equip.mp3", "ui", { volume: 0.7 });
@@ -1665,106 +1665,102 @@ window.UI = (function () {
     });
   }
 
-  function renderColorChips(container, labelText, selectedId, onSelect) {
+  function renderColorSelect(container, selectId, labelText, selectedId, onChange) {
     const card = document.createElement("div");
     card.className = "modal-card";
-    const group = document.createElement("div");
-    group.className = "color-picker-block";
-    group.setAttribute("role", "group");
-    group.setAttribute("aria-label", labelText);
 
-    const title = document.createElement("h3");
-    title.textContent = labelText;
-    group.appendChild(title);
+    const currentColor = FishingDB.getAvatarColor(selectedId);
+    const info = document.createElement("div");
+    info.className = "modal-card-info";
+    info.style.display = "flex";
+    info.style.alignItems = "center";
+    info.style.gap = "0.5rem";
 
-    const grid = document.createElement("div");
-    grid.className = "color-grid";
+    const dot = document.createElement("span");
+    dot.className = "color-dot";
+    dot.style.backgroundColor = currentColor.hex;
+    dot.setAttribute("aria-hidden", "true");
 
+    const label = document.createElement("label");
+    label.htmlFor = selectId;
+    label.style.fontWeight = "700";
+    label.textContent = labelText;
+
+    info.appendChild(dot);
+    info.appendChild(label);
+
+    const sel = document.createElement("select");
+    sel.id = selectId;
     FishingDB.AVATAR_COLORS.forEach((c) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      const isSelected = c.id === selectedId;
-      btn.className = isSelected ? "btn btn-sm color-chip active" : "btn btn-sm color-chip";
-      btn.setAttribute("aria-pressed", isSelected ? "true" : "false");
-      btn.setAttribute("aria-label", `${labelText} สี${c.name}`);
-      btn.innerHTML = `<span class="color-dot" style="background-color:${c.hex}" aria-hidden="true"></span><span>${c.name}</span>`;
-      btn.addEventListener("click", () => {
-        Array.from(grid.querySelectorAll(".color-chip")).forEach((b) => {
-          b.classList.remove("active");
-          b.setAttribute("aria-pressed", "false");
-        });
-        btn.classList.add("active");
-        btn.setAttribute("aria-pressed", "true");
-        onSelect(c);
-      });
-      grid.appendChild(btn);
+      const opt = document.createElement("option");
+      opt.value = c.id;
+      opt.textContent = `สี${c.name}`;
+      sel.appendChild(opt);
+    });
+    sel.value = currentColor.id;
+    sel.addEventListener("change", () => {
+      const picked = FishingDB.getAvatarColor(sel.value);
+      dot.style.backgroundColor = picked.hex;
+      onChange(picked);
     });
 
-    group.appendChild(grid);
-    card.appendChild(group);
+    card.appendChild(info);
+    card.appendChild(sel);
     container.appendChild(card);
   }
 
   function openAvatarCreator() {
     const p = GameState.profile;
     if (!p.avatar) {
-      p.avatar = { created: false, gender: "male", shirtColor: "blue", pantsColor: "black", shoeColor: "brown" };
+      p.avatar = { created: false, gender: "male", shirtColor: "white", pantsColor: "white", shoeColor: "brown" };
     }
+    if (!p.avatar.gender) p.avatar.gender = "male";
+    if (!p.avatar.shirtColor) p.avatar.shirtColor = FishingDB.AVATAR_COLORS[0].id;
+    if (!p.avatar.pantsColor) p.avatar.pantsColor = FishingDB.AVATAR_COLORS[0].id;
+
     openModal(
-      "สร้างตัวละครของคุณ",
+      "ยินดีต้อนรับสู่ Fishing World",
       (body) => {
         const intro = document.createElement("p");
         intro.id = "avatar-creator-desc";
         intro.className = "intro-text";
-        intro.textContent = "เลือกเพศ สีเสื้อ และสีกางเกงสำหรับตัวละครของคุณ (เพศจะไม่สามารถเปลี่ยนได้ภายหลัง)";
+        intro.textContent =
+          "สร้างตัวละครของคุณ — เลือกเพศ สีเสื้อ และสีกางเกง (เพศจะไม่สามารถเปลี่ยนได้ภายหลัง)";
         body.appendChild(intro);
 
-        // เลือกเพศ (ชาย / หญิง)
+        // Combo 1: เลือกเพศ (ชาย เป็นค่าเริ่มต้น)
         const genderCard = document.createElement("div");
         genderCard.className = "modal-card";
-        const genderGroup = document.createElement("div");
-        genderGroup.className = "color-picker-block";
-        genderGroup.setAttribute("role", "group");
-        genderGroup.setAttribute("aria-label", "เลือกเพศ");
-        genderGroup.innerHTML = "<h3>เพศ (เลือกได้ครั้งเดียว)</h3>";
-
-        const genderRow = document.createElement("div");
-        genderRow.className = "screen-nav-actions";
-        genderRow.style.marginTop = "0";
+        genderCard.innerHTML = `<div class="modal-card-info"><label for="select-avatar-gender" style="font-weight:700">เพศ (เลือกได้ครั้งเดียว)</label></div>`;
+        const genderSel = document.createElement("select");
+        genderSel.id = "select-avatar-gender";
         [
           { id: "male", label: "ชาย" },
           { id: "female", label: "หญิง" }
         ].forEach((g) => {
-          const gBtn = document.createElement("button");
-          gBtn.type = "button";
-          const active = p.avatar.gender === g.id;
-          gBtn.className = active ? "btn btn-primary" : "btn btn-secondary";
-          gBtn.textContent = g.label;
-          gBtn.setAttribute("aria-pressed", active ? "true" : "false");
-          gBtn.addEventListener("click", () => {
-            p.avatar.gender = g.id;
-            Array.from(genderRow.querySelectorAll("button")).forEach((b) => {
-              b.className = "btn btn-secondary";
-              b.setAttribute("aria-pressed", "false");
-            });
-            gBtn.className = "btn btn-primary";
-            gBtn.setAttribute("aria-pressed", "true");
-            AudioEngine.play("system/select.mp3", "ui", { volume: 0.65 });
-            ScreenReader.announceStatus(`เลือกเพศ${g.label}`);
-          });
-          genderRow.appendChild(gBtn);
+          const opt = document.createElement("option");
+          opt.value = g.id;
+          opt.textContent = g.label;
+          genderSel.appendChild(opt);
         });
-        genderGroup.appendChild(genderRow);
-        genderCard.appendChild(genderGroup);
+        genderSel.value = p.avatar.gender;
+        genderSel.addEventListener("change", () => {
+          p.avatar.gender = genderSel.value;
+          AudioEngine.play("system/select.mp3", "ui", { volume: 0.65 });
+          ScreenReader.announceStatus(`เลือกเพศ${genderSel.value === "female" ? "หญิง" : "ชาย"}`);
+        });
+        genderCard.appendChild(genderSel);
         body.appendChild(genderCard);
 
-        renderColorChips(body, "สีเสื้อ", p.avatar.shirtColor, (c) => {
+        // Combo 2: สีเสื้อ
+        renderColorSelect(body, "select-avatar-shirt", "สีเสื้อ", p.avatar.shirtColor, (c) => {
           p.avatar.shirtColor = c.id;
           AudioEngine.play("system/select.mp3", "ui", { volume: 0.65 });
           ScreenReader.announceStatus(`เลือกสีเสื้อ สี${c.name}`);
         });
 
-        renderColorChips(body, "สีกางเกง", p.avatar.pantsColor, (c) => {
+        // Combo 3: สีกางเกง
+        renderColorSelect(body, "select-avatar-pants", "สีกางเกง", p.avatar.pantsColor, (c) => {
           p.avatar.pantsColor = c.id;
           AudioEngine.play("system/select.mp3", "ui", { volume: 0.65 });
           ScreenReader.announceStatus(`เลือกสีกางเกง สี${c.name}`);
@@ -1784,7 +1780,7 @@ window.UI = (function () {
           const sName = FishingDB.getAvatarColor(p.avatar.shirtColor).name;
           const pName = FishingDB.getAvatarColor(p.avatar.pantsColor).name;
           ScreenReader.announceResult(
-            `สร้างตัวละครเพศ${gText} เสื้อสี${sName} กางเกงสี${pName} เรียบร้อย พร้อมออกตกปลาแล้ว`
+            `ยินดีต้อนรับสู่ Fishing World! สร้างตัวละครเพศ${gText} เสื้อสี${sName} กางเกงสี${pName} เรียบร้อย พร้อมออกตกปลาแล้ว`
           );
         });
         body.appendChild(confirmBtn);
