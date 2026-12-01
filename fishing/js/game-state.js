@@ -1,5 +1,22 @@
 window.GameState = (function () {
   const SAVE_KEY = "fishing_world_save_v1";
+  const WIPE_FLAG_KEY = "fishing_world_online_reset_v1";
+
+  function clearOldLocalSavesOnce() {
+    try {
+      if (localStorage.getItem(WIPE_FLAG_KEY) === "done") return;
+      localStorage.removeItem(SAVE_KEY);
+      localStorage.removeItem("fishing_session_user");
+      localStorage.removeItem("fishing_user_key");
+      if (typeof document !== "undefined" && document.cookie) {
+        document.cookie = "fishing_session_user=; max-age=0; path=/; SameSite=Lax";
+        document.cookie = "fishing_user_key=; max-age=0; path=/; SameSite=Lax";
+      }
+      localStorage.setItem(WIPE_FLAG_KEY, "done");
+    } catch (e) {
+      // ignore storage issues
+    }
+  }
 
   function pickRandomShoeColor() {
     const colors = FishingDB.AVATAR_COLORS || [{ id: "brown" }];
@@ -115,71 +132,82 @@ window.GameState = (function () {
     isUnlockPaused: false
   };
 
+  function normalizeProfile(parsed) {
+    if (!parsed || typeof parsed !== "object") {
+      return defaultProfile();
+    }
+    const base = defaultProfile();
+    const next = Object.assign({}, base, parsed);
+    next.baits = Object.assign({}, base.baits, parsed.baits || {});
+    next.supplies = Object.assign({}, base.supplies, parsed.supplies || {});
+    next.fishMeat = Object.assign({}, base.fishMeat, parsed.fishMeat || {});
+    next.settings = Object.assign({}, base.settings, parsed.settings || {});
+    next.avatar = Object.assign({}, base.avatar, parsed.avatar || {});
+    if (!next.avatar.shoeColor) {
+      next.avatar.shoeColor = pickRandomShoeColor();
+    }
+    if (typeof next.playerHp !== "number" || Number.isNaN(next.playerHp)) {
+      next.playerHp = 100;
+    }
+    next.playerHp = Math.max(0, Math.min(100, next.playerHp));
+    next.stats = Object.assign({}, base.stats, parsed.stats || {});
+    next.daily = Object.assign({}, base.daily, parsed.daily || {});
+    next.daily.progress = Object.assign({}, (parsed.daily && parsed.daily.progress) || {});
+    next.daily.claimed = Object.assign({}, (parsed.daily && parsed.daily.claimed) || {});
+    next.dex = Object.assign({}, parsed.dex || {});
+    next.missionsClaimed = Object.assign({}, parsed.missionsClaimed || {});
+    if (!Array.isArray(next.unlockedSpots) || !next.unlockedSpots.length) {
+      next.unlockedSpots = ["dock"];
+    }
+    if (!next.unlockedSpots.includes("dock")) {
+      next.unlockedSpots.unshift("dock");
+    }
+    if (!next.unlockedSpots.includes(next.spotId)) {
+      next.spotId = "dock";
+    }
+    // รองรับเซฟเก่าที่เก็บเฉพาะ rodLevel / lineLevel
+    if (!Array.isArray(next.ownedRods) || !next.ownedRods.length) {
+      const legacyRod = FishingDB.getRod(next.rodLevel || 1);
+      next.ownedRods = [legacyRod.id];
+      next.equippedRodId = legacyRod.id;
+    }
+    if (!next.ownedRods.includes(next.equippedRodId)) {
+      next.equippedRodId = next.ownedRods[0];
+    }
+    if (!Array.isArray(next.ownedLines) || !next.ownedLines.length) {
+      const legacyLine = FishingDB.getLine(next.lineLevel || 1);
+      next.ownedLines = [legacyLine.id];
+      next.equippedLineId = legacyLine.id;
+    }
+    if (!next.ownedLines.includes(next.equippedLineId)) {
+      next.equippedLineId = next.ownedLines[0];
+    }
+    if (!Array.isArray(next.ownedFloats) || !next.ownedFloats.length) {
+      next.ownedFloats = ["float_1"];
+      next.equippedFloatId = "float_1";
+    }
+    if (!next.ownedFloats.includes(next.equippedFloatId)) {
+      next.equippedFloatId = next.ownedFloats[0];
+    }
+    if (!Array.isArray(next.ownedBags) || !next.ownedBags.length) {
+      next.ownedBags = ["bag_1"];
+      next.equippedBagId = "bag_1";
+    }
+    if (!next.ownedBags.includes(next.equippedBagId)) {
+      next.equippedBagId = next.ownedBags[0];
+    }
+    next.trashBag = Object.assign({}, parsed.trashBag || {});
+    next.rodLevel = FishingDB.getRod(next.equippedRodId).level;
+    next.lineLevel = FishingDB.getLine(next.equippedLineId).level;
+    return next;
+  }
+
   function load() {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        profile = Object.assign(defaultProfile(), parsed);
-        profile.baits = Object.assign(defaultProfile().baits, parsed.baits || {});
-        profile.supplies = Object.assign(defaultProfile().supplies, parsed.supplies || {});
-        profile.fishMeat = Object.assign(defaultProfile().fishMeat, parsed.fishMeat || {});
-        profile.settings = Object.assign(defaultProfile().settings, parsed.settings || {});
-        profile.avatar = Object.assign(defaultProfile().avatar, parsed.avatar || {});
-        if (!profile.avatar.shoeColor) {
-          profile.avatar.shoeColor = pickRandomShoeColor();
-        }
-        if (typeof profile.playerHp !== "number" || Number.isNaN(profile.playerHp)) {
-          profile.playerHp = 100;
-        }
-        profile.playerHp = Math.max(0, Math.min(100, profile.playerHp));
-        profile.stats = Object.assign(defaultProfile().stats, parsed.stats || {});
-        profile.daily = Object.assign(defaultProfile().daily, parsed.daily || {});
-        profile.daily.progress = Object.assign({}, (parsed.daily && parsed.daily.progress) || {});
-        profile.daily.claimed = Object.assign({}, (parsed.daily && parsed.daily.claimed) || {});
-        if (!Array.isArray(profile.unlockedSpots) || !profile.unlockedSpots.length) {
-          profile.unlockedSpots = ["dock"];
-        }
-        if (!profile.unlockedSpots.includes("dock")) {
-          profile.unlockedSpots.unshift("dock");
-        }
-        if (!profile.unlockedSpots.includes(profile.spotId)) {
-          profile.spotId = "dock";
-        }
-        // รองรับเซฟเก่าที่เก็บเฉพาะ rodLevel / lineLevel
-        if (!Array.isArray(profile.ownedRods) || !profile.ownedRods.length) {
-          const legacyRod = FishingDB.getRod(profile.rodLevel || 1);
-          profile.ownedRods = [legacyRod.id];
-          profile.equippedRodId = legacyRod.id;
-        }
-        if (!profile.ownedRods.includes(profile.equippedRodId)) {
-          profile.equippedRodId = profile.ownedRods[0];
-        }
-        if (!Array.isArray(profile.ownedLines) || !profile.ownedLines.length) {
-          const legacyLine = FishingDB.getLine(profile.lineLevel || 1);
-          profile.ownedLines = [legacyLine.id];
-          profile.equippedLineId = legacyLine.id;
-        }
-        if (!profile.ownedLines.includes(profile.equippedLineId)) {
-          profile.equippedLineId = profile.ownedLines[0];
-        }
-        if (!Array.isArray(profile.ownedFloats) || !profile.ownedFloats.length) {
-          profile.ownedFloats = ["float_1"];
-          profile.equippedFloatId = "float_1";
-        }
-        if (!profile.ownedFloats.includes(profile.equippedFloatId)) {
-          profile.equippedFloatId = profile.ownedFloats[0];
-        }
-        if (!Array.isArray(profile.ownedBags) || !profile.ownedBags.length) {
-          profile.ownedBags = ["bag_1"];
-          profile.equippedBagId = "bag_1";
-        }
-        if (!profile.ownedBags.includes(profile.equippedBagId)) {
-          profile.equippedBagId = profile.ownedBags[0];
-        }
-        profile.trashBag = Object.assign({}, parsed.trashBag || {});
-        profile.rodLevel = FishingDB.getRod(profile.equippedRodId).level;
-        profile.lineLevel = FishingDB.getLine(profile.equippedLineId).level;
+        profile = normalizeProfile(parsed);
       }
       round.castLevel = Math.max(1, Math.min(3, Number(profile.castLevel) || 1));
     } catch (e) {
@@ -187,12 +215,33 @@ window.GameState = (function () {
     }
   }
 
-  function save() {
+  function saveLocalOnly() {
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify(profile));
     } catch (e) {
       // ignore storage quota issues
     }
+  }
+
+  function save() {
+    saveLocalOnly();
+    if (window.CloudAuth && CloudAuth.getCurrentUsername()) {
+      CloudAuth.saveProfile(profile);
+    }
+  }
+
+  function applyCloudProfile(cloudProfile) {
+    profile = normalizeProfile(cloudProfile);
+    round.phase = "idle";
+    round.activeFish = null;
+    round.biteStage = 0;
+    round.tension = 0;
+    round.reelProgress = 0;
+    round.castLevel = Math.max(1, Math.min(3, Number(profile.castLevel) || 1));
+    round.floatDistance = 30;
+    round.isUnlockPaused = false;
+    saveLocalOnly();
+    return profile;
   }
 
   function resetSave() {
@@ -205,9 +254,13 @@ window.GameState = (function () {
     round.castLevel = 1;
     round.floatDistance = 30;
     round.isUnlockPaused = false;
-    save();
+    saveLocalOnly();
+    if (window.CloudAuth && CloudAuth.getCurrentUsername()) {
+      CloudAuth.saveProfileNow(profile);
+    }
   }
 
+  clearOldLocalSavesOnce();
   load();
 
   return {
@@ -217,6 +270,8 @@ window.GameState = (function () {
     round,
     save,
     load,
-    resetSave
+    resetSave,
+    createFreshProfile: defaultProfile,
+    applyCloudProfile
   };
 })();

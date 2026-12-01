@@ -106,7 +106,33 @@ window.UI = (function () {
     applyAccessibilityClasses();
     showScreen("lobby", false);
     render();
-    if (!GameState.profile.avatar || !GameState.profile.avatar.created) {
+    if (window.CloudAuth) {
+      if (CloudAuth.hasSavedSession()) {
+        ScreenReader.announceStatus("กำลังเชื่อมต่อบัญชีออนไลน์...");
+        CloudAuth.restoreSession()
+          .then((user) => {
+            if (user && user.profile) {
+              GameState.applyCloudProfile(user.profile);
+              populateSelectors();
+              FishAI.populateSpot();
+              applyAccessibilityClasses();
+              render();
+              if (!GameState.profile.avatar || !GameState.profile.avatar.created) {
+                openAvatarCreator();
+              } else {
+                ScreenReader.announceStatus(`เข้าสู่ระบบอัตโนมัติในชื่อ ${user.username}`);
+              }
+            } else {
+              openAuthScreen("login");
+            }
+          })
+          .catch(() => {
+            openAuthScreen("login");
+          });
+      } else {
+        openAuthScreen("login");
+      }
+    } else if (!GameState.profile.avatar || !GameState.profile.avatar.created) {
       openAvatarCreator();
     }
   }
@@ -245,8 +271,10 @@ window.UI = (function () {
 
     // หน้า 1 Lobby & Setup summary
     const dexCount = Object.keys(p.dex).length;
+    const cloudUser = window.CloudAuth && CloudAuth.getCurrentUsername();
+    const userPrefix = cloudUser ? `ผู้เล่น: ${cloudUser} | ` : "";
     document.getElementById("lobby-summary").textContent =
-      `HP: ${hp}% | Coins: ${p.coins.toLocaleString()} | Rare Tokens: ${p.tokens.toLocaleString()} | จับได้: ${p.caughtTotal} ตัว | สมุดปลา: ${dexCount}/${FishingDB.FISH.length} | ${rod.name}`;
+      `${userPrefix}HP: ${hp}% | Coins: ${p.coins.toLocaleString()} | Rare Tokens: ${p.tokens.toLocaleString()} | จับได้: ${p.caughtTotal} ตัว | สมุดปลา: ${dexCount}/${FishingDB.FISH.length} | ${rod.name}`;
 
     renderHudChips("lobby-hud", [
       { icon: "❤️", val: `${hp}%`, title: "พลังกาย (HP)", cls: hp <= 25 ? "danger" : hp <= 50 ? "warn" : "" },
@@ -1207,6 +1235,38 @@ window.UI = (function () {
 
       // กลุ่ม 4: ข้อมูลเกม
       const dataGroup = createGroup("set-grp-data", "จัดการข้อมูลเกม");
+      if (window.CloudAuth) {
+        const currentUser = CloudAuth.getCurrentUsername();
+        const accountCard = document.createElement("div");
+        accountCard.className = "modal-card";
+        accountCard.innerHTML = `<div class="modal-card-info" aria-hidden="true">
+          <h3>บัญชีออนไลน์: ${currentUser || "ยังไม่ได้เข้าสู่ระบบ"}</h3>
+          <p>ข้อมูลความคืบหน้า เงิน อุปกรณ์ สมุดปลา และภารกิจจะถูกบันทึกอัตโนมัติในระบบคลาวด์</p>
+        </div>`;
+
+        if (currentUser) {
+          const logoutBtn = document.createElement("button");
+          logoutBtn.type = "button";
+          logoutBtn.className = "btn btn-secondary";
+          logoutBtn.textContent = "ออกจากระบบ";
+          logoutBtn.setAttribute(
+            "aria-label",
+            `ออกจากระบบบัญชี ${currentUser}, กลับไปหน้าเข้าสู่ระบบหรือสมัครสมาชิก`
+          );
+          logoutBtn.addEventListener("click", () => {
+            CloudAuth.logout();
+            closeModal(false);
+            exitFocusMode(false);
+            showScreen("lobby", false);
+            render();
+            AudioEngine.play("system/select.mp3", "ui");
+            openAuthScreen("login");
+          });
+          accountCard.appendChild(logoutBtn);
+        }
+        dataGroup.appendChild(accountCard);
+      }
+
       const resetCard = document.createElement("div");
       resetCard.className = "modal-card";
       resetCard.innerHTML = `<div class="modal-card-info" aria-hidden="true">
@@ -1787,6 +1847,169 @@ window.UI = (function () {
       },
       { describedById: "avatar-creator-desc", hideClose: true, focusHeading: true }
     );
+  }
+
+  function openAuthScreen(defaultMode) {
+    let mode = defaultMode === "register" ? "register" : "login";
+
+    function renderAuthModal() {
+      const isRegister = mode === "register";
+      const modalTitle = isRegister
+        ? "สมัครสมาชิก Fishing World"
+        : "เข้าสู่ระบบ Fishing World";
+
+      openModal(
+        modalTitle,
+        (body) => {
+          const desc = document.createElement("p");
+          desc.id = "auth-desc";
+          desc.textContent = isRegister
+            ? "ตั้งชื่อผู้ใช้และรหัสผ่านเพื่อบันทึกความคืบหน้าออนไลน์ จากนั้นไปสร้างตัวละคร"
+            : "กรอกชื่อผู้ใช้และรหัสผ่านเพื่อโหลดข้อมูลการเล่นของคุณจากทุกอุปกรณ์";
+          body.appendChild(desc);
+
+          const modeCard = document.createElement("div");
+          modeCard.className = "modal-card";
+
+          const loginTabBtn = document.createElement("button");
+          loginTabBtn.type = "button";
+          loginTabBtn.className = !isRegister ? "btn btn-primary" : "btn btn-secondary";
+          loginTabBtn.textContent = "เข้าสู่ระบบ";
+          loginTabBtn.setAttribute("aria-pressed", !isRegister ? "true" : "false");
+          loginTabBtn.addEventListener("click", () => {
+            if (mode !== "login") {
+              mode = "login";
+              AudioEngine.play("system/select.mp3", "ui");
+              renderAuthModal();
+            }
+          });
+
+          const registerTabBtn = document.createElement("button");
+          registerTabBtn.type = "button";
+          registerTabBtn.className = isRegister ? "btn btn-primary" : "btn btn-secondary";
+          registerTabBtn.textContent = "สมัครสมาชิกใหม่";
+          registerTabBtn.setAttribute("aria-pressed", isRegister ? "true" : "false");
+          registerTabBtn.addEventListener("click", () => {
+            if (mode !== "register") {
+              mode = "register";
+              AudioEngine.play("system/select.mp3", "ui");
+              renderAuthModal();
+            }
+          });
+
+          modeCard.appendChild(loginTabBtn);
+          modeCard.appendChild(registerTabBtn);
+          body.appendChild(modeCard);
+
+          const form = document.createElement("form");
+          form.noValidate = true;
+
+          const userCard = document.createElement("div");
+          userCard.className = "modal-card";
+          const userLabel = document.createElement("label");
+          userLabel.htmlFor = "auth-username";
+          userLabel.textContent = "ชื่อผู้ใช้ (อย่างน้อย 3 ตัวอักษร)";
+          const userInput = document.createElement("input");
+          userInput.id = "auth-username";
+          userInput.type = "text";
+          userInput.autocomplete = "username";
+          userInput.placeholder = "เช่น fisher01";
+          userInput.maxLength = 24;
+          userInput.required = true;
+          userCard.appendChild(userLabel);
+          userCard.appendChild(userInput);
+          form.appendChild(userCard);
+
+          const passCard = document.createElement("div");
+          passCard.className = "modal-card";
+          const passLabel = document.createElement("label");
+          passLabel.htmlFor = "auth-password";
+          passLabel.textContent = "รหัสผ่าน (อย่างน้อย 4 ตัวอักษร)";
+          const passInput = document.createElement("input");
+          passInput.id = "auth-password";
+          passInput.type = "password";
+          passInput.autocomplete = isRegister ? "new-password" : "current-password";
+          passInput.placeholder = "กรอกรหัสผ่าน";
+          passInput.maxLength = 64;
+          passInput.required = true;
+          passCard.appendChild(passLabel);
+          passCard.appendChild(passInput);
+          form.appendChild(passCard);
+
+          const errorBox = document.createElement("p");
+          errorBox.id = "auth-error";
+          errorBox.setAttribute("role", "alert");
+          errorBox.setAttribute("aria-live", "assertive");
+          errorBox.style.color = "#ff8f8f";
+          errorBox.style.minHeight = "1.4em";
+          form.appendChild(errorBox);
+
+          const submitBtn = document.createElement("button");
+          submitBtn.type = "submit";
+          submitBtn.className = "btn btn-primary";
+          submitBtn.textContent = isRegister
+            ? "สมัครสมาชิกและไปสร้างตัวละคร"
+            : "เข้าสู่ระบบ";
+          form.appendChild(submitBtn);
+
+          form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            if (!window.CloudAuth) {
+              errorBox.textContent = "ระบบออนไลน์ยังไม่พร้อมใช้งาน";
+              return;
+            }
+            const username = userInput.value.trim();
+            const password = passInput.value;
+
+            submitBtn.disabled = true;
+            loginTabBtn.disabled = true;
+            registerTabBtn.disabled = true;
+            errorBox.textContent = "กำลังเชื่อมต่อ...";
+
+            try {
+              if (isRegister) {
+                const freshProfile = GameState.createFreshProfile();
+                const user = await CloudAuth.register(username, password, freshProfile);
+                GameState.applyCloudProfile(user.profile);
+                populateSelectors();
+                FishAI.populateSpot();
+                applyAccessibilityClasses();
+                closeModal(false);
+                render();
+                AudioEngine.play("system/select.mp3", "ui");
+                ScreenReader.announceStatus(`สมัครสมาชิกสำเร็จ ยินดีต้อนรับ ${user.username}`);
+                openAvatarCreator();
+              } else {
+                const user = await CloudAuth.login(username, password);
+                GameState.applyCloudProfile(user.profile);
+                populateSelectors();
+                FishAI.populateSpot();
+                applyAccessibilityClasses();
+                closeModal(true);
+                render();
+                AudioEngine.play("system/select.mp3", "ui");
+                if (!GameState.profile.avatar || !GameState.profile.avatar.created) {
+                  openAvatarCreator();
+                } else {
+                  ScreenReader.announceStatus(`เข้าสู่ระบบสำเร็จ ยินดีต้อนรับกลับ ${user.username}`);
+                }
+              }
+            } catch (err) {
+              errorBox.textContent = (err && err.message) || "ไม่สามารถเชื่อมต่อได้";
+              ScreenReader.announceAlert(errorBox.textContent);
+              submitBtn.disabled = false;
+              loginTabBtn.disabled = false;
+              registerTabBtn.disabled = false;
+            }
+          });
+
+          body.appendChild(form);
+        },
+        { describedById: "auth-desc", hideClose: true, focusHeading: true }
+      );
+    }
+
+    renderAuthModal();
   }
 
   return {
