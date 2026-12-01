@@ -63,6 +63,7 @@ window.MiniGame = (function () {
   let ending = false;
   let introActive = false;
   let introTimer = null;
+  let introAnnounceTimer = null;
   let bannerTimer = null;
   let fromSpotId = "dock";
   let toSpotId = "reeds";
@@ -262,6 +263,12 @@ window.MiniGame = (function () {
     if (ending) return;
     ending = true;
     introActive = false;
+    keys.ArrowLeft = false;
+    keys.ArrowRight = false;
+    if (introAnnounceTimer) {
+      clearTimeout(introAnnounceTimer);
+      introAnnounceTimer = null;
+    }
     if (introTimer) {
       clearTimeout(introTimer);
       introTimer = null;
@@ -296,6 +303,12 @@ window.MiniGame = (function () {
     if (ending) return;
     ending = true;
     introActive = false;
+    keys.ArrowLeft = false;
+    keys.ArrowRight = false;
+    if (introAnnounceTimer) {
+      clearTimeout(introAnnounceTimer);
+      introAnnounceTimer = null;
+    }
     if (introTimer) {
       clearTimeout(introTimer);
       introTimer = null;
@@ -580,18 +593,23 @@ window.MiniGame = (function () {
   function onKeyDown(e) {
     if (!active || ending) return;
     if (e.code === "ArrowLeft") {
+      ScreenReader.notifyKeyInput();
       keys.ArrowLeft = true;
       e.preventDefault();
     } else if (e.code === "ArrowRight") {
+      ScreenReader.notifyKeyInput();
       keys.ArrowRight = true;
       e.preventDefault();
     } else if (e.code === "Space" || e.code === "Enter") {
       if (document.activeElement && document.activeElement.tagName === "BUTTON" && document.activeElement.id !== "btn-mg-shoot") {
         return;
       }
-      shoot();
       e.preventDefault();
+      if (e.repeat) return;
+      ScreenReader.notifyKeyInput();
+      shoot();
     } else if (e.code === "KeyS" || e.code === "KeyH") {
+      ScreenReader.notifyKeyInput();
       announceStatus();
       e.preventDefault();
     }
@@ -635,35 +653,47 @@ window.MiniGame = (function () {
     const swipeSign = isAndroid ? -1 : 1;
 
     if (btnL) {
-      btnL.addEventListener("touchstart", (e) => { keys.ArrowLeft = true; e.preventDefault(); }, { passive: false });
+      btnL.addEventListener("touchstart", (e) => { if (!active || ending) return; ScreenReader.notifyKeyInput(); keys.ArrowLeft = true; e.preventDefault(); }, { passive: false });
       btnL.addEventListener("touchend", (e) => { keys.ArrowLeft = false; e.preventDefault(); }, { passive: false });
-      btnL.addEventListener("mousedown", () => { keys.ArrowLeft = true; });
+      btnL.addEventListener("mousedown", () => { if (!active || ending) return; ScreenReader.notifyKeyInput(); keys.ArrowLeft = true; });
       btnL.addEventListener("mouseup", () => { keys.ArrowLeft = false; });
       btnL.addEventListener("mouseleave", () => { keys.ArrowLeft = false; });
       btnL.addEventListener("click", (e) => {
-        if (e.pointerType === "" || e.detail === 0) setAngle(playerAngle - 15, false);
+        if (!active || ending) return;
+        if (e.pointerType === "" || e.detail === 0) {
+          ScreenReader.notifyKeyInput();
+          setAngle(playerAngle - 15, false);
+        }
       });
     }
 
     if (btnR) {
-      btnR.addEventListener("touchstart", (e) => { keys.ArrowRight = true; e.preventDefault(); }, { passive: false });
+      btnR.addEventListener("touchstart", (e) => { if (!active || ending) return; ScreenReader.notifyKeyInput(); keys.ArrowRight = true; e.preventDefault(); }, { passive: false });
       btnR.addEventListener("touchend", (e) => { keys.ArrowRight = false; e.preventDefault(); }, { passive: false });
-      btnR.addEventListener("mousedown", () => { keys.ArrowRight = true; });
+      btnR.addEventListener("mousedown", () => { if (!active || ending) return; ScreenReader.notifyKeyInput(); keys.ArrowRight = true; });
       btnR.addEventListener("mouseup", () => { keys.ArrowRight = false; });
       btnR.addEventListener("mouseleave", () => { keys.ArrowRight = false; });
       btnR.addEventListener("click", (e) => {
-        if (e.pointerType === "" || e.detail === 0) setAngle(playerAngle + 15, false);
+        if (!active || ending) return;
+        if (e.pointerType === "" || e.detail === 0) {
+          ScreenReader.notifyKeyInput();
+          setAngle(playerAngle + 15, false);
+        }
       });
     }
 
     if (btnS) {
-      btnS.addEventListener("touchstart", (e) => { shoot(); e.preventDefault(); }, { passive: false });
-      btnS.addEventListener("mousedown", (e) => { if (e.button === 0) shoot(); });
-      btnS.addEventListener("click", (e) => { if (e.detail === 0) shoot(); });
+      btnS.addEventListener("touchstart", (e) => { if (!active || ending) return; ScreenReader.notifyKeyInput(); shoot(); e.preventDefault(); }, { passive: false });
+      btnS.addEventListener("mousedown", (e) => { if (e.button === 0 && active && !ending) { ScreenReader.notifyKeyInput(); shoot(); } });
+      btnS.addEventListener("click", (e) => { if (e.detail === 0 && active && !ending) { ScreenReader.notifyKeyInput(); shoot(); } });
     }
 
     if (btnSt) {
-      btnSt.addEventListener("click", () => announceStatus());
+      btnSt.addEventListener("click", () => {
+        if (!active || ending) return;
+        ScreenReader.notifyKeyInput();
+        announceStatus();
+      });
     }
 
     if (swipeArea) {
@@ -712,6 +742,10 @@ window.MiniGame = (function () {
       clearTimeout(introTimer);
       introTimer = null;
     }
+    if (introAnnounceTimer) {
+      clearTimeout(introAnnounceTimer);
+      introAnnounceTimer = null;
+    }
     if (bannerTimer) {
       clearTimeout(bannerTimer);
       bannerTimer = null;
@@ -732,12 +766,19 @@ window.MiniGame = (function () {
     updateHUD();
 
     const pad = document.getElementById("minigame-pad");
-    if (pad) pad.focus();
+    if (pad) pad.focus({ preventScroll: true });
 
     const spot = FishingDB.getSpot(toSpotId);
     const introText = `⚡ ว้าย! ตัวป่วนดักซุ่ม! — มินิเกม: พิทักษ์เสบียง (ด่าน ${level} มุ่งหน้าสู่${spot.name}) เหล่าตัวป่วน ${totalToSpawn} ตัวกำลังบุก เตรียมคันเบ็ดเวทมนตร์ให้พร้อม!`;
     showBanner("intro", "⚡", "มินิเกม: พิทักษ์เสบียง!", introText, 5000);
-    ScreenReader.announceAlert(introText);
+
+    // เว้นจังหวะเล็กน้อยหลังย้ายโฟกัสเข้า #minigame-pad เพื่อไม่ให้เหตุการณ์โฟกัสกลบเสียงประกาศ SC
+    introAnnounceTimer = setTimeout(() => {
+      introAnnounceTimer = null;
+      if (active && !ending) {
+        ScreenReader.announceAlert(introText);
+      }
+    }, 150);
 
     introTimer = setTimeout(() => {
       introTimer = null;
@@ -755,6 +796,10 @@ window.MiniGame = (function () {
     if (introTimer) {
       clearTimeout(introTimer);
       introTimer = null;
+    }
+    if (introAnnounceTimer) {
+      clearTimeout(introAnnounceTimer);
+      introAnnounceTimer = null;
     }
     if (bannerTimer) {
       clearTimeout(bannerTimer);
