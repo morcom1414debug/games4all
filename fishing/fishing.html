@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Fishing World – โลกแห่งการตกปลา</title>
-  <link rel="stylesheet" href="css/main.css?v=20261202j">
-  <link rel="stylesheet" href="css/game.css?v=20261202j">
-  <link rel="stylesheet" href="css/controls.css?v=20261202j">
-  <link rel="stylesheet" href="css/accessibility.css?v=20261202j">
+  <link rel="stylesheet" href="css/main.css?v=20261202l">
+  <link rel="stylesheet" href="css/game.css?v=20261202l">
+  <link rel="stylesheet" href="css/controls.css?v=20261202l">
+  <link rel="stylesheet" href="css/accessibility.css?v=20261202l">
 </head>
 <body>
   <header id="app-header" class="app-header">
@@ -129,30 +129,26 @@
         </div>
       </div>
 
-      <div class="visual-stage" aria-hidden="true">
-        <canvas id="minigame-canvas" width="960" height="380"></canvas>
-        <div id="minigame-banner-overlay" class="minigame-banner-overlay" hidden>
-          <div id="minigame-banner-card" class="minigame-banner-card" data-state="intro">
-            <div id="minigame-banner-icon" class="minigame-banner-icon">⚡</div>
-            <div id="minigame-banner-title" class="minigame-banner-title">มินิเกม: พิทักษ์เสบียง</div>
-            <p id="minigame-banner-text" class="minigame-banner-text"></p>
-            <div class="minigame-banner-progress">
-              <div id="minigame-banner-progress-fill" class="minigame-banner-progress-fill"></div>
+      <div class="minigame-stage-shell">
+        <div class="visual-stage" aria-hidden="true">
+          <canvas id="minigame-canvas" width="960" height="380"></canvas>
+          <div id="minigame-swipe" class="minigame-swipe-area"></div>
+          <div id="minigame-banner-overlay" class="minigame-banner-overlay" hidden>
+            <div id="minigame-banner-card" class="minigame-banner-card" data-state="intro">
+              <div id="minigame-banner-icon" class="minigame-banner-icon">⚡</div>
+              <div id="minigame-banner-title" class="minigame-banner-title">มินิเกม: พิทักษ์เสบียง</div>
+              <p id="minigame-banner-text" class="minigame-banner-text"></p>
+              <div class="minigame-banner-progress">
+                <div id="minigame-banner-progress-fill" class="minigame-banner-progress-fill"></div>
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
-      <div id="minigame-swipe" class="swipe-pad" aria-hidden="true">
-        ปัดซ้าย–ขวาเพื่อหันคันเบ็ดเวทมนตร์ (แตะ 2 ครั้งกลับตรงกลาง)
-      </div>
-
-      <div class="panel controls-panel">
-        <div id="minigame-pad" class="action-pad minigame-pad" role="application" tabindex="-1" aria-label="แผงควบคุมมินิเกม กดลูกศรซ้ายขวาหันคันเบ็ด กด Space หรือ Enter ยิงเวทมนตร์ กด S หรือ H ฟังสถานะ">
-          <button type="button" id="btn-mg-left" class="btn btn-control">หมุนซ้าย (←)</button>
-          <button type="button" id="btn-mg-shoot" class="btn btn-control btn-action-cast">ยิงเวทย์ (Space)</button>
-          <button type="button" id="btn-mg-right" class="btn btn-control">หมุนขวา (→)</button>
-          <button type="button" id="btn-mg-status" class="btn btn-control btn-action-check">ตรวจสอบสถานะ (S)</button>
+        <div id="minigame-pad" class="minigame-controls" role="application" tabindex="-1" aria-label="แผงควบคุมมินิเกม กดลูกศรซ้ายขวาหันคันเบ็ด กด Space หรือ Enter ยิงเวทมนตร์ กด S หรือ H ฟังสถานะ">
+          <button type="button" id="btn-mg-left" class="mg-btn-side mg-btn-left" aria-label="หมุนซ้าย">&#8592;</button>
+          <button type="button" id="btn-mg-right" class="mg-btn-side mg-btn-right" aria-label="หมุนขวา">&#8594;</button>
+          <button type="button" id="btn-mg-shoot" class="mg-btn-shoot" aria-label="ยิงเวทมนตร์">ยิงเวทมนตร์ ✨</button>
         </div>
       </div>
     </section>
@@ -175,22 +171,22 @@
   <div id="alert-live" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
   <div id="result-live" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
 
-  <script src="js/fish-database.js?v=20261202j"></script>
-  <script src="js/fish-art.js?v=20261202j"></script>
-  <script src="js/item-art.js?v=20261202j"></script>
-  <script src="js/game-state.js?v=20261202j"></script>
-  <script src="js/screen-reader.js?v=20261202j"></script>
-  <script src="js/audio.js?v=20261202j"></script>
-  <script src="js/spatial-audio.js?v=20261202j"></script>
-  <script src="js/fish-ai.js?v=20261202j"></script>
-  <script src="js/combat.js?v=20261202j"></script>
-  <script src="js/fishing.js?v=20261202j"></script>
-  <script src="js/missions.js?v=20261202j"></script>
-  <script src="js/motion.js?v=20261202j"></script>
-  <script src="js/ui.js?v=20261202j"></script>
-  <script src="js/controls.js?v=20261202j"></script>
-  <script type="module" src="js/cloud-auth.js?v=20261202j"></script>
-  <script src="js/minigame.js?v=20261202j"></script>
-  <script src="js/game.js?v=20261202j"></script>
+  <script src="js/fish-database.js?v=20261202k"></script>
+  <script src="js/fish-art.js?v=20261202k"></script>
+  <script src="js/item-art.js?v=20261202k"></script>
+  <script src="js/game-state.js?v=20261202k"></script>
+  <script src="js/screen-reader.js?v=20261202k"></script>
+  <script src="js/audio.js?v=20261202k"></script>
+  <script src="js/spatial-audio.js?v=20261202k"></script>
+  <script src="js/fish-ai.js?v=20261202k"></script>
+  <script src="js/combat.js?v=20261202k"></script>
+  <script src="js/fishing.js?v=20261202k"></script>
+  <script src="js/missions.js?v=20261202k"></script>
+  <script src="js/motion.js?v=20261202k"></script>
+  <script src="js/ui.js?v=20261202k"></script>
+  <script src="js/controls.js?v=20261202k"></script>
+  <script type="module" src="js/cloud-auth.js?v=20261202k"></script>
+  <script src="js/minigame.js?v=20261202l"></script>
+  <script src="js/game.js?v=20261202k"></script>
 </body>
 </html>

@@ -120,7 +120,7 @@ window.AudioEngine = (function () {
   async function play(relPath, busName = "ui", options = {}) {
     if (!GameState.profile.settings.soundEnabled) return null;
     if (!initialized) init();
-    const { volume = 1.0, pan = 0, loop = false, duck = false } = options;
+    const { volume = 1.0, pan = 0, loop = false, duck = false, spatial = null } = options;
 
     if (duck) duckMusic(1.3);
 
@@ -137,18 +137,66 @@ window.AudioEngine = (function () {
     const gainNode = ctx.createGain();
     gainNode.gain.value = Math.max(0, Math.min(1.5, volume));
 
-    let lastNode = gainNode;
-    if (typeof ctx.createStereoPanner === "function") {
+    const targetBus = buses[busName] || buses.ui;
+    const cleanupNodes = [src, gainNode];
+
+    if (spatial && typeof ctx.createPanner === "function") {
+      const clampedDeg = Math.max(-90, Math.min(90, Number(spatial.angleDeg) || 0));
+      const relativeRad = clampedDeg * (Math.PI / 180);
+      const distance = Math.max(5, Math.min(100, Number(spatial.distance) || 30));
+      const audioY = typeof spatial.audioY === "number" ? spatial.audioY : -1.5;
+
+      const panner = ctx.createPanner();
+      panner.panningModel = "HRTF";
+      panner.distanceModel = "linear";
+      panner.refDistance = 1;
+      panner.maxDistance = 100;
+      panner.rolloffFactor = 1;
+
+      const radius = Math.max(0.5, distance / 10);
+      const x = Math.sin(relativeRad) * radius;
+      const z = -Math.cos(relativeRad) * radius;
+      if (panner.positionX) {
+        panner.positionX.value = x;
+        panner.positionY.value = audioY;
+        panner.positionZ.value = z;
+      } else {
+        panner.setPosition(x, audioY, z);
+      }
+      cleanupNodes.push(panner);
+
+      src.connect(gainNode);
+      gainNode.connect(panner);
+
+      if (typeof ctx.createStereoPanner === "function") {
+        const stereoPanner = ctx.createStereoPanner();
+        stereoPanner.pan.value = Math.max(-1, Math.min(1, Math.sin(relativeRad) * 1.35));
+        cleanupNodes.push(stereoPanner);
+        panner.connect(stereoPanner);
+        stereoPanner.connect(targetBus);
+      } else {
+        panner.connect(targetBus);
+      }
+    } else if (typeof ctx.createStereoPanner === "function") {
       const panner = ctx.createStereoPanner();
       panner.pan.value = Math.max(-1, Math.min(1, pan));
+      cleanupNodes.push(panner);
       src.connect(panner);
       panner.connect(gainNode);
+      gainNode.connect(targetBus);
     } else {
       src.connect(gainNode);
+      gainNode.connect(targetBus);
     }
 
-    const targetBus = buses[busName] || buses.ui;
-    lastNode.connect(targetBus);
+    if (!loop) {
+      src.onended = () => {
+        cleanupNodes.forEach((node) => {
+          try { node.disconnect(); } catch (e) {}
+        });
+      };
+    }
+
     src.start(0);
     return { src, gainNode };
   }

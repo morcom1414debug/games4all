@@ -647,7 +647,6 @@ window.MiniGame = (function () {
     const btnL = document.getElementById("btn-mg-left");
     const btnR = document.getElementById("btn-mg-right");
     const btnS = document.getElementById("btn-mg-shoot");
-    const btnSt = document.getElementById("btn-mg-status");
     const swipeArea = document.getElementById("minigame-swipe");
     const isAndroid = /Android/i.test(navigator.userAgent || "");
     const swipeSign = isAndroid ? -1 : 1;
@@ -688,37 +687,61 @@ window.MiniGame = (function () {
       btnS.addEventListener("click", (e) => { if (e.detail === 0 && active && !ending) { ScreenReader.notifyKeyInput(); shoot(); } });
     }
 
-    if (btnSt) {
-      btnSt.addEventListener("click", () => {
-        if (!active || ending) return;
-        ScreenReader.notifyKeyInput();
-        announceStatus();
-      });
-    }
-
     if (swipeArea) {
-      swipeArea.addEventListener("touchstart", (e) => {
-        if (!active) return;
-        const now = Date.now();
-        if (now - lastSwipeTap < 280) {
-          setAngle(0, false);
-          lastSwipeTap = 0;
-          return;
+      let swipeLastX = null;
+      let swipeActive = false;
+      let swipeMoved = false;
+
+      swipeArea.addEventListener("pointerdown", (e) => {
+        if (!active || ending || !e.isPrimary) return;
+        swipeStartX = e.clientX;
+        swipeLastX = e.clientX;
+        swipeActive = true;
+        swipeMoved = false;
+        try { swipeArea.setPointerCapture(e.pointerId); } catch (err) {}
+      });
+
+      swipeArea.addEventListener("pointermove", (e) => {
+        if (!active || ending || !swipeActive || swipeStartX === null) return;
+        const currentX = e.clientX;
+        const deltaX = currentX - swipeLastX;
+        if (Math.abs(currentX - swipeStartX) > 10) {
+          swipeMoved = true;
+          const centerResistance = Math.abs(playerAngle) <= 4 ? 0.55 : 1.0;
+          let rotation = deltaX * 0.28 * centerResistance * swipeSign;
+          rotation = Math.max(-10, Math.min(10, rotation));
+          setAngle(playerAngle + rotation, false);
         }
-        lastSwipeTap = now;
-        swipeStartX = e.touches[0].clientX;
-        swipeStartAngle = playerAngle;
-      }, { passive: true });
+        swipeLastX = currentX;
+      });
 
-      swipeArea.addEventListener("touchmove", (e) => {
-        if (!active || swipeStartX === null) return;
-        const dx = e.touches[0].clientX - swipeStartX;
-        setAngle(swipeStartAngle + (dx / 180) * 90 * swipeSign, false);
-      }, { passive: true });
-
-      swipeArea.addEventListener("touchend", () => {
+      swipeArea.addEventListener("pointerup", (e) => {
+        if (active && !ending && swipeActive) {
+          if (!swipeMoved) {
+            const now = performance.now();
+            if (now - lastSwipeTap < 320) {
+              setAngle(0, false);
+              lastSwipeTap = 0;
+            } else {
+              lastSwipeTap = now;
+            }
+          } else if (Math.abs(playerAngle) <= 3.5) {
+            setAngle(0, false);
+          }
+        }
+        swipeActive = false;
         swipeStartX = null;
-      }, { passive: true });
+        swipeLastX = null;
+        swipeMoved = false;
+        try { swipeArea.releasePointerCapture(e.pointerId); } catch (err) {}
+      });
+
+      swipeArea.addEventListener("pointercancel", () => {
+        swipeActive = false;
+        swipeStartX = null;
+        swipeLastX = null;
+        swipeMoved = false;
+      });
     }
   }
 

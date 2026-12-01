@@ -704,3 +704,110 @@ body.reduce-motion .minigame-banner-card,
 body.reduce-motion .minigame-banner-icon {
   animation: none !important;
 }
+
+/* ==================== การควบคุมมินิเกมแบบ Magical Garden ==================== */
+.minigame-stage-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+#screen-minigame .visual-stage {
+  position: relative;
+  margin-bottom: 0;
+}
+
+#minigame-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.minigame-swipe-area {
+  position: absolute;
+  top: 8%;
+  left: 14%;
+  width: 72%;
+  height: 84%;
+  z-index: 4;
+  background: transparent;
+  border: none;
+  touch-action: none;
+}
+
+.minigame-controls:focus {
+  outline: none;
+}
+
+.mg-btn-side {
+  position: absolute;
+  top: 40%;
+  transform: translateY(-50%);
+  width: clamp(48px, 12vw, 60px);
+  height: clamp(64px, 11vh, 78px);
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  font-weight: bold;
+  color: #fff;
+  background-color: rgba(88, 28, 135, 0.68);
+  border: 1.5px solid rgba(251, 207, 232, 0.7);
+  box-shadow: 0 4px 12px rgba(46, 16, 101, 0.5);
+  backdrop-filter: blur(4px);
+  z-index: 5;
+  cursor: pointer;
+}
+
+.mg-btn-side:active {
+  transform: translateY(-50%) scale(0.95);
+  background-color: rgba(134, 25, 143, 0.88);
+}
+
+.mg-btn-left {
+  left: 0;
+  border-radius: 0 16px 16px 0;
+}
+
+.mg-btn-right {
+  right: 0;
+  border-radius: 16px 0 0 16px;
+}
+
+.mg-btn-shoot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 90%;
+  height: clamp(58px, 9.5vh, 74px);
+  margin: 0 auto;
+  padding: 0 16px;
+  font-size: clamp(19px, 4.6vw, 23px);
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: #fff;
+  background: linear-gradient(180deg, rgba(236, 72, 153, 0.94) 0%, rgba(157, 23, 77, 0.96) 100%);
+  border: 2px solid #fbcfe8;
+  box-shadow: 0 6px 20px rgba(76, 29, 149, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  border-radius: 18px;
+  cursor: pointer;
+}
+
+.mg-btn-shoot:active {
+  transform: scale(0.98);
+}
+
+@media (max-height: 520px) {
+  .mg-btn-shoot {
+    height: 50px;
+    width: 60%;
+    font-size: 18px;
+  }
+  .mg-btn-side {
+    top: 42%;
+    height: 54px;
+    width: 50px;
+  }
+}

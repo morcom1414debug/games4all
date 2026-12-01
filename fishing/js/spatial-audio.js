@@ -11,14 +11,20 @@ window.SpatialAudio = (function () {
   }
 
   function angleToPan(relativeAngleDeg) {
-    return clamp(relativeAngleDeg / 90, -1, 1);
+    const clampedDeg = clamp(relativeAngleDeg, -90, 90);
+    const rad = clampedDeg * (Math.PI / 180);
+    return clamp(Math.sin(rad) * 1.35, -1, 1);
   }
 
   function playFishCue(fishObj, relativeAngleDeg, distance) {
     const pan = angleToPan(relativeAngleDeg);
     const volume = distanceToGain(distance);
     const soundFile = `fish/${fishObj.sound}.mp3`;
-    return AudioEngine.play(soundFile, "fish", { pan, volume });
+    return AudioEngine.play(soundFile, "fish", {
+      pan,
+      volume,
+      spatial: { angleDeg: relativeAngleDeg, distance, audioY: -1.5 }
+    });
   }
 
   function playEventAt(relPath, busName, relativeAngleDeg, distance, extra = {}) {
@@ -27,7 +33,12 @@ window.SpatialAudio = (function () {
     return AudioEngine.play(relPath, busName, {
       pan,
       volume,
-      duck: !!extra.duck
+      duck: !!extra.duck,
+      spatial: {
+        angleDeg: relativeAngleDeg,
+        distance,
+        audioY: typeof extra.audioY === "number" ? extra.audioY : -1.5
+      }
     });
   }
 
