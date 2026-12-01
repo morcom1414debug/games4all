@@ -245,9 +245,42 @@ function clearSocialListeners() {
   activeSocialUnsubs = [];
 }
 
+let lastPresenceSpotId = "dock";
+let lastPresenceSentAt = 0;
+let presenceMonitorStarted = false;
+
+function startPresenceMonitor() {
+  if (presenceMonitorStarted) return;
+  presenceMonitorStarted = true;
+
+  onValue(ref(database, ".info/connected"), (snap) => {
+    if (snap.val() === true && getCurrentUserKey()) {
+      const now = Date.now();
+      if (now - lastPresenceSentAt > 1500) {
+        setPresence(lastPresenceSpotId);
+      }
+    }
+  });
+
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && getCurrentUserKey()) {
+        const now = Date.now();
+        if (now - lastPresenceSentAt > 1500) {
+          setPresence(lastPresenceSpotId);
+        }
+      }
+    });
+  }
+}
+
 async function setPresence(spotId) {
   const myKey = getCurrentUserKey();
   if (!myKey) return;
+  lastPresenceSpotId = spotId || lastPresenceSpotId || "dock";
+  lastPresenceSentAt = Date.now();
+  startPresenceMonitor();
+
   const presRef = ref(database, `${GAME_ID}/players/${myKey}/presence`);
   const lbRef = ref(database, `${GAME_ID}/leaderboard/${myKey}`);
   try {
@@ -261,12 +294,12 @@ async function setPresence(spotId) {
     });
     await set(presRef, {
       online: true,
-      spotId: spotId || "dock",
+      spotId: lastPresenceSpotId,
       lastSeen: serverTimestamp()
     });
     await update(lbRef, {
       online: true,
-      spotId: spotId || "dock",
+      spotId: lastPresenceSpotId,
       lastSeen: serverTimestamp()
     });
   } catch (e) {

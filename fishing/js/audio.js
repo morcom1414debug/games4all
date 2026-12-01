@@ -83,7 +83,7 @@ window.AudioEngine = (function () {
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
-  const AUDIO_VERSION = "20261202m";
+  const AUDIO_VERSION = "20261202v";
 
   function audioUrl(relPath) {
     return "audio/" + relPath + "?v=" + AUDIO_VERSION;
@@ -419,9 +419,157 @@ window.AudioEngine = (function () {
     osc.stop(now + 0.07);
   }
 
+  // สร้างเสียงวนต่อเนื่อง 3 มิติแบบเดียวกับ Magical Garden (toneFilter + presenceFilter + aimGain + distanceGain + HRTF Panner + StereoPanner)
+  function createSpatialLoop(relPath, busName = "fish", initialSpatial = {}) {
+    if (!initialized) init();
+    let stopped = false;
+    let src = null;
+    let toneFilter = null;
+    let presenceFilter = null;
+    let aimGain = null;
+    let distanceGain = null;
+    let panner = null;
+    let stereoPanner = null;
+    let latest = {
+      angleDeg: Number(initialSpatial.angleDeg) || 0,
+      distance: Number(initialSpatial.distance) || 100,
+      audioY: typeof initialSpatial.audioY === "number" ? initialSpatial.audioY : -1.5
+    };
+
+    function setSmooth(param, val, tc) {
+      if (!ctx || !param) return;
+      const now = ctx.currentTime;
+      if (typeof param.setTargetAtTime === "function") {
+        param.setTargetAtTime(val, now, tc);
+      } else {
+        param.value = val;
+      }
+    }
+
+    function applyParams(angleDeg, distance, audioY) {
+      if (stopped || !ctx || !src) return;
+      const clampedDeg = Math.max(-90, Math.min(90, Number(angleDeg) || 0));
+      const relativeRad = clampedDeg * (Math.PI / 180);
+      const dist = Math.max(5, Math.min(100, Number(distance) || 30));
+      const y = typeof audioY === "number" ? audioY : -1.5;
+
+      if (panner) {
+        const radius = Math.max(0.5, dist / 10);
+        const x = Math.sin(relativeRad) * radius;
+        const z = -Math.cos(relativeRad) * radius;
+        if (panner.positionX) {
+          panner.positionX.value = x;
+          panner.positionY.value = y;
+          panner.positionZ.value = z;
+        } else {
+          panner.setPosition(x, y, z);
+        }
+      }
+
+      if (stereoPanner) {
+        const widePan = Math.max(-1, Math.min(1, Math.sin(relativeRad) * 1.35));
+        setSmooth(stereoPanner.pan, widePan, 0.03);
+      }
+
+      const diff = Math.abs(angleDeg);
+      const frontFactor = Math.max(0, Math.cos(relativeRad));
+      if (toneFilter) setSmooth(toneFilter.frequency, 3200 + frontFactor * 16800, 0.05);
+      if (presenceFilter) setSmooth(presenceFilter.gain, frontFactor * 2.5, 0.05);
+      if (aimGain) setSmooth(aimGain.gain, diff <= 10 ? 1.15 : 1.0, 0.04);
+
+      let volumeRatio;
+      if (dist >= 100) volumeRatio = 0.5;
+      else if (dist <= 5) volumeRatio = 1.0;
+      else volumeRatio = 0.5 + ((100 - dist) / 95) * 0.5;
+      if (distanceGain) setSmooth(distanceGain.gain, volumeRatio, 0.04);
+    }
+
+    function update(angleDeg, distance, audioY = -1.5) {
+      latest = { angleDeg, distance, audioY };
+      applyParams(angleDeg, distance, audioY);
+    }
+
+    function stop() {
+      if (stopped) return;
+      stopped = true;
+      if (src) {
+        try { src.stop(); } catch (e) {}
+      }
+      [src, toneFilter, presenceFilter, aimGain, distanceGain, panner, stereoPanner].forEach((n) => {
+        if (n) {
+          try { n.disconnect(); } catch (e) {}
+        }
+      });
+      src = toneFilter = presenceFilter = aimGain = distanceGain = panner = stereoPanner = null;
+    }
+
+    if (GameState.profile.settings.soundEnabled && ctx) {
+      loadBuffer(relPath).then((buf) => {
+        if (stopped || !buf || !ctx) return;
+
+        src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+
+        toneFilter = ctx.createBiquadFilter();
+        toneFilter.type = "lowpass";
+        toneFilter.frequency.value = 18000;
+        toneFilter.Q.value = 0.7;
+
+        presenceFilter = ctx.createBiquadFilter();
+        presenceFilter.type = "peaking";
+        presenceFilter.frequency.value = 2800;
+        presenceFilter.Q.value = 1.0;
+        presenceFilter.gain.value = 0;
+
+        aimGain = ctx.createGain();
+        aimGain.gain.value = 1.0;
+
+        distanceGain = ctx.createGain();
+        distanceGain.gain.value = 0.5;
+
+        const targetBus = buses[busName] || buses.fish || masterGain;
+        src.connect(toneFilter);
+        toneFilter.connect(presenceFilter);
+        presenceFilter.connect(aimGain);
+        aimGain.connect(distanceGain);
+
+        if (typeof ctx.createPanner === "function") {
+          panner = ctx.createPanner();
+          panner.panningModel = "HRTF";
+          panner.distanceModel = "linear";
+          panner.refDistance = 1;
+          panner.maxDistance = 100;
+          panner.rolloffFactor = 1;
+          distanceGain.connect(panner);
+
+          if (typeof ctx.createStereoPanner === "function") {
+            stereoPanner = ctx.createStereoPanner();
+            panner.connect(stereoPanner);
+            stereoPanner.connect(targetBus);
+          } else {
+            panner.connect(targetBus);
+          }
+        } else if (typeof ctx.createStereoPanner === "function") {
+          stereoPanner = ctx.createStereoPanner();
+          distanceGain.connect(stereoPanner);
+          stereoPanner.connect(targetBus);
+        } else {
+          distanceGain.connect(targetBus);
+        }
+
+        src.start(0);
+        applyParams(latest.angleDeg, latest.distance, latest.audioY);
+      });
+    }
+
+    return { update, stop };
+  }
+
   return {
     init,
     play,
+    createSpatialLoop,
     playPullTone,
     playOrientationTick,
     duckMusic,

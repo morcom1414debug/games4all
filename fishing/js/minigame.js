@@ -85,6 +85,8 @@ window.MiniGame = (function () {
   let rafId = null;
   let lastTs = 0;
   let phaseTimer = 0;
+  let cameraShake = 0;
+  let damageFlash = 0;
   let swipeStartX = null;
   let swipeStartAngle = 0;
   let lastSwipeTap = 0;
@@ -122,6 +124,26 @@ window.MiniGame = (function () {
     } else if (!atEdge) {
       isAtEdge = false;
     }
+    updateAllEnemyAudio();
+  }
+
+  function updateEnemyAudio(en) {
+    if (en && en.spatialLoop) {
+      en.spatialLoop.update(en.angle - playerAngle, en.dist, -1.5);
+    }
+  }
+
+  function updateAllEnemyAudio() {
+    enemies.forEach(updateEnemyAudio);
+  }
+
+  function stopAllEnemyAudio() {
+    enemies.forEach((en) => {
+      if (en && en.spatialLoop) {
+        en.spatialLoop.stop();
+        en.spatialLoop = null;
+      }
+    });
   }
 
   function shoot() {
@@ -155,7 +177,6 @@ window.MiniGame = (function () {
     if (best) {
       best.hp -= 1;
       const rel = best.angle - playerAngle;
-      SpatialAudio.playEventAt(best.cfg.hitSound, "combat", rel, best.dist);
       for (let i = 0; i < 6; i++) {
         particles.push({
           angle: best.angle + (Math.random() - 0.5) * 8,
@@ -167,13 +188,20 @@ window.MiniGame = (function () {
       }
 
       if (best.hp <= 0) {
-        SpatialAudio.playEventAt(best.cfg.dieSound, "combat", rel, best.dist, { duck: false });
+        if (best.spatialLoop) {
+          best.spatialLoop.stop();
+          best.spatialLoop = null;
+        }
+        const dieIdx = 1 + Math.floor(Math.random() * 3);
+        SpatialAudio.playEventAt(`minigame/die${dieIdx}.mp3`, "combat", rel, best.dist, { duck: false });
         enemies = enemies.filter((x) => x !== best);
         killedCount += 1;
         updateHUD();
         if (killedCount >= totalToSpawn && enemies.length === 0) {
           finishWin();
         }
+      } else {
+        SpatialAudio.playEventAt(best.cfg.hitSound, "combat", rel, best.dist);
       }
     }
   }
@@ -183,19 +211,31 @@ window.MiniGame = (function () {
     const typeKey = cfgLevel.types[Math.floor(Math.random() * cfgLevel.types.length)];
     const cfg = MONSTERS[typeKey] || MONSTERS.slime;
     const laneAngle = LANES[Math.floor(Math.random() * LANES.length)] + (Math.random() - 0.5) * 14;
+    const clampedAngle = Math.max(-80, Math.min(80, laneAngle));
+    const swayAmplitude = typeKey === "slime" ? 0 : (5 + Math.random() * 5) * 0.6;
+    const swayPhase = Math.random() * Math.PI * 2;
+    const swaySpeed = (0.75 + Math.random() * 0.45) * (0.8 + cfg.speed * 0.08);
+    const initialAngle = Math.max(-85, Math.min(85, clampedAngle + Math.sin(swayPhase) * swayAmplitude));
     const en = {
       id: spawnedCount,
       cfg,
       hp: cfg.hp,
       maxHp: cfg.hp,
-      angle: Math.max(-80, Math.min(80, laneAngle)),
+      baseAngle: clampedAngle,
+      swayAmplitude,
+      swayPhase,
+      swaySpeed,
+      angle: initialAngle,
       dist: 94,
-      cueTimer: 0.4 + Math.random() * 0.9,
-      attackTimer: cfg.attackInterval
+      attackTimer: cfg.attackInterval,
+      spatialLoop: AudioEngine.createSpatialLoop(cfg.soundCue, "fish", {
+        angleDeg: initialAngle - playerAngle,
+        distance: 94,
+        audioY: -1.5
+      })
     };
     enemies.push(en);
     spawnedCount += 1;
-    SpatialAudio.playEventAt(cfg.soundCue, "fish", en.angle - playerAngle, en.dist);
   }
 
   function updateHUD() {
@@ -263,6 +303,7 @@ window.MiniGame = (function () {
     if (ending) return;
     ending = true;
     introActive = false;
+    stopAllEnemyAudio();
     keys.ArrowLeft = false;
     keys.ArrowRight = false;
     if (introAnnounceTimer) {
@@ -279,7 +320,17 @@ window.MiniGame = (function () {
     }
     AudioEngine.play("minigame/win.mp3", "alerts", { duck: true });
     const spot = FishingDB.getSpot(toSpotId);
-    const winText = `🎉 เย้! ปราบตัวป่วนเรียบร้อย! — เสบียงปลอดภัยแล้ว เดินทางถึง${spot.name}แบบหล่อๆ เลย!`;
+    const rewardCoins = 15 + level * 5;
+    GameState.profile.coins = (Number(GameState.profile.coins) || 0) + rewardCoins;
+    if (!Array.isArray(GameState.profile.clearedMinigameSpots)) {
+      GameState.profile.clearedMinigameSpots = [];
+    }
+    if (!GameState.profile.clearedMinigameSpots.includes(toSpotId)) {
+      GameState.profile.clearedMinigameSpots.push(toSpotId);
+    }
+    GameState.save();
+
+    const winText = `🎉 เย้! ปราบตัวป่วนเรียบร้อย! — ได้รับ +${rewardCoins} Coins! เสบียงปลอดภัยแล้ว เดินทางถึง${spot.name}แบบหล่อๆ เลย!`;
     showBanner("win", "🎉", "ชนะแล้ว! พิทักษ์เสบียงสำเร็จ", winText, 3000);
     ScreenReader.announceResult(winText);
 
@@ -294,8 +345,8 @@ window.MiniGame = (function () {
       UI.showScreen("fishing", false);
       AudioEngine.setBgmForContext();
       AudioEngine.updateEnvironmentByTime();
-      UI.enterFocusMode(true);
-      ScreenReader.announceStatus(`ถึง${spot.name}แล้ว พร้อมตกปลาต่อได้ทันที`);
+      UI.enterFocusMode(false);
+      ScreenReader.announceStatus(`ถึง${spot.name}แล้ว เข้าสู่ Focus Mode พร้อมตกปลาต่อได้ทันที`);
     }, 3000);
   }
 
@@ -303,6 +354,7 @@ window.MiniGame = (function () {
     if (ending) return;
     ending = true;
     introActive = false;
+    stopAllEnemyAudio();
     keys.ArrowLeft = false;
     keys.ArrowRight = false;
     if (introAnnounceTimer) {
@@ -319,33 +371,49 @@ window.MiniGame = (function () {
     }
     AudioEngine.play("minigame/lose.mp3", "alerts", { duck: true });
 
-    // เสียวัตถุดิบทำอาหารทั้งหมด แต่ไม่ตาย ฟื้น HP เป็น 50% และส่งกลับสถานที่เดิม
+    // เสียวัตถุดิบทำอาหารทั้งหมด ฟื้น HP ฉุกเฉินเป็น 35% และยังเดินทางไปถึงสถานที่ใหม่ได้
     const p = GameState.profile;
     p.fishMeat = { common: 0, uncommon: 0, rare: 0 };
-    p.playerHp = 50;
-    p.spotId = fromSpotId;
+    p.playerHp = 35;
+    p.spotId = toSpotId;
+    if (!Array.isArray(p.clearedMinigameSpots)) {
+      p.clearedMinigameSpots = [];
+    }
+    if (!p.clearedMinigameSpots.includes(toSpotId)) {
+      p.clearedMinigameSpots.push(toSpotId);
+    }
     GameState.save();
 
     const spotSel = document.getElementById("select-spot");
-    if (spotSel) spotSel.value = fromSpotId;
+    if (spotSel) spotSel.value = toSpotId;
 
-    const prevSpot = FishingDB.getSpot(fromSpotId);
-    const loseText = `💫 โอ๊ยย หมดแรงซะแล้ว! — ตัวป่วนแอบฉกเสบียงอาหารไปหมดเลย แต่ไม่เป็นไรนะ รีบวาร์ปกลับ${prevSpot.name} (ฟื้นพลังกาย 50% แล้ว!)`;
-    showBanner("lose", "💫", "หมดแรง! วาร์ปกลับจุดปลอดภัย", loseText, 3000);
+    const destSpot = FishingDB.getSpot(toSpotId);
+    const loseText = `💫 หมดแรง! ถึง${destSpot.name}แล้ว แต่เสียวัตถุดิบอาหารทั้งหมด และเหลือพลังกาย 35%`;
+    showBanner("lose", "💫", "หมดแรง! แต่เดินทางถึงปลายทางแล้ว", loseText, 3000);
     ScreenReader.announceResult(loseText);
 
     bannerTimer = setTimeout(() => {
       stop();
       FishAI.populateSpot();
       if (window.CloudAuth && CloudAuth.getCurrentUsername()) {
-        CloudAuth.setPresence(fromSpotId);
+        CloudAuth.setPresence(toSpotId);
       }
       UI.showScreen("fishing", false);
       AudioEngine.setBgmForContext();
       AudioEngine.updateEnvironmentByTime();
-      UI.enterFocusMode(true);
-      ScreenReader.announceStatus(`กลับมาที่${prevSpot.name}แล้ว พร้อมตกปลาต่อ`);
+      UI.enterFocusMode(false);
+      ScreenReader.announceStatus(`ถึง${destSpot.name}แล้ว (พลังกาย 35%) เข้าสู่ Focus Mode พร้อมตกปลาต่อ`);
     }, 3000);
+  }
+
+  function resizeCanvas() {
+    const canvas = document.getElementById("minigame-canvas");
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const nextW = Math.max(320, Math.round(rect.width || window.innerWidth || 960));
+    const nextH = Math.max(240, Math.round(rect.height || window.innerHeight || 540));
+    if (canvas.width !== nextW) canvas.width = nextW;
+    if (canvas.height !== nextH) canvas.height = nextH;
   }
 
   function draw(dt) {
@@ -359,7 +427,14 @@ window.MiniGame = (function () {
     const reduceMotion = GameState.profile.settings.reduceMotion;
 
     phaseTimer += dt * 1.6;
+    if (cameraShake > 0) cameraShake = Math.max(0, cameraShake - dt * 36);
+    if (damageFlash > 0) damageFlash = Math.max(0, damageFlash - dt * 2.4);
     const parallax = -(playerAngle / 90) * 90;
+
+    ctx.save();
+    if (!reduceMotion && cameraShake > 0.1) {
+      ctx.translate((Math.random() - 0.5) * cameraShake, (Math.random() - 0.5) * cameraShake);
+    }
 
     // ฉากหลังตามสถานที่ปลายทาง
     const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.48);
@@ -373,11 +448,12 @@ window.MiniGame = (function () {
     }
 
     // วาดกองปลา & วัตถุดิบ 3 จุด (ซ้าย กลาง ขวา) ที่ต้องปกป้อง
+    const supplyY = Math.min(h * 0.77, h - 108);
     LANES.forEach((laneAng) => {
       const rel = laneAng - playerAngle;
       if (Math.abs(rel) > 85) return;
       const px = w * 0.5 + (rel / 75) * (w * 0.42);
-      const py = h * 0.85;
+      const py = supplyY;
       ctx.fillStyle = "#78350f";
       ctx.beginPath();
       ctx.ellipse(px, py, 24, 9, 0, 0, Math.PI * 2);
@@ -490,7 +566,7 @@ window.MiniGame = (function () {
       : { blank: "#d4a373", accent: "#fef08a" };
 
     ctx.save();
-    ctx.translate(w * 0.5, h * 0.96);
+    ctx.translate(w * 0.5, Math.min(h * 0.85, h - 94));
     ctx.strokeStyle = pantsHex;
     ctx.lineWidth = 8;
     ctx.beginPath();
@@ -531,6 +607,12 @@ window.MiniGame = (function () {
     ctx.arc(tipX, tipY, 5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+    ctx.restore();
+
+    if (damageFlash > 0.01) {
+      ctx.fillStyle = `rgba(239, 68, 68, ${damageFlash.toFixed(3)})`;
+      ctx.fillRect(0, 0, w, h);
+    }
   }
 
   function loop(ts) {
@@ -560,6 +642,8 @@ window.MiniGame = (function () {
             en.attackTimer = en.cfg.attackInterval;
             const eatIdx = 1 + Math.floor(Math.random() * 3);
             SpatialAudio.playEventAt(`minigame/eat${eatIdx}.mp3`, "combat", en.angle - playerAngle, 12);
+            cameraShake = 13;
+            damageFlash = 0.38;
             const nextHp = Fishing.changePlayerHp(-en.cfg.damage, false);
             updateHUD();
             if (nextHp <= 0) {
@@ -568,11 +652,16 @@ window.MiniGame = (function () {
           }
         }
 
-        en.cueTimer -= dt;
-        if (en.cueTimer <= 0) {
-          en.cueTimer = 2.1 + Math.random() * 1.4;
-          SpatialAudio.playEventAt(en.cfg.soundCue, "fish", en.angle - playerAngle, en.dist);
+        if (en.swayAmplitude > 0 && en.dist > 25) {
+          en.swayPhase += en.swaySpeed * dt;
+          const swayFactor = en.dist < 45 ? (en.dist - 25) / 20 : 1.0;
+          const offset = Math.sin(en.swayPhase) * en.swayAmplitude * swayFactor;
+          en.angle = Math.max(-85, Math.min(85, en.baseAngle + offset));
+        } else if (typeof en.baseAngle === "number") {
+          en.angle = Math.max(-85, Math.min(85, en.baseAngle));
         }
+
+        updateEnemyAudio(en);
       });
 
       beams = beams.filter((b) => {
@@ -643,6 +732,9 @@ window.MiniGame = (function () {
 
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("resize", () => {
+      if (active) resizeCanvas();
+    });
 
     const btnL = document.getElementById("btn-mg-left");
     const btnR = document.getElementById("btn-mg-right");
@@ -777,6 +869,8 @@ window.MiniGame = (function () {
     introActive = true;
     active = true;
     lastTs = 0;
+    cameraShake = 0;
+    damageFlash = 0;
     setAngle(0, true);
 
     if (!orientationBound && MotionControls.isMobileDevice() && GameState.profile.settings.motionEnabled) {
@@ -785,6 +879,7 @@ window.MiniGame = (function () {
     }
 
     UI.showScreen("minigame", false);
+    resizeCanvas();
     AudioEngine.play("minigame/level.mp3", "alerts", { duck: true });
     updateHUD();
 
@@ -816,6 +911,7 @@ window.MiniGame = (function () {
   function stop() {
     active = false;
     introActive = false;
+    stopAllEnemyAudio();
     if (introTimer) {
       clearTimeout(introTimer);
       introTimer = null;

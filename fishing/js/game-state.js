@@ -28,6 +28,7 @@ window.GameState = (function () {
     tokens: 0,
     caughtTotal: 0,
     playerHp: 100,
+    clearedMinigameSpots: [],
     avatar: {
       created: false,
       gender: "male",
@@ -170,6 +171,9 @@ window.GameState = (function () {
     next.coinGiftLog = Object.assign({}, parsed.coinGiftLog || {});
     next.giftsSentCount = Number(parsed.giftsSentCount) || 0;
     next.equippedTitleId = parsed.equippedTitleId || "rookie";
+    next.clearedMinigameSpots = Array.isArray(parsed.clearedMinigameSpots)
+      ? parsed.clearedMinigameSpots.slice()
+      : [];
     next.unlockedTitles = Array.isArray(parsed.unlockedTitles) && parsed.unlockedTitles.length
       ? parsed.unlockedTitles.slice()
       : ["rookie"];

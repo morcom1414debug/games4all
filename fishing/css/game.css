@@ -705,35 +705,95 @@ body.reduce-motion .minigame-banner-icon {
   animation: none !important;
 }
 
-/* ==================== การควบคุมมินิเกมแบบ Magical Garden ==================== */
+/* ==================== การควบคุมมินิเกมแบบ Magical Garden (เต็มจอแนวตั้ง & แนวนอน) ==================== */
+#screen-minigame:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: block;
+  background: #060e1a;
+  overflow: hidden;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+}
+
+#screen-minigame .status-compact-panel {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top, 10px));
+  left: max(10px, env(safe-area-inset-left, 10px));
+  right: max(10px, env(safe-area-inset-right, 10px));
+  z-index: 110;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  pointer-events: none;
+}
+
+#screen-minigame .status-group-box {
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.84) 0%, rgba(15, 23, 42, 0.72) 100%);
+  border: 1.5px solid rgba(148, 163, 184, 0.45);
+  border-radius: 14px;
+  padding: 0.45rem 0.65rem;
+  backdrop-filter: blur(6px);
+}
+
+#screen-minigame .hud-chips {
+  justify-content: space-around;
+}
+
 .minigame-stage-shell {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
 #screen-minigame .visual-stage {
-  position: relative;
-  margin-bottom: 0;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: none;
+  border-radius: 0;
 }
 
 #minigame-canvas {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
+}
+
+#screen-minigame .minigame-banner-overlay {
+  z-index: 120;
 }
 
 .minigame-swipe-area {
   position: absolute;
-  top: 8%;
+  top: 13%;
   left: 14%;
   width: 72%;
-  height: 84%;
-  z-index: 4;
+  height: 67%;
+  z-index: 50;
   background: transparent;
   border: none;
   touch-action: none;
+}
+
+.minigame-controls {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 100;
+}
+
+.minigame-controls > button {
+  pointer-events: auto;
 }
 
 .minigame-controls:focus {
@@ -742,7 +802,7 @@ body.reduce-motion .minigame-banner-icon {
 
 .mg-btn-side {
   position: absolute;
-  top: 40%;
+  top: 46%;
   transform: translateY(-50%);
   width: clamp(48px, 12vw, 60px);
   height: clamp(64px, 11vh, 78px);
@@ -753,45 +813,49 @@ body.reduce-motion .minigame-banner-icon {
   font-size: 24px;
   font-weight: bold;
   color: #fff;
-  background-color: rgba(88, 28, 135, 0.68);
-  border: 1.5px solid rgba(251, 207, 232, 0.7);
+  background-color: rgba(88, 28, 135, 0.62);
+  border: 1.5px solid rgba(251, 207, 232, 0.65);
   box-shadow: 0 4px 12px rgba(46, 16, 101, 0.5);
   backdrop-filter: blur(4px);
-  z-index: 5;
+  z-index: 100;
   cursor: pointer;
 }
 
 .mg-btn-side:active {
   transform: translateY(-50%) scale(0.95);
-  background-color: rgba(134, 25, 143, 0.88);
+  background-color: rgba(134, 25, 143, 0.85);
 }
 
 .mg-btn-left {
-  left: 0;
+  left: max(0px, env(safe-area-inset-left, 0px));
   border-radius: 0 16px 16px 0;
 }
 
 .mg-btn-right {
-  right: 0;
+  right: max(0px, env(safe-area-inset-right, 0px));
   border-radius: 16px 0 0 16px;
 }
 
 .mg-btn-shoot {
+  position: absolute;
+  bottom: max(14px, env(safe-area-inset-bottom, 14px));
+  left: 5%;
+  width: 90%;
+  height: clamp(62px, 10vh, 78px);
+  margin: 0;
+  padding: 0 16px;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 90%;
-  height: clamp(58px, 9.5vh, 74px);
-  margin: 0 auto;
-  padding: 0 16px;
-  font-size: clamp(19px, 4.6vw, 23px);
+  font-size: clamp(20px, 5vw, 24px);
   font-weight: 800;
-  letter-spacing: 0.5px;
+  letter-spacing: 1px;
   color: #fff;
   background: linear-gradient(180deg, rgba(236, 72, 153, 0.94) 0%, rgba(157, 23, 77, 0.96) 100%);
   border: 2px solid #fbcfe8;
-  box-shadow: 0 6px 20px rgba(76, 29, 149, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow: 0 6px 20px rgba(76, 29, 149, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.35);
   border-radius: 18px;
+  z-index: 100;
   cursor: pointer;
 }
 
@@ -801,13 +865,15 @@ body.reduce-motion .minigame-banner-icon {
 
 @media (max-height: 520px) {
   .mg-btn-shoot {
-    height: 50px;
-    width: 60%;
+    height: 54px;
+    bottom: max(8px, env(safe-area-inset-bottom, 8px));
     font-size: 18px;
+    width: 60%;
+    left: 20%;
   }
   .mg-btn-side {
-    top: 42%;
-    height: 54px;
-    width: 50px;
+    top: 48%;
+    height: 56px;
+    width: 52px;
   }
 }

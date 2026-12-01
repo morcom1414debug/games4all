@@ -1,0 +1,694 @@
+window.FishingDB = (function () {
+  const SPOTS = [
+    {
+      id: "dock",
+      name: "ท่าเรือไม้",
+      desc: "น้ำค่อนข้างนิ่ง",
+      featuredFish: "ปลานิล",
+      depthBonus: 1.0,
+      unlock: { type: "free", label: "เปิดให้เล่นตั้งแต่เริ่มต้น" }
+    },
+    {
+      id: "reeds",
+      name: "ริมกอหญ้า",
+      desc: "มีพืชน้ำ",
+      featuredFish: "ปลาตะเพียน",
+      depthBonus: 1.05,
+      unlock: {
+        minCaught: 5,
+        minSpecies: 2,
+        label: "จับปลาครบ 5 ตัว และสะสมปลาต่างชนิด 2 ชนิด"
+      }
+    },
+    {
+      id: "trees",
+      name: "ใต้ต้นไม้",
+      desc: "มีเงาร่ม",
+      featuredFish: "ปลาคาร์ป",
+      depthBonus: 1.1,
+      unlock: {
+        minCaught: 15,
+        minMaxWeight: 2.5,
+        minGearUpgrade: true,
+        label: "จับปลาครบ 15 ตัว, ปลาหนักเกิน 2.5 กก. 1 ตัว และอัปเกรดคันเบ็ดหรือสาย 1 ขั้น"
+      }
+    },
+    {
+      id: "deep",
+      name: "กลางทะเลสาบ",
+      desc: "น้ำลึก",
+      featuredFish: "ปลาดุก",
+      depthBonus: 1.2,
+      unlock: {
+        minCaught: 50,
+        minMaxWeight: 6.0,
+        minTier3Plus: 2,
+        label: "จับปลาครบ 50 ตัว, ปลาหนักเกิน 6.0 กก. 1 ตัว และปลาหายาก 2 ตัว"
+      }
+    },
+    {
+      id: "rocks",
+      name: "เขตโขดหิน",
+      desc: "มีที่หลบซ่อน",
+      featuredFish: "ปลาช่อน",
+      depthBonus: 1.15,
+      unlock: {
+        minCaught: 30,
+        minTier2Plus: 5,
+        minSpecies: 5,
+        label: "จับปลาครบ 30 ตัว, ปลาระดับไม่ธรรมดา 5 ตัว และสะสมปลา 5 ชนิด"
+      }
+    },
+    {
+      id: "waterfall",
+      name: "น้ำตกลึกลับ",
+      desc: "น้ำไหลเชี่ยว เย็นสดชื่น",
+      featuredFish: "ปลากระสูบจุด",
+      depthBonus: 1.25,
+      unlock: {
+        minCaught: 70,
+        minSpecies: 8,
+        minMaxWeight: 10.0,
+        label: "จับปลาครบ 70 ตัว, สะสมปลา 8 ชนิด และปลาหนักเกิน 10.0 กก."
+      }
+    },
+    {
+      id: "lotus",
+      name: "บึงบัวโบราณ",
+      desc: "เงียบสงบ มีกอบัวซ่อนตัว",
+      featuredFish: "ปลากราย",
+      depthBonus: 1.3,
+      unlock: {
+        minCaught: 95,
+        minTier3Plus: 5,
+        minSpecies: 10,
+        label: "จับปลาครบ 95 ตัว, ปลาหายากขึ้นไป 5 ตัว และสะสมปลา 10 ชนิด"
+      }
+    },
+    {
+      id: "dam",
+      name: "เขื่อนหินน้ำลึก",
+      desc: "น้ำลึกที่สุด แหล่งปลายักษ์",
+      featuredFish: "ปลาบึกยักษ์",
+      depthBonus: 1.4,
+      unlock: {
+        minCaught: 125,
+        minMaxWeight: 18.0,
+        minTier3Plus: 10,
+        label: "จับปลาครบ 125 ตัว, ปลาหนักเกิน 18.0 กก. และปลาหายากขึ้นไป 10 ตัว"
+      }
+    }
+  ];
+
+  const BAITS = [
+    {
+      id: "worm",
+      name: "ไส้เดือน",
+      suitable: "ปลาดุก, ปลานิล",
+      attraction: 1.1,
+      price: 15,
+      packSize: 5,
+      targets: ["tilapia", "catfish", "kang", "krai"]
+    },
+    {
+      id: "bread",
+      name: "ขนมปัง",
+      suitable: "ปลาคาร์ป, ปลาตะเพียน",
+      attraction: 1.15,
+      price: 15,
+      packSize: 5,
+      targets: ["carp", "barb", "yisok", "wien", "mekong"]
+    },
+    {
+      id: "minnow",
+      name: "ลูกปลา",
+      suitable: "ปลาช่อน, ปลาชะโด",
+      attraction: 1.25,
+      price: 30,
+      packSize: 5,
+      targets: ["snakehead", "chado", "catfish", "kang", "krasoop", "krai"]
+    },
+    {
+      id: "insect",
+      name: "แมลง",
+      suitable: "ปลากระดี่",
+      attraction: 1.05,
+      price: 12,
+      packSize: 5,
+      targets: ["gourami", "tilapia", "barb"]
+    },
+    {
+      id: "lure",
+      name: "เหยื่อปลอม",
+      suitable: "ปลาที่ว่ายเร็ว",
+      attraction: 1.3,
+      price: 45,
+      packSize: 3,
+      targets: ["snakehead", "chado", "wien", "yisok", "barb", "krasoop"]
+    },
+    {
+      id: "spinner_bait",
+      name: "เหยื่อสปินเนอร์น้ำเชี่ยว",
+      suitable: "ปลากระสูบจุด, ปลาชะโด, ปลากราย, ปลาเวียน",
+      attraction: 1.4,
+      price: 60,
+      packSize: 3,
+      targets: ["krasoop", "chado", "krai", "wien", "snakehead"]
+    },
+    {
+      id: "chum_bait",
+      name: "รำหอมสูตรเขื่อน",
+      suitable: "ปลาบึกยักษ์, ปลายี่สก, ปลากดคัง, ปลาคาร์ป",
+      attraction: 1.42,
+      price: 65,
+      packSize: 3,
+      targets: ["mekong", "yisok", "kang", "carp", "catfish"]
+    },
+    {
+      id: "golden_bait",
+      name: "เหยื่อทองคำ",
+      suitable: "ปลาในตำนาน",
+      attraction: 1.6,
+      price: 120,
+      packSize: 1,
+      targets: ["legendary", "golden", "chado", "kang", "mekong"]
+    }
+  ];
+
+  // ปลา 12 ชนิด พร้อมค่าพฤติกรรม 6 ค่า:
+  // swimSpeed, baitInterest, biteChance, maxPull, stamina, directionChangeFreq
+  const FISH = [
+    {
+      id: "tilapia",
+      name: "ปลานิล",
+      rarity: "ทั่วไป",
+      rarityTier: 1,
+      minWeight: 0.5,
+      maxWeight: 3.0,
+      sound: "fish_tilapia",
+      spots: ["dock", "reeds", "trees"],
+      preferredTime: ["morning", "day"],
+      preferredRanges: [1, 2],
+      baseCoins: 25,
+      color: "#7699a8",
+      behavior: { swimSpeed: 0.8, baitInterest: 0.9, biteChance: 0.85, maxPull: 18, stamina: 45, directionChangeFreq: 0.25 }
+    },
+    {
+      id: "barb",
+      name: "ปลาตะเพียน",
+      rarity: "ทั่วไป",
+      rarityTier: 1,
+      minWeight: 0.3,
+      maxWeight: 2.0,
+      sound: "fish_barb",
+      spots: ["reeds", "dock"],
+      preferredTime: ["morning", "day"],
+      preferredRanges: [1, 2],
+      baseCoins: 22,
+      color: "#b9d4df",
+      behavior: { swimSpeed: 1.25, baitInterest: 0.85, biteChance: 0.82, maxPull: 16, stamina: 40, directionChangeFreq: 0.45 }
+    },
+    {
+      id: "carp",
+      name: "ปลาคาร์ป",
+      rarity: "ทั่วไป",
+      rarityTier: 1,
+      minWeight: 1.0,
+      maxWeight: 5.0,
+      sound: "fish_carp",
+      spots: ["trees", "dock", "deep"],
+      preferredTime: ["morning", "evening"],
+      preferredRanges: [1, 2, 3],
+      baseCoins: 40,
+      color: "#d98a4e",
+      behavior: { swimSpeed: 0.75, baitInterest: 0.8, biteChance: 0.75, maxPull: 28, stamina: 70, directionChangeFreq: 0.25 }
+    },
+    {
+      id: "gourami",
+      name: "ปลากระดี่",
+      rarity: "ทั่วไป",
+      rarityTier: 1,
+      minWeight: 0.1,
+      maxWeight: 1.0,
+      sound: "fish_gourami",
+      spots: ["reeds", "dock", "trees"],
+      preferredTime: ["day", "evening"],
+      preferredRanges: [1],
+      baseCoins: 18,
+      color: "#8cc0d9",
+      behavior: { swimSpeed: 0.9, baitInterest: 0.95, biteChance: 0.9, maxPull: 10, stamina: 28, directionChangeFreq: 0.3 }
+    },
+    {
+      id: "catfish",
+      name: "ปลาดุก",
+      rarity: "ไม่ธรรมดา",
+      rarityTier: 2,
+      minWeight: 1.0,
+      maxWeight: 8.0,
+      sound: "fish_catfish",
+      spots: ["deep", "trees", "dock"],
+      preferredTime: ["evening", "night"],
+      preferredRanges: [1, 2, 3],
+      baseCoins: 65,
+      color: "#575b66",
+      behavior: { swimSpeed: 0.7, baitInterest: 0.82, biteChance: 0.72, maxPull: 38, stamina: 90, directionChangeFreq: 0.22 }
+    },
+    {
+      id: "snakehead",
+      name: "ปลาช่อน",
+      rarity: "ไม่ธรรมดา",
+      rarityTier: 2,
+      minWeight: 1.0,
+      maxWeight: 6.0,
+      sound: "fish_snakehead",
+      spots: ["rocks", "reeds"],
+      preferredTime: ["morning", "evening"],
+      preferredRanges: [1, 2],
+      baseCoins: 70,
+      color: "#4a6b4e",
+      behavior: { swimSpeed: 1.5, baitInterest: 0.78, biteChance: 0.68, maxPull: 36, stamina: 80, directionChangeFreq: 0.55 }
+    },
+    {
+      id: "wien",
+      name: "ปลาเวียน",
+      rarity: "หายาก",
+      rarityTier: 3,
+      minWeight: 3.0,
+      maxWeight: 12.0,
+      sound: "fish_wien",
+      spots: ["rocks", "deep"],
+      preferredTime: ["morning", "day"],
+      preferredRanges: [2, 3],
+      baseCoins: 130,
+      color: "#a89f68",
+      behavior: { swimSpeed: 1.15, baitInterest: 0.7, biteChance: 0.6, maxPull: 48, stamina: 115, directionChangeFreq: 0.4 }
+    },
+    {
+      id: "yisok",
+      name: "ปลายี่สก",
+      rarity: "หายาก",
+      rarityTier: 3,
+      minWeight: 3.0,
+      maxWeight: 15.0,
+      sound: "fish_yisok",
+      spots: ["deep", "trees"],
+      preferredTime: ["day", "evening"],
+      preferredRanges: [2, 3],
+      baseCoins: 145,
+      color: "#c47d5a",
+      behavior: { swimSpeed: 1.35, baitInterest: 0.68, biteChance: 0.58, maxPull: 50, stamina: 120, directionChangeFreq: 0.45 }
+    },
+    {
+      id: "chado",
+      name: "ปลาชะโด",
+      rarity: "หายาก",
+      rarityTier: 3,
+      minWeight: 4.0,
+      maxWeight: 15.0,
+      sound: "fish_chado",
+      spots: ["rocks", "reeds", "deep"],
+      preferredTime: ["morning", "evening"],
+      preferredRanges: [2, 3],
+      baseCoins: 165,
+      color: "#2f574b",
+      behavior: { swimSpeed: 1.55, baitInterest: 0.72, biteChance: 0.62, maxPull: 56, stamina: 125, directionChangeFreq: 0.6 }
+    },
+    {
+      id: "kang",
+      name: "ปลากดคัง",
+      rarity: "หายาก",
+      rarityTier: 3,
+      minWeight: 5.0,
+      maxWeight: 20.0,
+      sound: "fish_kang",
+      spots: ["deep", "rocks"],
+      preferredTime: ["evening", "night"],
+      preferredRanges: [3],
+      baseCoins: 185,
+      color: "#6b5a4b",
+      behavior: { swimSpeed: 0.85, baitInterest: 0.7, biteChance: 0.6, maxPull: 60, stamina: 140, directionChangeFreq: 0.3 }
+    },
+    {
+      id: "legendary",
+      name: "ปลายักษ์ลึกลับ",
+      rarity: "ระดับตำนาน",
+      rarityTier: 4,
+      minWeight: 20.0,
+      maxWeight: 50.0,
+      sound: "fish_legendary",
+      spots: ["deep", "rocks"],
+      preferredTime: ["night", "evening"],
+      preferredRanges: [3],
+      baseCoins: 500,
+      tokens: 2,
+      color: "#5f4b8b",
+      behavior: { swimSpeed: 1.1, baitInterest: 0.65, biteChance: 0.5, maxPull: 74, stamina: 175, directionChangeFreq: 0.5 }
+    },
+    {
+      id: "golden",
+      name: "ปลาทองคำ",
+      rarity: "ระดับตำนาน",
+      rarityTier: 4,
+      minWeight: 2.0,
+      maxWeight: 8.0,
+      sound: "fish_golden",
+      spots: ["dock", "reeds", "trees", "deep", "rocks", "lotus"],
+      preferredTime: ["morning", "night"],
+      preferredRanges: [2, 3],
+      baseCoins: 650,
+      tokens: 3,
+      color: "#ffd166",
+      behavior: { swimSpeed: 1.4, baitInterest: 0.6, biteChance: 0.52, maxPull: 62, stamina: 150, directionChangeFreq: 0.65 }
+    },
+    {
+      id: "krasoop",
+      name: "ปลากระสูบจุด",
+      rarity: "หายาก",
+      rarityTier: 3,
+      minWeight: 2.0,
+      maxWeight: 10.0,
+      sound: "fish_krasoop",
+      spots: ["waterfall", "rocks"],
+      preferredTime: ["morning", "day"],
+      preferredRanges: [2, 3],
+      baseCoins: 175,
+      tokens: 1,
+      color: "#c9b47a",
+      behavior: { swimSpeed: 1.5, baitInterest: 0.76, biteChance: 0.64, maxPull: 52, stamina: 120, directionChangeFreq: 0.58 }
+    },
+    {
+      id: "krai",
+      name: "ปลากราย",
+      rarity: "หายาก",
+      rarityTier: 3,
+      minWeight: 3.0,
+      maxWeight: 14.0,
+      sound: "fish_krai",
+      spots: ["lotus", "reeds", "trees"],
+      preferredTime: ["evening", "night"],
+      preferredRanges: [2, 3],
+      baseCoins: 210,
+      tokens: 1,
+      color: "#9aa8b8",
+      behavior: { swimSpeed: 1.25, baitInterest: 0.72, biteChance: 0.6, maxPull: 58, stamina: 135, directionChangeFreq: 0.5 }
+    },
+    {
+      id: "mekong",
+      name: "ปลาบึกยักษ์",
+      rarity: "ระดับตำนาน",
+      rarityTier: 4,
+      minWeight: 30.0,
+      maxWeight: 80.0,
+      sound: "fish_mekong",
+      spots: ["dam", "deep"],
+      preferredTime: ["day", "evening", "night"],
+      preferredRanges: [3],
+      baseCoins: 820,
+      tokens: 4,
+      color: "#4e5d6c",
+      behavior: { swimSpeed: 0.95, baitInterest: 0.62, biteChance: 0.48, maxPull: 82, stamina: 195, directionChangeFreq: 0.42 }
+    }
+  ];
+
+  const RODS = [
+    { id: "rod_1", level: 1, style: "เริ่มต้น", name: "คันเบ็ดไม้ไผ่", power: 1.0, tensionFactor: 1.0, price: 0, tokenPrice: 0 },
+    { id: "rod_2_bal", level: 2, style: "สมดุล", name: "คันเบ็ดไฟเบอร์กลาส (สมดุล)", power: 1.22, tensionFactor: 1.0, price: 260, tokenPrice: 0 },
+    { id: "rod_2_spd", level: 2, style: "สปีด", name: "คันเบ็ดไฟเบอร์กลาส (สปีด)", power: 1.32, tensionFactor: 1.08, price: 280, tokenPrice: 0 },
+    { id: "rod_2_ctl", level: 2, style: "คุมสาย", name: "คันเบ็ดไฟเบอร์กลาส (คุมสาย)", power: 1.16, tensionFactor: 0.9, price: 270, tokenPrice: 0 },
+    { id: "rod_3_bal", level: 3, style: "สมดุล", name: "คันเบ็ดคาร์บอน (สมดุล)", power: 1.45, tensionFactor: 1.0, price: 650, tokenPrice: 0 },
+    { id: "rod_3_spd", level: 3, style: "สปีด", name: "คันเบ็ดคาร์บอน (สปีด)", power: 1.58, tensionFactor: 1.08, price: 680, tokenPrice: 0 },
+    { id: "rod_3_ctl", level: 3, style: "คุมสาย", name: "คันเบ็ดคาร์บอน (คุมสาย)", power: 1.38, tensionFactor: 0.88, price: 670, tokenPrice: 0 },
+    { id: "rod_4_bal", level: 4, style: "สมดุล", name: "คันเบ็ดโปรซีรีส์ (สมดุล)", power: 1.7, tensionFactor: 1.0, price: 1400, tokenPrice: 0 },
+    { id: "rod_4_spd", level: 4, style: "สปีด", name: "คันเบ็ดโปรซีรีส์ (สปีด)", power: 1.85, tensionFactor: 1.08, price: 1450, tokenPrice: 0 },
+    { id: "rod_4_ctl", level: 4, style: "คุมสาย", name: "คันเบ็ดโปรซีรีส์ (คุมสาย)", power: 1.62, tensionFactor: 0.86, price: 1430, tokenPrice: 0 },
+    { id: "rod_token_pro", level: 4, style: "พิเศษ", name: "คันเบ็ดเรซิ่นคาร์บอน (พิเศษ)", power: 1.82, tensionFactor: 0.88, price: 0, tokenPrice: 8 },
+    { id: "rod_5", level: 5, style: "ตำนาน", name: "คันเบ็ดทองคำแห่งตำนาน", power: 2.05, tensionFactor: 0.9, price: 2600, tokenPrice: 0 },
+    { id: "rod_6", level: 6, style: "จ้าวเขื่อน", name: "คันเบ็ดจ้าวเขื่อนยักษ์", power: 2.35, tensionFactor: 0.84, price: 4800, tokenPrice: 0 }
+  ];
+
+  const LINES = [
+    { id: "line_1", level: 1, style: "เริ่มต้น", name: "สายเอ็นมาตรฐาน", maxTensionResist: 1.0, reelBonus: 1.0, price: 0, tokenPrice: 0 },
+    { id: "line_2_bal", level: 2, style: "สมดุล", name: "สายเอ็นเหนียวพิเศษ (สมดุล)", maxTensionResist: 1.2, reelBonus: 1.0, price: 220, tokenPrice: 0 },
+    { id: "line_2_spd", level: 2, style: "สปีด", name: "สายเอ็นเหนียวพิเศษ (สปีด)", maxTensionResist: 1.14, reelBonus: 1.08, price: 230, tokenPrice: 0 },
+    { id: "line_2_ctl", level: 2, style: "เหนียว", name: "สายเอ็นเหนียวพิเศษ (เหนียว)", maxTensionResist: 1.28, reelBonus: 0.95, price: 240, tokenPrice: 0 },
+    { id: "line_3_bal", level: 3, style: "สมดุล", name: "สายถัก PE (สมดุล)", maxTensionResist: 1.42, reelBonus: 1.0, price: 580, tokenPrice: 0 },
+    { id: "line_3_spd", level: 3, style: "สปีด", name: "สายถัก PE (สปีด)", maxTensionResist: 1.35, reelBonus: 1.1, price: 600, tokenPrice: 0 },
+    { id: "line_3_ctl", level: 3, style: "เหนียว", name: "สายถัก PE (เหนียว)", maxTensionResist: 1.52, reelBonus: 0.95, price: 610, tokenPrice: 0 },
+    { id: "line_4_bal", level: 4, style: "สมดุล", name: "สายฟลูออโรคาร์บอน (สมดุล)", maxTensionResist: 1.65, reelBonus: 1.0, price: 1250, tokenPrice: 0 },
+    { id: "line_4_spd", level: 4, style: "สปีด", name: "สายฟลูออโรคาร์บอน (สปีด)", maxTensionResist: 1.56, reelBonus: 1.12, price: 1290, tokenPrice: 0 },
+    { id: "line_4_ctl", level: 4, style: "เหนียว", name: "สายฟลูออโรคาร์บอน (เหนียว)", maxTensionResist: 1.76, reelBonus: 0.95, price: 1310, tokenPrice: 0 },
+    { id: "line_token_pro", level: 4, style: "พิเศษ", name: "สายถักไทเทเนียม (พิเศษ)", maxTensionResist: 1.78, reelBonus: 1.08, price: 0, tokenPrice: 7 },
+    { id: "line_5", level: 5, style: "ตำนาน", name: "สายไหมจักรพรรดิ", maxTensionResist: 1.95, reelBonus: 1.05, price: 2400, tokenPrice: 0 },
+    { id: "line_6", level: 6, style: "จ้าวเขื่อน", name: "สายเคฟลาร์ถักพิเศษ", maxTensionResist: 2.25, reelBonus: 1.15, price: 4500, tokenPrice: 0 }
+  ];
+
+  const FLOATS = [
+    { id: "float_1", name: "ทุ่นไม้ก๊อกพื้นฐาน", desc: "ทุ่นมาตรฐานสำหรับผู้เริ่มต้น", biteSpeedMult: 1.0, hookWindowBonus: 0, rareBonus: 1.0, price: 0, tokenPrice: 0 },
+    { id: "float_2", name: "ทุ่นไวต่อการแตะเหยื่อ", desc: "ปลาเข้ามากินเร็วขึ้น 15% | +0.3 วิ ตอนเกี่ยว", biteSpeedMult: 0.85, hookWindowBonus: 0.3, rareBonus: 1.0, price: 180, tokenPrice: 0 },
+    { id: "float_3", name: "ทุ่นเรืองแสง", desc: "ปลาเข้ามากินเร็วขึ้น 20% | +0.45 วิ | เด่นช่วงเย็น/กลางคืน", biteSpeedMult: 0.8, hookWindowBonus: 0.45, rareBonus: 1.18, nightBonus: true, price: 450, tokenPrice: 0 },
+    { id: "float_4", name: "ทุ่นน้ำลึกแม่นยำ", desc: "ปลาเข้ามากินเร็วขึ้น 22% | +0.6 วิ | เพิ่มโอกาสปลาหายาก", biteSpeedMult: 0.78, hookWindowBonus: 0.6, rareBonus: 1.25, price: 950, tokenPrice: 0 },
+    { id: "float_6", name: "ทุ่นไทเทเนียมน้ำลึก", desc: "ปลาเข้ามากินเร็วขึ้น 30% | +0.9 วิ | ดึงดูดปลาหายากสูง", biteSpeedMult: 0.7, hookWindowBonus: 0.9, rareBonus: 1.45, price: 2800, tokenPrice: 0 },
+    { id: "float_token_gold", name: "ทุ่นทองคำนำโชค (พิเศษ)", desc: "ปลาเข้ามากินเร็วขึ้น 28% | +0.75 วิ | ดึงดูดปลาหายากสูง", biteSpeedMult: 0.72, hookWindowBonus: 0.75, rareBonus: 1.4, price: 0, tokenPrice: 6 }
+  ];
+
+  const SUPPLIES = [
+    // เครื่องดื่ม 20 อย่าง (คง 7 เดิม + เพิ่ม 13 ใหม่)
+    { id: "water_plain", category: "drink", name: "น้ำเปล่าอุณหภูมิห้อง", hpRestore: 12, price: 8, desc: "เครื่องดื่ม | ดับกระหายเบาๆ ฟื้นพลังกาย +12% HP" },
+    { id: "water", category: "drink", name: "น้ำดื่มเย็นๆ", hpRestore: 15, price: 10, desc: "เครื่องดื่ม | ฟื้นพลังกาย +15% HP" },
+    { id: "soda_lime", category: "drink", name: "น้ำมะนาวโซดา", hpRestore: 20, price: 14, desc: "เครื่องดื่ม | ซ่าสดชื่น ฟื้นพลังกาย +20% HP" },
+    { id: "pandan_water", category: "drink", name: "น้ำใบเตยหอมเย็น", hpRestore: 22, price: 16, desc: "เครื่องดื่ม | หอมใบเตย ฟื้นพลังกาย +22% HP" },
+    { id: "herbal_tea", category: "drink", name: "น้ำเก๊กฮวยเย็น", hpRestore: 25, price: 18, desc: "เครื่องดื่ม | หอมเย็น ฟื้นพลังกาย +25% HP" },
+    { id: "roselle_juice", category: "drink", name: "น้ำกระเจี๊ยบเปรี้ยวหวาน", hpRestore: 27, price: 20, desc: "เครื่องดื่ม | ชุ่มคอ ฟื้นพลังกาย +27% HP" },
+    { id: "lemon_tea", category: "drink", name: "ชามะนาวเย็น", hpRestore: 30, price: 22, desc: "เครื่องดื่ม | เปรี้ยวหวานสดชื่น ฟื้นพลังกาย +30% HP" },
+    { id: "coconut", category: "drink", name: "น้ำมะพร้าวสด", hpRestore: 32, price: 24, desc: "เครื่องดื่ม | เกลือแร่ธรรมชาติ ฟื้นพลังกาย +32% HP" },
+    { id: "iced_green_tea", category: "drink", name: "ชาเขียวเย็นน้ำผึ้ง", hpRestore: 35, price: 26, desc: "เครื่องดื่ม | หอมละมุน ฟื้นพลังกาย +35% HP" },
+    { id: "pink_milk", category: "drink", name: "นมชมพูเย็น", hpRestore: 38, price: 28, desc: "เครื่องดื่ม | หวานเย็นชื่นใจ ฟื้นพลังกาย +38% HP" },
+    { id: "coffee", category: "drink", name: "กาแฟเย็นชูกำลัง", hpRestore: 40, price: 30, desc: "เครื่องดื่ม | ตาสว่าง ฟื้นพลังกาย +40% HP" },
+    { id: "iced_cocoa", category: "drink", name: "โกโก้เย็นเข้มข้น", hpRestore: 44, price: 33, desc: "เครื่องดื่ม | เติมพลังงาน ฟื้นพลังกาย +44% HP" },
+    { id: "thai_tea", category: "drink", name: "ชาไทยเย็นหวานมัน", hpRestore: 48, price: 36, desc: "เครื่องดื่ม | เติมความหวาน ฟื้นพลังกาย +48% HP" },
+    { id: "caramel_milk", category: "drink", name: "นมสดคาราเมลปั่น", hpRestore: 50, price: 38, desc: "เครื่องดื่ม | หอมมัน ฟื้นพลังกาย +50% HP" },
+    { id: "orange_juice", category: "drink", name: "น้ำส้มคั้นสด", hpRestore: 54, price: 41, desc: "เครื่องดื่ม | วิตามินซีสูง ฟื้นพลังกาย +54% HP" },
+    { id: "watermelon_shake", category: "drink", name: "น้ำแตงโมปั่น", hpRestore: 57, price: 44, desc: "เครื่องดื่ม | เย็นฉ่ำ ฟื้นพลังกาย +57% HP" },
+    { id: "smoothie", category: "drink", name: "น้ำผลไม้ปั่นรวมพลัง", hpRestore: 60, price: 46, desc: "เครื่องดื่ม | วิตามินเข้มข้น ฟื้นพลังกาย +60% HP" },
+    { id: "mango_smoothie", category: "drink", name: "มะม่วงสุกปั่น", hpRestore: 65, price: 50, desc: "เครื่องดื่ม | หวานหอม ฟื้นพลังกาย +65% HP" },
+    { id: "matcha_latte", category: "drink", name: "ชาเขียวมัทฉะลาเต้", hpRestore: 70, price: 55, desc: "เครื่องดื่ม | สูตรพรีเมียม ฟื้นพลังกาย +70% HP" },
+    { id: "berry_smoothie", category: "drink", name: "สมูทตี้เบอร์รี่รวม", hpRestore: 75, price: 60, desc: "เครื่องดื่ม | ฟื้นพลังสูงสุด ฟื้นพลังกาย +75% HP" },
+
+    // อาหาร 20 อย่าง (คง 7 เดิม + เพิ่ม 13 ใหม่)
+    { id: "meatballs", category: "food", name: "ลูกชิ้นปิ้งน้ำจิ้มรสเด็ด", hpRestore: 30, price: 20, desc: "อาหาร | รองท้องไว ฟื้นพลังกาย +30% HP" },
+    { id: "toast_butter", category: "food", name: "ขนมปังปิ้งเนยนม", hpRestore: 32, price: 22, desc: "อาหาร | หอมเนย ฟื้นพลังกาย +32% HP" },
+    { id: "rice_ball", category: "food", name: "ข้าวเหนียวหมูปิ้ง", hpRestore: 35, price: 25, desc: "อาหาร | อิ่มไวพกง่าย ฟื้นพลังกาย +35% HP" },
+    { id: "pork_porridge", category: "food", name: "ข้าวต้มหมูทรงเครื่อง", hpRestore: 40, price: 29, desc: "อาหาร | อุ่นท้อง ฟื้นพลังกาย +40% HP" },
+    { id: "omelet_rice", category: "food", name: "ข้าวไข่เจียวทรงเครื่อง", hpRestore: 45, price: 34, desc: "อาหาร | หอมกรุ่น ฟื้นพลังกาย +45% HP" },
+    { id: "pad_see_ew", category: "food", name: "ผัดซีอิ๊วหมูนุ่ม", hpRestore: 48, price: 36, desc: "อาหาร | เส้นเหนียวนุ่ม ฟื้นพลังกาย +48% HP" },
+    { id: "hainanese_chicken", category: "food", name: "ข้าวมันไก่เนื้อนุ่ม", hpRestore: 52, price: 39, desc: "อาหาร | น้ำซุปร้อนๆ ฟื้นพลังกาย +52% HP" },
+    { id: "meal", category: "food", name: "ข้าวผัดกะเพราไข่ดาว", hpRestore: 55, price: 42, desc: "อาหาร | อิ่มอร่อย ฟื้นพลังกาย +55% HP" },
+    { id: "red_pork_rice", category: "food", name: "ข้าวหมูแดงหมูกรอบ", hpRestore: 60, price: 46, desc: "อาหาร | ราดน้ำฉ่ำๆ ฟื้นพลังกาย +60% HP" },
+    { id: "american_fried_rice", category: "food", name: "ข้าวผัดอเมริกัน", hpRestore: 64, price: 49, desc: "อาหาร | ครบเครื่อง ฟื้นพลังกาย +64% HP" },
+    { id: "somtum_chicken", category: "food", name: "ส้มตำไทยไก่ย่าง", hpRestore: 67, price: 52, desc: "อาหาร | แซ่บครบรส ฟื้นพลังกาย +67% HP" },
+    { id: "noodle_soup", category: "food", name: "ก๋วยเตี๋ยวต้มยำร้อนๆ", hpRestore: 70, price: 55, desc: "อาหาร | ซดร้อนๆ ริมน้ำ ฟื้นพลังกาย +70% HP" },
+    { id: "pad_thai", category: "food", name: "ผัดไทยกุ้งสด", hpRestore: 74, price: 58, desc: "อาหาร | กุ้งตัวโต ฟื้นพลังกาย +74% HP" },
+    { id: "khao_soi", category: "food", name: "ข้าวซอยไก่น่องใหญ่", hpRestore: 77, price: 61, desc: "อาหาร | เข้มข้นถึงเครื่อง ฟื้นพลังกาย +77% HP" },
+    { id: "fried_fish", category: "food", name: "ข้าวหน้าปลาทอดน้ำปลา", hpRestore: 80, price: 64, desc: "อาหาร | กรอบอร่อย ฟื้นพลังกาย +80% HP" },
+    { id: "green_curry", category: "food", name: "แกงเขียวหวานไก่ยอดมะพร้าว", hpRestore: 84, price: 68, desc: "อาหาร | หอมกะทิ ฟื้นพลังกาย +84% HP" },
+    { id: "tom_kha", category: "food", name: "ต้มข่าไก่หม้อดิน", hpRestore: 87, price: 70, desc: "อาหาร | กลมกล่อม ฟื้นพลังกาย +87% HP" },
+    { id: "curry_crab", category: "food", name: "ข้าวผัดปูริมทะเลสาบ", hpRestore: 90, price: 72, desc: "อาหาร | เมนูเด็ด ฟื้นพลังกาย +90% HP" },
+    { id: "grilled_prawn", category: "food", name: "กุ้งแม่น้ำเผาน้ำจิ้มซีฟู้ด", hpRestore: 95, price: 76, desc: "อาหาร | มันเยิ้มจุใจ ฟื้นพลังกาย +95% HP" },
+    { id: "feast", category: "food", name: "ชุดปลาย่าง & ต้มยำหม้อไฟ", hpRestore: 100, price: 85, desc: "อาหาร | มื้อใหญ่ ฟื้นพลังกายเต็ม 100% HP" }
+  ];
+
+  const MISSIONS = [
+    { id: "m_tilapia_5", title: "จับปลานิล 5 ตัว", type: "species", targetId: "tilapia", goal: 5, rewardCoins: 70, rewardTokens: 1 },
+    { id: "m_catfish_3", title: "จับปลาดุก 3 ตัว", type: "species", targetId: "catfish", goal: 3, rewardCoins: 110, rewardTokens: 1 },
+    { id: "m_weight_5", title: "จับปลาน้ำหนักเกิน 5 กิโลกรัม", type: "weight_over", goalWeight: 5.0, goal: 1, rewardCoins: 120, rewardTokens: 2 },
+    { id: "m_bread_3", title: "จับปลาด้วยเหยื่อขนมปัง 3 ตัว", type: "bait", targetId: "bread", goal: 3, rewardCoins: 65, rewardTokens: 1 },
+    { id: "m_total_10", title: "จับปลาให้ครบ 10 ตัว", type: "total", goal: 10, rewardCoins: 150, rewardTokens: 2 },
+    { id: "m_rare_1", title: "จับปลาหายากหรือระดับตำนานให้สำเร็จ", type: "rarity_min", minTier: 3, goal: 1, rewardCoins: 210, rewardTokens: 3 }
+  ];
+
+  // คลังภารกิจประจำวัน 60 ภารกิจ (ง่าย 20 / กลาง 20 / ยาก 20) ไม่ซ้ำกับ 6 ภารกิจหลัก
+  const DAILY_MISSIONS = [
+    // --- ง่าย (20) ---
+    { id: "d_e_01", difficulty: "easy", title: "จับปลาให้ครบ 3 ตัว", type: "total", goal: 3, rewardCoins: 40, rewardTokens: 0 },
+    { id: "d_e_02", difficulty: "easy", title: "จับปลาให้ครบ 5 ตัว", type: "total", goal: 5, rewardCoins: 55, rewardTokens: 0 },
+    { id: "d_e_03", difficulty: "easy", title: "จับปลากระดี่ 2 ตัว", type: "species", targetId: "gourami", goal: 2, rewardCoins: 45, rewardTokens: 0 },
+    { id: "d_e_04", difficulty: "easy", title: "จับปลากระดี่ 4 ตัว", type: "species", targetId: "gourami", goal: 4, rewardCoins: 58, rewardTokens: 1 },
+    { id: "d_e_05", difficulty: "easy", title: "จับปลานิล 2 ตัว", type: "species", targetId: "tilapia", goal: 2, rewardCoins: 42, rewardTokens: 0 },
+    { id: "d_e_06", difficulty: "easy", title: "จับปลานิล 3 ตัว", type: "species", targetId: "tilapia", goal: 3, rewardCoins: 50, rewardTokens: 0 },
+    { id: "d_e_07", difficulty: "easy", title: "จับปลาตะเพียน 2 ตัว", type: "species", targetId: "barb", goal: 2, rewardCoins: 45, rewardTokens: 0 },
+    { id: "d_e_08", difficulty: "easy", title: "จับปลาตะเพียน 4 ตัว", type: "species", targetId: "barb", goal: 4, rewardCoins: 58, rewardTokens: 1 },
+    { id: "d_e_09", difficulty: "easy", title: "จับปลาคาร์ป 2 ตัว", type: "species", targetId: "carp", goal: 2, rewardCoins: 50, rewardTokens: 0 },
+    { id: "d_e_10", difficulty: "easy", title: "ตกปลาระยะ 1 (ใกล้) ให้ได้ 3 ตัว", type: "cast_level", targetCastLevel: 1, goal: 3, rewardCoins: 42, rewardTokens: 0 },
+    { id: "d_e_11", difficulty: "easy", title: "ตกปลาระยะ 1 (ใกล้) ให้ได้ 5 ตัว", type: "cast_level", targetCastLevel: 1, goal: 5, rewardCoins: 58, rewardTokens: 0 },
+    { id: "d_e_12", difficulty: "easy", title: "จับปลาด้วยเหยื่อไส้เดือน 3 ตัว", type: "bait", targetId: "worm", goal: 3, rewardCoins: 45, rewardTokens: 0 },
+    { id: "d_e_13", difficulty: "easy", title: "จับปลาด้วยเหยื่อไส้เดือน 5 ตัว", type: "bait", targetId: "worm", goal: 5, rewardCoins: 58, rewardTokens: 1 },
+    { id: "d_e_14", difficulty: "easy", title: "จับปลาด้วยเหยื่อแมลง 3 ตัว", type: "bait", targetId: "insect", goal: 3, rewardCoins: 45, rewardTokens: 0 },
+    { id: "d_e_15", difficulty: "easy", title: "จับปลาด้วยเหยื่อแมลง 5 ตัว", type: "bait", targetId: "insect", goal: 5, rewardCoins: 58, rewardTokens: 1 },
+    { id: "d_e_16", difficulty: "easy", title: "จับปลาด้วยเหยื่อขนมปัง 2 ตัว", type: "bait", targetId: "bread", goal: 2, rewardCoins: 42, rewardTokens: 0 },
+    { id: "d_e_17", difficulty: "easy", title: "จับปลาน้ำหนักเกิน 1.0 กิโลกรัม 1 ตัว", type: "weight_over", goalWeight: 1.0, goal: 1, rewardCoins: 48, rewardTokens: 0 },
+    { id: "d_e_18", difficulty: "easy", title: "จับปลาน้ำหนักเกิน 1.5 กิโลกรัม 1 ตัว", type: "weight_over", goalWeight: 1.5, goal: 1, rewardCoins: 54, rewardTokens: 0 },
+    { id: "d_e_19", difficulty: "easy", title: "สะสมน้ำหนักปลารวมให้ได้ 4 กิโลกรัม", type: "weight_sum", goal: 4, rewardCoins: 50, rewardTokens: 0 },
+    { id: "d_e_20", difficulty: "easy", title: "สะสมน้ำหนักปลารวมให้ได้ 6 กิโลกรัม", type: "weight_sum", goal: 6, rewardCoins: 60, rewardTokens: 1 },
+
+    // --- กลาง (20) ---
+    { id: "d_m_01", difficulty: "medium", title: "จับปลาให้ครบ 8 ตัว", type: "total", goal: 8, rewardCoins: 95, rewardTokens: 1 },
+    { id: "d_m_02", difficulty: "medium", title: "จับปลาให้ครบ 12 ตัว", type: "total", goal: 12, rewardCoins: 120, rewardTokens: 1 },
+    { id: "d_m_03", difficulty: "medium", title: "จับปลาคาร์ป 4 ตัว", type: "species", targetId: "carp", goal: 4, rewardCoins: 100, rewardTokens: 1 },
+    { id: "d_m_04", difficulty: "medium", title: "จับปลาดุก 2 ตัว", type: "species", targetId: "catfish", goal: 2, rewardCoins: 95, rewardTokens: 1 },
+    { id: "d_m_05", difficulty: "medium", title: "จับปลาดุก 4 ตัว", type: "species", targetId: "catfish", goal: 4, rewardCoins: 125, rewardTokens: 1 },
+    { id: "d_m_06", difficulty: "medium", title: "จับปลาช่อน 2 ตัว", type: "species", targetId: "snakehead", goal: 2, rewardCoins: 102, rewardTokens: 1 },
+    { id: "d_m_07", difficulty: "medium", title: "จับปลาช่อน 3 ตัว", type: "species", targetId: "snakehead", goal: 3, rewardCoins: 126, rewardTokens: 1 },
+    { id: "d_m_08", difficulty: "medium", title: "จับปลาระดับไม่ธรรมดาขึ้นไป 2 ตัว", type: "rarity_min", minTier: 2, goal: 2, rewardCoins: 100, rewardTokens: 1 },
+    { id: "d_m_09", difficulty: "medium", title: "จับปลาระดับไม่ธรรมดาขึ้นไป 4 ตัว", type: "rarity_min", minTier: 2, goal: 4, rewardCoins: 130, rewardTokens: 1 },
+    { id: "d_m_10", difficulty: "medium", title: "ตกปลาระยะ 2 (กลาง) ให้ได้ 3 ตัว", type: "cast_level", targetCastLevel: 2, goal: 3, rewardCoins: 95, rewardTokens: 1 },
+    { id: "d_m_11", difficulty: "medium", title: "ตกปลาระยะ 2 (กลาง) ให้ได้ 5 ตัว", type: "cast_level", targetCastLevel: 2, goal: 5, rewardCoins: 118, rewardTokens: 1 },
+    { id: "d_m_12", difficulty: "medium", title: "ตกปลาระยะ 2 ขึ้นไป ให้ได้ 6 ตัว", type: "cast_min", minCastLevel: 2, goal: 6, rewardCoins: 120, rewardTokens: 1 },
+    { id: "d_m_13", difficulty: "medium", title: "จับปลาด้วยเหยื่อลูกปลา 3 ตัว", type: "bait", targetId: "minnow", goal: 3, rewardCoins: 102, rewardTokens: 1 },
+    { id: "d_m_14", difficulty: "medium", title: "จับปลาด้วยเหยื่อลูกปลา 5 ตัว", type: "bait", targetId: "minnow", goal: 5, rewardCoins: 130, rewardTokens: 1 },
+    { id: "d_m_15", difficulty: "medium", title: "จับปลาด้วยเหยื่อปลอม 2 ตัว", type: "bait", targetId: "lure", goal: 2, rewardCoins: 100, rewardTokens: 1 },
+    { id: "d_m_16", difficulty: "medium", title: "จับปลาด้วยเหยื่อปลอม 4 ตัว", type: "bait", targetId: "lure", goal: 4, rewardCoins: 135, rewardTokens: 1 },
+    { id: "d_m_17", difficulty: "medium", title: "จับปลาด้วยเหยื่อขนมปัง 5 ตัว", type: "bait", targetId: "bread", goal: 5, rewardCoins: 95, rewardTokens: 1 },
+    { id: "d_m_18", difficulty: "medium", title: "จับปลาน้ำหนักเกิน 3.0 กิโลกรัม 1 ตัว", type: "weight_over", goalWeight: 3.0, goal: 1, rewardCoins: 105, rewardTokens: 1 },
+    { id: "d_m_19", difficulty: "medium", title: "จับปลาน้ำหนักเกิน 4.0 กิโลกรัม 2 ตัว", type: "weight_over", goalWeight: 4.0, goal: 2, rewardCoins: 126, rewardTokens: 1 },
+    { id: "d_m_20", difficulty: "medium", title: "สะสมน้ำหนักปลารวมให้ได้ 15 กิโลกรัม", type: "weight_sum", goal: 15, rewardCoins: 115, rewardTokens: 1 },
+
+    // --- ยาก (20) ---
+    { id: "d_h_01", difficulty: "hard", title: "จับปลาให้ครบ 18 ตัว", type: "total", goal: 18, rewardCoins: 190, rewardTokens: 2 },
+    { id: "d_h_02", difficulty: "hard", title: "จับปลาให้ครบ 25 ตัว", type: "total", goal: 25, rewardCoins: 235, rewardTokens: 3 },
+    { id: "d_h_03", difficulty: "hard", title: "ตกปลาระยะ 3 (ไกล) ให้ได้ 3 ตัว", type: "cast_level", targetCastLevel: 3, goal: 3, rewardCoins: 185, rewardTokens: 2 },
+    { id: "d_h_04", difficulty: "hard", title: "ตกปลาระยะ 3 (ไกล) ให้ได้ 5 ตัว", type: "cast_level", targetCastLevel: 3, goal: 5, rewardCoins: 230, rewardTokens: 3 },
+    { id: "d_h_05", difficulty: "hard", title: "ตกปลาระยะ 3 (ไกล) ให้ได้ 8 ตัว", type: "cast_level", targetCastLevel: 3, goal: 8, rewardCoins: 260, rewardTokens: 3 },
+    { id: "d_h_06", difficulty: "hard", title: "จับปลาหายากขึ้นไป 2 ตัว", type: "rarity_min", minTier: 3, goal: 2, rewardCoins: 200, rewardTokens: 2 },
+    { id: "d_h_07", difficulty: "hard", title: "จับปลาหายากขึ้นไป 3 ตัว", type: "rarity_min", minTier: 3, goal: 3, rewardCoins: 240, rewardTokens: 3 },
+    { id: "d_h_08", difficulty: "hard", title: "จับปลาเวียน 2 ตัว", type: "species", targetId: "wien", goal: 2, rewardCoins: 205, rewardTokens: 2 },
+    { id: "d_h_09", difficulty: "hard", title: "จับปลายี่สก 2 ตัว", type: "species", targetId: "yisok", goal: 2, rewardCoins: 210, rewardTokens: 2 },
+    { id: "d_h_10", difficulty: "hard", title: "จับปลาชะโด 2 ตัว", type: "species", targetId: "chado", goal: 2, rewardCoins: 225, rewardTokens: 3 },
+    { id: "d_h_11", difficulty: "hard", title: "จับปลากดคัง 2 ตัว", type: "species", targetId: "kang", goal: 2, rewardCoins: 235, rewardTokens: 3 },
+    { id: "d_h_12", difficulty: "hard", title: "จับปลาระดับไม่ธรรมดาขึ้นไป 7 ตัว", type: "rarity_min", minTier: 2, goal: 7, rewardCoins: 195, rewardTokens: 2 },
+    { id: "d_h_13", difficulty: "hard", title: "จับปลาน้ำหนักเกิน 7.0 กิโลกรัม 1 ตัว", type: "weight_over", goalWeight: 7.0, goal: 1, rewardCoins: 185, rewardTokens: 2 },
+    { id: "d_h_14", difficulty: "hard", title: "จับปลาน้ำหนักเกิน 10.0 กิโลกรัม 1 ตัว", type: "weight_over", goalWeight: 10.0, goal: 1, rewardCoins: 225, rewardTokens: 3 },
+    { id: "d_h_15", difficulty: "hard", title: "จับปลาน้ำหนักเกิน 8.0 กิโลกรัม 2 ตัว", type: "weight_over", goalWeight: 8.0, goal: 2, rewardCoins: 250, rewardTokens: 3 },
+    { id: "d_h_16", difficulty: "hard", title: "สะสมน้ำหนักปลารวมให้ได้ 35 กิโลกรัม", type: "weight_sum", goal: 35, rewardCoins: 205, rewardTokens: 2 },
+    { id: "d_h_17", difficulty: "hard", title: "สะสมน้ำหนักปลารวมให้ได้ 50 กิโลกรัม", type: "weight_sum", goal: 50, rewardCoins: 250, rewardTokens: 3 },
+    { id: "d_h_18", difficulty: "hard", title: "จับปลาด้วยเหยื่อปลอม 6 ตัว", type: "bait", targetId: "lure", goal: 6, rewardCoins: 200, rewardTokens: 2 },
+    { id: "d_h_19", difficulty: "hard", title: "จับปลาด้วยเหยื่อลูกปลา 8 ตัว", type: "bait", targetId: "minnow", goal: 8, rewardCoins: 195, rewardTokens: 2 },
+    { id: "d_h_20", difficulty: "hard", title: "จับปลาช่อน 5 ตัว", type: "species", targetId: "snakehead", goal: 5, rewardCoins: 205, rewardTokens: 2 }
+  ];
+
+  const TIMES_OF_DAY = [
+    { id: "morning", name: "ช่วงเช้า", skyTop: "#4e89ae", skyBottom: "#f5c28b", waterTop: "#2b6f8e", waterBottom: "#143b52" },
+    { id: "day", name: "กลางวัน", skyTop: "#2d82b7", skyBottom: "#9bd1e5", waterTop: "#1f7a9e", waterBottom: "#0e435c" },
+    { id: "evening", name: "ช่วงเย็น", skyTop: "#3d346b", skyBottom: "#e87a5d", waterTop: "#334d6e", waterBottom: "#142238" },
+    { id: "night", name: "กลางคืน", skyTop: "#090f1d", skyBottom: "#182947", waterTop: "#0e2238", waterBottom: "#050d17" }
+  ];
+
+  const WEATHERS = [
+    { id: "clear", name: "แจ่มใส", icon: "☀️", tensionMult: 1.0, biteMult: 1.0, desc: "อากาศปลอดโปร่ง ตกปลาได้ตามปกติ" },
+    { id: "windy", name: "ลมแรง", icon: "💨", tensionMult: 1.08, biteMult: 0.96, desc: "ปลานักล่าคึกคัก สายเบ็ดตึงขึ้นเล็กน้อย" },
+    { id: "rain", name: "ฝนตก", icon: "🌧️", tensionMult: 1.1, biteMult: 0.85, desc: "ปลาน้ำลึกและปลาหายากกินเหยื่อดีขึ้น" },
+    { id: "storm", name: "พายุฝน", icon: "⛈️", tensionMult: 1.18, biteMult: 0.8, desc: "ปลาหายากและตำนานออกชุก แต่สายเบ็ดเสี่ยงขาดสูง" }
+  ];
+
+  const COOK_RECIPES = [
+    { id: "cook_1", name: "ปลาทอดน้ำปลา", style: "fry", hpRestore: 20, req: { common: 1 } },
+    { id: "cook_2", name: "ปลาย่างสมุนไพร", style: "fry", hpRestore: 32, req: { common: 2 } },
+    { id: "cook_3", name: "ข้าวต้มปลาร้อนๆ", style: "boil", hpRestore: 35, req: { common: 2 } },
+    { id: "cook_4", name: "แกงส้มปลาสด", style: "boil", hpRestore: 48, req: { common: 1, uncommon: 1 } },
+    { id: "cook_5", name: "ต้มยำปลารวมมิตร", style: "boil", hpRestore: 58, req: { common: 2, uncommon: 1 } },
+    { id: "cook_6", name: "ปลาลุยสวน", style: "prep", hpRestore: 65, req: { uncommon: 2 } },
+    { id: "cook_7", name: "ปลาเผาเกลือจัมโบ้", style: "fry", hpRestore: 72, req: { uncommon: 2 } },
+    { id: "cook_8", name: "ปลานึ่งมะนาว", style: "boil", hpRestore: 85, req: { uncommon: 1, rare: 1 } },
+    { id: "cook_9", name: "ซาชิมิปลาน้ำจืดพรีเมียม", style: "prep", hpRestore: 90, req: { rare: 1 } },
+    { id: "cook_10", name: "ชุดสเต็กปลาระดับตำนาน", style: "fry", hpRestore: 100, req: { common: 1, uncommon: 1, rare: 1 } }
+  ];
+
+  const BAGS = [
+    { id: "bag_1", name: "กระเป๋ารีไซเคิลพื้นฐาน", capacity: 20, price: 0, desc: "ความจุ 20 ชิ้น | กระเป๋าเริ่มต้น" },
+    { id: "bag_2", name: "กระเป๋าใบใหญ่", capacity: 50, price: 250, desc: "ความจุ 50 ชิ้น | เก็บขยะรีไซเคิลได้มากขึ้น" },
+    { id: "bag_3", name: "กระเป๋าจัมโบ้", capacity: 100, price: 650, desc: "ความจุ 100 ชิ้น | จุได้สูงสุดสำหรับสายฟาร์ม" }
+  ];
+
+  const TREASURES = [
+    { id: "empty_bottle", name: "ขวดแก้วเปล่า", kind: "junk", weight: 16, sellPrice: 6 },
+    { id: "old_boot", name: "ขวดพลาสติกใส", kind: "junk", weight: 14, sellPrice: 5 },
+    { id: "driftwood", name: "กระป๋องอลูมิเนียม", kind: "junk", weight: 14, sellPrice: 8 },
+    { id: "supply_pack", name: "ห่อเสบียงกันน้ำ", kind: "supplies", weight: 22 },
+    { id: "bait_box", name: "กล่องเหยื่อหลงทาง", kind: "baits", weight: 19 },
+    { id: "treasure_chest", name: "หีบสมบัติจมน้ำ", kind: "chest", weight: 15 }
+  ];
+
+  const AVATAR_COLORS = [
+    { id: "white", name: "ขาว", hex: "#f1f5f9" },
+    { id: "black", name: "ดำ", hex: "#1e293b" },
+    { id: "red", name: "แดง", hex: "#e63946" },
+    { id: "blue", name: "น้ำเงิน", hex: "#2563eb" },
+    { id: "green", name: "เขียว", hex: "#2bb673" },
+    { id: "yellow", name: "เหลือง", hex: "#eab308" },
+    { id: "orange", name: "ส้ม", hex: "#f97316" },
+    { id: "sky", name: "ฟ้า", hex: "#38bdf8" },
+    { id: "pink", name: "ชมพู", hex: "#ec4899" },
+    { id: "purple", name: "ม่วง", hex: "#9333ea" },
+    { id: "gray", name: "เทา", hex: "#64748b" },
+    { id: "brown", name: "น้ำตาล", hex: "#8b5a2b" }
+  ];
+
+  const TITLES = [
+    { id: "rookie", name: "มือใหม่ริมท่าเรือ", desc: "ฉายาเริ่มต้นของนักตกปลา" },
+    { id: "regular", name: "นักตกปลาขาประจำ", desc: "จับปลาครบ 50 ตัว" },
+    { id: "rare_hunter", name: "นักล่าปลาหายาก", desc: "จับปลาหายากหรือระดับตำนานครบ 10 ตัว" },
+    { id: "legend_slayer", name: "ผู้พิชิตปลาบึกยักษ์", desc: "จับปลาบึกยักษ์ระดับตำนานได้สำเร็จ" },
+    { id: "duel_novice", name: "นักประลองมือใหม่", desc: "ชนะการดวลตกปลา 1 ครั้ง" },
+    { id: "duel_master", name: "เจ้าแห่งลานประลอง", desc: "ชนะการดวลตกปลาครบ 5 ครั้ง" },
+    { id: "generous_friend", name: "สายเปย์ใจดี", desc: "ส่งของขวัญหรือ Coins ให้เพื่อนครบ 5 ครั้ง" }
+  ];
+
+  function pickTreasure() {
+    const total = TREASURES.reduce((s, t) => s + t.weight, 0);
+    let r = Math.random() * total;
+    for (const t of TREASURES) {
+      r -= t.weight;
+      if (r <= 0) return t;
+    }
+    return TREASURES[0];
+  }
+
+  return {
+    SPOTS,
+    BAITS,
+    FISH,
+    RODS,
+    LINES,
+    FLOATS,
+    BAGS,
+    SUPPLIES,
+    COOK_RECIPES,
+    TREASURES,
+    pickTreasure,
+    MISSIONS,
+    DAILY_MISSIONS,
+    TIMES_OF_DAY,
+    WEATHERS,
+    AVATAR_COLORS,
+    TITLES,
+    getTitle: (id) => TITLES.find((t) => t.id === id) || TITLES[0],
+    getSpot: (id) =>
+      id === "duel_arena"
+        ? {
+            id: "duel_arena",
+            name: "ลานประลองน้ำใส (สุ่มพิเศษ)",
+            desc: "สนามดวล 3 นาที เหยื่อและ HP ไม่ลด",
+            featuredFish: "ปลาสุ่มพิเศษ",
+            depthBonus: 1.25
+          }
+        : SPOTS.find((s) => s.id === id) || SPOTS[0],
+    getWeather: (id) => WEATHERS.find((w) => w.id === id) || WEATHERS[0],
+    getAvatarColor: (id) => AVATAR_COLORS.find((c) => c.id === id) || AVATAR_COLORS[0],
+    getBait: (id) => BAITS.find((b) => b.id === id) || BAITS[0],
+    getSupply: (id) => SUPPLIES.find((s) => s.id === id) || SUPPLIES[0],
+    getFish: (id) => FISH.find((f) => f.id === id) || FISH[0],
+    getRod: (idOrLv) => RODS.find((r) => r.id === idOrLv || r.level === idOrLv) || RODS[0],
+    getLine: (idOrLv) => LINES.find((l) => l.id === idOrLv || l.level === idOrLv) || LINES[0],
+    getFloat: (id) => FLOATS.find((f) => f.id === id) || FLOATS[0],
+    getBag: (id) => BAGS.find((b) => b.id === id) || BAGS[0]
+  };
+})();

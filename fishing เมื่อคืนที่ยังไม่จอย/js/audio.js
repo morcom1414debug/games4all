@@ -1,0 +1,436 @@
+window.AudioEngine = (function () {
+  let ctx = null;
+  let masterGain = null;
+  const buses = {};
+  const bufferCache = new Map();
+  const loadingMap = new Map();
+  let initialized = false;
+  let bgmSource = null;
+  let currentBgmTrack = null;
+  let bgmRequestId = 0;
+  let envSources = {};
+  let currentEnvTimeId = null;
+  let envRequestId = 0;
+
+  const BUS_NAMES = ["music", "environment", "fish", "fishing", "combat", "ui", "alerts"];
+  const BUS_DEFAULT_GAINS = {
+    music: 0.28,
+    environment: 0.42,
+    fish: 0.85,
+    fishing: 0.9,
+    combat: 0.9,
+    ui: 0.75,
+    alerts: 1.0
+  };
+
+  function init() {
+    if (initialized) {
+      if (ctx && ctx.state === "suspended") {
+        ctx.resume().catch(() => {});
+      }
+      return true;
+    }
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return false;
+
+    ctx = new AudioCtx();
+    masterGain = ctx.createGain();
+    masterGain.gain.value = GameState.profile.settings.soundEnabled ? GameState.profile.settings.masterVolume : 0;
+    masterGain.connect(ctx.destination);
+
+    BUS_NAMES.forEach((name) => {
+      const g = ctx.createGain();
+      g.gain.value = BUS_DEFAULT_GAINS[name];
+      g.connect(masterGain);
+      buses[name] = g;
+    });
+
+    initialized = true;
+    startAmbience();
+    return true;
+  }
+
+  function setMasterVolume(val) {
+    const v = Math.max(0, Math.min(1, val));
+    GameState.profile.settings.masterVolume = v;
+    if (masterGain && ctx && GameState.profile.settings.soundEnabled) {
+      masterGain.gain.setTargetAtTime(v, ctx.currentTime, 0.05);
+    }
+  }
+
+  function setSoundEnabled(enabled) {
+    GameState.profile.settings.soundEnabled = !!enabled;
+    GameState.save();
+    if (enabled && !initialized) {
+      init();
+      preloadCore();
+    }
+    if (masterGain && ctx) {
+      const target = enabled ? GameState.profile.settings.masterVolume : 0;
+      masterGain.gain.setTargetAtTime(target, ctx.currentTime, 0.05);
+    }
+    if (enabled) {
+      setBgmForContext();
+    }
+  }
+
+  function duckMusic(durationSec = 1.2) {
+    if (!ctx || !buses.music) return;
+    const now = ctx.currentTime;
+    const base = GameState.profile.settings.bgmEnabled ? BUS_DEFAULT_GAINS.music : 0;
+    buses.music.gain.cancelScheduledValues(now);
+    buses.music.gain.setTargetAtTime(base * 0.28, now, 0.05);
+    buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
+  }
+
+  const AUDIO_VERSION = "20261202m";
+
+  function audioUrl(relPath) {
+    return "audio/" + relPath + "?v=" + AUDIO_VERSION;
+  }
+
+  async function loadBuffer(relPath) {
+    if (!ctx) return null;
+    if (bufferCache.has(relPath)) return bufferCache.get(relPath);
+    if (loadingMap.has(relPath)) return loadingMap.get(relPath);
+
+    const p = fetch(audioUrl(relPath))
+      .then((res) => {
+        if (!res.ok) throw new Error("Audio load failed: " + relPath);
+        return res.arrayBuffer();
+      })
+      .then((arr) => ctx.decodeAudioData(arr))
+      .then((decoded) => {
+        bufferCache.set(relPath, decoded);
+        loadingMap.delete(relPath);
+        return decoded;
+      })
+      .catch(() => {
+        loadingMap.delete(relPath);
+        return null;
+      });
+
+    loadingMap.set(relPath, p);
+    return p;
+  }
+
+  // Fallback ผ่าน HTMLAudioElement กรณีเปิดไฟล์ตรงแบบ file:// แล้วเบราว์เซอร์บล็อก fetch
+  function playHtmlFallback(relPath, volume = 0.8) {
+    try {
+      const a = new Audio(audioUrl(relPath));
+      a.volume = Math.max(0, Math.min(1, volume * GameState.profile.settings.masterVolume));
+      a.play().catch(() => {});
+    } catch (e) {}
+  }
+
+  async function play(relPath, busName = "ui", options = {}) {
+    if (!GameState.profile.settings.soundEnabled) return null;
+    if (!initialized) init();
+    const { volume = 1.0, pan = 0, loop = false, duck = false, spatial = null } = options;
+
+    if (duck) duckMusic(1.3);
+
+    const buf = await loadBuffer(relPath);
+    if (!buf || !ctx) {
+      if (!loop) playHtmlFallback(relPath, volume);
+      return null;
+    }
+
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = loop;
+
+    const gainNode = ctx.createGain();
+    gainNode.gain.value = Math.max(0, Math.min(1.5, volume));
+
+    const targetBus = buses[busName] || buses.ui;
+    const cleanupNodes = [src, gainNode];
+
+    if (spatial && typeof ctx.createPanner === "function") {
+      const clampedDeg = Math.max(-90, Math.min(90, Number(spatial.angleDeg) || 0));
+      const relativeRad = clampedDeg * (Math.PI / 180);
+      const distance = Math.max(5, Math.min(100, Number(spatial.distance) || 30));
+      const audioY = typeof spatial.audioY === "number" ? spatial.audioY : -1.5;
+
+      const panner = ctx.createPanner();
+      panner.panningModel = "HRTF";
+      panner.distanceModel = "linear";
+      panner.refDistance = 1;
+      panner.maxDistance = 100;
+      panner.rolloffFactor = 1;
+
+      const radius = Math.max(0.5, distance / 10);
+      const x = Math.sin(relativeRad) * radius;
+      const z = -Math.cos(relativeRad) * radius;
+      if (panner.positionX) {
+        panner.positionX.value = x;
+        panner.positionY.value = audioY;
+        panner.positionZ.value = z;
+      } else {
+        panner.setPosition(x, audioY, z);
+      }
+      cleanupNodes.push(panner);
+
+      src.connect(gainNode);
+      gainNode.connect(panner);
+
+      if (typeof ctx.createStereoPanner === "function") {
+        const stereoPanner = ctx.createStereoPanner();
+        stereoPanner.pan.value = Math.max(-1, Math.min(1, Math.sin(relativeRad) * 1.35));
+        cleanupNodes.push(stereoPanner);
+        panner.connect(stereoPanner);
+        stereoPanner.connect(targetBus);
+      } else {
+        panner.connect(targetBus);
+      }
+    } else if (typeof ctx.createStereoPanner === "function") {
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = Math.max(-1, Math.min(1, pan));
+      cleanupNodes.push(panner);
+      src.connect(panner);
+      panner.connect(gainNode);
+      gainNode.connect(targetBus);
+    } else {
+      src.connect(gainNode);
+      gainNode.connect(targetBus);
+    }
+
+    if (!loop) {
+      src.onended = () => {
+        cleanupNodes.forEach((node) => {
+          try { node.disconnect(); } catch (e) {}
+        });
+      };
+    }
+
+    src.start(0);
+    return { src, gainNode };
+  }
+
+  async function startAmbience() {
+    if (!initialized) return;
+    if (GameState.profile.settings.bgmEnabled && !bgmSource) {
+      await setBgmForContext();
+    }
+    updateEnvironmentByTime();
+  }
+
+  function getTargetBgmTrack() {
+    const screen = window.UI && UI.getCurrentScreen ? UI.getCurrentScreen() : "lobby";
+    if (screen !== "fishing") return "environment/bgm.mp3";
+    const spotId = GameState.profile.spotId || "dock";
+    return `environment/bgm_${spotId}.mp3`;
+  }
+
+  async function setBgmForContext() {
+    if (!initialized || !GameState.profile.settings.bgmEnabled) return;
+    const track = getTargetBgmTrack();
+    if (currentBgmTrack === track && bgmSource) return;
+
+    const reqId = ++bgmRequestId;
+    currentBgmTrack = track;
+    if (bgmSource && bgmSource.src) {
+      try { bgmSource.src.stop(); } catch (e) {}
+      bgmSource = null;
+    }
+    const nextSource = await play(track, "music", { loop: true, volume: 0.75 });
+    if (!nextSource) return;
+    if (reqId !== bgmRequestId || !GameState.profile.settings.bgmEnabled) {
+      if (nextSource.src) {
+        try { nextSource.src.stop(); } catch (e) {}
+      }
+      return;
+    }
+    if (bgmSource && bgmSource.src) {
+      try { bgmSource.src.stop(); } catch (e) {}
+    }
+    bgmSource = nextSource;
+  }
+
+  function toggleBgm(enabled) {
+    GameState.profile.settings.bgmEnabled = enabled;
+    if (!buses.music || !ctx) return;
+    const target = enabled ? BUS_DEFAULT_GAINS.music : 0;
+    buses.music.gain.setTargetAtTime(target, ctx.currentTime, 0.15);
+    if (enabled) {
+      setBgmForContext();
+    }
+  }
+
+  async function updateEnvironmentByTime() {
+    if (!initialized) return;
+    const timeObj = FishingDB.TIMES_OF_DAY[GameState.round.timeIndex] || FishingDB.TIMES_OF_DAY[0];
+    const weatherId = GameState.round.weatherId || "clear";
+    const spotId = GameState.profile.spotId || "dock";
+    const envKey = `${timeObj.id}_${weatherId}_${spotId}`;
+    if (currentEnvTimeId === envKey && envSources.water) return;
+    currentEnvTimeId = envKey;
+
+    const reqId = ++envRequestId;
+    // หยุดเสียงธรรมชาติชุดเก่าอย่างนุ่มนวล
+    Object.values(envSources).forEach((entry) => {
+      if (entry && entry.src) {
+        try { entry.src.stop(); } catch (e) {}
+      }
+    });
+    envSources = {};
+
+    const assignEnv = (key, entry) => {
+      if (!entry) return reqId === envRequestId;
+      if (reqId !== envRequestId) {
+        if (entry.src) {
+          try { entry.src.stop(); } catch (e) {}
+        }
+        return false;
+      }
+      envSources[key] = entry;
+      return true;
+    };
+
+    const spotProfiles = {
+      dock: { water: 0.55, windExtra: 0, waterfall: 0, wildlifeMult: 1.08 },
+      reeds: { water: 0.62, windExtra: 0.05, waterfall: 0, wildlifeMult: 1.05 },
+      trees: { water: 0.55, windExtra: 0, waterfall: 0, wildlifeMult: 1.15 },
+      rocks: { water: 0.78, windExtra: 0.12, waterfall: 0, wildlifeMult: 0.95 },
+      deep: { water: 0.78, windExtra: 0.14, waterfall: 0, wildlifeMult: 0.85 },
+      waterfall: { water: 0.85, windExtra: 0.08, waterfall: 0.78, wildlifeMult: 0.85 },
+      lotus: { water: 0.52, windExtra: 0, waterfall: 0, wildlifeMult: 1.15 },
+      dam: { water: 0.76, windExtra: 0.15, waterfall: 0.24, wildlifeMult: 0.8 },
+      duel_arena: { water: 0.68, windExtra: 0.06, waterfall: 0, wildlifeMult: 0.9 }
+    };
+    const spProf = spotProfiles[spotId] || spotProfiles.dock;
+
+    if (!assignEnv("water", await play("environment/water.mp3", "environment", { loop: true, volume: spProf.water }))) return;
+    if (spProf.waterfall > 0) {
+      if (!assignEnv("waterfall", await play("environment/waterfall_amb.mp3", "environment", { loop: true, volume: spProf.waterfall }))) return;
+    }
+    const baseWind = weatherId === "storm" ? 0.85 : weatherId === "windy" ? 0.75 : 0.42;
+    const windVol = Math.min(1.0, baseWind + spProf.windExtra);
+    if (!assignEnv("wind", await play("environment/wind.mp3", "environment", { loop: true, volume: windVol }))) return;
+
+    if (weatherId === "rain" || weatherId === "storm") {
+      if (!assignEnv("rain", await play("environment/rain.mp3", "environment", {
+        loop: true,
+        volume: weatherId === "storm" ? 0.65 : 0.48
+      }))) return;
+    }
+
+    if (timeObj.id === "morning" || timeObj.id === "day") {
+      assignEnv("wildlife", await play("environment/birds.mp3", "environment", {
+        loop: true,
+        volume: (weatherId === "storm" ? 0.22 : 0.5) * spProf.wildlifeMult
+      }));
+    } else {
+      assignEnv("wildlife", await play("environment/insects.mp3", "environment", {
+        loop: true,
+        volume: (weatherId === "storm" ? 0.25 : 0.55) * spProf.wildlifeMult
+      }));
+    }
+  }
+
+  function preloadCore() {
+    const core = [
+      "system/start.mp3",
+      "system/select.mp3",
+      "system/90.mp3",
+      "system/catch.mp3",
+      "system/treasure_open.mp3",
+      "environment/rain.mp3",
+      "environment/thunder.mp3",
+      "fishing/cast_near.mp3",
+      "fishing/cast_medium.mp3",
+      "fishing/cast_far.mp3",
+      "fishing/float.mp3",
+      "fishing/fish_pass.mp3",
+      "fishing/treasure_bump.mp3",
+      "fishing/bite.mp3",
+      "fishing/bite_soft.mp3",
+      "fishing/hook.mp3",
+      "combat/reel.mp3",
+      "combat/tension.mp3",
+      "combat/warning.mp3",
+      "combat/critical.mp3",
+      "combat/escape.mp3",
+      "supplies/coin_pay.mp3",
+      "supplies/drink.mp3",
+      "supplies/eat.mp3",
+      "supplies/snore.mp3",
+      "supplies/trash_drop.mp3",
+      "equipment/sell.mp3",
+      "supplies/cook_fry.mp3",
+      "supplies/cook_boil.mp3",
+      "supplies/cook_prep.mp3",
+      "social/friend_request.mp3",
+      "social/friend_accept.mp3",
+      "social/chat_send.mp3",
+      "social/chat_receive.mp3",
+      "social/gift_send.mp3",
+      "social/gift_receive.mp3",
+      "social/friend_rare.mp3",
+      "social/duel_countdown.mp3",
+      "social/duel_win.mp3",
+      "social/duel_lose.mp3"
+    ];
+    core.forEach((p) => loadBuffer(p));
+  }
+
+  // เสียงโน้ตสูง-ต่ำ 5 ระดับ สำหรับบอกระดับแรงดึง (อยู่ตรงกลางเสมอ เพื่อแยกจากเสียงติ๊กซ้าย-ขวาของการหมุน)
+  function playPullTone(level) {
+    if (!GameState.profile.settings.soundEnabled) return;
+    if (!initialized) init();
+    if (!ctx) return;
+    const freqs = [261.63, 329.63, 392.0, 493.88, 659.25];
+    const idx = Math.max(0, Math.min(4, (Number(level) || 1) - 1));
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(freqs[idx], now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.28, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+
+    osc.connect(gain);
+    gain.connect(buses.ui || masterGain);
+    osc.start(now);
+    osc.stop(now + 0.14);
+  }
+
+  // เสียงติ๊กบอกจังหวะเมื่อหมุนผ่านจุดตรงกลาง 0° และทุกๆ 30° (เหมือน Magical Garden)
+  function playOrientationTick(isCenter = false) {
+    if (!GameState.profile.settings.soundEnabled) return;
+    if (!initialized) init();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(isCenter ? 760 : 520, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(isCenter ? 0.16 : 0.09, now + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + (isCenter ? 0.065 : 0.04));
+
+    osc.connect(gain);
+    gain.connect(buses.ui || masterGain);
+    osc.start(now);
+    osc.stop(now + 0.07);
+  }
+
+  return {
+    init,
+    play,
+    playPullTone,
+    playOrientationTick,
+    duckMusic,
+    setMasterVolume,
+    setSoundEnabled,
+    toggleBgm,
+    setBgmForContext,
+    updateEnvironmentByTime,
+    preloadCore,
+    isInitialized: () => initialized
+  };
+})();

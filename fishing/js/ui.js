@@ -504,23 +504,8 @@ window.UI = (function () {
     }
 
     if (!pendingGiftQueue.length && !pendingSocialAlerts.length && !pendingDuelInvite) return;
-    const toProcess = pendingGiftQueue.slice();
+    const giftAnnouncements = pendingGiftQueue.slice();
     pendingGiftQueue = [];
-    const giftAnnouncements = [];
-
-    toProcess.forEach((gift) => {
-      if (!gift || !gift.id || claimedGiftIds.has(gift.id)) return;
-      claimedGiftIds.add(gift.id);
-      if (GameState.receiveGiftItem(gift)) {
-        if (gift.category === "coins") {
-          giftAnnouncements.push(`เพื่อนชื่อ ${gift.fromUsername} ส่ง ${gift.qty} Coins ให้คุณในกระเป๋าแล้ว`);
-        } else {
-          const qtyText = (gift.qty || 1) > 1 ? ` ${gift.qty} ชิ้น` : "";
-          giftAnnouncements.push(`เพื่อนชื่อ ${gift.fromUsername} ส่ง ${gift.itemName}${qtyText} ให้คุณในกระเป๋าแล้ว`);
-        }
-        if (window.CloudAuth) CloudAuth.removeGift(gift.id);
-      }
-    });
 
     const alertsToProcess = pendingSocialAlerts.slice();
     pendingSocialAlerts = [];
@@ -630,14 +615,28 @@ window.UI = (function () {
       },
       onGifts: (map) => {
         const gifts = map || {};
+        let receivedAny = false;
         Object.keys(gifts).forEach((id) => {
           const g = gifts[id];
           if (!g || claimedGiftIds.has(id)) return;
-          if (!pendingGiftQueue.some((item) => item.id === id)) {
-            pendingGiftQueue.push(Object.assign({ id }, g));
+          claimedGiftIds.add(id);
+          const giftObj = Object.assign({ id }, g);
+          if (GameState.receiveGiftItem(giftObj)) {
+            receivedAny = true;
+            if (giftObj.category === "coins") {
+              pendingGiftQueue.push(`เพื่อนชื่อ ${giftObj.fromUsername} ส่ง ${giftObj.qty} Coins ให้คุณในกระเป๋าแล้ว`);
+            } else {
+              const qtyText = (giftObj.qty || 1) > 1 ? ` ${giftObj.qty} ชิ้น` : "";
+              pendingGiftQueue.push(`เพื่อนชื่อ ${giftObj.fromUsername} ส่ง ${giftObj.itemName}${qtyText} ให้คุณในกระเป๋าแล้ว`);
+            }
+            if (window.CloudAuth) CloudAuth.removeGift(id);
           }
         });
-        scheduleGiftFlush(300);
+        if (receivedAny) {
+          refreshBaitSelector();
+          render();
+          scheduleGiftFlush(300);
+        }
       }
     });
 
@@ -1762,6 +1761,28 @@ window.UI = (function () {
     });
   }
 
+  function shouldTriggerMinigame(fromSpotId, toSpotId) {
+    if (!window.MiniGame || !toSpotId || toSpotId === "duel_arena" || fromSpotId === toSpotId) {
+      return false;
+    }
+    const spots = FishingDB.SPOTS || [];
+    const fromIdx = spots.findIndex((s) => s.id === fromSpotId);
+    const toIdx = spots.findIndex((s) => s.id === toSpotId);
+    // เดินกลับไปด่านที่ต่ำกว่า (เช่น 8 -> 7...1): ไม่เจอมินิเกม (0%)
+    if (fromIdx >= 0 && toIdx >= 0 && toIdx < fromIdx) {
+      return false;
+    }
+    const cleared = Array.isArray(GameState.profile.clearedMinigameSpots)
+      ? GameState.profile.clearedMinigameSpots
+      : [];
+    // ครั้งแรกที่เดินทางไปสถานที่ใหม่: เจอ 100%
+    if (!cleared.includes(toSpotId)) {
+      return true;
+    }
+    // เดินทางไปด่านสูงกว่าที่เคยผ่านแล้ว: สุ่มเจอ 40%
+    return Math.random() < 0.4;
+  }
+
   function travelToSpot(spot) {
     const r = GameState.round;
     r.travelFromSpotId = GameState.profile.spotId || "dock";
@@ -1780,7 +1801,7 @@ window.UI = (function () {
     render();
 
     setTimeout(() => {
-      if (spot.id !== "duel_arena" && window.MiniGame) {
+      if (shouldTriggerMinigame(r.travelFromSpotId, spot.id)) {
         MiniGame.start(r.travelFromSpotId, spot.id);
         return;
       }
