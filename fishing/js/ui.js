@@ -405,11 +405,8 @@ window.UI = (function () {
     modalDismissible = !options.hideClose;
     if (closeBtn) closeBtn.hidden = !!options.hideClose;
 
-    if (options.describedById) {
-      modalEl.setAttribute("aria-describedby", options.describedById);
-    } else {
-      modalEl.removeAttribute("aria-describedby");
-    }
+    // ไม่ตั้ง aria-describedby บน role="dialog" เพราะ iOS VoiceOver จะนำไปอ่านต่อท้ายทุก element ลูก
+    modalEl.removeAttribute("aria-describedby");
     body.innerHTML = "";
     renderBodyFn(body);
     backdrop.hidden = false;
