@@ -16,6 +16,8 @@ window.ScreenReader = (function () {
   const clearTimers = { status: null, alert: null, result: null, modal: null };
   let resultLockUntil = 0;
   let resultDelayTimer = null;
+  let resultFirstQueuedAt = 0;
+  let pendingResult = null;
   let lastKeyPressAt = 0;
   let pendingAlert = null;
   let alertDebounceTimer = null;
@@ -45,6 +47,8 @@ window.ScreenReader = (function () {
 
   function clearAll() {
     resultLockUntil = 0;
+    resultFirstQueuedAt = 0;
+    pendingResult = null;
     pendingAlert = null;
     alertFirstQueuedAt = 0;
     if (resultDelayTimer) {
@@ -92,11 +96,28 @@ window.ScreenReader = (function () {
     }, 20);
   }
 
+  function flushPendingResult() {
+    resultDelayTimer = null;
+    resultFirstQueuedAt = 0;
+    if (!pendingResult) return;
+    const text = pendingResult;
+    pendingResult = null;
+    const rEl = elResult();
+    if (rEl) rEl.textContent = "";
+    setTimeout(() => {
+      setLiveText(elResult(), "result", text, 150);
+    }, 20);
+  }
+
   function notifyKeyInput() {
     lastKeyPressAt = Date.now();
     if (pendingAlert && alertDebounceTimer && lastKeyPressAt - alertFirstQueuedAt < 650) {
       clearTimeout(alertDebounceTimer);
-      alertDebounceTimer = setTimeout(flushPendingAlert, 220);
+      alertDebounceTimer = setTimeout(flushPendingAlert, 250);
+    }
+    if (pendingResult && resultDelayTimer && lastKeyPressAt - resultFirstQueuedAt < 900) {
+      clearTimeout(resultDelayTimer);
+      resultDelayTimer = setTimeout(flushPendingResult, 250);
     }
   }
 
@@ -106,15 +127,16 @@ window.ScreenReader = (function () {
       setLiveText(elModalLive(), "modal", text, minGapMs);
       return;
     }
+    if (Date.now() < resultLockUntil) return;
     const now = Date.now();
     const sinceKey = now - lastKeyPressAt;
-    if (sinceKey < 220) {
+    if (sinceKey < 250) {
       const visibleMsg = elLastMsg();
       if (visibleMsg) visibleMsg.textContent = text;
       pendingAlert = { text, minGapMs };
       if (!alertFirstQueuedAt) alertFirstQueuedAt = now;
       if (alertDebounceTimer) clearTimeout(alertDebounceTimer);
-      const waitMs = Math.min(220, Math.max(40, 220 - sinceKey));
+      const waitMs = Math.min(250, Math.max(40, 250 - sinceKey));
       alertDebounceTimer = setTimeout(flushPendingAlert, waitMs);
       return;
     }
@@ -129,7 +151,15 @@ window.ScreenReader = (function () {
 
   function announceResult(text) {
     if (!text) return;
-    resultLockUntil = Date.now() + 1800;
+    const now = Date.now();
+    resultLockUntil = now + 2000;
+    pendingAlert = null;
+    alertFirstQueuedAt = 0;
+    if (alertDebounceTimer) {
+      clearTimeout(alertDebounceTimer);
+      alertDebounceTimer = null;
+    }
+
     const visibleMsg = elLastMsg();
     if (visibleMsg) visibleMsg.textContent = text;
 
@@ -144,13 +174,12 @@ window.ScreenReader = (function () {
       return;
     }
 
-    const rEl = elResult();
-    if (rEl) rEl.textContent = "";
+    pendingResult = text;
+    if (!resultFirstQueuedAt) resultFirstQueuedAt = now;
     if (resultDelayTimer) clearTimeout(resultDelayTimer);
-    resultDelayTimer = setTimeout(() => {
-      resultDelayTimer = null;
-      setLiveText(elResult(), "result", text, 150);
-    }, 180);
+    const sinceKey = now - lastKeyPressAt;
+    const waitMs = sinceKey < 250 ? Math.max(200, 250 - sinceKey) : 180;
+    resultDelayTimer = setTimeout(flushPendingResult, waitMs);
   }
 
   function describeDirection(relativeAngleDeg) {

@@ -108,33 +108,37 @@ window.Controls = (function () {
 
       AudioEngine.init();
       ScreenReader.notifyKeyInput();
+      const isActionLocked = GameState.round.isUnlockPaused || Date.now() < (GameState.round.lockoutUntil || 0);
 
       switch (e.key) {
         case "ArrowLeft":
           e.preventDefault();
+          if (e.repeat || isActionLocked) return;
           Fishing.turnRod(-10);
           UI.render();
           break;
         case "ArrowRight":
           e.preventDefault();
+          if (e.repeat || isActionLocked) return;
           Fishing.turnRod(10);
           UI.render();
           break;
         case "ArrowUp":
           e.preventDefault();
+          if (e.repeat || isActionLocked) return;
           Combat.adjustPull(1);
           UI.render();
           break;
         case "ArrowDown":
           e.preventDefault();
+          if (e.repeat || isActionLocked) return;
           Combat.adjustPull(-1);
           UI.render();
           break;
         case " ":
         case "Spacebar":
           e.preventDefault();
-          if (e.repeat) return;
-          if (GameState.round.isUnlockPaused || Date.now() < (GameState.round.lockoutUntil || 0)) return;
+          if (e.repeat || isActionLocked) return;
           if (!UI.isFocusMode()) UI.enterFocusMode(false);
           if (GameState.round.phase === "biting") Fishing.hook();
           else Fishing.cast();
@@ -143,8 +147,7 @@ window.Controls = (function () {
         case "r":
         case "R":
           e.preventDefault();
-          if (e.repeat) return;
-          if (GameState.round.isUnlockPaused || Date.now() < (GameState.round.lockoutUntil || 0)) return;
+          if (e.repeat || isActionLocked) return;
           Combat.reelStep();
           UI.render();
           break;
