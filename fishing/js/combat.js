@@ -132,6 +132,7 @@ window.Combat = (function () {
     if (r.phase !== "fighting") return;
 
     const rod = FishingDB.getRod(GameState.profile.equippedRodId || GameState.profile.rodLevel);
+    r.reelPulse = 1.0;
     if (r.isTreasure && r.activeTreasure) {
       const relAngle = r.floatAngle - r.rodAngle;
       SpatialAudio.playEventAt("combat/reel.mp3", "combat", relAngle, r.fishDistance, { gainScale: 0.85 });
@@ -214,8 +215,10 @@ window.Combat = (function () {
       r.isFishRunning = !r.isFishRunning;
       if (r.isFishRunning) {
         r.fishRunTimer = (1.6 + Math.random() * 1.8) * cfg.runDurationScale;
-        // ปลาเปลี่ยนมุมหนี (ระยะไกลสะบัดกว้างขึ้น)
-        const shift = (Math.random() < 0.5 ? -1 : 1) * (15 + Math.random() * (25 + cfg.shiftBonus));
+        // ปลาเปลี่ยนมุมหนี (ระยะไกลสะบัดกว้างขึ้น) พร้อมบันทึกทิศที่พุ่งหนีจริง
+        const dirSign = Math.random() < 0.5 ? -1 : 1;
+        r.fishRunDir = dirSign;
+        const shift = dirSign * (15 + Math.random() * (25 + cfg.shiftBonus));
         r.floatAngle = Math.max(-88, Math.min(88, r.floatAngle + shift));
         const relAngle = r.floatAngle - r.rodAngle;
         const sound = beh.maxPull > 40 ? "combat/splash_big.mp3" : "combat/fish_jump.mp3";

@@ -128,6 +128,8 @@ window.GameState = (function () {
     fishMaxStamina: 100,
     fishWeight: 1.0,
     fishRunTimer: 0,
+    fishRunDir: 1,
+    reelPulse: 0,
     isFishRunning: false,
     timeIndex: 0,
     timeElapsed: 0,

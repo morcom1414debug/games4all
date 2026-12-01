@@ -13,6 +13,9 @@ window.GameMain = (function () {
   const goldSparkles = [];
   let catchAnim = null;
   let treasureAnim = null;
+  let castAnim = null;
+  let fightSplashTimer = 0;
+  let biteSplashTimer = 0;
 
   function spawnGoldSparkles(x, y, count = 22) {
     for (let i = 0; i < count; i++) {
@@ -31,18 +34,18 @@ window.GameMain = (function () {
     }
   }
 
-  function spawnSplash(x, y, count = 10) {
+  function spawnSplash(x, y, count = 10, sizeScale = 1.0) {
     for (let i = 0; i < count; i++) {
       const ang = -Math.PI * (0.15 + Math.random() * 0.7);
-      const spd = 45 + Math.random() * 95;
+      const spd = (45 + Math.random() * 95) * (0.85 + sizeScale * 0.25);
       splashParticles.push({
         x,
         y,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd,
-        life: 0.45 + Math.random() * 0.35,
-        maxLife: 0.8,
-        r: 2 + Math.random() * 2.5
+        life: (0.4 + Math.random() * 0.35) * (0.9 + sizeScale * 0.15),
+        maxLife: 0.85,
+        r: (1.8 + Math.random() * 2.4) * sizeScale
       });
     }
   }
@@ -361,12 +364,29 @@ window.GameMain = (function () {
       ctx.closePath();
       ctx.fill();
 
-      // สายน้ำตก
+      // สายน้ำตกไหลลงมาจากหน้าผาอย่างต่อเนื่อง
+      const wfTop = h * 0.17;
+      const wfH = horY - wfTop;
       const wfGrad = ctx.createLinearGradient(wfX, h * 0.16, wfX, horY);
       wfGrad.addColorStop(0, isNight ? "#7dd3fc" : "#e0f2fe");
       wfGrad.addColorStop(1, isNight ? "#0284c7" : "#38bdf8");
       ctx.fillStyle = wfGrad;
-      ctx.fillRect(wfX - 28, h * 0.17, 56, horY - h * 0.17);
+      ctx.fillRect(wfX - 28, wfTop, 56, wfH);
+
+      // ริ้วสายน้ำตกไหลจากบนลงล่าง
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+      ctx.lineWidth = 2;
+      for (let s = 0; s < 6; s++) {
+        const sx = wfX - 22 + s * 9;
+        const flowOff = reduceMotion ? (s * 17) % wfH : (wavePhase * 95 + s * 23) % wfH;
+        const segLen = Math.min(22, wfH - flowOff);
+        if (segLen > 2) {
+          ctx.beginPath();
+          ctx.moveTo(sx, wfTop + flowOff);
+          ctx.lineTo(sx, wfTop + flowOff + segLen);
+          ctx.stroke();
+        }
+      }
     } else if (spotId === "dam") {
       // สันเขื่อนหินขนาดใหญ่
       const damX = pMid * 0.6;
@@ -375,6 +395,13 @@ window.GameMain = (function () {
       ctx.fillStyle = isNight ? "#0f172a" : "#334155";
       for (let gx = 40; gx < w; gx += 110) {
         ctx.fillRect(gx + damX, h * 0.35, 36, horY - h * 0.35);
+        // น้ำไหลซึมจากประตูระบายน้ำลงทะเลสาบ
+        const gateFlow = reduceMotion ? 0 : (wavePhase * 45 + gx) % 18;
+        ctx.fillStyle = "rgba(186, 230, 253, 0.45)";
+        ctx.fillRect(gx + 10 + damX, h * 0.41, 16, horY - h * 0.41);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.5)";
+        ctx.fillRect(gx + 14 + damX, h * 0.41 + gateFlow * 0.4, 8, 6);
+        ctx.fillStyle = isNight ? "#0f172a" : "#334155";
         // ไฟเตือนบนสันเขื่อนตอนเย็น/กลางคืน
         if (isNight || isEvening) {
           ctx.fillStyle = "#ef4444";
@@ -430,7 +457,7 @@ window.GameMain = (function () {
         ctx.fill();
       });
     } else if (spotId === "duel_arena") {
-      // ธงประลอง 2 ฝั่ง
+      // ธงประลอง 2 ฝั่ง + คู่แข่งถือคันเบ็ดฝั่งตรงข้าม
       [0.2, 0.8].forEach((xr) => {
         const fx = w * xr + pMid;
         ctx.strokeStyle = "#e2e8f0";
@@ -447,6 +474,10 @@ window.GameMain = (function () {
         ctx.closePath();
         ctx.fill();
       });
+      drawNearbyFriend(ctx, w * 0.72 + pMid, horY + 2, {
+        username: "คู่แข่ง",
+        avatar: { gender: "male", shirtColor: "red", pantsColor: "navy" }
+      });
     }
 
     // ผิวน้ำประจำสถานที่ (ผสานโทนมืดลงเมื่อเป็นตอนกลางคืน)
@@ -457,23 +488,37 @@ window.GameMain = (function () {
     ctx.fillStyle = waterGrad;
     ctx.fillRect(0, horY, w, h - horY);
 
-    // คลื่นผิวน้ำ (ลมแรงคลื่นถี่และแรงขึ้น)
+    // ริ้วคลื่นผิวน้ำตามลักษณะการไหลของแต่ละสถานที่
     const windMult = weatherId === "windy" || weatherId === "storm" ? 1.7 : 1.0;
+    const spotFlowMult = spotId === "waterfall" ? 1.85 : spotId === "lotus" || spotId === "dock" ? 0.7 : 1.0;
     const amp = theme.waveAmp * windMult;
-    ctx.strokeStyle = "rgba(255,255,255,0.14)";
+    ctx.strokeStyle = spotId === "waterfall" ? "rgba(224, 242, 254, 0.22)" : "rgba(255,255,255,0.15)";
     ctx.lineWidth = 2;
     for (let row = 0; row < 7; row++) {
       const y = h * 0.52 + row * 28;
-      const offset = reduceMotion ? 0 : Math.sin(wavePhase * windMult + row) * amp;
-      ctx.beginPath();
-      ctx.moveTo(40 + offset, y);
-      ctx.lineTo(w - 40 + offset, y);
-      ctx.stroke();
+      const drift = reduceMotion ? 0 : Math.sin(wavePhase * windMult * spotFlowMult + row * 0.9) * amp;
+      for (let seg = 0; seg < 4; seg++) {
+        const segW = (w - 120) / 4;
+        const x1 = 48 + seg * segW + drift + (row % 2) * 18;
+        const x2 = x1 + segW * 0.62;
+        ctx.beginPath();
+        ctx.moveTo(x1, y);
+        ctx.lineTo(x2, y);
+        ctx.stroke();
+      }
+    }
+
+    // ขอบพื้นไม้ท่าเรือด้านล่างเมื่ออยู่ที่ท่าเรือไม้
+    if (spotId === "dock") {
+      ctx.fillStyle = isNight ? "#2c1d11" : "#5c3d24";
+      ctx.fillRect(0, h - 18, w, 18);
+      ctx.fillStyle = isNight ? "#3f2a19" : "#785130";
+      ctx.fillRect(0, h - 20, w, 4);
     }
 
     // รายละเอียดบนผิวน้ำตามสถานที่
     if (spotId === "waterfall") {
-      // ฟองละอองขาวที่ฐานน้ำตก
+      // ฟองละอองขาว + ระลอกคลื่นไหลออกจากฐานน้ำตก
       const wfX = w * 0.56 + pMid;
       ctx.fillStyle = "rgba(240, 249, 255, 0.72)";
       for (let i = -2; i <= 2; i++) {
@@ -482,6 +527,16 @@ window.GameMain = (function () {
         ctx.arc(wfX + i * 16, horY + 4, rFoam, 0, Math.PI * 2);
         ctx.fill();
       }
+      ctx.strokeStyle = "rgba(224, 242, 254, 0.45)";
+      ctx.lineWidth = 1.6;
+      for (let rIdx = 0; rIdx < 3; rIdx++) {
+        const prog = reduceMotion ? rIdx * 0.33 : ((wavePhase * 0.65 + rIdx * 0.33) % 1);
+        ctx.globalAlpha = 1 - prog;
+        ctx.beginPath();
+        ctx.ellipse(wfX, horY + 10 + prog * 36, 48 + prog * 70, 6 + prog * 8, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
     } else if (spotId === "lotus") {
       // ใบบัวและดอกบัวลอยบนผิวน้ำ
       [
@@ -618,9 +673,15 @@ window.GameMain = (function () {
 
     if (!reduceMotion) {
       if (prevPhase === "idle" && r.phase === "cast_waiting") {
-        spawnSplash(curFloatX, curFloatY, 10);
+        castAnim = {
+          elapsed: 0,
+          duration: 0.42,
+          targetX: curFloatX,
+          targetY: curFloatY,
+          landed: false
+        };
       } else if (r.biteStage >= 3 && prevBiteStage < 3) {
-        spawnSplash(curFloatX, curFloatY, 8);
+        spawnSplash(curFloatX, curFloatY, 8, 0.9);
       } else if (prevPhase === "fighting" && r.phase === "idle" && curCaught > prevCaughtTotal && lastActiveFish) {
         const isLegend = (lastActiveFish.rarityTier || 1) >= 4 || lastActiveFish.id === "mekong";
         spawnSplash(curFloatX, curFloatY, isLegend ? 36 : 14);
@@ -654,24 +715,80 @@ window.GameMain = (function () {
     prevBiteStage = r.biteStage;
     prevCaughtTotal = curCaught;
 
-    // วาดลูกลอย / ปลาที่กำลังสู้
+    // อัปเดตแอนิเมชันเหวี่ยงเบ็ดโค้งลงน้ำ และละอองน้ำขณะปลากิน/เย่อตามชนิดปลา
+    if (castAnim) {
+      castAnim.elapsed += dt;
+      if (castAnim.elapsed >= castAnim.duration) {
+        if (!castAnim.landed) {
+          castAnim.landed = true;
+          const castSplashCount = r.castLevel === 3 ? 16 : r.castLevel === 2 ? 12 : 9;
+          spawnSplash(curFloatX, curFloatY, castSplashCount, 0.9 + r.castLevel * 0.12);
+        }
+        castAnim = null;
+      }
+    }
+
+    if (!reduceMotion && r.phase === "biting" && r.biteStage === 4) {
+      biteSplashTimer -= dt;
+      if (biteSplashTimer <= 0) {
+        biteSplashTimer = 0.24;
+        spawnSplash(curFloatX, curFloatY, 5, 0.85);
+      }
+    }
+
+    if (!reduceMotion && r.phase === "fighting" && !r.isTreasure && r.activeFish && r.isFishRunning) {
+      const beh = r.activeFish.behavior;
+      const sizeScale = Math.min(1.65, 0.8 + (r.fishWeight || 1) * 0.03 + beh.maxPull * 0.006);
+      const interval = Math.max(0.08, 0.24 - beh.swimSpeed * 0.09);
+      fightSplashTimer -= dt;
+      if (fightSplashTimer <= 0) {
+        fightSplashTimer = interval;
+        const dropCount = Math.round(4 + beh.maxPull * 0.08);
+        spawnSplash(curFloatX, curFloatY + 2, dropCount, sizeScale);
+      }
+    }
+
+    // วาดลูกลอย / ปลาที่กำลังสู้ (คันเบ็ดโค้งตามแรงดึง โยกตามทิศปลา และตวัดตามจังหวะหมุนรอก)
     const rodBaseX = w * 0.5;
     const rodBaseY = h + 10;
-    const bend = r.phase === "fighting" ? (r.tension / 100) * 55 : 0;
-    const rodTipX = w * 0.52 + (r.rodAngle / 90) * 20;
-    const rodTipY = h * 0.58 + bend;
+    const castWhip = castAnim ? Math.sin((castAnim.elapsed / castAnim.duration) * Math.PI) * -38 : 0;
+    const pullLift = r.phase === "fighting" && !reduceMotion ? (r.pullLevel - 2) * -8 : 0;
+    const reelTug = r.phase === "fighting" && !reduceMotion ? (r.reelPulse || 0) * 14 : 0;
+    const fishSway =
+      r.phase === "fighting" && !reduceMotion
+        ? Math.max(-44, Math.min(44, relFloat * 0.65))
+        : 0;
+    const bend = r.phase === "fighting" ? (r.tension / 100) * 56 + reelTug * 0.5 : 0;
+    const rodTipX = w * 0.52 + (r.rodAngle / 90) * 20 + fishSway;
+    const rodTipY = h * 0.58 + bend + castWhip + pullLift + reelTug * 0.35;
 
     if (r.phase !== "idle") {
-      const floatX = curFloatX;
-      const floatY = curFloatY;
+      let floatX = curFloatX;
+      let floatY = curFloatY;
+      let isInFlight = false;
 
-      // วงน้ำกระเพื่อมรอบลูกลอย
-      const rippleR = r.phase === "biting" ? 18 + Math.sin(wavePhase * 4) * 6 : 10 + Math.sin(wavePhase * 2) * 3;
-      ctx.strokeStyle = r.phase === "biting" ? "rgba(255, 110, 110, 0.85)" : "rgba(255, 255, 255, 0.45)";
-      ctx.lineWidth = r.phase === "biting" ? 3 : 1.5;
-      ctx.beginPath();
-      ctx.ellipse(floatX, floatY, rippleR * 1.6, rippleR * 0.55, 0, 0, Math.PI * 2);
-      ctx.stroke();
+      if (castAnim && !reduceMotion) {
+        isInFlight = true;
+        const t = Math.min(1, castAnim.elapsed / castAnim.duration);
+        const arcHeight = 85 + r.castLevel * 22;
+        floatX = rodTipX + (curFloatX - rodTipX) * t;
+        floatY = rodTipY + (curFloatY - rodTipY) * t - Math.sin(t * Math.PI) * arcHeight;
+      }
+
+      if (!isInFlight) {
+        // วงน้ำกระเพื่อมรอบลูกลอย
+        const rippleR =
+          r.phase === "biting"
+            ? 18 + Math.sin(wavePhase * 4) * 6
+            : r.biteStage >= 2
+            ? 13 + Math.sin(wavePhase * 3) * 4
+            : 10 + Math.sin(wavePhase * 2) * 3;
+        ctx.strokeStyle = r.phase === "biting" ? "rgba(255, 110, 110, 0.85)" : "rgba(255, 255, 255, 0.45)";
+        ctx.lineWidth = r.phase === "biting" ? 3 : 1.5;
+        ctx.beginPath();
+        ctx.ellipse(floatX, floatY, rippleR * 1.6, rippleR * 0.55, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       // สายเบ็ด (สีและความหนาตามสายที่สวมใส่อยู่)
       const lineStyle = window.FishArt
@@ -679,25 +796,39 @@ window.GameMain = (function () {
         : { color: "rgba(230, 245, 255, 0.75)", width: 1.4 };
       ctx.strokeStyle = r.tension >= 70 ? "#ff6b6b" : lineStyle.color;
       ctx.lineWidth = r.phase === "fighting" ? Math.max(2.0, lineStyle.width + 0.4) : lineStyle.width;
+      const lineSlack = isInFlight ? -18 : r.phase === "fighting" ? 0 : 24;
       ctx.beginPath();
       ctx.moveTo(rodTipX, rodTipY);
-      ctx.quadraticCurveTo((rodTipX + floatX) * 0.5, Math.max(rodTipY, floatY) + (r.phase === "fighting" ? 0 : 25), floatX, floatY);
+      ctx.quadraticCurveTo((rodTipX + floatX) * 0.5, Math.max(rodTipY, floatY) + lineSlack, floatX, floatY);
       ctx.stroke();
 
-      // ปลาโผล่สะบัดตัวขณะสู้ หรือวัตถุที่กำลังดึงขึ้นจากน้ำ
-      if (r.phase === "fighting" && !r.isTreasure && r.activeFish && window.FishArt) {
-        const jumpY = reduceMotion ? 0 : Math.max(0, Math.sin(wavePhase * 5)) * 12;
+      // ปลาโผล่สะบัดตัวขณะสู้ (หันหัวตามทิศที่พุ่งหนีจริง และความถี่การสะบัดตามชนิดปลา)
+      if (!isInFlight && r.phase === "fighting" && !r.isTreasure && r.activeFish && window.FishArt) {
+        const beh = r.activeFish.behavior;
+        const speedMult = beh ? Math.max(0.7, beh.swimSpeed) : 1.0;
+        const jumpAmp = r.isFishRunning ? 14 : 6;
+        const jumpY = reduceMotion ? 0 : Math.max(0, Math.sin(wavePhase * 4.5 * speedMult)) * jumpAmp;
+        const fishDir = r.isFishRunning ? (r.fishRunDir >= 0 ? 1 : -1) : relFloat >= 0 ? -1 : 1;
         FishArt.drawFish(ctx, r.activeFish, floatX, floatY + 6 - jumpY, 0.75, {
-          dir: r.isFishRunning ? 1 : -1,
-          tailPhase: wavePhase * 9,
-          angle: jumpY > 4 ? -0.25 : 0.1
+          dir: fishDir,
+          tailPhase: wavePhase * 8 * speedMult,
+          angle: jumpY > 4 ? -0.22 * fishDir : 0.08 * fishDir
         });
-      } else if (r.phase === "fighting" && r.isTreasure && r.activeTreasure && window.ItemArt) {
+      } else if (!isInFlight && r.phase === "fighting" && r.isTreasure && r.activeTreasure && window.ItemArt) {
         ItemArt.drawTreasureItem(ctx, r.activeTreasure, floatX, floatY + 4, 0.85, 0);
       }
 
-      // ตัวลูกลอย (รูปร่างและสีตามทุ่นที่สวมใส่อยู่)
-      const bobOffset = r.phase === "biting" ? Math.sin(wavePhase * 8) * 6 : Math.sin(wavePhase * 2) * 2;
+      // ตัวลูกลอย (กระตุกเบาๆ ตอนปลาเข้าใกล้, จมแวบตอนแตะเหยื่อ, กระชากแรงตอนกินเต็มที่)
+      let bobOffset = Math.sin(wavePhase * 2) * 2;
+      if (isInFlight) {
+        bobOffset = 0;
+      } else if (r.phase === "biting") {
+        bobOffset = 4 + Math.sin(wavePhase * 11) * 6;
+      } else if (r.biteStage === 3) {
+        bobOffset = 3 + Math.sin(wavePhase * 9) * 3.5;
+      } else if (r.biteStage === 2) {
+        bobOffset = Math.sin(wavePhase * 5.5) * 2.8;
+      }
       if (window.FishArt) {
         FishArt.drawFloat(
           ctx,
@@ -961,6 +1092,9 @@ window.GameMain = (function () {
 
     // วนช่วงเวลาธรรมชาติ (เช้า -> กลางวัน -> เย็น -> กลางคืน ทุก 210 วินาที และสลับเฉพาะตอนว่างไม่ขัดจังหวะสู้ปลา)
     const r = GameState.round;
+    if (r.reelPulse > 0) {
+      r.reelPulse = Math.max(0, r.reelPulse - dt * 4.5);
+    }
     if (r.travelTimer > 0) {
       r.travelTimer = Math.max(0, r.travelTimer - dt);
     }
@@ -1029,6 +1163,12 @@ window.GameMain = (function () {
     Controls.init();
     requestAnimationFrame(loop);
   }
+
+  window.GameMain = {
+    drawSpotBackdrop: (ctx, w, h, spotId, timeObj, weatherId, parallax, reduceMotion) => {
+      drawSpotBackdropAndWater(ctx, w, h, spotId, timeObj, weatherId, parallax, reduceMotion);
+    }
+  };
 
   window.addEventListener("DOMContentLoaded", start);
 })();

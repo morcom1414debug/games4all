@@ -233,11 +233,25 @@ window.AudioEngine = (function () {
       return true;
     };
 
-    if (!assignEnv("water", await play("environment/water.mp3", "environment", { loop: true, volume: 0.7 }))) return;
-    if (spotId === "waterfall") {
-      if (!assignEnv("waterfall", await play("environment/waterfall_amb.mp3", "environment", { loop: true, volume: 0.5 }))) return;
+    const spotProfiles = {
+      dock: { water: 0.55, windExtra: 0, waterfall: 0, wildlifeMult: 1.08 },
+      reeds: { water: 0.62, windExtra: 0.05, waterfall: 0, wildlifeMult: 1.05 },
+      trees: { water: 0.55, windExtra: 0, waterfall: 0, wildlifeMult: 1.15 },
+      rocks: { water: 0.78, windExtra: 0.12, waterfall: 0, wildlifeMult: 0.95 },
+      deep: { water: 0.78, windExtra: 0.14, waterfall: 0, wildlifeMult: 0.85 },
+      waterfall: { water: 0.85, windExtra: 0.08, waterfall: 0.78, wildlifeMult: 0.85 },
+      lotus: { water: 0.52, windExtra: 0, waterfall: 0, wildlifeMult: 1.15 },
+      dam: { water: 0.76, windExtra: 0.15, waterfall: 0.24, wildlifeMult: 0.8 },
+      duel_arena: { water: 0.68, windExtra: 0.06, waterfall: 0, wildlifeMult: 0.9 }
+    };
+    const spProf = spotProfiles[spotId] || spotProfiles.dock;
+
+    if (!assignEnv("water", await play("environment/water.mp3", "environment", { loop: true, volume: spProf.water }))) return;
+    if (spProf.waterfall > 0) {
+      if (!assignEnv("waterfall", await play("environment/waterfall_amb.mp3", "environment", { loop: true, volume: spProf.waterfall }))) return;
     }
-    const windVol = weatherId === "storm" ? 0.85 : weatherId === "windy" ? 0.75 : 0.42;
+    const baseWind = weatherId === "storm" ? 0.85 : weatherId === "windy" ? 0.75 : 0.42;
+    const windVol = Math.min(1.0, baseWind + spProf.windExtra);
     if (!assignEnv("wind", await play("environment/wind.mp3", "environment", { loop: true, volume: windVol }))) return;
 
     if (weatherId === "rain" || weatherId === "storm") {
@@ -250,12 +264,12 @@ window.AudioEngine = (function () {
     if (timeObj.id === "morning" || timeObj.id === "day") {
       assignEnv("wildlife", await play("environment/birds.mp3", "environment", {
         loop: true,
-        volume: weatherId === "storm" ? 0.22 : 0.5
+        volume: (weatherId === "storm" ? 0.22 : 0.5) * spProf.wildlifeMult
       }));
     } else {
       assignEnv("wildlife", await play("environment/insects.mp3", "environment", {
         loop: true,
-        volume: weatherId === "storm" ? 0.25 : 0.55
+        volume: (weatherId === "storm" ? 0.25 : 0.55) * spProf.wildlifeMult
       }));
     }
   }

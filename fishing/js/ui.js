@@ -1,4 +1,13 @@
 window.UI = (function () {
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
   let lastFocusedEl = null;
   let currentScreen = "lobby"; // lobby | prep | fishing
   let inFocusMode = false;
@@ -832,13 +841,17 @@ window.UI = (function () {
     currentScreen = name;
     ScreenReader.clearAll();
     const header = document.getElementById("app-header");
-    if (header) header.hidden = name === "fishing";
+    if (header) header.hidden = name === "fishing" || name === "minigame";
     document.getElementById("screen-lobby").hidden = name !== "lobby";
     document.getElementById("screen-fishing").hidden = name !== "fishing";
+    const mgScreen = document.getElementById("screen-minigame");
+    if (mgScreen) mgScreen.hidden = name !== "minigame";
 
     if (name !== "fishing") {
       inFocusMode = false;
       if (window.MotionControls) MotionControls.stop();
+    } else if (window.MotionControls && MotionControls.isMobileDevice() && GameState.profile.settings.motionEnabled) {
+      MotionControls.start();
     }
 
     if (AudioEngine.isInitialized()) {
@@ -1766,6 +1779,10 @@ window.UI = (function () {
     render();
 
     setTimeout(() => {
+      if (spot.id !== "duel_arena" && window.MiniGame) {
+        MiniGame.start(r.travelFromSpotId, spot.id);
+        return;
+      }
       FishAI.populateSpot();
       if (window.CloudAuth && CloudAuth.getCurrentUsername()) {
         CloudAuth.setPresence(spot.id);
@@ -3177,7 +3194,7 @@ window.UI = (function () {
             const uInfo = document.createElement("div");
             uInfo.className = "modal-card-info";
             uInfo.setAttribute("aria-hidden", "true");
-            uInfo.innerHTML = `<h3>${u.username}</h3><p>${statusText} | จับปลาแล้ว ${u.caughtTotal} ตัว</p>`;
+            uInfo.innerHTML = `<h3>${escapeHtml(u.username)}</h3><p>${escapeHtml(statusText)} | จับปลาแล้ว ${u.caughtTotal} ตัว</p>`;
             card.appendChild(uInfo);
 
             const btn = document.createElement("button");
@@ -3293,7 +3310,7 @@ window.UI = (function () {
             const frInfo = document.createElement("div");
             frInfo.className = "modal-card-info";
             frInfo.setAttribute("aria-hidden", "true");
-            frInfo.innerHTML = `<h3>${fr.username} [${frTitle}]${fr.online ? " [ออนไลน์]" : ""}</h3><p>${statusText} | จับปลาแล้ว ${fr.caughtTotal} ตัว</p>`;
+            frInfo.innerHTML = `<h3>${escapeHtml(fr.username)} [${escapeHtml(frTitle)}]${fr.online ? " [ออนไลน์]" : ""}</h3><p>${escapeHtml(statusText)} | จับปลาแล้ว ${fr.caughtTotal} ตัว</p>`;
             card.appendChild(frInfo);
             const openBtn = document.createElement("button");
             openBtn.type = "button";
@@ -3330,7 +3347,7 @@ window.UI = (function () {
       }
       const faInfo = document.createElement("div");
       faInfo.className = "modal-card-info";
-      faInfo.innerHTML = `<h3>${friendObj.username} [${frTitle}] (${friendObj.online ? "ออนไลน์" : "ออฟไลน์"})</h3><p>${statusText} | จับปลาแล้ว ${friendObj.caughtTotal} ตัว | สถิติดวล: ชนะ ${rec.wins} แพ้ ${rec.losses} เสมอ ${rec.ties}</p>`;
+      faInfo.innerHTML = `<h3>${escapeHtml(friendObj.username)} [${escapeHtml(frTitle)}] (${friendObj.online ? "ออนไลน์" : "ออฟไลน์"})</h3><p>${escapeHtml(statusText)} | จับปลาแล้ว ${friendObj.caughtTotal} ตัว | สถิติดวล: ชนะ ${rec.wins} แพ้ ${rec.losses} เสมอ ${rec.ties}</p>`;
       infoCard.appendChild(faInfo);
       body.appendChild(infoCard);
 
@@ -3529,7 +3546,7 @@ window.UI = (function () {
         if (!messages.length) {
           const empty = document.createElement("div");
           empty.className = "modal-card";
-          empty.innerHTML = `<div class="modal-card-info"><p>ยังไม่มีข้อความ เริ่มทักทาย ${friendObj.username} ได้เลย</p></div>`;
+          empty.innerHTML = `<div class="modal-card-info"><p>ยังไม่มีข้อความ เริ่มทักทาย ${escapeHtml(friendObj.username)} ได้เลย</p></div>`;
           msgList.appendChild(empty);
           lastMsgCount = 0;
           return;
@@ -3915,7 +3932,7 @@ window.UI = (function () {
             const lbInfo = document.createElement("div");
             lbInfo.className = "modal-card-info";
             lbInfo.setAttribute("aria-hidden", "true");
-            lbInfo.innerHTML = `<h3>อันดับ ${rank}: ${u.username} [${uTitle}]${tag}</h3><p>${detail}</p>`;
+            lbInfo.innerHTML = `<h3>อันดับ ${rank}: ${escapeHtml(u.username)} [${escapeHtml(uTitle)}]${tag}</h3><p>${escapeHtml(detail)}</p>`;
             card.appendChild(lbInfo);
             listWrap.appendChild(card);
           });

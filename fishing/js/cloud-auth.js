@@ -117,7 +117,7 @@ async function restoreSession() {
 }
 
 async function register(username, password, initialProfile) {
-  const cleanName = String(username || "").trim();
+  const cleanName = String(username || "").replace(/[<>]/g, "").trim().slice(0, 40);
   const cleanPass = String(password || "");
   if (cleanName.length < 2) {
     throw new Error("กรุณาตั้งชื่อผู้เล่นอย่างน้อย 2 ตัวอักษร");
@@ -141,9 +141,32 @@ async function register(username, password, initialProfile) {
   };
 
   await set(ref(database, `${GAME_ID}/players/${key}`), newUser);
+  await syncLeaderboardEntry(key, cleanName, newUser.profile);
   currentUser = newUser;
   SessionStorage.save(cleanName);
   return newUser;
+}
+
+function sanitizeNumber(v, min = 0) {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(min, n) : min;
+}
+
+async function syncLeaderboardEntry(key, username, profile) {
+  if (!key || !profile) return;
+  const stats = profile.stats || {};
+  try {
+    await update(ref(database, `${GAME_ID}/leaderboard/${key}`), {
+      username: String(username || key).slice(0, 40),
+      caughtTotal: sanitizeNumber(profile.caughtTotal, 0),
+      maxWeight: sanitizeNumber(stats.maxWeight, 0),
+      tier3PlusCount: sanitizeNumber(stats.tier3PlusCount, 0),
+      titleId: String(profile.equippedTitleId || "rookie").slice(0, 40),
+      spotId: String(profile.spotId || "dock").slice(0, 30),
+      avatar: profile.avatar || null,
+      updatedAt: Date.now()
+    });
+  } catch (e) {}
 }
 
 async function login(username, password) {
@@ -168,6 +191,9 @@ async function login(username, password) {
 
   currentUser = user;
   SessionStorage.save(user.username);
+  if (user.profile) {
+    syncLeaderboardEntry(encodeUserKey(user.username), user.username, user.profile);
+  }
   return user;
 }
 
@@ -175,10 +201,15 @@ async function saveProfileNow(profile) {
   if (!currentUser || !currentUser.username) return;
   const key = encodeUserKey(currentUser.username);
   try {
+    const cleanProf = JSON.parse(JSON.stringify(profile));
+    cleanProf.coins = sanitizeNumber(cleanProf.coins, 0);
+    cleanProf.tokens = sanitizeNumber(cleanProf.tokens, 0);
+    cleanProf.caughtTotal = sanitizeNumber(cleanProf.caughtTotal, 0);
     await update(ref(database, `${GAME_ID}/players/${key}`), {
-      profile: JSON.parse(JSON.stringify(profile)),
+      profile: cleanProf,
       updatedAt: Date.now()
     });
+    await syncLeaderboardEntry(key, currentUser.username, cleanProf);
   } catch (e) {
     console.warn("บันทึก Cloud Save ไม่สำเร็จ:", e);
   }
@@ -218,12 +249,22 @@ async function setPresence(spotId) {
   const myKey = getCurrentUserKey();
   if (!myKey) return;
   const presRef = ref(database, `${GAME_ID}/players/${myKey}/presence`);
+  const lbRef = ref(database, `${GAME_ID}/leaderboard/${myKey}`);
   try {
     await onDisconnect(presRef).update({
       online: false,
       lastSeen: serverTimestamp()
     });
+    await onDisconnect(lbRef).update({
+      online: false,
+      lastSeen: serverTimestamp()
+    });
     await set(presRef, {
+      online: true,
+      spotId: spotId || "dock",
+      lastSeen: serverTimestamp()
+    });
+    await update(lbRef, {
       online: true,
       spotId: spotId || "dock",
       lastSeen: serverTimestamp()
@@ -256,6 +297,30 @@ function subscribeSocial(handlers) {
 
 async function listAllPlayers() {
   const myKey = getCurrentUserKey();
+  const lbSnap = await get(ref(database, `${GAME_ID}/leaderboard`));
+  if (lbSnap.exists()) {
+    const lb = lbSnap.val() || {};
+    return Object.keys(lb)
+      .filter((k) => k !== myKey)
+      .map((k) => {
+        const entry = lb[k] || {};
+        return {
+          userKey: k,
+          username: String(entry.username || k).slice(0, 40),
+          online: !!entry.online,
+          spotId: entry.spotId || "dock",
+          lastSeen: entry.lastSeen || 0,
+          caughtTotal: sanitizeNumber(entry.caughtTotal, 0),
+          titleId: String(entry.titleId || "rookie"),
+          avatar: entry.avatar || null
+        };
+      })
+      .sort((a, b) => {
+        if (a.online !== b.online) return a.online ? -1 : 1;
+        return a.username.localeCompare(b.username, "th");
+      });
+  }
+
   const snap = await get(ref(database, `${GAME_ID}/players`));
   if (!snap.exists()) return [];
   const all = snap.val() || {};
@@ -267,12 +332,12 @@ async function listAllPlayers() {
       const prof = u.profile || {};
       return {
         userKey: k,
-        username: u.username || k,
+        username: String(u.username || k).slice(0, 40),
         online: !!pres.online,
         spotId: pres.spotId || prof.spotId || "dock",
         lastSeen: pres.lastSeen || 0,
-        caughtTotal: prof.caughtTotal || 0,
-        titleId: prof.equippedTitleId || "rookie",
+        caughtTotal: sanitizeNumber(prof.caughtTotal, 0),
+        titleId: String(prof.equippedTitleId || "rookie"),
         avatar: prof.avatar || null
       };
     })
@@ -284,6 +349,25 @@ async function listAllPlayers() {
 
 async function getLeaderboardPlayers() {
   const myKey = getCurrentUserKey();
+  const lbSnap = await get(ref(database, `${GAME_ID}/leaderboard`));
+  if (lbSnap.exists()) {
+    const lb = lbSnap.val() || {};
+    return Object.keys(lb).map((k) => {
+      const entry = lb[k] || {};
+      return {
+        userKey: k,
+        username: String(entry.username || k).slice(0, 40),
+        isMe: k === myKey,
+        caughtTotal: sanitizeNumber(entry.caughtTotal, 0),
+        maxWeight: sanitizeNumber(entry.maxWeight, 0),
+        tier3PlusCount: sanitizeNumber(entry.tier3PlusCount, 0),
+        titleId: String(entry.titleId || "rookie"),
+        avatar: entry.avatar || null
+      };
+    });
+  }
+
+  // Fallback สำหรับบัญชีเก่าที่ยังไม่เคยบันทึกเข้าโหนด leaderboard
   const snap = await get(ref(database, `${GAME_ID}/players`));
   if (!snap.exists()) return [];
   const all = snap.val() || {};
@@ -293,12 +377,12 @@ async function getLeaderboardPlayers() {
     const stats = prof.stats || {};
     return {
       userKey: k,
-      username: u.username || k,
+      username: String(u.username || k).slice(0, 40),
       isMe: k === myKey,
-      caughtTotal: Number(prof.caughtTotal) || 0,
-      maxWeight: Number(stats.maxWeight) || 0,
-      tier3PlusCount: Number(stats.tier3PlusCount) || 0,
-      titleId: prof.equippedTitleId || "rookie",
+      caughtTotal: sanitizeNumber(prof.caughtTotal, 0),
+      maxWeight: sanitizeNumber(stats.maxWeight, 0),
+      tier3PlusCount: sanitizeNumber(stats.tier3PlusCount, 0),
+      titleId: String(prof.equippedTitleId || "rookie"),
       avatar: prof.avatar || null
     };
   });
@@ -376,14 +460,14 @@ function subscribeChat(friendKey, onMessages) {
 async function sendChatMessage(friendKey, text) {
   const myKey = getCurrentUserKey();
   if (!myKey || !currentUser) throw new Error("กรุณาเข้าสู่ระบบก่อน");
-  const clean = String(text || "").trim();
+  const clean = String(text || "").replace(/[<>]/g, "").trim();
   if (!clean) return;
   const pairKey = getChatPairKey(myKey, friendKey);
   const msgRef = push(ref(database, `${GAME_ID}/chats/${pairKey}`));
   await set(msgRef, {
     fromKey: myKey,
-    fromUsername: currentUser.username,
-    text: clean.slice(0, 300),
+    fromUsername: String(currentUser.username || "").slice(0, 40),
+    text: clean.slice(0, 250),
     createdAt: Date.now()
   });
 }
@@ -679,6 +763,10 @@ function logout() {
   const myKey = getCurrentUserKey();
   if (myKey) {
     set(ref(database, `${GAME_ID}/players/${myKey}/presence`), {
+      online: false,
+      lastSeen: Date.now()
+    }).catch(() => {});
+    update(ref(database, `${GAME_ID}/leaderboard/${myKey}`), {
       online: false,
       lastSeen: Date.now()
     }).catch(() => {});
