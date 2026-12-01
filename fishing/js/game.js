@@ -212,13 +212,13 @@ window.GameMain = (function () {
       ScreenReader.announceStatus(`บรรยากาศเปลี่ยนเป็น${tObj.name}`);
     }
 
-    // ลดพลังกาย (HP) ตามระยะเวลาที่ออกตกปลาต่อเนื่อง (ทุก 60 วินาที: ปกติ -1, กลางคืน -2)
+    // ลดพลังกาย (HP) ตามระยะเวลาที่ออกตกปลาต่อเนื่อง (ทุก 45 วินาที: ปกติ -2, กลางคืน -3)
     if (UI.getCurrentScreen() === "fishing" && !r.isUnlockPaused) {
       fatigueTimer += dt;
-      if (fatigueTimer >= 60) {
-        fatigueTimer -= 60;
+      if (fatigueTimer >= 45) {
+        fatigueTimer -= 45;
         const tObj = FishingDB.TIMES_OF_DAY[r.timeIndex] || FishingDB.TIMES_OF_DAY[0];
-        const drain = tObj.id === "night" ? 2 : 1;
+        const drain = tObj.id === "night" ? 3 : 2;
         Fishing.changePlayerHp(-drain);
       }
     }

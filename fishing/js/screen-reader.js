@@ -16,6 +16,10 @@ window.ScreenReader = (function () {
   const clearTimers = { status: null, alert: null, result: null, modal: null };
   let resultLockUntil = 0;
   let resultDelayTimer = null;
+  let lastKeyPressAt = 0;
+  let pendingAlert = null;
+  let alertDebounceTimer = null;
+  let alertFirstQueuedAt = 0;
 
   function setLiveText(el, key, text, minGapMs) {
     if (!el || !text) return;
@@ -41,9 +45,15 @@ window.ScreenReader = (function () {
 
   function clearAll() {
     resultLockUntil = 0;
+    pendingAlert = null;
+    alertFirstQueuedAt = 0;
     if (resultDelayTimer) {
       clearTimeout(resultDelayTimer);
       resultDelayTimer = null;
+    }
+    if (alertDebounceTimer) {
+      clearTimeout(alertDebounceTimer);
+      alertDebounceTimer = null;
     }
     [
       { el: elStatus(), key: "status" },
@@ -68,11 +78,52 @@ window.ScreenReader = (function () {
     setLiveText(elStatus(), "status", text, minGapMs);
   }
 
+  function flushPendingAlert() {
+    alertDebounceTimer = null;
+    alertFirstQueuedAt = 0;
+    if (!pendingAlert) return;
+    const { text, minGapMs } = pendingAlert;
+    pendingAlert = null;
+    if (Date.now() < resultLockUntil) return;
+    const aEl = elAlert();
+    if (aEl) aEl.textContent = "";
+    setTimeout(() => {
+      setLiveText(elAlert(), "alert", text, minGapMs);
+    }, 20);
+  }
+
+  function notifyKeyInput() {
+    lastKeyPressAt = Date.now();
+    if (pendingAlert && alertDebounceTimer && lastKeyPressAt - alertFirstQueuedAt < 650) {
+      clearTimeout(alertDebounceTimer);
+      alertDebounceTimer = setTimeout(flushPendingAlert, 220);
+    }
+  }
+
   function announceAlert(text, minGapMs = 300) {
+    if (!text) return;
     if (isModalOpen() && elModalLive()) {
       setLiveText(elModalLive(), "modal", text, minGapMs);
       return;
     }
+    const now = Date.now();
+    const sinceKey = now - lastKeyPressAt;
+    if (sinceKey < 220) {
+      const visibleMsg = elLastMsg();
+      if (visibleMsg) visibleMsg.textContent = text;
+      pendingAlert = { text, minGapMs };
+      if (!alertFirstQueuedAt) alertFirstQueuedAt = now;
+      if (alertDebounceTimer) clearTimeout(alertDebounceTimer);
+      const waitMs = Math.min(220, Math.max(40, 220 - sinceKey));
+      alertDebounceTimer = setTimeout(flushPendingAlert, waitMs);
+      return;
+    }
+    if (alertDebounceTimer) {
+      clearTimeout(alertDebounceTimer);
+      alertDebounceTimer = null;
+    }
+    pendingAlert = null;
+    alertFirstQueuedAt = 0;
     setLiveText(elAlert(), "alert", text, minGapMs);
   }
 
@@ -122,6 +173,7 @@ window.ScreenReader = (function () {
     announceStatus,
     announceAlert,
     announceResult,
+    notifyKeyInput,
     clearAll,
     describeDirection,
     describeRodAngle

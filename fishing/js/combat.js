@@ -300,11 +300,10 @@ window.Combat = (function () {
     r.tension = 0;
     r.reelProgress = 0;
     r.lockoutUntil = Date.now() + 2900;
-    GameState.profile.hp = Math.max(0, (GameState.profile.hp ?? 100) - 5);
-    GameState.save();
     if (window.Fishing && typeof Fishing.changePlayerHp === "function") {
-      Fishing.changePlayerHp(-3);
+      Fishing.changePlayerHp(-6);
     }
+    GameState.save();
     const hint = !endHintShown ? " (กด Space ตกต่อ หรือ Esc ออก)" : "";
     endHintShown = true;
     ScreenReader.announceResult(`${reason}${hint}`);
@@ -321,7 +320,7 @@ window.Combat = (function () {
 
     const earnedCoins = Math.round(
       fish.baseCoins *
-        (0.8 + weight / Math.max(1, fish.maxWeight)) *
+        (0.55 + 0.65 * (weight / Math.max(1, fish.maxWeight))) *
         (spot.depthBonus || 1.0) *
         (cfg.coinBonus || 1.0)
     );
@@ -330,7 +329,6 @@ window.Combat = (function () {
     profile.coins += earnedCoins;
     profile.tokens += earnedTokens;
     profile.caughtTotal += 1;
-    profile.hp = Math.max(0, (profile.hp ?? 100) - 5);
     if (!profile.stats) profile.stats = { maxWeight: 0, tier2PlusCount: 0, tier3PlusCount: 0 };
     if (weight > (profile.stats.maxWeight || 0)) profile.stats.maxWeight = weight;
     if (fish.rarityTier >= 2) profile.stats.tier2PlusCount = (profile.stats.tier2PlusCount || 0) + 1;
@@ -356,7 +354,7 @@ window.Combat = (function () {
     const claimableMissions = Missions.getClaimableMissions();
     const newlyUnlockedSpots = Missions.checkSpotUnlocks();
     if (window.Fishing && typeof Fishing.changePlayerHp === "function") {
-      const fightDrain = Math.min(7, 2 + (fish.rarityTier || 1));
+      const fightDrain = Math.min(12, 4 + (fish.rarityTier || 1) * 2);
       Fishing.changePlayerHp(-fightDrain);
     }
     GameState.save();
@@ -406,8 +404,17 @@ window.Combat = (function () {
     let msg = "";
 
     if (tr.kind === "junk") {
-      AudioEngine.play("system/fail.mp3", "alerts");
-      msg = `ดึง${tr.name}ขึ้นมาได้... แต่ไม่มีอะไรข้างในเลย`;
+      if (!p.trashBag) p.trashBag = {};
+      const bag = FishingDB.getBag(p.equippedBagId);
+      const currentTotal = Object.values(p.trashBag).reduce((s, n) => s + (Number(n) || 0), 0);
+      if (currentTotal < bag.capacity) {
+        p.trashBag[tr.id] = (p.trashBag[tr.id] || 0) + 1;
+        AudioEngine.play("equipment/equip.mp3", "alerts", { duck: true });
+        msg = `ดึงขยะรีไซเคิล: ${tr.name} ขึ้นมาได้! เก็บไว้ในกระเป๋าแล้ว (${currentTotal + 1}/${bag.capacity} ชิ้น)`;
+      } else {
+        AudioEngine.play("supplies/trash_drop.mp3", "alerts", { duck: true });
+        msg = `ดึง${tr.name}ขึ้นมาได้ แต่กระเป๋ารีไซเคิลเต็มแล้ว (${currentTotal}/${bag.capacity} ชิ้น)! ทิ้งลงพื้นไปแล้ว แนะนำให้ไปขายที่ร้านค้าทันที`;
+      }
     } else if (tr.kind === "supplies") {
       if (!p.supplies) p.supplies = {};
       const pool = FishingDB.SUPPLIES;
@@ -424,9 +431,9 @@ window.Combat = (function () {
       AudioEngine.play("system/success.mp3", "alerts", { duck: true });
       msg = `พบ${tr.name}! ได้รับเหยื่อ${bObj.name} ${qty} ชิ้น`;
     } else if (tr.kind === "chest") {
-      const coins = 80 + Math.floor(Math.random() * 101);
-      const tokens = Math.random() < 0.35 ? 2 : 1;
-      const gotGold = Math.random() < 0.35;
+      const coins = 50 + Math.floor(Math.random() * 61);
+      const tokens = Math.random() < 0.15 ? 2 : 1;
+      const gotGold = Math.random() < 0.15;
       p.coins += coins;
       p.tokens += tokens;
       if (gotGold) p.baits.golden_bait = (p.baits.golden_bait || 0) + 1;
@@ -434,6 +441,9 @@ window.Combat = (function () {
       msg = `เปิด${tr.name}! ได้รับ ${coins} Coins และ ${tokens} Rare Tokens${gotGold ? " พร้อมเหยื่อทองคำ 1 ชิ้น" : ""}`;
     }
 
+    if (window.Fishing && typeof Fishing.changePlayerHp === "function") {
+      Fishing.changePlayerHp(-3);
+    }
     GameState.save();
     ScreenReader.announceResult(msg);
     r.phase = "idle";
