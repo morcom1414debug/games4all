@@ -139,11 +139,9 @@ window.Missions = (function () {
 
     const p = GameState.profile;
     const slotKey = isDaily && p.daily ? p.daily.slotId : "main";
-    const pickDrink = hashString(`${slotKey}_${m.id}_kind`) % 2 === 0;
-    if (pickDrink) {
-      return [drinkPool[hashString(`${slotKey}_${m.id}_drink`) % drinkPool.length] || drinks[0]];
-    }
-    return [foodPool[hashString(`${slotKey}_${m.id}_food`) % foodPool.length] || foods[0]];
+    const drinkPick = drinkPool[hashString(`${slotKey}_${m.id}_drink`) % drinkPool.length] || drinks[0];
+    const foodPick = foodPool[hashString(`${slotKey}_${m.id}_food`) % foodPool.length] || foods[0];
+    return [drinkPick, foodPick];
   }
 
   function formatSuppliesText(list) {

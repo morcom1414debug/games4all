@@ -2,7 +2,7 @@ window.Fishing = (function () {
   const CAST_DISTANCES = { 1: 30, 2: 55, 3: 85 };
   const CAST_LABELS = { 1: "ระดับ 1 (ใกล้)", 2: "ระดับ 2 (กลาง)", 3: "ระดับ 3 (ไกล)" };
   const HOOK_WINDOWS = { 1: 4.2, 2: 2.8, 3: 1.9 };
-  let lastHpWarnTier = 0; // 0=ปกติ, 1=เริ่มล้า(<=55%), 2=วิกฤต(<=38%)
+  let lastHpWarnTier = 0; // 0=ปกติ, 1=เริ่มล้า(<=35%), 2=วิกฤต(<=15%)
 
   function changePlayerHp(delta, silent = false) {
     const p = GameState.profile;
@@ -11,20 +11,20 @@ window.Fishing = (function () {
     p.playerHp = next;
     GameState.save();
 
-    if (next > 55) {
+    if (next > 35) {
       lastHpWarnTier = 0;
     } else if (!silent && delta < 0) {
-      if (next <= 38 && lastHpWarnTier < 2) {
+      if (next <= 15 && lastHpWarnTier < 2) {
         lastHpWarnTier = 2;
         AudioEngine.play("combat/warning.mp3", "alerts");
         ScreenReader.announceAlert(
-          `เหนื่อยล้ามาก! พลังกายเหลือ ${next}% ใกล้ถึงขีดจำกัด (30%) แล้ว รีบทานอาหาร ปรุงอาหาร หรือพักผ่อน`,
+          `เหนื่อยล้ามาก! พลังกายเหลือ ${next}% รีบทานอาหาร ดื่มน้ำ หรือพักผ่อนก่อนหมดแรง`,
           900
         );
-      } else if (next <= 55 && lastHpWarnTier < 1) {
+      } else if (next <= 35 && lastHpWarnTier < 1) {
         lastHpWarnTier = 1;
         ScreenReader.announceStatus(
-          `เริ่มรู้สึกหิวและอ่อนล้า (พลังกายเหลือ ${next}%) ควรดื่มน้ำ ทานอาหาร หรือปรุงอาหาร`
+          `เริ่มรู้สึกหิวและอ่อนล้า (พลังกายเหลือ ${next}%) ควรดื่มน้ำหรือทานอาหาร`
         );
       }
     }
@@ -136,19 +136,6 @@ window.Fishing = (function () {
     return false;
   }
 
-  function scheduleNextFish(r) {
-    const p = GameState.profile;
-    const timeObj = FishingDB.TIMES_OF_DAY[r.timeIndex] || FishingDB.TIMES_OF_DAY[0];
-    r.activeFish = FishAI.pickFishForSpot(p.spotId, p.selectedBaitId, timeObj.id, r.castLevel);
-    const interest = r.activeFish.behavior.baitInterest;
-    const flt = FishingDB.getFloat(p.equippedFloatId);
-    const weather = FishingDB.getWeather(r.weatherId);
-    r.biteTimer =
-      (Math.max(1.5, 4.0 - interest * 1.8) + Math.random() * 1.5) *
-      (flt.biteSpeedMult || 1.0) *
-      (weather.biteMult || 1.0);
-  }
-
   function cast() {
     if (isLockedOut()) return;
     const r = GameState.round;
@@ -171,10 +158,10 @@ window.Fishing = (function () {
 
     const p = GameState.profile;
     const curHp = typeof p.playerHp === "number" ? p.playerHp : 100;
-    if (curHp < 30) {
+    if (curHp < 10) {
       AudioEngine.play("system/fail.mp3", "alerts");
       ScreenReader.announceAlert(
-        `คุณเหนื่อยล้าเกินขีดจำกัด (HP ${curHp}% / ต้องมีอย่างน้อย 30%) ไม่สามารถเหวี่ยงเบ็ดได้ กรุณาทานอาหาร ปรุงอาหาร หรือพักผ่อนก่อน`
+        `คุณเหนื่อยล้าเกินขีดจำกัด (HP ${curHp}%) ไม่สามารถเหวี่ยงเบ็ดได้ กรุณาทานอาหาร ดื่มน้ำ หรือพักผ่อนก่อน`
       );
       return;
     }
@@ -182,7 +169,7 @@ window.Fishing = (function () {
     if (!ensureBaitOrFallback()) return;
 
     p.baits[p.selectedBaitId] -= 1;
-    changePlayerHp(-3);
+    changePlayerHp(-2);
 
     r.phase = "cast_waiting";
     r.floatAngle = r.rodAngle;
@@ -202,7 +189,15 @@ window.Fishing = (function () {
       r.isTreasure = false;
       r.activeTreasure = null;
       // เลือกปลาที่จะเข้ามาสนใจตามจุด เวลา เหยื่อ และระยะเหวี่ยง
-      scheduleNextFish(r);
+      const timeObj = FishingDB.TIMES_OF_DAY[r.timeIndex] || FishingDB.TIMES_OF_DAY[0];
+      r.activeFish = FishAI.pickFishForSpot(p.spotId, p.selectedBaitId, timeObj.id, r.castLevel);
+      const interest = r.activeFish.behavior.baitInterest;
+      const flt = FishingDB.getFloat(p.equippedFloatId);
+      const weather = FishingDB.getWeather(r.weatherId);
+      r.biteTimer =
+        (Math.max(1.5, 4.0 - interest * 1.8) + Math.random() * 1.5) *
+        (flt.biteSpeedMult || 1.0) *
+        (weather.biteMult || 1.0);
     }
 
     const castFile =
@@ -267,13 +262,12 @@ window.Fishing = (function () {
         r.biteTimer = 4.6;
         ScreenReader.announceAlert("มีวัตถุบางอย่างลอยมาเกี่ยวสายเบ็ด! รีบเกี่ยวทันที");
       } else {
-        SpatialAudio.playEventAt("fishing/fish_pass.mp3", "fishing", relAngle, r.floatDistance, { gainScale: 0.85 });
-        r.phase = "cast_waiting";
+        AudioEngine.play("fishing/fish_pass.mp3", "fishing");
+        r.phase = "idle";
         r.biteStage = 0;
         r.isTreasure = false;
         r.activeTreasure = null;
-        scheduleNextFish(r);
-        ScreenReader.announceStatus("วัตถุลอยน้ำลอยผ่านไปแล้ว รอปลากินเหยื่อต่อ");
+        ScreenReader.announceStatus("วัตถุลอยน้ำหลุดลอยผ่านไปแล้ว");
       }
       return;
     }
