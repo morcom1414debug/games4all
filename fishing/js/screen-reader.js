@@ -220,14 +220,18 @@ window.ScreenReader = (function () {
     }
     try {
       const synth = window.speechSynthesis;
+      if (synth.paused && synth.resume) synth.resume();
       if (options.interrupt) synth.cancel();
       const utter = new SpeechSynthesisUtterance(String(text).trim());
       utter.lang = "th-TH";
-      utter.rate = typeof options.rate === "number" ? options.rate : 1.05;
+      utter.rate = typeof options.rate === "number" ? options.rate : 1.08;
       utter.volume = typeof options.volume === "number" ? options.volume : 1.0;
       const voices = synth.getVoices ? synth.getVoices() : [];
-      const thVoice = voices.find((v) => v && v.lang && v.lang.toLowerCase().startsWith("th"));
-      if (thVoice) utter.voice = thVoice;
+      const thLocal = voices.find(
+        (v) => v && v.lang && v.lang.toLowerCase().startsWith("th") && v.localService
+      );
+      const thAny = voices.find((v) => v && v.lang && v.lang.toLowerCase().startsWith("th"));
+      if (thLocal || thAny) utter.voice = thLocal || thAny;
       synth.speak(utter);
     } catch (e) {
       // ignore speech synthesis errors
@@ -237,21 +241,33 @@ window.ScreenReader = (function () {
   function unlockAndFlushIosTts() {
     if (ttsUnlocked) return;
     ttsUnlocked = true;
+    document.removeEventListener("click", unlockAndFlushIosTts, true);
+    document.removeEventListener("touchend", unlockAndFlushIosTts, true);
     document.removeEventListener("touchstart", unlockAndFlushIosTts, true);
     document.removeEventListener("pointerdown", unlockAndFlushIosTts, true);
     document.removeEventListener("keydown", unlockAndFlushIosTts, true);
-    if (typeof window !== "undefined" && "speechSynthesis" in window && window.speechSynthesis.getVoices) {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
       try {
-        window.speechSynthesis.getVoices();
+        const synth = window.speechSynthesis;
+        if (synth.getVoices) synth.getVoices();
+        if (synth.paused && synth.resume) synth.resume();
+        if (pendingTtsQueue.length) {
+          const items = pendingTtsQueue.splice(0);
+          items.forEach((item) => speakTtsNow(item.text, item.options));
+        } else if (typeof SpeechSynthesisUtterance !== "undefined") {
+          // ปลุก speechSynthesis ของ iOS Safari/VoiceOver ให้พร้อมตั้งแต่การแตะครั้งแรก
+          const warm = new SpeechSynthesisUtterance("");
+          warm.lang = "th-TH";
+          warm.volume = 0;
+          synth.speak(warm);
+        }
       } catch (e) {}
-    }
-    if (pendingTtsQueue.length) {
-      const items = pendingTtsQueue.splice(0);
-      items.forEach((item) => speakTtsNow(item.text, item.options));
     }
   }
 
   if (isIOS && typeof document !== "undefined") {
+    document.addEventListener("click", unlockAndFlushIosTts, { capture: true, passive: true });
+    document.addEventListener("touchend", unlockAndFlushIosTts, { capture: true, passive: true });
     document.addEventListener("touchstart", unlockAndFlushIosTts, { capture: true, passive: true });
     document.addEventListener("pointerdown", unlockAndFlushIosTts, { capture: true, passive: true });
     document.addEventListener("keydown", unlockAndFlushIosTts, { capture: true });

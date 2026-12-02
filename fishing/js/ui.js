@@ -1111,7 +1111,7 @@ window.UI = (function () {
             refreshActiveModalOnGift(newMessages.join(" | "));
           } else {
             pendingGiftQueue.push(...newMessages);
-            scheduleGiftFlush(300);
+            scheduleGiftFlush(60);
           }
         }
       },
