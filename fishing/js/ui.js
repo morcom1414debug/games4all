@@ -55,11 +55,22 @@ window.UI = (function () {
   let activeInviteModalFromName = "";
   let pendingSentDuel = null;
   let pendingSentDuelTimer = null;
+  let pendingSentDuelInterval = null;
+
+  function getDuelNow() {
+    return window.CloudAuth && typeof CloudAuth.getServerNow === "function"
+      ? CloudAuth.getServerNow()
+      : Date.now();
+  }
 
   function clearPendingSentDuel() {
     if (pendingSentDuelTimer) {
       clearTimeout(pendingSentDuelTimer);
       pendingSentDuelTimer = null;
+    }
+    if (pendingSentDuelInterval) {
+      clearInterval(pendingSentDuelInterval);
+      pendingSentDuelInterval = null;
     }
     pendingSentDuel = null;
   }
@@ -358,7 +369,9 @@ window.UI = (function () {
           activeInviteModalFromName = "";
           acceptBtn.disabled = true;
           declineBtn.disabled = true;
-          await CloudAuth.respondDuelInvite(inv.fromKey, false, inv);
+          try {
+            await CloudAuth.respondDuelInvite(inv.fromKey, false, inv);
+          } catch (_) {}
           AudioEngine.play("system/back.mp3", "ui");
           closeModal(true);
         });
@@ -417,7 +430,7 @@ window.UI = (function () {
         duelTimerInterval = null;
         return;
       }
-      const remMs = Math.max(0, d.endAt - Date.now());
+      const remMs = Math.max(0, d.endAt - getDuelNow());
       const remSec = Math.ceil(remMs / 1000);
       if (remSec <= 60 && remSec > 55 && !duelOneMinWarned && isSafeToAnnounceGift()) {
         duelOneMinWarned = true;
@@ -432,6 +445,65 @@ window.UI = (function () {
       }
       if (currentScreen === "fishing") render();
     }, 1000);
+  }
+
+  function openDuelWaitingModal(friendObj, expiresAt) {
+    if (pendingSentDuelInterval) {
+      clearInterval(pendingSentDuelInterval);
+      pendingSentDuelInterval = null;
+    }
+    openModal(
+      `รอ ${friendObj.username} ตอบรับคำท้าดวล`,
+      (body) => {
+        const info = document.createElement("div");
+        info.className = "modal-card";
+        info.innerHTML = `<div class="modal-card-info">
+          <h3>ส่งคำท้าดวล 3 นาทีถึง ${escapeHtml(friendObj.username)} แล้ว</h3>
+          <p>กรุณารอเพื่อนตอบรับ (เดิมพันชนะได้ 100 แพ้เสีย 50 Coins)</p>
+        </div>`;
+        body.appendChild(info);
+
+        const countBox = document.createElement("div");
+        countBox.className = "modal-card";
+        countBox.style.textAlign = "center";
+        const cdEl = document.createElement("p");
+        cdEl.id = "duel-wait-countdown";
+        cdEl.style.fontWeight = "600";
+        const barEl = document.createElement("progress");
+        barEl.className = "meter-bar";
+        barEl.max = 90000;
+        barEl.value = 0;
+        countBox.appendChild(cdEl);
+        countBox.appendChild(barEl);
+        body.appendChild(countBox);
+
+        const cancelBtn = document.createElement("button");
+        cancelBtn.type = "button";
+        cancelBtn.className = "btn btn-secondary";
+        cancelBtn.textContent = "ยกเลิกคำท้า";
+        cancelBtn.setAttribute("aria-label", `ยกเลิกคำท้าดวลกับ ${friendObj.username}`);
+        cancelBtn.addEventListener("click", () => {
+          clearPendingSentDuel();
+          if (window.CloudAuth && CloudAuth.cancelSentDuelInvite) {
+            CloudAuth.cancelSentDuelInvite(friendObj.userKey).catch(() => {});
+          }
+          AudioEngine.play("system/back.mp3", "ui");
+          ScreenReader.announceStatus(`ยกเลิกคำท้าดวลกับ ${friendObj.username} แล้ว`);
+          openFriendActions(friendObj);
+        });
+        body.appendChild(cancelBtn);
+
+        const updateWait = () => {
+          const leftMs = Math.max(0, expiresAt - getDuelNow());
+          const rem = Math.ceil(leftMs / 1000);
+          cdEl.textContent = `เหลือเวลารอตอบรับ: ${rem} วินาที`;
+          barEl.value = Math.min(90000, 90000 - leftMs);
+        };
+        updateWait();
+        pendingSentDuelInterval = setInterval(updateWait, 500);
+      },
+      { hideClose: true, focusHeading: true }
+    );
   }
 
   function openDuelCountdownModal(duel) {
@@ -463,6 +535,8 @@ window.UI = (function () {
     };
 
     AudioEngine.play("social/duel_countdown.mp3", "alerts", { duck: true, volume: 0.92 });
+    const initSec = Math.max(1, Math.ceil((duel.startAt - getDuelNow()) / 1000));
+    ScreenReader.announceStatus(`${oppName} พร้อมดวลแล้ว! เตรียมตัวนับถอยหลัง ${initSec} วินาที`);
 
     const weather = FishingDB.getWeather(duel.arena.weatherId);
     const timeObj = FishingDB.TIMES_OF_DAY[duel.arena.timeIndex] || FishingDB.TIMES_OF_DAY[0];
@@ -493,7 +567,7 @@ window.UI = (function () {
         body.appendChild(countBox);
 
         const updateCount = () => {
-          const leftMs = Math.max(0, duel.startAt - Date.now());
+          const leftMs = Math.max(0, duel.startAt - getDuelNow());
           const sec = Math.ceil(leftMs / 1000);
           numEl.textContent = sec > 0 ? `${sec}` : "เริ่ม!";
           barEl.value = Math.min(5000, 5000 - leftMs);
@@ -1235,7 +1309,7 @@ window.UI = (function () {
 
     if (typeof CloudAuth.subscribeDuelState === "function") {
       if (duelUnsub) duelUnsub();
-      const duelSessionStartAt = Date.now();
+      const duelSessionStartAt = getDuelNow();
       const seenDeclineTs = {};
       duelUnsub = CloudAuth.subscribeDuelState({
         onDeclines: (declinesMap) => {
@@ -1246,8 +1320,10 @@ window.UI = (function () {
             const at = Number(d.at) || 0;
             if (at > duelSessionStartAt && at > (seenDeclineTs[targetKey] || 0)) {
               seenDeclineTs[targetKey] = at;
-              if (pendingSentDuel && pendingSentDuel.targetKey === targetKey) {
+              const wasWaitingThis = !!(pendingSentDuel && pendingSentDuel.targetKey === targetKey);
+              if (wasWaitingThis) {
                 clearPendingSentDuel();
+                closeModal(true);
               }
               const who = d.byUsername || (socialFriends[targetKey] && socialFriends[targetKey].username) || "เพื่อน";
               const msg = `${who} ปฏิเสธคำท้าดวลของคุณ (ท้าใหม่ได้อีกครั้งใน 3 นาที)`;
@@ -1283,7 +1359,7 @@ window.UI = (function () {
             }
             return;
           }
-          const now = Date.now();
+          const now = getDuelNow();
           const valid = Object.values(map).filter((v) => v && (v.expiresAt || 0) > now);
           if (!valid.length) return;
           const inv = valid[0];
@@ -1321,8 +1397,9 @@ window.UI = (function () {
           }
 
           if (!cur || cur.id !== duel.id) {
-            if (Date.now() < duel.endAt) {
-              if (Date.now() < duel.startAt) {
+            const serverNow = getDuelNow();
+            if (serverNow < duel.endAt) {
+              if (serverNow < duel.startAt) {
                 openDuelCountdownModal(duel);
               } else {
                 duelReturnState = {
@@ -2841,11 +2918,15 @@ window.UI = (function () {
               showToast("กรุณาเข้าสู่ระบบก่อนเปิดแชท", "⚠️", true);
               return;
             }
-            const friendObj = Object.assign({}, socialFriends[friendKey] || {}, {
-              userKey: friendKey,
-              username: friendName
-            });
-            AudioEngine.play("system/confirm.mp3", "ui");
+            const friendObj = Object.assign(
+              { online: false, spotId: "dock", caughtTotal: 0, titleId: "rookie" },
+              socialFriends[friendKey] || {},
+              {
+                userKey: friendKey,
+                username: friendName
+              }
+            );
+            AudioEngine.play("system/select.mp3", "ui");
             openFriendChat(friendObj);
           });
           actionsWrap.appendChild(chatBtn);
@@ -4072,10 +4153,15 @@ window.UI = (function () {
           declineBtn.setAttribute("aria-label", `ปฏิเสธคำขอเป็นเพื่อนจาก ${fromName}`);
           declineBtn.addEventListener("click", async () => {
             declineBtn.disabled = true;
-            await CloudAuth.declineFriendRequest(fromKey);
-            AudioEngine.play("system/back.mp3", "ui");
-            ScreenReader.announceStatus(`ปฏิเสธคำขอของ ${fromName} แล้ว`);
-            openFriends("requests", searchQuery);
+            try {
+              await CloudAuth.declineFriendRequest(fromKey);
+              AudioEngine.play("system/back.mp3", "ui");
+              ScreenReader.announceStatus(`ปฏิเสธคำขอของ ${fromName} แล้ว`);
+              openFriends("requests", searchQuery);
+            } catch (err) {
+              declineBtn.disabled = false;
+              ScreenReader.announceAlert((err && err.message) || "ปฏิเสธคำขอไม่สำเร็จ");
+            }
           });
 
           card.appendChild(acceptBtn);
@@ -4393,33 +4479,28 @@ window.UI = (function () {
             await ensureIosMotionPermissionForDuel();
             await CloudAuth.sendDuelInvite(friendObj.userKey, friendObj.username, myCoins);
             AudioEngine.play("system/select.mp3", "ui", { volume: 0.8 });
-            ScreenReader.announceStatus(`ส่งคำท้าดวล 3 นาทีถึง ${friendObj.username} แล้ว รอเพื่อนตอบรับ`);
-            duelBtn.textContent = "ส่งคำท้าแล้ว (รอ 90 วิ)";
+            ScreenReader.announceStatus(`ส่งคำท้าดวล 3 นาทีถึง ${friendObj.username} แล้ว กำลังรอเพื่อนตอบรับ`);
             clearPendingSentDuel();
+            const expiresAt = getDuelNow() + 90000;
             pendingSentDuel = {
               targetKey: friendObj.userKey,
               targetName: friendObj.username,
               btn: duelBtn,
-              expiresAt: Date.now() + 90000
+              expiresAt
             };
+            openDuelWaitingModal(friendObj, expiresAt);
             pendingSentDuelTimer = setTimeout(() => {
               if (!pendingSentDuel || pendingSentDuel.targetKey !== friendObj.userKey) return;
-              const { btn } = pendingSentDuel;
               clearPendingSentDuel();
               if (window.CloudAuth && CloudAuth.cancelSentDuelInvite) {
                 CloudAuth.cancelSentDuelInvite(friendObj.userKey).catch(() => {});
               }
-              if (btn && btn.isConnected) {
-                btn.textContent = "ท้าดวล 3 นาที";
-                btn.disabled = false;
-              }
+              closeModal(true);
               const expMsg = `คำท้าดวลที่ส่งถึง ${friendObj.username} หมดเวลาแล้ว`;
               logSocialNotification(expMsg, "⌛");
-              const backdrop = document.getElementById("modal-backdrop");
-              const modalOpen = backdrop && !backdrop.hidden;
-              if (modalOpen && !GameState.round.duel && !awaitingDailyGate && !(window.MiniGame && MiniGame.isActive())) {
+              if (!GameState.round.duel && !awaitingDailyGate && !(window.MiniGame && MiniGame.isActive())) {
                 AudioEngine.playAlertQueued("social/duel_cancelled.mp3", { duck: true, volume: 0.85 });
-                showModalToast(expMsg, "⌛");
+                showScreenToast(expMsg, "⌛");
               } else {
                 pendingSocialAlerts.push({ text: expMsg, isRare: false, isDuelDecline: true });
                 scheduleGiftFlush(350);
@@ -4448,10 +4529,15 @@ window.UI = (function () {
       removeBtn.setAttribute("aria-label", `ลบเพื่อน ${friendObj.username}`);
       removeBtn.addEventListener("click", async () => {
         removeBtn.disabled = true;
-        await CloudAuth.removeFriend(friendObj.userKey);
-        AudioEngine.play("system/back.mp3", "ui");
-        ScreenReader.announceStatus(`ลบ ${friendObj.username} ออกจากรายชื่อเพื่อนแล้ว`);
-        openFriends("friends", "");
+        try {
+          await CloudAuth.removeFriend(friendObj.userKey);
+          AudioEngine.play("system/back.mp3", "ui");
+          ScreenReader.announceStatus(`ลบ ${friendObj.username} ออกจากรายชื่อเพื่อนแล้ว`);
+          openFriends("friends", "");
+        } catch (err) {
+          removeBtn.disabled = false;
+          ScreenReader.announceAlert((err && err.message) || "ลบเพื่อนไม่สำเร็จ");
+        }
       });
       removeCard.appendChild(removeBtn);
       body.appendChild(removeCard);

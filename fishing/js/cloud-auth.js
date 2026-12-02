@@ -32,6 +32,16 @@ const firebaseConfig = {
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 const database = getDatabase(app);
 const GAME_ID = "FishingWorld";
+let serverTimeOffsetMs = 0;
+try {
+  onValue(ref(database, ".info/serverTimeOffset"), (snap) => {
+    serverTimeOffsetMs = Number(snap.val()) || 0;
+  });
+} catch (e) {}
+
+function getServerNow() {
+  return Date.now() + serverTimeOffsetMs;
+}
 
 function encodeUserKey(username) {
   return encodeURIComponent(String(username || "").trim().toLowerCase()).replace(/\./g, "%2E");
@@ -663,8 +673,9 @@ async function sendDuelInvite(targetKey, targetUsername, myCoins) {
   const decSnap = await get(ref(database, `${GAME_ID}/duelDeclines/${myKey}/${targetKey}`));
   if (decSnap.exists()) {
     const until = Number((decSnap.val() || {}).until) || 0;
-    if (Date.now() < until) {
-      const minsLeft = Math.ceil((until - Date.now()) / 60000);
+    const nowCheck = getServerNow();
+    if (nowCheck < until) {
+      const minsLeft = Math.ceil((until - nowCheck) / 60000);
       throw new Error(`${targetUsername} เพิ่งปฏิเสธคำท้า กรุณารออีกประมาณ ${minsLeft} นาที`);
     }
   }
@@ -680,7 +691,7 @@ async function sendDuelInvite(targetKey, targetUsername, myCoins) {
     throw new Error(`ระบบปฏิเสธคำท้า: เพื่อนชื่อ ${targetUsername} มี Coins ไม่ถึง 50 Coins (${targetCoins} Coins)`);
   }
 
-  const now = Date.now();
+  const now = getServerNow();
   const arena = createRandomDuelArena();
   const inviteRef = ref(database, `${GAME_ID}/duelInvites/${targetKey}/${myKey}`);
   await set(inviteRef, {
@@ -718,7 +729,7 @@ async function respondDuelInvite(fromKey, accept, inviteData) {
   await remove(ref(database, `${GAME_ID}/duelInvites/${myKey}/${fromKey}`));
 
   if (!accept) {
-    const nowDecline = Date.now();
+    const nowDecline = getServerNow();
     await set(ref(database, `${GAME_ID}/duelDeclines/${fromKey}/${myKey}`), {
       until: nowDecline + 3 * 60 * 1000,
       byUsername: currentUser.username,
@@ -727,7 +738,7 @@ async function respondDuelInvite(fromKey, accept, inviteData) {
     return null;
   }
 
-  if (inviteData && inviteData.expiresAt && Date.now() > Number(inviteData.expiresAt)) {
+  if (inviteData && inviteData.expiresAt && getServerNow() > Number(inviteData.expiresAt)) {
     throw new Error("คำท้าดวลหมดเวลาแล้ว");
   }
 
@@ -737,7 +748,7 @@ async function respondDuelInvite(fromKey, accept, inviteData) {
     throw new Error(`${fromName} ออฟไลน์ไปแล้ว ไม่สามารถเริ่มดวลได้`);
   }
 
-  const now = Date.now();
+  const now = getServerNow();
   const duelId = `duel_${[myKey, fromKey].sort().join("_")}_${now}`;
   const duelObj = {
     id: duelId,
@@ -915,6 +926,7 @@ function logout() {
 
 window.CloudAuth = {
   GAME_ID,
+  getServerNow,
   hasSavedSession: () => !!SessionStorage.getSavedKey(),
   getCurrentUsername: () => (currentUser ? currentUser.username : null),
   getCurrentUserKey,
