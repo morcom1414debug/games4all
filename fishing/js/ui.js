@@ -2669,8 +2669,8 @@ window.UI = (function () {
     const dailyInfo =
       window.Missions && typeof Missions.getDailyMissionsStatus === "function"
         ? Missions.getDailyMissionsStatus()
-        : { list: [] };
-    const list = Array.isArray(dailyInfo.list) ? dailyInfo.list : [];
+        : { items: [], remainingText: "" };
+    const list = Array.isArray(dailyInfo.items) ? dailyInfo.items : [];
 
     openModal(
       "ภารกิจประจำวัน",
@@ -2721,7 +2721,7 @@ window.UI = (function () {
           awaitingDailyGate = false;
           closeModal(false);
           render();
-          scheduleGiftFlush(120);
+          flushGiftQueueIfSafe();
         });
         body.appendChild(okBtn);
       },

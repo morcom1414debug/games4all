@@ -34,6 +34,16 @@ window.AudioEngine = (function () {
     if (!AudioCtx) return false;
 
     ctx = new AudioCtx();
+    if (ctx.state === "suspended") {
+      ctx.resume().catch(() => {});
+    }
+    try {
+      const silentBuf = ctx.createBuffer(1, 1, 22050);
+      const silentSrc = ctx.createBufferSource();
+      silentSrc.buffer = silentBuf;
+      silentSrc.connect(ctx.destination);
+      silentSrc.start(0);
+    } catch (e) {}
     masterGain = ctx.createGain();
     masterGain.gain.value = GameState.profile.settings.soundEnabled ? GameState.profile.settings.masterVolume : 0;
     masterGain.connect(ctx.destination);
@@ -336,8 +346,19 @@ window.AudioEngine = (function () {
 
   function preloadCore() {
     const core = [
+      "social/gift_receive.mp3",
+      "social/friend_request.mp3",
+      "social/friend_accept.mp3",
+      "social/chat_receive.mp3",
+      "social/friend_rare.mp3",
+      "social/duel_cancelled.mp3",
+      "social/spot_rare_catch.mp3",
+      "social/friend_nearby.mp3",
+      "multiplayer/room_start.mp3",
       "system/start.mp3",
       "system/select.mp3",
+      "system/back.mp3",
+      "system/success.mp3",
       "system/90.mp3",
       "system/catch.mp3",
       "system/treasure_open.mp3",
@@ -366,26 +387,15 @@ window.AudioEngine = (function () {
       "supplies/cook_fry.mp3",
       "supplies/cook_boil.mp3",
       "supplies/cook_prep.mp3",
-      "social/friend_request.mp3",
-      "social/friend_accept.mp3",
       "social/chat_send.mp3",
-      "social/chat_receive.mp3",
       "social/gift_send.mp3",
-      "social/gift_receive.mp3",
-      "social/friend_rare.mp3",
       "social/duel_countdown.mp3",
       "social/duel_win.mp3",
       "social/duel_lose.mp3",
-      "social/duel_cancelled.mp3",
-      "social/spot_rare_catch.mp3",
-      "social/friend_nearby.mp3",
-      "multiplayer/room_start.mp3",
       "multiplayer/rank.mp3",
       "multiplayer/team_success.mp3",
-      "system/back.mp3",
       "system/fail.mp3",
       "system/rare.mp3",
-      "system/success.mp3",
       "combat/fish_tired.mp3",
       "environment/splash.mp3",
       "environment/walk.mp3",
