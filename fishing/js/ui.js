@@ -2837,7 +2837,7 @@ window.UI = (function () {
           chatBtn.textContent = "เปิดแชท";
           chatBtn.setAttribute("aria-label", `เปิดแชทกับ ${friendName}`);
           chatBtn.addEventListener("click", () => {
-            if (!window.CloudAuth || !CloudAuth.isLoggedIn()) {
+            if (!window.CloudAuth || !CloudAuth.getCurrentUsername()) {
               showToast("กรุณาเข้าสู่ระบบก่อนเปิดแชท", "⚠️", true);
               return;
             }
