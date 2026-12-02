@@ -279,6 +279,22 @@
   pointer-events: none;
 }
 
+.mail-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin-left: 4px;
+  border-radius: 999px;
+  background-color: #ef4444;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
 .modal-card {
   background-color: var(--bg-card);
   border: 1px solid var(--border-color);

@@ -210,7 +210,7 @@ window.AudioEngine = (function () {
     }
 
     src.start(0);
-    return { src, gainNode };
+    return { src, gainNode, duration: buf.duration };
   }
 
   async function startAmbience() {
@@ -379,7 +379,25 @@ window.AudioEngine = (function () {
       "social/duel_cancelled.mp3",
       "social/spot_rare_catch.mp3",
       "social/friend_nearby.mp3",
-      "multiplayer/room_start.mp3"
+      "multiplayer/room_start.mp3",
+      "multiplayer/rank.mp3",
+      "multiplayer/team_success.mp3",
+      "system/back.mp3",
+      "system/fail.mp3",
+      "system/rare.mp3",
+      "system/success.mp3",
+      "combat/fish_tired.mp3",
+      "environment/splash.mp3",
+      "environment/walk.mp3",
+      "equipment/bait.mp3",
+      "equipment/buy.mp3",
+      "equipment/equip.mp3",
+      "equipment/upgrade.mp3",
+      "fishing/line.mp3",
+      "minigame/level.mp3",
+      "minigame/lose.mp3",
+      "minigame/true1.mp3",
+      "minigame/win.mp3"
     ];
     core.forEach((p) => loadBuffer(p));
   }
@@ -576,9 +594,59 @@ window.AudioEngine = (function () {
     return { update, stop };
   }
 
+  const alertQueue = [];
+  let isAlertPlaying = false;
+
+  async function processAlertQueue() {
+    if (isAlertPlaying || !alertQueue.length) return;
+    isAlertPlaying = true;
+    const item = alertQueue.shift();
+    let waitMs = 650;
+    try {
+      const res = await play(item.relPath, "alerts", item.options);
+      if (res && res.src) {
+        const durMs = Math.ceil((res.duration || 0.8) * 1000);
+        await new Promise((resolve) => {
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            resolve();
+          };
+          const timer = setTimeout(finish, durMs + 200);
+          res.src.addEventListener(
+            "ended",
+            () => {
+              clearTimeout(timer);
+              finish();
+            },
+            { once: true }
+          );
+        });
+        waitMs = 150;
+      } else {
+        waitMs = 500;
+      }
+    } catch (e) {
+      waitMs = 200;
+    }
+    setTimeout(() => {
+      isAlertPlaying = false;
+      processAlertQueue();
+    }, waitMs);
+  }
+
+  function playAlertQueued(relPath, options = {}) {
+    if (!GameState.profile.settings.soundEnabled) return;
+    if (!relPath) return;
+    alertQueue.push({ relPath, options });
+    processAlertQueue();
+  }
+
   return {
     init,
     play,
+    playAlertQueued,
     createSpatialLoop,
     playPullTone,
     playOrientationTick,

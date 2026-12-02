@@ -87,6 +87,7 @@ window.GameState = (function () {
     dex: {},
     missions: {},
     claimedMissions: {},
+    notifications: [],
     daily: {
       slotId: "",
       missionIds: [],
@@ -413,6 +414,39 @@ window.GameState = (function () {
     return true;
   }
 
+  function addNotificationLog(text, icon = "✉️") {
+    if (!text) return;
+    if (!Array.isArray(profile.notifications)) profile.notifications = [];
+    profile.notifications.unshift({
+      id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      text: String(text).trim(),
+      icon: icon || "✉️",
+      createdAt: Date.now(),
+      read: false
+    });
+    if (profile.notifications.length > 30) {
+      profile.notifications = profile.notifications.slice(0, 30);
+    }
+    save();
+  }
+
+  function markAllNotificationsRead() {
+    if (!Array.isArray(profile.notifications) || !profile.notifications.length) return;
+    let changed = false;
+    profile.notifications.forEach((n) => {
+      if (n && !n.read) {
+        n.read = true;
+        changed = true;
+      }
+    });
+    if (changed) save();
+  }
+
+  function getUnreadNotificationCount() {
+    if (!Array.isArray(profile.notifications)) return 0;
+    return profile.notifications.filter((n) => n && !n.read).length;
+  }
+
   clearOldLocalSavesOnce();
   load();
 
@@ -431,6 +465,9 @@ window.GameState = (function () {
     hasSentCoinsToday,
     recordCoinGiftSent,
     receiveGiftItem,
+    addNotificationLog,
+    markAllNotificationsRead,
+    getUnreadNotificationCount,
     consumeNewlyUnlockedTitles,
     recordDuelOutcome,
     incrementGiftsSentCount
