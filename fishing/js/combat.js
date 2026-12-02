@@ -320,55 +320,61 @@ window.Combat = (function () {
     const profile = GameState.profile;
     const spot = FishingDB.getSpot(profile.spotId);
     const cfg = getCastConfig();
-
-    const earnedCoins = Math.round(
-      fish.baseCoins *
-        (0.55 + 0.65 * (weight / Math.max(1, fish.maxWeight))) *
-        (spot.depthBonus || 1.0) *
-        (cfg.coinBonus || 1.0)
-    );
-    const earnedTokens = fish.tokens || (fish.rarityTier >= 3 ? 1 : 0);
-
-    profile.coins += earnedCoins;
-    profile.tokens += earnedTokens;
-    profile.caughtTotal += 1;
-    if (!profile.stats) profile.stats = { maxWeight: 0, tier2PlusCount: 0, tier3PlusCount: 0 };
-    if (weight > (profile.stats.maxWeight || 0)) profile.stats.maxWeight = weight;
-    if (fish.rarityTier >= 2) profile.stats.tier2PlusCount = (profile.stats.tier2PlusCount || 0) + 1;
-    if (fish.rarityTier >= 3) profile.stats.tier3PlusCount = (profile.stats.tier3PlusCount || 0) + 1;
-
-    if (!profile.fishMeat) profile.fishMeat = { common: 0, uncommon: 0, rare: 0 };
-    if (fish.rarityTier >= 3) profile.fishMeat.rare = (profile.fishMeat.rare || 0) + 1;
-    else if (fish.rarityTier === 2) profile.fishMeat.uncommon = (profile.fishMeat.uncommon || 0) + 1;
-    else profile.fishMeat.common = (profile.fishMeat.common || 0) + 1;
-
-    if (!profile.dex[fish.id]) {
-      profile.dex[fish.id] = { count: 0, maxWeight: 0, maxLengthCm: 0 };
-    }
-    profile.dex[fish.id].count += 1;
-    if (weight > profile.dex[fish.id].maxWeight) {
-      profile.dex[fish.id].maxWeight = weight;
-    }
-    if (lengthCm > (profile.dex[fish.id].maxLengthCm || 0)) {
-      profile.dex[fish.id].maxLengthCm = lengthCm;
-    }
-
-    Missions.onFishCaught(fish, weight, profile.selectedBaitId, r.castLevel);
-    const claimableMissions = Missions.getClaimableMissions();
-    const newlyUnlockedSpots = Missions.checkSpotUnlocks();
     const inDuel = !!(r.duel && r.duel.status === "active");
-    if (!inDuel && window.Fishing && typeof Fishing.changePlayerHp === "function") {
-      const fightDrain = Math.min(12, 4 + (fish.rarityTier || 1) * 2);
-      Fishing.changePlayerHp(-fightDrain);
-    }
-    if (inDuel && window.CloudAuth && CloudAuth.getCurrentUsername()) {
+
+    let earnedCoins = 0;
+    let earnedTokens = 0;
+    let claimableMissions = [];
+    let newlyUnlockedSpots = [];
+
+    if (!inDuel) {
+      earnedCoins = Math.round(
+        fish.baseCoins *
+          (0.55 + 0.65 * (weight / Math.max(1, fish.maxWeight))) *
+          (spot.depthBonus || 1.0) *
+          (cfg.coinBonus || 1.0)
+      );
+      earnedTokens = fish.tokens || (fish.rarityTier >= 3 ? 1 : 0);
+
+      profile.coins += earnedCoins;
+      profile.tokens += earnedTokens;
+      profile.caughtTotal += 1;
+      if (!profile.stats) profile.stats = { maxWeight: 0, tier2PlusCount: 0, tier3PlusCount: 0 };
+      if (weight > (profile.stats.maxWeight || 0)) profile.stats.maxWeight = weight;
+      if (fish.rarityTier >= 2) profile.stats.tier2PlusCount = (profile.stats.tier2PlusCount || 0) + 1;
+      if (fish.rarityTier >= 3) profile.stats.tier3PlusCount = (profile.stats.tier3PlusCount || 0) + 1;
+
+      if (!profile.fishMeat) profile.fishMeat = { common: 0, uncommon: 0, rare: 0 };
+      if (fish.rarityTier >= 3) profile.fishMeat.rare = (profile.fishMeat.rare || 0) + 1;
+      else if (fish.rarityTier === 2) profile.fishMeat.uncommon = (profile.fishMeat.uncommon || 0) + 1;
+      else profile.fishMeat.common = (profile.fishMeat.common || 0) + 1;
+
+      if (!profile.dex[fish.id]) {
+        profile.dex[fish.id] = { count: 0, maxWeight: 0, maxLengthCm: 0 };
+      }
+      profile.dex[fish.id].count += 1;
+      if (weight > profile.dex[fish.id].maxWeight) {
+        profile.dex[fish.id].maxWeight = weight;
+      }
+      if (lengthCm > (profile.dex[fish.id].maxLengthCm || 0)) {
+        profile.dex[fish.id].maxLengthCm = lengthCm;
+      }
+
+      Missions.onFishCaught(fish, weight, profile.selectedBaitId, r.castLevel);
+      claimableMissions = Missions.getClaimableMissions();
+      newlyUnlockedSpots = Missions.checkSpotUnlocks();
+      if (window.Fishing && typeof Fishing.changePlayerHp === "function") {
+        const fightDrain = Math.min(12, 4 + (fish.rarityTier || 1) * 2);
+        Fishing.changePlayerHp(-fightDrain);
+      }
+      GameState.save();
+    } else if (window.CloudAuth && CloudAuth.getCurrentUsername()) {
       CloudAuth.reportDuelCatch(r.duel.id, weight);
     }
-    GameState.save();
 
     if (fish.rarityTier >= 3) {
       AudioEngine.play("system/rare.mp3", "alerts", { duck: true });
-      if (window.CloudAuth && CloudAuth.getCurrentUsername()) {
+      if (!inDuel && window.CloudAuth && CloudAuth.getCurrentUsername()) {
         CloudAuth.broadcastRareCatch(profile.spotId, fish.name, weight);
       }
     } else {
@@ -378,9 +384,10 @@ window.Combat = (function () {
     const tokenText = earnedTokens > 0 ? ` +${earnedTokens} Tokens` : "";
     const hint = !endHintShown ? " (กด Space ตกต่อ หรือ Esc ออก)" : "";
     endHintShown = true;
-    ScreenReader.announceResult(
-      `จับ${fish.name}! ${weight} กก. ยาว ${lengthCm} ซม. ได้ ${earnedCoins} Coins${tokenText}${hint}`
-    );
+    const catchMsg = inDuel
+      ? `จับ${fish.name}! ${weight} กก. ยาว ${lengthCm} ซม. (นับคะแนนดวล)${hint}`
+      : `จับ${fish.name}! ${weight} กก. ยาว ${lengthCm} ซม. ได้ ${earnedCoins} Coins${tokenText}${hint}`;
+    ScreenReader.announceResult(catchMsg);
 
     r.phase = "idle";
     r.activeFish = null;

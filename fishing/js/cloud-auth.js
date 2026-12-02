@@ -324,6 +324,7 @@ function subscribeSocial(handlers) {
   attach(`${GAME_ID}/players/${myKey}/friendRequests`, handlers.onRequests);
   attach(`${GAME_ID}/players/${myKey}/sentRequests`, handlers.onSent);
   attach(`${GAME_ID}/gifts/${myKey}`, handlers.onGifts);
+  attach(`${GAME_ID}/chatInbox/${myKey}`, handlers.onChatInbox);
 
   return clearSocialListeners;
 }
@@ -496,13 +497,25 @@ async function sendChatMessage(friendKey, text) {
   const clean = String(text || "").replace(/[<>]/g, "").trim();
   if (!clean) return;
   const pairKey = getChatPairKey(myKey, friendKey);
+  const now = Date.now();
   const msgRef = push(ref(database, `${GAME_ID}/chats/${pairKey}`));
   await set(msgRef, {
     fromKey: myKey,
     fromUsername: String(currentUser.username || "").slice(0, 40),
     text: clean.slice(0, 250),
-    createdAt: Date.now()
+    createdAt: now
   });
+  set(ref(database, `${GAME_ID}/chatInbox/${friendKey}/${myKey}`), {
+    fromKey: myKey,
+    fromUsername: String(currentUser.username || "").slice(0, 40),
+    lastAt: now
+  }).catch(() => {});
+}
+
+async function clearChatInboxFrom(friendKey) {
+  const myKey = getCurrentUserKey();
+  if (!myKey || !friendKey) return;
+  await remove(ref(database, `${GAME_ID}/chatInbox/${myKey}/${friendKey}`));
 }
 
 async function sendGift(recipientKey, giftPayload) {
@@ -668,14 +681,34 @@ async function sendDuelInvite(targetKey, targetUsername, myCoins) {
 
   const now = Date.now();
   const arena = createRandomDuelArena();
-  await set(ref(database, `${GAME_ID}/duelInvites/${targetKey}/${myKey}`), {
+  const inviteRef = ref(database, `${GAME_ID}/duelInvites/${targetKey}/${myKey}`);
+  await set(inviteRef, {
     fromKey: myKey,
     fromUsername: currentUser.username,
     fromAvatar: (window.GameState && GameState.profile && GameState.profile.avatar) || null,
     arena,
     createdAt: now,
-    expiresAt: now + 60000
+    expiresAt: now + 90000
   });
+  try {
+    await onDisconnect(inviteRef).remove();
+  } catch (e) {}
+}
+
+async function cancelSentDuelInvite(targetKey) {
+  const myKey = getCurrentUserKey();
+  if (!myKey || !targetKey) return;
+  const inviteRef = ref(database, `${GAME_ID}/duelInvites/${targetKey}/${myKey}`);
+  try {
+    await onDisconnect(inviteRef).cancel();
+  } catch (e) {}
+  await remove(inviteRef);
+}
+
+async function expireDuelInvite(fromKey) {
+  const myKey = getCurrentUserKey();
+  if (!myKey || !fromKey) return;
+  await remove(ref(database, `${GAME_ID}/duelInvites/${myKey}/${fromKey}`));
 }
 
 async function respondDuelInvite(fromKey, accept, inviteData) {
@@ -684,10 +717,23 @@ async function respondDuelInvite(fromKey, accept, inviteData) {
   await remove(ref(database, `${GAME_ID}/duelInvites/${myKey}/${fromKey}`));
 
   if (!accept) {
+    const nowDecline = Date.now();
     await set(ref(database, `${GAME_ID}/duelDeclines/${fromKey}/${myKey}`), {
-      until: Date.now() + 5 * 60 * 1000
+      until: nowDecline + 3 * 60 * 1000,
+      byUsername: currentUser.username,
+      at: nowDecline
     });
     return null;
+  }
+
+  if (inviteData && inviteData.expiresAt && Date.now() > Number(inviteData.expiresAt)) {
+    throw new Error("คำท้าดวลหมดเวลาแล้ว");
+  }
+
+  const fromName = (inviteData && inviteData.fromUsername) || fromKey;
+  const oppPresSnap = await get(ref(database, `${GAME_ID}/players/${fromKey}/presence/online`));
+  if (!oppPresSnap.exists() || !oppPresSnap.val()) {
+    throw new Error(`${fromName} ออฟไลน์ไปแล้ว ไม่สามารถเริ่มดวลได้`);
   }
 
   const now = Date.now();
@@ -728,16 +774,34 @@ function subscribeDuelState(handlers) {
   if (!myKey || !handlers) return () => {};
   let activeDuelRoomUnsub = null;
   let currentDuelId = null;
+  let duelDisconnectRef = null;
+  let registeredDisconnectFor = null;
+
+  const clearDuelDisconnect = () => {
+    if (duelDisconnectRef) {
+      try {
+        onDisconnect(duelDisconnectRef).cancel().catch(() => {});
+      } catch (e) {}
+      duelDisconnectRef = null;
+    }
+    registeredDisconnectFor = null;
+  };
 
   const uInvites = onValue(ref(database, `${GAME_ID}/duelInvites/${myKey}`), (snap) => {
     const val = snap.exists() ? snap.val() : {};
     if (typeof handlers.onInvites === "function") handlers.onInvites(val || {});
   });
 
+  const uDeclines = onValue(ref(database, `${GAME_ID}/duelDeclines/${myKey}`), (snap) => {
+    const val = snap.exists() ? snap.val() : {};
+    if (typeof handlers.onDeclines === "function") handlers.onDeclines(val || {});
+  });
+
   const uActive = onValue(ref(database, `${GAME_ID}/duelActive/${myKey}`), (snap) => {
     const duelId = snap.exists() ? snap.val() : null;
     if (duelId === currentDuelId) return;
     currentDuelId = duelId;
+    clearDuelDisconnect();
     if (activeDuelRoomUnsub) {
       try {
         activeDuelRoomUnsub();
@@ -750,15 +814,36 @@ function subscribeDuelState(handlers) {
       if (typeof handlers.onDuelUpdate === "function") handlers.onDuelUpdate(null);
       return;
     }
-    activeDuelRoomUnsub = onValue(ref(database, `${GAME_ID}/duels/${duelId}`), (dSnap) => {
+    const duelRef = ref(database, `${GAME_ID}/duels/${duelId}`);
+    activeDuelRoomUnsub = onValue(duelRef, (dSnap) => {
       const duel = dSnap.exists() ? dSnap.val() : null;
+      if (duel && !duel.abortedBy && Date.now() < duel.endAt) {
+        if (registeredDisconnectFor !== duelId) {
+          registeredDisconnectFor = duelId;
+          duelDisconnectRef = duelRef;
+          try {
+            onDisconnect(duelRef).update({
+              abortedBy: myKey,
+              abortedByName: currentUser ? currentUser.username : myKey,
+              abortReason: "disconnect",
+              abortedAt: Date.now()
+            }).catch(() => {});
+          } catch (e) {}
+        }
+      } else {
+        clearDuelDisconnect();
+      }
       if (typeof handlers.onDuelUpdate === "function") handlers.onDuelUpdate(duel);
     });
   });
 
   return () => {
+    clearDuelDisconnect();
     try {
       uInvites();
+    } catch (e) {}
+    try {
+      uDeclines();
     } catch (e) {}
     try {
       uActive();
@@ -785,6 +870,24 @@ async function reportDuelCatch(duelId, weightKg) {
 async function clearMyActiveDuel() {
   const myKey = getCurrentUserKey();
   if (!myKey) return;
+  await remove(ref(database, `${GAME_ID}/duelActive/${myKey}`));
+}
+
+async function abortDuel(duelId, reason = "leave") {
+  const myKey = getCurrentUserKey();
+  if (!myKey) return;
+  if (duelId) {
+    const duelRef = ref(database, `${GAME_ID}/duels/${duelId}`);
+    try {
+      await onDisconnect(duelRef).cancel();
+    } catch (e) {}
+    await update(duelRef, {
+      abortedBy: myKey,
+      abortedByName: currentUser ? currentUser.username : myKey,
+      abortReason: reason,
+      abortedAt: Date.now()
+    });
+  }
   await remove(ref(database, `${GAME_ID}/duelActive/${myKey}`));
 }
 
@@ -830,13 +933,17 @@ window.CloudAuth = {
   removeFriend,
   subscribeChat,
   sendChatMessage,
+  clearChatInboxFrom,
   sendGift,
   removeGift,
   broadcastRareCatch,
   watchFriendsPresence,
   sendDuelInvite,
+  cancelSentDuelInvite,
   respondDuelInvite,
+  expireDuelInvite,
   subscribeDuelState,
   reportDuelCatch,
-  clearMyActiveDuel
+  clearMyActiveDuel,
+  abortDuel
 };

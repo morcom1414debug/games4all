@@ -7,6 +7,7 @@ window.MotionControls = (function () {
   let lastCastTime = 0;
   let lastReelTime = 0;
   let lastPullLevel = null;
+  let permissionGrantedInSession = false;
 
   function isSupported() {
     return typeof window !== "undefined" && ("DeviceMotionEvent" in window || "DeviceOrientationEvent" in window);
@@ -24,6 +25,7 @@ window.MotionControls = (function () {
   }
 
   async function requestPermissions() {
+    if (permissionGrantedInSession) return true;
     let granted = true;
     try {
       if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
@@ -37,6 +39,7 @@ window.MotionControls = (function () {
     } catch (e) {
       granted = false;
     }
+    if (granted) permissionGrantedInSession = true;
     return granted;
   }
 
@@ -165,6 +168,7 @@ window.MotionControls = (function () {
     isSupported,
     isMobileDevice,
     needsPermission,
+    hasSessionPermission: () => permissionGrantedInSession,
     requestPermissions,
     recenter,
     start,

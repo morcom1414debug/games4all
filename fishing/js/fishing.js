@@ -195,10 +195,10 @@ window.Fishing = (function () {
     r.biteStage = 0;
     r.baitSkipCount = 0;
 
-    // โอกาสเจอของลอยน้ำ/กล่องสมบัติ (~12% ปกติ, ~18% ช่วงลมแรง/ฝน/พายุ)
+    // โอกาสเจอของลอยน้ำ/กล่องสมบัติ (~12% ปกติ, ~18% ช่วงลมแรง/ฝน/พายุ) — ไม่เกิดระหว่างดวล
     const wId = r.weatherId || "clear";
     const treasureChance = wId === "windy" || wId === "rain" || wId === "storm" ? 0.18 : 0.12;
-    if (Math.random() < treasureChance) {
+    if (!inDuel && Math.random() < treasureChance) {
       r.isTreasure = true;
       r.activeTreasure = FishingDB.pickTreasure();
       r.activeFish = null;

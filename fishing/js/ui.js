@@ -23,21 +23,132 @@ window.UI = (function () {
   let pendingGiftQueue = [];
   let pendingSocialAlerts = [];
   const claimedGiftIds = new Set();
+  const seenRequestKeys = new Set();
   const announcedRareCatchIds = new Set();
   let lastAnnouncedSpotNearby = "";
   let loginRequestAnnounced = false;
   let activeChatUnsub = null;
+  let activeChatFriendKey = null;
+  const unreadChatFriends = new Set();
+  let lastSeenChatAtByFriend = {};
+  let lastGlobalChatSfxTime = 0;
   let giftFlushTimer = null;
+  let screenToastTimer = null;
+
+  function recordFriendActivity(friendKey, ts) {
+    if (!friendKey) return;
+    if (!GameState.profile.friendActivityTimes || typeof GameState.profile.friendActivityTimes !== "object") {
+      GameState.profile.friendActivityTimes = {};
+    }
+    const t = Number(ts) || Date.now();
+    if (t > (GameState.profile.friendActivityTimes[friendKey] || 0)) {
+      GameState.profile.friendActivityTimes[friendKey] = t;
+    }
+  }
 
   let duelUnsub = null;
   let duelTimerInterval = null;
   let duelCountdownInterval = null;
+  let duelInviteTimer = null;
   let duelFinishTimer = null;
+  let activeInviteModalFromKey = null;
+  let activeInviteModalFromName = "";
+  let pendingSentDuel = null;
+  let pendingSentDuelTimer = null;
+
+  function clearPendingSentDuel() {
+    if (pendingSentDuelTimer) {
+      clearTimeout(pendingSentDuelTimer);
+      pendingSentDuelTimer = null;
+    }
+    pendingSentDuel = null;
+  }
   let duelReturnState = { screen: "lobby", spotId: "dock", wasFocusMode: false };
   let pendingDuelInvite = null;
   let pendingTitleQueue = [];
   let duelOneMinWarned = false;
   let duelResultOpenedId = null;
+  let activeModalRefreshFn = null;
+  let nextModalRefreshFn = null;
+  let suppressNextModalClick = false;
+  let modalToastTimer = null;
+  let modalLiveTimer = null;
+
+  function setNextModalRefresher(fn) {
+    nextModalRefreshFn = typeof fn === "function" ? fn : null;
+  }
+
+  function announceModalLive(text) {
+    const el = document.getElementById("modal-live");
+    if (!el || !text) return;
+    if (modalLiveTimer) clearTimeout(modalLiveTimer);
+    el.textContent = "";
+    modalLiveTimer = setTimeout(() => {
+      modalLiveTimer = null;
+      const backdrop = document.getElementById("modal-backdrop");
+      if (backdrop && !backdrop.hidden) {
+        el.textContent = text;
+      }
+    }, 35);
+  }
+
+  function showScreenToast(text, icon = "👋") {
+    if (!text) return;
+    const oldToast = document.querySelector(".screen-live-toast");
+    if (oldToast) oldToast.remove();
+    const toast = document.createElement("div");
+    toast.className = "screen-live-toast";
+    toast.setAttribute("aria-hidden", "true");
+    toast.textContent = `${icon} ${text}`;
+    document.body.appendChild(toast);
+    if (screenToastTimer) clearTimeout(screenToastTimer);
+    screenToastTimer = setTimeout(() => {
+      screenToastTimer = null;
+      if (toast.parentNode) toast.remove();
+    }, 4500);
+  }
+
+  function showModalToast(text, icon = "🎁") {
+    const body = document.getElementById("modal-body");
+    const backdrop = document.getElementById("modal-backdrop");
+    if (!body || !backdrop || backdrop.hidden || !text) return;
+    const oldToast = body.querySelector(".modal-live-toast");
+    if (oldToast) oldToast.remove();
+    const toast = document.createElement("div");
+    toast.className = "modal-live-toast";
+    toast.setAttribute("aria-hidden", "true");
+    toast.textContent = `${icon} ${text}`;
+    const canvas = body.querySelector("canvas");
+    if (canvas && canvas.nextSibling) body.insertBefore(toast, canvas.nextSibling);
+    else body.prepend(toast);
+    if (modalToastTimer) clearTimeout(modalToastTimer);
+    modalToastTimer = setTimeout(() => {
+      modalToastTimer = null;
+      if (toast.parentNode) toast.remove();
+    }, 4500);
+  }
+
+  function refreshActiveModalOnGift(messageText, sfxPath = "social/gift_receive.mp3", toastIcon = "🎁") {
+    const backdrop = document.getElementById("modal-backdrop");
+    const body = document.getElementById("modal-body");
+    if (!backdrop || backdrop.hidden || !body) return;
+    const ae = document.activeElement;
+    const isTyping = ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA") && body.contains(ae);
+    if (!isTyping && typeof activeModalRefreshFn === "function") {
+      const prevScroll = body.scrollTop;
+      suppressNextModalClick = true;
+      try {
+        activeModalRefreshFn();
+      } finally {
+        suppressNextModalClick = false;
+      }
+      const newBody = document.getElementById("modal-body");
+      if (newBody) newBody.scrollTop = prevScroll;
+    }
+    AudioEngine.play(sfxPath, "alerts", { duck: true, volume: 0.9 });
+    showModalToast(messageText, toastIcon);
+    announceModalLive(messageText);
+  }
 
   function enqueueNewTitles(titles) {
     if (!Array.isArray(titles) || !titles.length) return;
@@ -99,6 +210,12 @@ window.UI = (function () {
       clearInterval(duelCountdownInterval);
       duelCountdownInterval = null;
     }
+    if (duelInviteTimer) {
+      clearInterval(duelInviteTimer);
+      duelInviteTimer = null;
+    }
+    activeInviteModalFromKey = null;
+    activeInviteModalFromName = "";
     if (duelFinishTimer) {
       clearTimeout(duelFinishTimer);
       duelFinishTimer = null;
@@ -107,6 +224,9 @@ window.UI = (function () {
 
   function stopDuelSession() {
     stopDuelTimers();
+    clearPendingSentDuel();
+    activeInviteModalFromKey = null;
+    activeInviteModalFromName = "";
     if (duelUnsub) {
       try {
         duelUnsub();
@@ -121,11 +241,25 @@ window.UI = (function () {
 
   function openDuelInviteModal(inv) {
     if (!inv || !inv.fromKey || GameState.round.duel) return;
+    stopChatListener();
+    if (duelInviteTimer) {
+      clearInterval(duelInviteTimer);
+      duelInviteTimer = null;
+    }
+    activeInviteModalFromKey = null;
+    activeInviteModalFromName = "";
     pendingDuelInvite = null;
+    activeInviteModalFromKey = inv.fromKey;
+    activeInviteModalFromName = inv.fromUsername || "เพื่อน";
     const myCoins = Number(GameState.profile.coins) || 0;
     const canAfford = myCoins >= 50;
+    const expiresAt = Number(inv.expiresAt) || Date.now() + 90000;
+    const initialSec = Math.max(1, Math.ceil((expiresAt - Date.now()) / 1000));
 
-    AudioEngine.play("social/friend_request.mp3", "alerts", { volume: 0.85 });
+    AudioEngine.play("multiplayer/room_start.mp3", "alerts", { duck: true, volume: 0.95 });
+    setTimeout(() => {
+      AudioEngine.play("social/friend_rare.mp3", "alerts", { volume: 0.85 });
+    }, 220);
     openModal(
       `คำท้าดวลตกปลา 3 นาที`,
       (body) => {
@@ -138,7 +272,8 @@ window.UI = (function () {
         infoCard.className = "modal-card";
         infoCard.innerHTML = `<div class="modal-card-info">
           <h3>${inv.fromUsername} ท้าคุณดวลตกปลา 3 นาที!</h3>
-          <p>สนามสุ่มพิเศษ (HP และเหยื่อไม่ลด) | เดิมพัน: ผู้ชนะ +100 Coins, ผู้แพ้ -50 Coins</p>
+          <p>สนามสุ่มพิเศษ (HP และเหยื่อไม่ลด) | เดิมพัน: ผู้ชนะ +100 Coins, ผู้แพ้ -50 Coins (ตอบรับภายใน ${initialSec} วินาที)</p>
+          <p id="duel-invite-countdown" aria-hidden="true" style="margin-top:0.35rem;font-weight:700;color:#ffd166;">เหลือเวลาตอบรับ: ${initialSec} วินาที</p>
         </div>`;
         body.appendChild(infoCard);
 
@@ -164,17 +299,35 @@ window.UI = (function () {
         declineBtn.setAttribute("aria-label", `ปฏิเสธคำท้าดวลจาก ${inv.fromUsername}`);
 
         acceptBtn.addEventListener("click", async () => {
+          if (duelInviteTimer) {
+            clearInterval(duelInviteTimer);
+            duelInviteTimer = null;
+          }
+          activeInviteModalFromKey = null;
+          activeInviteModalFromName = "";
           acceptBtn.disabled = true;
           declineBtn.disabled = true;
           try {
+            await ensureIosMotionPermissionForDuel();
             await CloudAuth.respondDuelInvite(inv.fromKey, true, inv);
           } catch (err) {
-            ScreenReader.announceAlert((err && err.message) || "ไม่สามารถเริ่มดวลได้");
+            const errMsg = (err && err.message) || "ไม่สามารถเริ่มดวลได้";
+            if (window.CloudAuth && CloudAuth.expireDuelInvite) {
+              CloudAuth.expireDuelInvite(inv.fromKey).catch(() => {});
+            }
             closeModal(true);
+            showScreenToast(errMsg, "⚠️");
+            ScreenReader.announceAlert(errMsg);
           }
         });
 
         declineBtn.addEventListener("click", async () => {
+          if (duelInviteTimer) {
+            clearInterval(duelInviteTimer);
+            duelInviteTimer = null;
+          }
+          activeInviteModalFromKey = null;
+          activeInviteModalFromName = "";
           acceptBtn.disabled = true;
           declineBtn.disabled = true;
           await CloudAuth.respondDuelInvite(inv.fromKey, false, inv);
@@ -185,6 +338,30 @@ window.UI = (function () {
         actionCard.appendChild(acceptBtn);
         actionCard.appendChild(declineBtn);
         body.appendChild(actionCard);
+
+        let warned15 = false;
+        duelInviteTimer = setInterval(() => {
+          const rem = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+          const cdEl = document.getElementById("duel-invite-countdown");
+          if (cdEl) cdEl.textContent = `เหลือเวลาตอบรับ: ${rem} วินาที`;
+          if (rem === 15 && !warned15) {
+            warned15 = true;
+            ScreenReader.announceStatus("เหลือเวลาตอบรับคำท้าดวล 15 วินาที");
+          }
+          if (rem <= 0) {
+            clearInterval(duelInviteTimer);
+            duelInviteTimer = null;
+            activeInviteModalFromKey = null;
+            activeInviteModalFromName = "";
+            if (window.CloudAuth && CloudAuth.expireDuelInvite) {
+              CloudAuth.expireDuelInvite(inv.fromKey).catch(() => {});
+            }
+            const expMsg = `คำท้าดวลจาก ${inv.fromUsername} หมดเวลาแล้ว`;
+            closeModal(true);
+            showScreenToast(expMsg, "⌛");
+            ScreenReader.announceStatus(expMsg);
+          }
+        }, 1000);
       },
       { hideClose: true, focusHeading: true }
     );
@@ -412,6 +589,118 @@ window.UI = (function () {
     );
   }
 
+  function openDuelAbortedModal(abortedByName, reason, fallbackOppName) {
+    const d = GameState.round.duel;
+    const duelId = d ? d.id : `aborted_${Date.now()}`;
+    if (duelResultOpenedId === duelId) return;
+    duelResultOpenedId = duelId;
+    stopDuelTimers();
+
+    const who = abortedByName || (d && d.opponentName) || fallbackOppName || "คู่ดวล";
+    const reasonDesc =
+      reason === "disconnect"
+        ? `${who} ขาดการเชื่อมต่อระหว่างการแข่งขัน การดวลจึงยุติลงโดยไม่มีผู้ได้รับรางวัล และไม่มีใครเสีย Coins`
+        : `${who} ออกจากการดวลกลางคัน การแข่งขันจึงยุติลงโดยไม่มีผู้ได้รับรางวัล และไม่มีใครเสีย Coins`;
+
+    AudioEngine.play("system/back.mp3", "alerts", { duck: true, volume: 0.9 });
+
+    openModal(
+      `การดวลยุติลง (${who} ออกจากเกม)`,
+      (body) => {
+        const card = document.createElement("div");
+        card.className = "modal-card";
+        card.innerHTML = `<div class="modal-card-info">
+          <h3>สิ้นสุดการดวลชั่วคราว</h3>
+          <p>${reasonDesc}</p>
+        </div>`;
+        body.appendChild(card);
+
+        const okBtn = document.createElement("button");
+        okBtn.type = "button";
+        okBtn.className = "btn btn-primary btn-large";
+        okBtn.textContent = "รับทราบและกลับจุดตกปลา";
+        okBtn.addEventListener("click", () => {
+          if (window.CloudAuth) CloudAuth.clearMyActiveDuel();
+          const ret = duelReturnState || { screen: "lobby", spotId: "dock", wasFocusMode: false };
+          GameState.profile.spotId = ret.spotId || "dock";
+          GameState.round.duel = null;
+          GameState.round.phase = "idle";
+          GameState.save();
+          FishAI.populateSpot();
+          closeModal(false);
+          showScreen(ret.screen || "lobby", false);
+          AudioEngine.setBgmForContext();
+          AudioEngine.updateEnvironmentByTime();
+          render();
+          if (ret.screen === "fishing" && ret.wasFocusMode) {
+            enterFocusMode(true);
+          }
+          ScreenReader.announceStatus(`กลับสู่${FishingDB.getSpot(GameState.profile.spotId).name}เรียบร้อย`);
+        });
+        body.appendChild(okBtn);
+      },
+      { hideClose: true, focusHeading: true }
+    );
+  }
+
+  function confirmLeaveDuelModal(onConfirmExit) {
+    const d = GameState.round.duel;
+    if (!d) {
+      if (typeof onConfirmExit === "function") onConfirmExit();
+      return;
+    }
+    const oppName = d.opponentName || "เพื่อน";
+    openModal(
+      "ยืนยันการออกจากการดวล?",
+      (body) => {
+        const card = document.createElement("div");
+        card.className = "modal-card";
+        card.innerHTML = `<div class="modal-card-info">
+          <h3>กำลังดวลกับ ${oppName}</h3>
+          <p>หากออกตอนนี้การดวลจะยุติลงทันที และไม่มีผู้ได้รับรางวัล</p>
+        </div>`;
+        body.appendChild(card);
+
+        const actions = document.createElement("div");
+        actions.style.display = "flex";
+        actions.style.flexWrap = "wrap";
+        actions.style.gap = "0.6rem";
+
+        const confirmBtn = document.createElement("button");
+        confirmBtn.type = "button";
+        confirmBtn.className = "btn btn-primary";
+        confirmBtn.textContent = "ยืนยันออกจากการดวล";
+        confirmBtn.addEventListener("click", () => {
+          stopDuelTimers();
+          duelResultOpenedId = d.id;
+          if (window.CloudAuth) {
+            CloudAuth.abortDuel(d.id, "leave").catch(() => {});
+          }
+          const ret = duelReturnState || { screen: "lobby", spotId: "dock", wasFocusMode: false };
+          GameState.profile.spotId = ret.spotId || "dock";
+          GameState.round.duel = null;
+          GameState.round.phase = "idle";
+          GameState.save();
+          FishAI.populateSpot();
+          closeModal(false);
+          if (typeof onConfirmExit === "function") onConfirmExit();
+        });
+
+        const stayBtn = document.createElement("button");
+        stayBtn.type = "button";
+        stayBtn.className = "btn btn-secondary";
+        stayBtn.textContent = "ดวลต่อ";
+        stayBtn.addEventListener("click", () => closeModal());
+
+        actions.appendChild(confirmBtn);
+        actions.appendChild(stayBtn);
+        body.appendChild(actions);
+        stayBtn.focus();
+      },
+      { focusHeading: true }
+    );
+  }
+
   function stopFriendPresenceListener() {
     if (friendPresenceUnsub) {
       try {
@@ -462,6 +751,7 @@ window.UI = (function () {
   }
 
   function stopChatListener() {
+    activeChatFriendKey = null;
     if (activeChatUnsub) {
       try {
         activeChatUnsub();
@@ -488,11 +778,50 @@ window.UI = (function () {
     const backdrop = document.getElementById("modal-backdrop");
     const modalOpen = backdrop && !backdrop.hidden;
     const traveling = r.travelTimer > 0 || Date.now() < (r.lockoutUntil || 0);
-    return !modalOpen && !r.isUnlockPaused && r.phase === "idle" && !traveling;
+    const inDuel = !!r.duel;
+    const inMiniGame = !!(window.MiniGame && typeof MiniGame.isActive === "function" && MiniGame.isActive());
+    return !inDuel && !inMiniGame && !modalOpen && !r.isUnlockPaused && r.phase === "idle" && !traveling;
+  }
+
+  function isSafeToShowDuelInvite() {
+    const r = GameState.round;
+    if (r.duel || r.isUnlockPaused || r.phase !== "idle") return false;
+    if (r.travelTimer > 0 || Date.now() < (r.lockoutUntil || 0)) return false;
+    if (window.MiniGame && typeof MiniGame.isActive === "function" && MiniGame.isActive()) return false;
+    if (!GameState.profile.avatar || !GameState.profile.avatar.created) return false;
+
+    const backdrop = document.getElementById("modal-backdrop");
+    const modalOpen = backdrop && !backdrop.hidden;
+    if (modalOpen) {
+      if (!modalDismissible) return false;
+      const modalEl = document.getElementById("game-modal");
+      const theme = modalEl ? modalEl.getAttribute("data-theme") : "";
+      const titleText =
+        (document.getElementById("modal-title") && document.getElementById("modal-title").textContent) || "";
+      if (
+        theme === "auth" ||
+        titleText.includes("สร้างตัวละคร") ||
+        titleText.includes("ปลดล็อก") ||
+        titleText.includes("ภารกิจสำเร็จ") ||
+        titleText.includes("ฉายาใหม่")
+      ) {
+        return false;
+      }
+    }
+    return true;
   }
 
   function flushGiftQueueIfSafe() {
     enqueueNewTitles(GameState.consumeNewlyUnlockedTitles());
+
+    // หากมีคำท้าดวลรออยู่และเปิดเมนูทั่วไปอยู่ ให้ปิดเมนูทั่วไปแล้วเปิดหน้าต่างคำท้าดวลทันที
+    if (pendingDuelInvite && !GameState.round.duel && isSafeToShowDuelInvite()) {
+      const inv = pendingDuelInvite;
+      pendingDuelInvite = null;
+      openDuelInviteModal(inv);
+      return;
+    }
+
     if (!isSafeToAnnounceGift()) return;
 
     // ลำดับ 3: ปลดล็อกฉายาใหม่ (หลังภารกิจและปลดล็อกสถานที่ปิดหมดแล้ว)
@@ -511,8 +840,10 @@ window.UI = (function () {
     pendingSocialAlerts = [];
     const alertTexts = alertsToProcess.map((a) => (typeof a === "string" ? a : a.text));
     const hasRareAlert = alertsToProcess.some((a) => a && a.isRare);
+    const hasFriendAcceptAlert = alertsToProcess.some((a) => a && a.isFriendAccept);
+    const hasDuelDeclineAlert = alertsToProcess.some((a) => a && a.isDuelDecline);
 
-    // ลำดับ 4: ของขวัญ / Coins / แจ้งเตือนเพื่อนร่วมบ่อ
+    // ลำดับ 4: ของขวัญ / Coins / แจ้งเตือนเพื่อนร่วมบ่อ / คำขอเป็นเพื่อน
     if (giftAnnouncements.length) {
       refreshBaitSelector();
       render();
@@ -521,14 +852,23 @@ window.UI = (function () {
         ItemArt.showActivityAnimation("gift", { itemName: "ได้รับของขวัญจากเพื่อน!", durationMs: 1700 });
       }
       const combined = giftAnnouncements.concat(alertTexts);
-      ScreenReader.announceResult(combined.join(" | "));
+      const fullText = combined.join(" | ");
+      showScreenToast(fullText, "🎁");
+      ScreenReader.announceResult(fullText);
     } else if (alertTexts.length) {
       if (hasRareAlert) {
         AudioEngine.play("social/friend_rare.mp3", "alerts", { duck: true, volume: 0.85 });
+      } else if (hasFriendAcceptAlert) {
+        AudioEngine.play("social/friend_accept.mp3", "alerts", { duck: true, volume: 0.85 });
+      } else if (hasDuelDeclineAlert) {
+        AudioEngine.play("system/back.mp3", "alerts", { duck: true, volume: 0.85 });
       } else {
-        AudioEngine.play("social/friend_request.mp3", "alerts", { volume: 0.65 });
+        AudioEngine.play("social/friend_request.mp3", "alerts", { volume: 0.75 });
       }
-      ScreenReader.announceStatus(alertTexts.join(" | "));
+      const fullAlert = alertTexts.join(" | ");
+      const toastIcon = hasRareAlert ? "🐟" : hasFriendAcceptAlert ? "🤝" : hasDuelDeclineAlert ? "❌" : "👋";
+      showScreenToast(fullAlert, toastIcon);
+      ScreenReader.announceStatus(fullAlert);
     }
 
     // ลำดับ 5: คำท้าดวลตกปลา 3 นาทีจากเพื่อน (หลังสุดเมื่อทุกอย่างเคลียร์แล้ว)
@@ -562,7 +902,17 @@ window.UI = (function () {
     pendingSocialAlerts = [];
     pendingTitleQueue = [];
     claimedGiftIds.clear();
+    seenRequestKeys.clear();
+    unreadChatFriends.clear();
+    lastSeenChatAtByFriend = {};
+    activeChatFriendKey = null;
     announcedRareCatchIds.clear();
+    if (screenToastTimer) {
+      clearTimeout(screenToastTimer);
+      screenToastTimer = null;
+    }
+    const oldToast = document.querySelector(".screen-live-toast");
+    if (oldToast) oldToast.remove();
     lastAnnouncedSpotNearby = "";
     loginRequestAnnounced = false;
     updateFriendsButtonBadge();
@@ -576,11 +926,71 @@ window.UI = (function () {
         socialFriends = map || {};
         stopFriendPresenceListener();
         const fKeys = Object.keys(socialFriends);
+
+        const hadKnownList = Array.isArray(GameState.profile.knownFriendKeys);
+        const knownSet = new Set(hadKnownList ? GameState.profile.knownFriendKeys : fKeys);
+        const newFriendKeys = hadKnownList ? fKeys.filter((k) => !knownSet.has(k)) : [];
+        if (!hadKnownList || newFriendKeys.length > 0 || fKeys.length !== knownSet.size) {
+          GameState.profile.knownFriendKeys = fKeys.slice();
+          GameState.save();
+        }
+
+        if (newFriendKeys.length > 0 && GameState.profile.avatar && GameState.profile.avatar.created) {
+          let msg = "";
+          if (newFriendKeys.length === 1) {
+            const name = (socialFriends[newFriendKeys[0]] && socialFriends[newFriendKeys[0]].username) || newFriendKeys[0];
+            msg = `${name} ตอบรับคำขอเป็นเพื่อนของคุณแล้ว`;
+          } else if (newFriendKeys.length === 2) {
+            const names = newFriendKeys.map((k) => (socialFriends[k] && socialFriends[k].username) || k);
+            msg = `เพื่อนใหม่ 2 คนตอบรับคำขอเป็นเพื่อนแล้ว: ${names.join(", ")}`;
+          } else {
+            const names = newFriendKeys.slice(0, 3).map((k) => (socialFriends[k] && socialFriends[k].username) || k);
+            const more = newFriendKeys.length > 3 ? ` และอีก ${newFriendKeys.length - 3} คน` : "";
+            msg = `เพื่อนใหม่ ${newFriendKeys.length} คนตอบรับคำขอเป็นเพื่อนแล้ว: ${names.join(", ")}${more}`;
+          }
+
+          const r = GameState.round;
+          const backdrop = document.getElementById("modal-backdrop");
+          const modalOpen = backdrop && !backdrop.hidden;
+          const inDuel = !!r.duel;
+          const inMiniGame = !!(window.MiniGame && typeof MiniGame.isActive === "function" && MiniGame.isActive());
+          const canLiveInModal = modalOpen && !inDuel && !inMiniGame && r.phase === "idle" && (r.travelTimer || 0) <= 0;
+          if (canLiveInModal) {
+            refreshActiveModalOnGift(msg, "social/friend_accept.mp3", "🤝");
+          } else {
+            pendingSocialAlerts.push({ text: msg, isRare: false, isFriendAccept: true });
+            scheduleGiftFlush(350);
+          }
+        }
+
         if (fKeys.length && typeof CloudAuth.watchFriendsPresence === "function") {
           friendPresenceUnsub = CloudAuth.watchFriendsPresence(
             fKeys,
             (pMap) => {
               friendPresenceMap = pMap || {};
+              if (pendingSentDuel && friendPresenceMap[pendingSentDuel.targetKey] && !friendPresenceMap[pendingSentDuel.targetKey].online) {
+                const { targetKey, targetName, btn } = pendingSentDuel;
+                clearPendingSentDuel();
+                if (window.CloudAuth && CloudAuth.cancelSentDuelInvite) {
+                  CloudAuth.cancelSentDuelInvite(targetKey).catch(() => {});
+                }
+                if (btn && btn.isConnected) {
+                  btn.textContent = "เพื่อนออฟไลน์อยู่";
+                  btn.className = "btn btn-secondary btn-sm";
+                  btn.disabled = true;
+                }
+                const offMsg = `${targetName} ออฟไลน์ไปแล้ว คำท้าดวลถูกยกเลิก`;
+                const backdrop = document.getElementById("modal-backdrop");
+                const modalOpen = backdrop && !backdrop.hidden;
+                if (modalOpen && !GameState.round.duel && !(window.MiniGame && MiniGame.isActive())) {
+                  AudioEngine.play("system/back.mp3", "alerts", { duck: true, volume: 0.85 });
+                  showModalToast(offMsg, "⚠️");
+                  announceModalLive(offMsg);
+                } else {
+                  pendingSocialAlerts.push({ text: offMsg, isRare: false, isDuelDecline: true });
+                  scheduleGiftFlush(350);
+                }
+              }
               queueNearbyCheck(false);
               if (currentScreen === "fishing") render();
             },
@@ -601,13 +1011,37 @@ window.UI = (function () {
         socialRequests = map || {};
         updateFriendsButtonBadge();
         const keys = Object.keys(socialRequests);
-        if (!loginRequestAnnounced && keys.length > 0 && GameState.profile.avatar && GameState.profile.avatar.created) {
+        const newKeys = keys.filter((k) => !seenRequestKeys.has(k));
+        seenRequestKeys.clear();
+        keys.forEach((k) => seenRequestKeys.add(k));
+
+        if (newKeys.length > 0 && GameState.profile.avatar && GameState.profile.avatar.created) {
           loginRequestAnnounced = true;
-          const names = keys.slice(0, 3).map((k) => (socialRequests[k] && socialRequests[k].username) || k);
-          AudioEngine.play("social/friend_request.mp3", "alerts", { volume: 0.75 });
-          ScreenReader.announceStatus(
-            `คุณมีคำขอเป็นเพื่อนใหม่ ${keys.length} รายการ จาก ${names.join(", ")} กดเมนูเพื่อนเพื่อตรวจสอบ`
-          );
+          let msg = "";
+          if (newKeys.length === 1) {
+            const sender = (socialRequests[newKeys[0]] && socialRequests[newKeys[0]].username) || newKeys[0];
+            msg = `เพื่อนชื่อ ${sender} ส่งคำขอเป็นเพื่อนถึงคุณ กดเมนูเพื่อนเพื่อตรวจสอบ`;
+          } else if (newKeys.length === 2) {
+            const names = newKeys.map((k) => (socialRequests[k] && socialRequests[k].username) || k);
+            msg = `มีคำขอเป็นเพื่อนใหม่ 2 รายการ จาก ${names.join(", ")} กดเมนูเพื่อนเพื่อตรวจสอบ`;
+          } else {
+            const names = newKeys.slice(0, 3).map((k) => (socialRequests[k] && socialRequests[k].username) || k);
+            const more = newKeys.length > 3 ? ` และอีก ${newKeys.length - 3} คน` : "";
+            msg = `มีคำขอเป็นเพื่อนใหม่ ${newKeys.length} รายการ จาก ${names.join(", ")}${more} กดเมนูเพื่อนเพื่อตรวจสอบ`;
+          }
+
+          const r = GameState.round;
+          const backdrop = document.getElementById("modal-backdrop");
+          const modalOpen = backdrop && !backdrop.hidden;
+          const inDuel = !!r.duel;
+          const inMiniGame = !!(window.MiniGame && typeof MiniGame.isActive === "function" && MiniGame.isActive());
+          const canLiveInModal = modalOpen && !inDuel && !inMiniGame && r.phase === "idle" && (r.travelTimer || 0) <= 0;
+          if (canLiveInModal) {
+            refreshActiveModalOnGift(msg, "social/friend_request.mp3", "👋");
+          } else {
+            pendingSocialAlerts.push({ text: msg, isRare: false });
+            scheduleGiftFlush(350);
+          }
         }
       },
       onSent: (map) => {
@@ -615,41 +1049,185 @@ window.UI = (function () {
       },
       onGifts: (map) => {
         const gifts = map || {};
-        let receivedAny = false;
+        const receivedGifts = [];
         Object.keys(gifts).forEach((id) => {
           const g = gifts[id];
           if (!g || claimedGiftIds.has(id)) return;
           claimedGiftIds.add(id);
           const giftObj = Object.assign({ id }, g);
           if (GameState.receiveGiftItem(giftObj)) {
-            receivedAny = true;
-            if (giftObj.category === "coins") {
-              pendingGiftQueue.push(`เพื่อนชื่อ ${giftObj.fromUsername} ส่ง ${giftObj.qty} Coins ให้คุณในกระเป๋าแล้ว`);
-            } else {
-              const qtyText = (giftObj.qty || 1) > 1 ? ` ${giftObj.qty} ชิ้น` : "";
-              pendingGiftQueue.push(`เพื่อนชื่อ ${giftObj.fromUsername} ส่ง ${giftObj.itemName}${qtyText} ให้คุณในกระเป๋าแล้ว`);
+            receivedGifts.push(giftObj);
+            if (giftObj.fromKey) {
+              recordFriendActivity(giftObj.fromKey, giftObj.createdAt || Date.now());
+              GameState.save();
             }
             if (window.CloudAuth) CloudAuth.removeGift(id);
           }
         });
-        if (receivedAny) {
+        if (receivedGifts.length) {
+          let newMessages = [];
+          if (receivedGifts.length >= 3) {
+            const senders = Array.from(new Set(receivedGifts.map((g) => g.fromUsername || "เพื่อน")));
+            const senderText =
+              senders.length > 3
+                ? `${senders.slice(0, 3).join(", ")} และอีก ${senders.length - 3} คน`
+                : senders.join(", ");
+            let totalCoins = 0;
+            const itemTotals = new Map();
+            receivedGifts.forEach((g) => {
+              const q = Math.max(1, Number(g.qty) || 1);
+              if (g.category === "coins") {
+                totalCoins += q;
+              } else {
+                const name = g.itemName || "ของขวัญ";
+                itemTotals.set(name, (itemTotals.get(name) || 0) + q);
+              }
+            });
+            const parts = [];
+            if (totalCoins > 0) parts.push(`${totalCoins.toLocaleString()} Coins`);
+            itemTotals.forEach((qty, name) => parts.push(`${name} ${qty} ชิ้น`));
+            newMessages = [
+              `ได้รับของขวัญ ${receivedGifts.length} รายการ จาก ${senderText}: รวม ${parts.join(", ")} เข้ากระเป๋าแล้ว`
+            ];
+          } else {
+            newMessages = receivedGifts.map((g) => {
+              if (g.category === "coins") {
+                return `เพื่อนชื่อ ${g.fromUsername} ส่ง ${g.qty} Coins ให้คุณในกระเป๋าแล้ว`;
+              }
+              const qtyText = (g.qty || 1) > 1 ? ` ${g.qty} ชิ้น` : "";
+              return `เพื่อนชื่อ ${g.fromUsername} ส่ง ${g.itemName}${qtyText} ให้คุณในกระเป๋าแล้ว`;
+            });
+          }
+
           refreshBaitSelector();
           render();
-          scheduleGiftFlush(300);
+          const r = GameState.round;
+          const backdrop = document.getElementById("modal-backdrop");
+          const modalOpen = backdrop && !backdrop.hidden;
+          const inDuel = !!r.duel;
+          const inMiniGame = !!(window.MiniGame && typeof MiniGame.isActive === "function" && MiniGame.isActive());
+          const canLiveInModal = modalOpen && !inDuel && !inMiniGame && r.phase === "idle" && (r.travelTimer || 0) <= 0;
+          if (canLiveInModal) {
+            refreshActiveModalOnGift(newMessages.join(" | "));
+          } else {
+            pendingGiftQueue.push(...newMessages);
+            scheduleGiftFlush(300);
+          }
+        }
+      },
+      onChatInbox: (map) => {
+        const inbox = map || {};
+        let hasNewSound = false;
+        let shouldSave = false;
+        Object.keys(inbox).forEach((senderKey) => {
+          const entry = inbox[senderKey];
+          if (!entry) return;
+          const ts = Number(entry.lastAt) || 0;
+          if (!ts) return;
+          recordFriendActivity(senderKey, ts);
+          shouldSave = true;
+          if (senderKey === activeChatFriendKey) {
+            lastSeenChatAtByFriend[senderKey] = ts;
+            unreadChatFriends.delete(senderKey);
+            if (window.CloudAuth && CloudAuth.clearChatInboxFrom) {
+              CloudAuth.clearChatInboxFrom(senderKey).catch(() => {});
+            }
+            return;
+          }
+          if (ts > (lastSeenChatAtByFriend[senderKey] || 0)) {
+            lastSeenChatAtByFriend[senderKey] = ts;
+            unreadChatFriends.add(senderKey);
+            hasNewSound = true;
+          }
+        });
+        if (shouldSave) GameState.save();
+        if (hasNewSound && GameState.profile.avatar && GameState.profile.avatar.created) {
+          const inDuel = !!GameState.round.duel;
+          const inMiniGame = !!(window.MiniGame && typeof MiniGame.isActive === "function" && MiniGame.isActive());
+          if (!inDuel && !inMiniGame) {
+            const now = Date.now();
+            if (now - lastGlobalChatSfxTime >= 1800) {
+              lastGlobalChatSfxTime = now;
+              AudioEngine.play("social/chat_receive.mp3", "alerts", { volume: 0.8 });
+            }
+          }
+          const backdrop = document.getElementById("modal-backdrop");
+          const titleEl = document.getElementById("modal-title");
+          if (backdrop && !backdrop.hidden && titleEl && titleEl.textContent.includes("เพื่อนใน Fishing World")) {
+            const ae = document.activeElement;
+            const isTyping = ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA");
+            if (!isTyping && typeof activeModalRefreshFn === "function") {
+              suppressNextModalClick = true;
+              try {
+                activeModalRefreshFn();
+              } finally {
+                suppressNextModalClick = false;
+              }
+            }
+          }
         }
       }
     });
 
     if (typeof CloudAuth.subscribeDuelState === "function") {
       if (duelUnsub) duelUnsub();
+      const duelSessionStartAt = Date.now();
+      const seenDeclineTs = {};
       duelUnsub = CloudAuth.subscribeDuelState({
+        onDeclines: (declinesMap) => {
+          const map = declinesMap || {};
+          Object.keys(map).forEach((targetKey) => {
+            const d = map[targetKey];
+            if (!d) return;
+            const at = Number(d.at) || 0;
+            if (at > duelSessionStartAt && at > (seenDeclineTs[targetKey] || 0)) {
+              seenDeclineTs[targetKey] = at;
+              if (pendingSentDuel && pendingSentDuel.targetKey === targetKey) {
+                clearPendingSentDuel();
+              }
+              const who = d.byUsername || (socialFriends[targetKey] && socialFriends[targetKey].username) || "เพื่อน";
+              const msg = `${who} ปฏิเสธคำท้าดวลของคุณ (ท้าใหม่ได้อีกครั้งใน 3 นาที)`;
+              const r = GameState.round;
+              const backdrop = document.getElementById("modal-backdrop");
+              const modalOpen = backdrop && !backdrop.hidden;
+              const inDuel = !!r.duel;
+              const inMiniGame = !!(window.MiniGame && typeof MiniGame.isActive === "function" && MiniGame.isActive());
+              const canLiveInModal = modalOpen && !inDuel && !inMiniGame && r.phase === "idle" && (r.travelTimer || 0) <= 0;
+              if (canLiveInModal) {
+                refreshActiveModalOnGift(msg, "system/back.mp3", "❌");
+              } else {
+                pendingSocialAlerts.push({ text: msg, isRare: false, isDuelDecline: true });
+                scheduleGiftFlush(350);
+              }
+            }
+          });
+        },
         onInvites: (invitesMap) => {
           if (GameState.round.duel) return;
+          const map = invitesMap || {};
+          if (pendingDuelInvite && !map[pendingDuelInvite.fromKey]) {
+            pendingDuelInvite = null;
+          }
+          if (activeInviteModalFromKey && !map[activeInviteModalFromKey]) {
+            const who = activeInviteModalFromName || "เพื่อน";
+            if (duelInviteTimer) {
+              clearInterval(duelInviteTimer);
+              duelInviteTimer = null;
+            }
+            activeInviteModalFromKey = null;
+            activeInviteModalFromName = "";
+            closeModal(true);
+            const cancelMsg = `${who} ออฟไลน์ไปแล้ว คำท้าถูกยกเลิก`;
+            AudioEngine.play("system/back.mp3", "alerts", { duck: true, volume: 0.85 });
+            showScreenToast(cancelMsg, "⚠️");
+            ScreenReader.announceStatus(cancelMsg);
+            return;
+          }
           const now = Date.now();
-          const valid = Object.values(invitesMap || {}).filter((v) => v && (v.expiresAt || 0) > now);
+          const valid = Object.values(map).filter((v) => v && (v.expiresAt || 0) > now);
           if (!valid.length) return;
           const inv = valid[0];
-          if (isSafeToAnnounceGift()) {
+          if (isSafeToShowDuelInvite()) {
             openDuelInviteModal(inv);
           } else {
             pendingDuelInvite = inv;
@@ -658,10 +1236,30 @@ window.UI = (function () {
         },
         onDuelUpdate: (duel) => {
           if (!duel) return;
+          clearPendingSentDuel();
           const myKey = CloudAuth.getCurrentUserKey();
           const players = duel.players || {};
           const oppKey = Object.keys(players).find((k) => k !== myKey) || "";
           const cur = GameState.round.duel;
+
+          if (duel.abortedBy) {
+            if (duel.abortedBy !== myKey) {
+              const oppName = (players[oppKey] && players[oppKey].username) || duel.abortedByName || "เพื่อน";
+              if (!cur || cur.id !== duel.id) {
+                GameState.round.duel = {
+                  id: duel.id,
+                  opponentKey: oppKey,
+                  opponentName: oppName,
+                  status: "aborted"
+                };
+              }
+              openDuelAbortedModal(duel.abortedByName, duel.abortReason, oppName);
+            } else {
+              CloudAuth.clearMyActiveDuel();
+            }
+            return;
+          }
+
           if (!cur || cur.id !== duel.id) {
             if (Date.now() < duel.endAt) {
               if (Date.now() < duel.startAt) {
@@ -738,8 +1336,10 @@ window.UI = (function () {
       let useMotion = MotionControls.isMobileDevice() && GameState.profile.settings.motionEnabled;
 
       // บน iOS เรียก requestPermission() ของระบบตรงๆ ในจังหวะกดปุ่ม (ไม่สร้างหน้าต่างถามซ้ำซ้อน)
+      let motionDenied = false;
       if (GameState.profile.settings.motionEnabled && MotionControls.needsPermission()) {
         useMotion = await MotionControls.requestPermissions();
+        if (!useMotion) motionDenied = true;
       }
 
       if (useMotion) {
@@ -751,6 +1351,11 @@ window.UI = (function () {
       AudioEngine.play("system/start.mp3", "ui");
       showScreen("fishing");
       enterFocusMode(true);
+      if (motionDenied) {
+        const denyMsg = "iOS ยังไม่ได้อนุญาต Motion กรุณารีเฟรชหน้าเว็บเพื่อขออนุญาตใหม่ หรือใช้ปุ่มบนหน้าจอแทน";
+        showScreenToast(denyMsg, "⚠️");
+        ScreenReader.announceAlert(denyMsg);
+      }
     });
 
     document.getElementById("btn-recenter-motion").addEventListener("click", () => {
@@ -760,6 +1365,18 @@ window.UI = (function () {
     document.getElementById("btn-back-prep").addEventListener("click", () => {
       if (GameState.round.phase !== "idle") {
         ScreenReader.announceAlert("กรุณาเก็บสายเบ็ดหรือจับปลาให้เสร็จก่อนกลับหน้าแรก");
+        return;
+      }
+      if (GameState.round.duel) {
+        confirmLeaveDuelModal(() => {
+          exitFocusMode(false);
+          AudioEngine.play("system/back.mp3", "ui");
+          showScreen("lobby", false);
+          AudioEngine.setBgmForContext();
+          AudioEngine.updateEnvironmentByTime();
+          render();
+          ScreenReader.announceStatus("ออกจากการดวลและกลับหน้าแรกแล้ว");
+        });
         return;
       }
       exitFocusMode(false);
@@ -836,6 +1453,21 @@ window.UI = (function () {
     }
   }
 
+  async function ensureIosMotionPermissionForDuel() {
+    if (!window.MotionControls) return true;
+    if (!GameState.profile.settings.motionEnabled || !MotionControls.needsPermission()) return true;
+    if (typeof MotionControls.hasSessionPermission === "function" && MotionControls.hasSessionPermission()) {
+      return true;
+    }
+    const ok = await MotionControls.requestPermissions();
+    if (!ok) {
+      const denyMsg = "iOS ยังไม่ได้อนุญาต Motion สามารถดวลด้วยปุ่มบนหน้าจอได้ หรือรีเฟรชเพื่ออนุญาตใหม่";
+      showScreenToast(denyMsg, "⚠️");
+      ScreenReader.announceAlert(denyMsg);
+    }
+    return ok;
+  }
+
   function showScreen(name, announce = true) {
     currentScreen = name;
     ScreenReader.clearAll();
@@ -849,7 +1481,13 @@ window.UI = (function () {
     if (name !== "fishing") {
       inFocusMode = false;
       if (window.MotionControls) MotionControls.stop();
-    } else if (window.MotionControls && MotionControls.isMobileDevice() && GameState.profile.settings.motionEnabled) {
+    } else if (
+      window.MotionControls &&
+      MotionControls.isMobileDevice() &&
+      GameState.profile.settings.motionEnabled &&
+      (!MotionControls.needsPermission() ||
+        (typeof MotionControls.hasSessionPermission === "function" && MotionControls.hasSessionPermission()))
+    ) {
       MotionControls.start();
     }
 
@@ -1151,6 +1789,8 @@ window.UI = (function () {
     titleEl.textContent = title;
     modalDismissible = !options.hideClose;
     if (closeBtn) closeBtn.hidden = !!options.hideClose;
+    activeModalRefreshFn = typeof options.onRefresh === "function" ? options.onRefresh : nextModalRefreshFn;
+    nextModalRefreshFn = null;
 
     // ไม่ตั้ง aria-describedby บน role="dialog" เพราะ iOS VoiceOver จะนำไปอ่านต่อท้ายทุก element ลูก
     modalEl.removeAttribute("aria-describedby");
@@ -1165,7 +1805,7 @@ window.UI = (function () {
       if (s.includes("เปลี่ยนจุด")) return "spots";
       if (s.includes("ตั้งค่า")) return "settings";
       if (s.includes("ยินดีต้อนรับสู่ Fishing World") || s.includes("สมัครสมาชิก") || s.includes("เข้าสู่ระบบ")) return "auth";
-      if (s.includes("เพื่อน") || s.includes("แชทกับ") || s.includes("ส่ง Coins") || s.includes("ส่งของให้")) return "friends";
+      if (s.includes("เพื่อน") || s.includes("แชทกับ") || s.includes("ส่ง Coins") || s.includes("ส่งของให้") || s.includes("ส่งน้ำและอาหารให้")) return "friends";
       return null;
     };
     const theme = options.theme || inferModalTheme(title);
@@ -1182,7 +1822,9 @@ window.UI = (function () {
     const headerEl = document.getElementById("app-header");
     if (mainEl) mainEl.setAttribute("aria-hidden", "true");
     if (headerEl) headerEl.setAttribute("aria-hidden", "true");
-    AudioEngine.play("system/select.mp3", "ui", { volume: 0.6 });
+    if (!suppressNextModalClick) {
+      AudioEngine.play("system/select.mp3", "ui", { volume: 0.6 });
+    }
 
     if (options.focusHeading) {
       setTimeout(() => {
@@ -1204,6 +1846,18 @@ window.UI = (function () {
 
   function closeModal(restoreFocus = true) {
     stopChatListener();
+    if (duelInviteTimer) {
+      clearInterval(duelInviteTimer);
+      duelInviteTimer = null;
+    }
+    activeInviteModalFromKey = null;
+    activeInviteModalFromName = "";
+    activeModalRefreshFn = null;
+    nextModalRefreshFn = null;
+    if (modalToastTimer) {
+      clearTimeout(modalToastTimer);
+      modalToastTimer = null;
+    }
     if (unlockRevealTimer) {
       clearTimeout(unlockRevealTimer);
       unlockRevealTimer = null;
@@ -1238,6 +1892,7 @@ window.UI = (function () {
     const bag = FishingDB.getBag(p.equippedBagId);
     const trashTotal = Object.values(p.trashBag).reduce((s, n) => s + (Number(n) || 0), 0);
 
+    setNextModalRefresher(() => openShop(activeTab, shopMode));
     openModal(`ร้านค้า & อุปกรณ์ (Coins: ${p.coins} | Rare Tokens: ${p.tokens})`, (body) => {
       // แถวสลับโหมดหลัก ซ้าย-ขวา: ซื้อของ (Default) | ขายขยะรีไซเคิล
       const modeBar = document.createElement("div");
@@ -1657,6 +2312,7 @@ window.UI = (function () {
       ScreenReader.announceAlert("กรุณาเก็บสายเบ็ดหรือจับปลาให้เสร็จก่อนเปลี่ยนจุด เหยื่อ หรือระยะ");
       return;
     }
+    setNextModalRefresher(() => openSpotPicker());
     openModal("เปลี่ยนจุด / เหยื่อ / ระยะ", (body) => {
       const p = GameState.profile;
       const r = GameState.round;
@@ -1820,6 +2476,7 @@ window.UI = (function () {
   }
 
   function openDex() {
+    setNextModalRefresher(() => openDex());
     openModal(`สมุดสะสมปลา (${FishingDB.FISH.length} ชนิด)`, (body) => {
       const dex = GameState.profile.dex;
       FishingDB.FISH.forEach((f) => {
@@ -1889,6 +2546,7 @@ window.UI = (function () {
   }
 
   function openMissions() {
+    setNextModalRefresher(() => openMissions());
     openModal("ภารกิจและรางวัล", (body) => {
       const p = GameState.profile;
       const diffNames = { easy: "ง่าย", medium: "กลาง", hard: "ยาก" };
@@ -2046,6 +2704,7 @@ window.UI = (function () {
   }
 
   function openSettings() {
+    setNextModalRefresher(() => openSettings());
     openModal("ตั้งค่าเสียงและการเข้าถึง", (body) => {
       const s = GameState.profile.settings;
 
@@ -2222,9 +2881,11 @@ window.UI = (function () {
             `ออกจากระบบบัญชี ${currentUser}, กลับไปหน้าเข้าสู่ระบบหรือสมัครสมาชิก`
           );
           logoutBtn.addEventListener("click", () => {
+            const activeDuel = GameState.round.duel;
+            const duelWarn = activeDuel ? " และจะยุติการดวลปัจจุบันทันทีโดยไม่ได้รับรางวัล" : "";
             accountCard.innerHTML = `<div class="modal-card-info" aria-hidden="true">
               <h3>ยืนยันการออกจากระบบ?</h3>
-              <p>ข้อมูลความคืบหน้า เงิน อุปกรณ์ สมุดปลา และภารกิจของบัญชี ${currentUser} จะถูกบันทึกเก็บไว้ทั้งหมด</p>
+              <p>ข้อมูลความคืบหน้า เงิน อุปกรณ์ สมุดปลา และภารกิจของบัญชี ${currentUser} จะถูกบันทึกเก็บไว้ทั้งหมด${duelWarn}</p>
             </div>`;
             const confirmLogoutBtn = document.createElement("button");
             confirmLogoutBtn.type = "button";
@@ -2232,9 +2893,19 @@ window.UI = (function () {
             confirmLogoutBtn.textContent = "ยืนยันออกจากระบบ";
             confirmLogoutBtn.setAttribute(
               "aria-label",
-              `ยืนยันออกจากระบบบัญชี ${currentUser} โดยเก็บข้อมูลทั้งหมดไว้`
+              `ยืนยันออกจากระบบบัญชี ${currentUser} โดยเก็บข้อมูลทั้งหมดไว้${duelWarn}`
             );
             confirmLogoutBtn.addEventListener("click", () => {
+              if (GameState.round.duel) {
+                const d = GameState.round.duel;
+                stopDuelTimers();
+                duelResultOpenedId = d.id;
+                CloudAuth.abortDuel(d.id, "leave").catch(() => {});
+                const ret = duelReturnState || { spotId: "dock" };
+                GameState.profile.spotId = ret.spotId || "dock";
+                GameState.round.duel = null;
+                GameState.round.phase = "idle";
+              }
               GameState.save();
               stopSocialSession();
               CloudAuth.logout();
@@ -2494,6 +3165,7 @@ window.UI = (function () {
     if (!p.fishMeat) p.fishMeat = { common: 0, uncommon: 0, rare: 0 };
     const curHp = Math.round(typeof p.playerHp === "number" ? p.playerHp : 100);
 
+    setNextModalRefresher(() => openRestAndFood(activeTab));
     openModal(`พักผ่อน & อาหาร (พลังกาย: ${curHp}% | Coins: ${p.coins})`, (body) => {
       const tabs = [
         { id: "drinks", label: "น้ำ" },
@@ -3075,6 +3747,7 @@ window.UI = (function () {
     const reqCount = Object.keys(socialRequests || {}).length;
     const friendKeys = Object.keys(socialFriends || {});
 
+    setNextModalRefresher(() => openFriends(activeTab, searchQuery));
     openModal(`เพื่อนใน Fishing World (${friendKeys.length})`, (body) => {
       const tabBar = document.createElement("div");
       tabBar.className = "screen-nav-actions";
@@ -3131,6 +3804,13 @@ window.UI = (function () {
           acceptBtn.addEventListener("click", async () => {
             acceptBtn.disabled = true;
             try {
+              if (!Array.isArray(GameState.profile.knownFriendKeys)) {
+                GameState.profile.knownFriendKeys = Object.keys(socialFriends || {});
+              }
+              if (!GameState.profile.knownFriendKeys.includes(fromKey)) {
+                GameState.profile.knownFriendKeys.push(fromKey);
+                GameState.save();
+              }
               await CloudAuth.acceptFriendRequest(fromKey, fromName);
               AudioEngine.play("social/friend_accept.mp3", "ui", { volume: 0.85 });
               ScreenReader.announceResult(`เป็นเพื่อนกับ ${fromName} เรียบร้อยแล้ว`);
@@ -3303,6 +3983,7 @@ window.UI = (function () {
             playerMap[p.userKey] = p;
           });
 
+          const actMap = GameState.profile.friendActivityTimes || {};
           const friendList = friendKeys
             .map((k) => {
               const base = playerMap[k] || {
@@ -3315,6 +3996,12 @@ window.UI = (function () {
               return base;
             })
             .sort((a, b) => {
+              const aUnread = unreadChatFriends.has(a.userKey) ? 1 : 0;
+              const bUnread = unreadChatFriends.has(b.userKey) ? 1 : 0;
+              if (aUnread !== bUnread) return bUnread - aUnread;
+              const aTime = Number(actMap[a.userKey]) || 0;
+              const bTime = Number(actMap[b.userKey]) || 0;
+              if (aTime !== bTime) return bTime - aTime;
               if (a.online !== b.online) return a.online ? -1 : 1;
               return a.username.localeCompare(b.username, "th");
             });
@@ -3322,6 +4009,7 @@ window.UI = (function () {
           listWrap.innerHTML = "";
           friendList.forEach((fr) => {
             const spotName = FishingDB.getSpot(fr.spotId).name;
+            const hasUnread = unreadChatFriends.has(fr.userKey);
             const statusText = fr.online ? `ออนไลน์ • ${spotName}` : "ออฟไลน์";
             const frTitle = FishingDB.getTitle(fr.titleId || "rookie").name;
             const card = document.createElement("div");
@@ -3332,15 +4020,15 @@ window.UI = (function () {
             const frInfo = document.createElement("div");
             frInfo.className = "modal-card-info";
             frInfo.setAttribute("aria-hidden", "true");
-            frInfo.innerHTML = `<h3>${escapeHtml(fr.username)} [${escapeHtml(frTitle)}]${fr.online ? " [ออนไลน์]" : ""}</h3><p>${escapeHtml(statusText)} | จับปลาแล้ว ${fr.caughtTotal} ตัว</p>`;
+            frInfo.innerHTML = `<h3>${escapeHtml(fr.username)} [${escapeHtml(frTitle)}]${fr.online ? " [ออนไลน์]" : ""}${hasUnread ? " [💬 ข้อความใหม่]" : ""}</h3><p>${escapeHtml(statusText)} | จับปลาแล้ว ${fr.caughtTotal} ตัว</p>`;
             card.appendChild(frInfo);
             const openBtn = document.createElement("button");
             openBtn.type = "button";
-            openBtn.className = fr.online ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm";
-            openBtn.textContent = "แชท / ส่งของ";
+            openBtn.className = fr.online || hasUnread ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm";
+            openBtn.textContent = hasUnread ? "💬 อ่านแชท / ส่งของ" : "แชท / ส่งของ";
             openBtn.setAttribute(
               "aria-label",
-              `${fr.username}, ${statusText}, จับปลาแล้ว ${fr.caughtTotal} ตัว, กดเพื่อแชทหรือส่งของ`
+              `${hasUnread ? "มีข้อความใหม่จาก " : ""}${fr.username}, ${statusText}, จับปลาแล้ว ${fr.caughtTotal} ตัว, กดเพื่อแชทหรือส่งของ`
             );
             openBtn.addEventListener("click", () => openFriendActions(fr));
             card.appendChild(openBtn);
@@ -3399,7 +4087,7 @@ window.UI = (function () {
       giftBtn.className = "btn btn-primary";
       giftBtn.textContent = "ส่งของ";
       giftBtn.setAttribute("aria-label", `ส่งของให้ ${friendObj.username}`);
-      giftBtn.addEventListener("click", () => openSendGift(friendObj, "baits"));
+      giftBtn.addEventListener("click", () => openSendGift(friendObj, "supplies"));
       giftCard.appendChild(giftBtn);
       body.appendChild(giftCard);
 
@@ -3458,10 +4146,41 @@ window.UI = (function () {
         duelBtn.addEventListener("click", async () => {
           duelBtn.disabled = true;
           try {
+            await ensureIosMotionPermissionForDuel();
             await CloudAuth.sendDuelInvite(friendObj.userKey, friendObj.username, myCoins);
             AudioEngine.play("social/friend_request.mp3", "ui", { volume: 0.8 });
             ScreenReader.announceStatus(`ส่งคำท้าดวล 3 นาทีถึง ${friendObj.username} แล้ว รอเพื่อนตอบรับ`);
-            duelBtn.textContent = "ส่งคำท้าแล้ว";
+            duelBtn.textContent = "ส่งคำท้าแล้ว (รอ 90 วิ)";
+            clearPendingSentDuel();
+            pendingSentDuel = {
+              targetKey: friendObj.userKey,
+              targetName: friendObj.username,
+              btn: duelBtn,
+              expiresAt: Date.now() + 90000
+            };
+            pendingSentDuelTimer = setTimeout(() => {
+              if (!pendingSentDuel || pendingSentDuel.targetKey !== friendObj.userKey) return;
+              const { btn } = pendingSentDuel;
+              clearPendingSentDuel();
+              if (window.CloudAuth && CloudAuth.cancelSentDuelInvite) {
+                CloudAuth.cancelSentDuelInvite(friendObj.userKey).catch(() => {});
+              }
+              if (btn && btn.isConnected) {
+                btn.textContent = "ท้าดวล 3 นาที";
+                btn.disabled = false;
+              }
+              const expMsg = `คำท้าดวลที่ส่งถึง ${friendObj.username} หมดเวลาแล้ว`;
+              const backdrop = document.getElementById("modal-backdrop");
+              const modalOpen = backdrop && !backdrop.hidden;
+              if (modalOpen && !GameState.round.duel && !(window.MiniGame && MiniGame.isActive())) {
+                AudioEngine.play("system/back.mp3", "alerts", { duck: true, volume: 0.85 });
+                showModalToast(expMsg, "⌛");
+                announceModalLive(expMsg);
+              } else {
+                pendingSocialAlerts.push({ text: expMsg, isRare: false, isDuelDecline: true });
+                scheduleGiftFlush(350);
+              }
+            }, 90500);
           } catch (err) {
             AudioEngine.play("system/fail.mp3", "alerts");
             ScreenReader.announceAlert((err && err.message) || "ไม่สามารถส่งคำท้าได้");
@@ -3504,6 +4223,11 @@ window.UI = (function () {
 
   function openFriendChat(friendObj) {
     stopChatListener();
+    activeChatFriendKey = friendObj.userKey;
+    unreadChatFriends.delete(friendObj.userKey);
+    if (window.CloudAuth && CloudAuth.clearChatInboxFrom) {
+      CloudAuth.clearChatInboxFrom(friendObj.userKey).catch(() => {});
+    }
     let lastMsgCount = -1;
 
     openModal(`แชทกับ ${friendObj.username}`, (body) => {
@@ -3687,11 +4411,11 @@ window.UI = (function () {
     });
   }
 
-  function openSendGift(friendObj, giftTab = "baits") {
+  function openSendGift(friendObj, giftTab = "supplies") {
     stopChatListener();
     const p = GameState.profile;
 
-    openModal(`ส่งของให้ ${friendObj.username}`, (body) => {
+    openModal(`ส่งน้ำและอาหารให้ ${friendObj.username}`, (body) => {
       const backBar = document.createElement("div");
       backBar.className = "screen-nav-actions";
       backBar.style.marginTop = "0";
@@ -3702,31 +4426,6 @@ window.UI = (function () {
       backBtn.addEventListener("click", () => openFriendActions(friendObj));
       backBar.appendChild(backBtn);
       body.appendChild(backBar);
-
-      const tabs = [
-        { id: "baits", label: "เหยื่อ" },
-        { id: "supplies", label: "อาหาร/เครื่องดื่ม" },
-        { id: "rods", label: "คันเบ็ด" },
-        { id: "lines", label: "สายเบ็ด" },
-        { id: "floats", label: "ทุ่น" }
-      ];
-
-      const tabBar = document.createElement("div");
-      tabBar.className = "screen-nav-actions";
-      tabBar.style.marginTop = "0";
-      tabs.forEach((t) => {
-        const tBtn = document.createElement("button");
-        tBtn.type = "button";
-        tBtn.className = giftTab === t.id ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm";
-        tBtn.textContent = t.label;
-        tBtn.setAttribute("aria-pressed", giftTab === t.id ? "true" : "false");
-        tBtn.addEventListener("click", () => {
-          AudioEngine.play("system/select.mp3", "ui", { volume: 0.6 });
-          openSendGift(friendObj, t.id);
-        });
-        tabBar.appendChild(tBtn);
-      });
-      body.appendChild(tabBar);
 
       const sendItemAction = async (btn, category, itemId, itemName, qty) => {
         btn.disabled = true;
@@ -3743,113 +4442,39 @@ window.UI = (function () {
           render();
           AudioEngine.play("social/gift_send.mp3", "ui", { volume: 0.85 });
           ScreenReader.announceResult(`ส่ง ${itemName} ให้ ${friendObj.username} เรียบร้อยแล้ว`);
-          openSendGift(friendObj, giftTab);
+          openSendGift(friendObj, "supplies");
         } catch (err) {
           ScreenReader.announceAlert((err && err.message) || "ส่งของไม่สำเร็จ");
           btn.disabled = false;
         }
       };
 
-      if (giftTab === "baits") {
-        const ownedBaits = FishingDB.BAITS.filter((b) => (p.baits[b.id] || 0) > 0);
-        if (!ownedBaits.length) {
-          const empty = document.createElement("div");
-          empty.className = "modal-card";
-          empty.innerHTML = `<div class="modal-card-info"><p>ไม่มีเหยื่อในกระเป๋าสำหรับส่ง</p></div>`;
-          body.appendChild(empty);
-          return;
-        }
-        ownedBaits.forEach((b) => {
-          const qty = p.baits[b.id] || 0;
-          const card = document.createElement("div");
-          card.className = "modal-card";
-          if (window.ItemArt) card.appendChild(ItemArt.createItemCanvas("bait", b, 64, 52));
-          const bInfo = document.createElement("div");
-          bInfo.className = "modal-card-info";
-          bInfo.setAttribute("aria-hidden", "true");
-          bInfo.innerHTML = `<h3>${b.name} (มี ${qty} ชิ้น)</h3><p>ส่งให้เพื่อนครั้งละ 1 ชิ้น</p>`;
-          card.appendChild(bInfo);
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "btn btn-primary btn-sm";
-          btn.textContent = "ส่ง 1 ชิ้น";
-          btn.setAttribute("aria-label", `ส่งเหยื่อ ${b.name} 1 ชิ้น ให้ ${friendObj.username}, คงเหลือ ${qty} ชิ้น`);
-          btn.addEventListener("click", () => sendItemAction(btn, "bait", b.id, b.name, 1));
-          card.appendChild(btn);
-          body.appendChild(card);
-        });
-        return;
-      }
-
-      if (giftTab === "supplies") {
-        const ownedSup = FishingDB.SUPPLIES.filter((s) => (p.supplies[s.id] || 0) > 0);
-        if (!ownedSup.length) {
-          const empty = document.createElement("div");
-          empty.className = "modal-card";
-          empty.innerHTML = `<div class="modal-card-info"><p>ไม่มีอาหารหรือเครื่องดื่มในกระเป๋าสำหรับส่ง</p></div>`;
-          body.appendChild(empty);
-          return;
-        }
-        ownedSup.forEach((s) => {
-          const qty = p.supplies[s.id] || 0;
-          const card = document.createElement("div");
-          card.className = "modal-card";
-          if (window.ItemArt) {
-            card.appendChild(ItemArt.createItemCanvas(s.category === "drink" ? "drink" : "food", s, 64, 52));
-          }
-          const sInfo = document.createElement("div");
-          sInfo.className = "modal-card-info";
-          sInfo.setAttribute("aria-hidden", "true");
-          sInfo.innerHTML = `<h3>${s.name} (มี ${qty} ชิ้น)</h3><p>${s.desc}</p>`;
-          card.appendChild(sInfo);
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "btn btn-primary btn-sm";
-          btn.textContent = "ส่ง 1 ชิ้น";
-          btn.setAttribute("aria-label", `ส่ง ${s.name} 1 ชิ้น ให้ ${friendObj.username}, คงเหลือ ${qty} ชิ้น`);
-          btn.addEventListener("click", () => sendItemAction(btn, "supply", s.id, s.name, 1));
-          card.appendChild(btn);
-          body.appendChild(card);
-        });
-        return;
-      }
-
-      const gearConfig = {
-        rods: { category: "rod", list: p.ownedRods || [], getObj: (id) => FishingDB.getRod(id), emptyText: "ไม่มีคันเบ็ดระดับ 2–3 ที่ส่งได้ (ต้องไม่สวมใส่อยู่)" },
-        lines: { category: "line", list: p.ownedLines || [], getObj: (id) => FishingDB.getLine(id), emptyText: "ไม่มีสายเบ็ดระดับ 2–3 ที่ส่งได้ (ต้องไม่สวมใส่อยู่)" },
-        floats: { category: "float", list: p.ownedFloats || [], getObj: (id) => FishingDB.getFloat(id), emptyText: "ไม่มีทุ่นระดับ 2–3 ที่ส่งได้ (ต้องไม่สวมใส่อยู่)" }
-      }[giftTab];
-
-      const giftableList = gearConfig
-        ? gearConfig.list.filter((itemId) => GameState.canGiftItem(gearConfig.category, itemId, 1).ok)
-        : [];
-
-      if (!gearConfig || !giftableList.length) {
+      const ownedSup = FishingDB.SUPPLIES.filter((s) => (p.supplies[s.id] || 0) > 0);
+      if (!ownedSup.length) {
         const empty = document.createElement("div");
         empty.className = "modal-card";
-        empty.innerHTML = `<div class="modal-card-info"><p>${gearConfig ? gearConfig.emptyText : "ไม่มีอุปกรณ์"}</p></div>`;
+        empty.innerHTML = `<div class="modal-card-info"><p>ไม่มีน้ำหรืออาหารในกระเป๋าสำหรับส่ง</p></div>`;
         body.appendChild(empty);
         return;
       }
-
-      giftableList.forEach((itemId) => {
-        const item = gearConfig.getObj(itemId);
+      ownedSup.forEach((s) => {
+        const qty = p.supplies[s.id] || 0;
         const card = document.createElement("div");
         card.className = "modal-card";
-        if (window.FishArt && typeof FishArt.createGearCanvas === "function") {
-          card.appendChild(FishArt.createGearCanvas(gearConfig.category, itemId, 64, 52));
+        if (window.ItemArt) {
+          card.appendChild(ItemArt.createItemCanvas(s.category === "drink" ? "drink" : "food", s, 64, 52));
         }
-        const infoDiv = document.createElement("div");
-        infoDiv.className = "modal-card-info";
-        infoDiv.setAttribute("aria-hidden", "true");
-        infoDiv.innerHTML = `<h3>${item.name}</h3><p>พร้อมส่งให้เพื่อน (จะย้ายออกจากกระเป๋าของคุณ)</p>`;
-        card.appendChild(infoDiv);
+        const sInfo = document.createElement("div");
+        sInfo.className = "modal-card-info";
+        sInfo.setAttribute("aria-hidden", "true");
+        sInfo.innerHTML = `<h3>${s.name} (มี ${qty} ชิ้น)</h3><p>${s.desc}</p>`;
+        card.appendChild(sInfo);
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "btn btn-primary btn-sm";
-        btn.textContent = "ส่งให้เพื่อน";
-        btn.setAttribute("aria-label", `ส่ง ${item.name} ให้ ${friendObj.username}, จะย้ายออกจากกระเป๋าของคุณ`);
-        btn.addEventListener("click", () => sendItemAction(btn, gearConfig.category, itemId, item.name, 1));
+        btn.textContent = "ส่ง 1 ชิ้น";
+        btn.setAttribute("aria-label", `ส่ง ${s.name} 1 ชิ้น ให้ ${friendObj.username}, คงเหลือ ${qty} ชิ้น`);
+        btn.addEventListener("click", () => sendItemAction(btn, "supply", s.id, s.name, 1));
         card.appendChild(btn);
         body.appendChild(card);
       });
@@ -3870,6 +4495,7 @@ window.UI = (function () {
     ];
     const activeCat = categories.find((c) => c.id === category) || categories[0];
 
+    setNextModalRefresher(() => openLeaderboard(category));
     openModal(`กระดานจัดอันดับ Top 20`, (body) => {
       const tabBar = document.createElement("div");
       tabBar.className = "screen-nav-actions";

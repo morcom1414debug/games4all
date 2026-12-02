@@ -346,60 +346,19 @@ window.GameState = (function () {
 
   function canGiftItem(category, itemId, qty = 1) {
     if (!itemId) return { ok: false, reason: "ไม่พบรายการสิ่งของ" };
-    if (category === "rod") {
-      const rod = FishingDB.getRod(itemId);
-      if (!profile.ownedRods.includes(itemId)) return { ok: false, reason: "คุณไม่มีคันเบ็ดนี้" };
-      if (profile.equippedRodId === itemId) return { ok: false, reason: "ไม่สามารถส่งคันเบ็ดที่สวมใส่อยู่ได้" };
-      if (rod.level < 2 || rod.level > 3) {
-        return { ok: false, reason: "ส่งได้เฉพาะคันเบ็ดระดับ 2–3 เท่านั้น" };
-      }
-      return { ok: true, itemName: rod.name };
-    }
-    if (category === "line") {
-      const line = FishingDB.getLine(itemId);
-      if (!profile.ownedLines.includes(itemId)) return { ok: false, reason: "คุณไม่มีสายเบ็ดนี้" };
-      if (profile.equippedLineId === itemId) return { ok: false, reason: "ไม่สามารถส่งสายเบ็ดที่สวมใส่อยู่ได้" };
-      if (line.level < 2 || line.level > 3) {
-        return { ok: false, reason: "ส่งได้เฉพาะสายเบ็ดระดับ 2–3 เท่านั้น" };
-      }
-      return { ok: true, itemName: line.name };
-    }
-    if (category === "float") {
-      const fl = FishingDB.getFloat(itemId);
-      if (!profile.ownedFloats.includes(itemId)) return { ok: false, reason: "คุณไม่มีทุ่นนี้" };
-      if (profile.equippedFloatId === itemId) return { ok: false, reason: "ไม่สามารถส่งทุ่นที่สวมใส่อยู่ได้" };
-      if (!["float_2", "float_3"].includes(itemId)) {
-        return { ok: false, reason: "ส่งได้เฉพาะทุ่นระดับ 2–3 เท่านั้น" };
-      }
-      return { ok: true, itemName: fl.name };
-    }
-    if (category === "bait") {
-      const count = profile.baits[itemId] || 0;
-      const bait = FishingDB.getBait(itemId);
-      if (count < qty) return { ok: false, reason: "เหยื่อในกระเป๋าไม่พอ" };
-      return { ok: true, itemName: bait.name };
-    }
     if (category === "supply") {
       const count = profile.supplies[itemId] || 0;
       const sup = FishingDB.SUPPLIES.find((s) => s.id === itemId);
       if (!sup || count < qty) return { ok: false, reason: "เสบียงในกระเป๋าไม่พอ" };
       return { ok: true, itemName: sup.name };
     }
-    return { ok: false, reason: "ประเภทสิ่งของไม่ถูกต้อง" };
+    return { ok: false, reason: "ส่งให้เพื่อนได้เฉพาะน้ำ อาหาร และ Coins เท่านั้น" };
   }
 
   function consumeGiftableItem(category, itemId, qty = 1) {
     const check = canGiftItem(category, itemId, qty);
     if (!check.ok) return check;
-    if (category === "rod") {
-      profile.ownedRods = profile.ownedRods.filter((id) => id !== itemId);
-    } else if (category === "line") {
-      profile.ownedLines = profile.ownedLines.filter((id) => id !== itemId);
-    } else if (category === "float") {
-      profile.ownedFloats = profile.ownedFloats.filter((id) => id !== itemId);
-    } else if (category === "bait") {
-      profile.baits[itemId] = Math.max(0, (profile.baits[itemId] || 0) - qty);
-    } else if (category === "supply") {
+    if (category === "supply") {
       profile.supplies[itemId] = Math.max(0, (profile.supplies[itemId] || 0) - qty);
     }
     save();
