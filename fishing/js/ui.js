@@ -819,10 +819,10 @@ window.UI = (function () {
     );
   }
 
-  function logSocialNotification(text, icon = "✉️") {
+  function logSocialNotification(text, icon = "✉️", meta = null) {
     if (!text) return;
     if (window.GameState && typeof GameState.addNotificationLog === "function") {
-      GameState.addNotificationLog(text, icon);
+      GameState.addNotificationLog(text, icon, meta);
     }
     updateMailboxButtonBadge();
   }
@@ -1164,6 +1164,10 @@ window.UI = (function () {
         const inbox = map || {};
         let hasNewSound = false;
         let shouldSave = false;
+        if (!GameState.profile.seenChatInboxAt || typeof GameState.profile.seenChatInboxAt !== "object") {
+          GameState.profile.seenChatInboxAt = {};
+        }
+        const seenMap = GameState.profile.seenChatInboxAt;
         Object.keys(inbox).forEach((senderKey) => {
           const entry = inbox[senderKey];
           if (!entry) return;
@@ -1173,19 +1177,30 @@ window.UI = (function () {
           shouldSave = true;
           if (senderKey === activeChatFriendKey) {
             lastSeenChatAtByFriend[senderKey] = ts;
+            seenMap[senderKey] = ts;
             unreadChatFriends.delete(senderKey);
             if (window.CloudAuth && CloudAuth.clearChatInboxFrom) {
               CloudAuth.clearChatInboxFrom(senderKey).catch(() => {});
             }
             return;
           }
-          if (ts > (lastSeenChatAtByFriend[senderKey] || 0)) {
-            lastSeenChatAtByFriend[senderKey] = ts;
-            unreadChatFriends.add(senderKey);
+          unreadChatFriends.add(senderKey);
+          const prevSeen = Math.max(lastSeenChatAtByFriend[senderKey] || 0, Number(seenMap[senderKey]) || 0);
+          lastSeenChatAtByFriend[senderKey] = Math.max(lastSeenChatAtByFriend[senderKey] || 0, ts);
+          if (ts > prevSeen) {
+            seenMap[senderKey] = ts;
             hasNewSound = true;
             const senderName =
               entry.fromUsername || (socialFriends[senderKey] && socialFriends[senderKey].username) || "เพื่อน";
-            logSocialNotification(`${senderName} ส่งข้อความแชทถึงคุณ`, "💬");
+            const rawPreview = String(entry.lastText || "").trim();
+            const previewText = rawPreview.length > 120 ? `${rawPreview.slice(0, 120)}...` : rawPreview;
+            const msgText = previewText
+              ? `${senderName} ส่งข้อความแชทถึงคุณ: "${previewText}"`
+              : `${senderName} ส่งข้อความแชทถึงคุณ`;
+            logSocialNotification(msgText, "💬", {
+              chatFriendKey: senderKey,
+              chatFriendName: senderName
+            });
           }
         });
         if (shouldSave) GameState.save();
@@ -2669,27 +2684,39 @@ window.UI = (function () {
     const dailyInfo =
       window.Missions && typeof Missions.getDailyMissionsStatus === "function"
         ? Missions.getDailyMissionsStatus()
-        : { items: [], remainingText: "" };
+        : { slot: null, items: [], remainingText: "" };
     const list = Array.isArray(dailyInfo.items) ? dailyInfo.items : [];
+    const activeDaily = list.filter((item) => item && !item.claimed);
 
     openModal(
       "ภารกิจประจำวัน",
       (body) => {
-        if (!list.length) {
+        if (dailyInfo.remainingText) {
+          const timerEl = document.createElement("p");
+          timerEl.className = "intro-text";
+          timerEl.textContent = `${dailyInfo.slot && dailyInfo.slot.label ? `${dailyInfo.slot.label} • ` : ""}เหลือเวลาอีก ${dailyInfo.remainingText}`;
+          body.appendChild(timerEl);
+        }
+
+        if (!activeDaily.length) {
           const empty = document.createElement("div");
           empty.className = "modal-card";
-          empty.innerHTML = `<div class="modal-card-info"><p>ยังไม่มีภารกิจประจำวันในรอบนี้</p></div>`;
+          empty.innerHTML = `<div class="modal-card-info">
+            <p style="font-weight:700;margin-bottom:0.25rem;">ทำภารกิจประจำวันรอบนี้ครบแล้ว!</p>
+            <p>${dailyInfo.remainingText ? `รอรอบถัดไปอีก ${escapeHtml(dailyInfo.remainingText)} เพื่อรับภารกิจชุดใหม่` : "รอภารกิจชุดใหม่ในรอบถัดไป"}</p>
+          </div>`;
           body.appendChild(empty);
         } else {
-          list.forEach(({ mission, prog, done, claimed }) => {
+          activeDaily.forEach(({ mission, prog, done }) => {
+            const mTitle = mission.title || mission.name || "ภารกิจประจำวัน";
             const rew = [];
             if (mission.rewardCoins) rew.push(`+${mission.rewardCoins} Coins`);
             if (mission.rewardTokens) rew.push(`+${mission.rewardTokens} Tokens`);
-            const statusText = claimed ? "รับรางวัลแล้ว" : done ? "สำเร็จแล้ว" : `${prog}/${mission.goal}`;
+            const statusText = done ? "สำเร็จแล้ว" : `${prog}/${mission.goal}`;
             const card = document.createElement("div");
             card.className = "modal-card";
             card.innerHTML = `<div class="modal-card-info">
-              <h3>${escapeHtml(mission.name)} (${escapeHtml(statusText)})</h3>
+              <p style="font-weight:700;margin-bottom:0.2rem;">${escapeHtml(mTitle)} (${escapeHtml(statusText)})</p>
               <p>รางวัล: ${escapeHtml(rew.join(" "))}</p>
             </div>`;
             body.appendChild(card);
@@ -2764,6 +2791,30 @@ window.UI = (function () {
         return;
       }
 
+      const actionsBar = document.createElement("div");
+      actionsBar.className = "mailbox-actions-bar";
+      actionsBar.style.display = "flex";
+      actionsBar.style.justifyContent = "flex-end";
+      actionsBar.style.marginBottom = "10px";
+
+      const clearAllBtn = document.createElement("button");
+      clearAllBtn.type = "button";
+      clearAllBtn.className = "btn btn-secondary btn-sm";
+      clearAllBtn.textContent = "ลบทั้งหมด";
+      clearAllBtn.addEventListener("click", () => {
+        if (GameState.clearAllNotifications) {
+          GameState.clearAllNotifications();
+        }
+        updateMailboxButtonBadge();
+        AudioEngine.play("system/back.mp3", "ui");
+        if (window.ScreenReader && ScreenReader.announceStatus) {
+          ScreenReader.announceStatus("ลบข้อความทั้งหมดเรียบร้อยแล้ว");
+        }
+        openMailbox();
+      });
+      actionsBar.appendChild(clearAllBtn);
+      body.appendChild(actionsBar);
+
       logs.forEach((item) => {
         if (!item || !item.text) return;
         const card = document.createElement("div");
@@ -2772,6 +2823,32 @@ window.UI = (function () {
           <h3><span aria-hidden="true">${escapeHtml(item.icon || "✉️")}</span> ${escapeHtml(formatLogTime(item.createdAt))}</h3>
           <p>${escapeHtml(item.text)}</p>
         </div>`;
+
+        if (item.meta && item.meta.chatFriendKey) {
+          const actionsWrap = document.createElement("div");
+          actionsWrap.className = "modal-card-actions";
+          const friendKey = String(item.meta.chatFriendKey);
+          const friendName = String(
+            (socialFriends[friendKey] && socialFriends[friendKey].username) || item.meta.chatFriendName || "เพื่อน"
+          );
+          const chatBtn = document.createElement("button");
+          chatBtn.type = "button";
+          chatBtn.className = "btn btn-primary btn-sm";
+          chatBtn.textContent = "เปิดแชท";
+          chatBtn.setAttribute("aria-label", `เปิดแชทกับ ${friendName}`);
+          chatBtn.addEventListener("click", () => {
+            if (!window.CloudAuth || !CloudAuth.isLoggedIn()) {
+              showToast("กรุณาเข้าสู่ระบบก่อนเปิดแชท", "⚠️", true);
+              return;
+            }
+            const friendObj = socialFriends[friendKey] || { userKey: friendKey, username: friendName };
+            AudioEngine.play("system/confirm.mp3", "ui");
+            openFriendChat(friendObj);
+          });
+          actionsWrap.appendChild(chatBtn);
+          card.appendChild(actionsWrap);
+        }
+
         body.appendChild(card);
       });
     });

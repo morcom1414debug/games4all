@@ -508,6 +508,7 @@ async function sendChatMessage(friendKey, text) {
   set(ref(database, `${GAME_ID}/chatInbox/${friendKey}/${myKey}`), {
     fromKey: myKey,
     fromUsername: String(currentUser.username || "").slice(0, 40),
+    lastText: clean.slice(0, 250),
     lastAt: now
   }).catch(() => {});
 }

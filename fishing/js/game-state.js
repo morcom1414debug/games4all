@@ -414,16 +414,20 @@ window.GameState = (function () {
     return true;
   }
 
-  function addNotificationLog(text, icon = "✉️") {
+  function addNotificationLog(text, icon = "✉️", meta = null) {
     if (!text) return;
     if (!Array.isArray(profile.notifications)) profile.notifications = [];
-    profile.notifications.unshift({
+    const entry = {
       id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       text: String(text).trim(),
       icon: icon || "✉️",
       createdAt: Date.now(),
       read: false
-    });
+    };
+    if (meta && typeof meta === "object") {
+      entry.meta = { ...meta };
+    }
+    profile.notifications.unshift(entry);
     if (profile.notifications.length > 30) {
       profile.notifications = profile.notifications.slice(0, 30);
     }
@@ -447,6 +451,11 @@ window.GameState = (function () {
     return profile.notifications.filter((n) => n && !n.read).length;
   }
 
+  function clearAllNotifications() {
+    profile.notifications = [];
+    save();
+  }
+
   clearOldLocalSavesOnce();
   load();
 
@@ -468,6 +477,7 @@ window.GameState = (function () {
     addNotificationLog,
     markAllNotificationsRead,
     getUnreadNotificationCount,
+    clearAllNotifications,
     consumeNewlyUnlockedTitles,
     recordDuelOutcome,
     incrementGiftsSentCount
