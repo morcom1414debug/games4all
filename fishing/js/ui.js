@@ -12,6 +12,7 @@ window.UI = (function () {
   let currentScreen = "lobby"; // lobby | prep | fishing
   let inFocusMode = false;
   let wasInFocusModeBeforeModal = false;
+  let preserveFocusForNextModal = false;
   let modalDismissible = true;
   let unlockRevealTimer = null;
 
@@ -1950,7 +1951,11 @@ window.UI = (function () {
 
     if (wasHidden) {
       lastFocusedEl = document.activeElement;
-      wasInFocusModeBeforeModal = inFocusMode;
+      if (preserveFocusForNextModal) {
+        preserveFocusForNextModal = false;
+      } else {
+        wasInFocusModeBeforeModal = inFocusMode;
+      }
       if (inFocusMode) {
         // ปลด role="application" ชั่วคราวเพื่อให้ Screen Reader อ่านและเลือกปุ่มใน Dialog ได้ลื่นไหล
         exitFocusMode(false);
@@ -3405,6 +3410,7 @@ window.UI = (function () {
           render();
           if (typeof onAfterClaim === "function") {
             wasInFocusModeBeforeModal = hadFocus;
+            preserveFocusForNextModal = true;
             onAfterClaim();
           } else if (currentScreen === "fishing" && hadFocus) {
             enterFocusMode(true);
@@ -3476,6 +3482,7 @@ window.UI = (function () {
             const hadFocus = wasInFocusModeBeforeModal;
             closeModal(false);
             wasInFocusModeBeforeModal = hadFocus;
+            preserveFocusForNextModal = true;
             openSpotUnlockPrompt(remainingSpots[0], remainingSpots.slice(1));
           } else {
             closeModal(true);
