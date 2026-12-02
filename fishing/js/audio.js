@@ -47,6 +47,7 @@ window.AudioEngine = (function () {
 
     initialized = true;
     startAmbience();
+    preloadCore();
     return true;
   }
 
@@ -134,6 +135,11 @@ window.AudioEngine = (function () {
     if (!buf || !ctx) {
       if (!loop) playHtmlFallback(relPath, volume);
       return null;
+    }
+    if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+      try {
+        await ctx.resume();
+      } catch (e) {}
     }
 
     const src = ctx.createBufferSource();
@@ -369,7 +375,11 @@ window.AudioEngine = (function () {
       "social/friend_rare.mp3",
       "social/duel_countdown.mp3",
       "social/duel_win.mp3",
-      "social/duel_lose.mp3"
+      "social/duel_lose.mp3",
+      "social/duel_cancelled.mp3",
+      "social/spot_rare_catch.mp3",
+      "social/friend_nearby.mp3",
+      "multiplayer/room_start.mp3"
     ];
     core.forEach((p) => loadBuffer(p));
   }
