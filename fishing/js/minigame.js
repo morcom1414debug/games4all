@@ -24,6 +24,7 @@ window.MiniGame = (function () {
     slime: {
       id: "slime",
       name: "สไลม์จอมตะกละ",
+      shortName: "สไลม์",
       hp: 1,
       speed: 2.0,
       damage: 8,
@@ -36,6 +37,7 @@ window.MiniGame = (function () {
     worm: {
       id: "worm",
       name: "หนอนจอมมุด",
+      shortName: "หนอน",
       hp: 1,
       speed: 3.5,
       damage: 6,
@@ -48,6 +50,7 @@ window.MiniGame = (function () {
     spike: {
       id: "spike",
       name: "ลูกหนามกลิ้ง",
+      shortName: "ลูกหนาม",
       hp: 3,
       speed: 1.5,
       damage: 12,
@@ -82,6 +85,13 @@ window.MiniGame = (function () {
   let keys = { ArrowLeft: false, ArrowRight: false };
   let lastAlpha = null;
   let orientationBound = false;
+  let motionBound = false;
+  let lastMotionShootTime = 0;
+  let hadTargetLock = false;
+  let lastTargetLockId = null;
+  let lastLockCueTime = 0;
+  let srRadarTimer = 0;
+  let lastInputTime = 0;
   let rafId = null;
   let lastTs = 0;
   let phaseTimer = 0;
@@ -125,6 +135,41 @@ window.MiniGame = (function () {
       isAtEdge = false;
     }
     updateAllEnemyAudio();
+    checkTargetLockCue();
+  }
+
+  function getTargetedEnemy() {
+    let best = null;
+    let bestDist = Infinity;
+    enemies.forEach((en) => {
+      const diff = Math.abs(en.angle - playerAngle);
+      if (diff <= 14 && en.dist < bestDist) {
+        bestDist = en.dist;
+        best = en;
+      }
+    });
+    return best;
+  }
+
+  function checkTargetLockCue() {
+    if (!active || ending || introActive) {
+      hadTargetLock = false;
+      lastTargetLockId = null;
+      return;
+    }
+    const target = getTargetedEnemy();
+    if (target) {
+      const now = Date.now();
+      if ((!hadTargetLock || lastTargetLockId !== target.id) && now - lastLockCueTime >= 350) {
+        lastLockCueTime = now;
+        AudioEngine.play("minigame/true1.mp3", "alerts", { volume: 0.72 });
+      }
+      hadTargetLock = true;
+      lastTargetLockId = target.id;
+    } else {
+      hadTargetLock = false;
+      lastTargetLockId = null;
+    }
   }
 
   function updateEnemyAudio(en) {
@@ -664,6 +709,32 @@ window.MiniGame = (function () {
         updateEnemyAudio(en);
       });
 
+      checkTargetLockCue();
+
+      if (!introActive && enemies.length > 0) {
+        srRadarTimer -= dt;
+        if (srRadarTimer <= 0) {
+          const now = Date.now();
+          if (now - Math.max(lastInputTime, lastShootTime) < 550) {
+            srRadarTimer = 0.45;
+          } else {
+            srRadarTimer = 2.2;
+            const nearest = enemies.reduce((best, en) => (!best || en.dist < best.dist ? en : best), null);
+            if (nearest) {
+              const rel = nearest.angle - playerAngle;
+              const shortName = nearest.cfg.shortName || "ตัวป่วน";
+              if (Math.abs(rel) <= 14) {
+                ScreenReader.announceStatus(`เจอ${shortName}แล้วยิงเลย!`, 400);
+              } else if (rel < 0) {
+                ScreenReader.announceStatus(`${shortName}อยู่ซ้าย`, 400);
+              } else {
+                ScreenReader.announceStatus(`${shortName}อยู่ขวา`, 400);
+              }
+            }
+          }
+        }
+      }
+
       beams = beams.filter((b) => {
         b.life -= dt;
         return b.life > 0;
@@ -682,10 +753,12 @@ window.MiniGame = (function () {
   function onKeyDown(e) {
     if (!active || ending) return;
     if (e.code === "ArrowLeft") {
+      lastInputTime = Date.now();
       ScreenReader.notifyKeyInput();
       keys.ArrowLeft = true;
       e.preventDefault();
     } else if (e.code === "ArrowRight") {
+      lastInputTime = Date.now();
       ScreenReader.notifyKeyInput();
       keys.ArrowRight = true;
       e.preventDefault();
@@ -695,9 +768,11 @@ window.MiniGame = (function () {
       }
       e.preventDefault();
       if (e.repeat) return;
+      lastInputTime = Date.now();
       ScreenReader.notifyKeyInput();
       shoot();
     } else if (e.code === "KeyS" || e.code === "KeyH") {
+      lastInputTime = Date.now();
       ScreenReader.notifyKeyInput();
       announceStatus();
       e.preventDefault();
@@ -723,6 +798,20 @@ window.MiniGame = (function () {
       } else {
         lastAlpha = e.alpha;
       }
+    }
+  }
+
+  function onMotion(e) {
+    if (!active || ending || introActive || !GameState.profile.settings.motionEnabled) return;
+    const acc = e.acceleration || e.accelerationIncludingGravity;
+    if (!acc) return;
+    const mag = Math.sqrt((acc.x || 0) ** 2 + (acc.y || 0) ** 2 + (acc.z || 0) ** 2);
+    const thresholdCast = e.acceleration ? 8.2 : 15.5;
+    const now = Date.now();
+    if (mag > thresholdCast && now - lastMotionShootTime > 400) {
+      lastMotionShootTime = now;
+      AudioEngine.init();
+      shoot();
     }
   }
 
@@ -871,11 +960,23 @@ window.MiniGame = (function () {
     lastTs = 0;
     cameraShake = 0;
     damageFlash = 0;
+    hadTargetLock = false;
+    lastTargetLockId = null;
+    lastLockCueTime = 0;
+    lastMotionShootTime = 0;
+    srRadarTimer = 1.2;
+    lastInputTime = 0;
     setAngle(0, true);
 
-    if (!orientationBound && MotionControls.isMobileDevice() && GameState.profile.settings.motionEnabled) {
-      window.addEventListener("deviceorientation", onOrientation);
-      orientationBound = true;
+    if (MotionControls.isMobileDevice() && GameState.profile.settings.motionEnabled) {
+      if (!orientationBound) {
+        window.addEventListener("deviceorientation", onOrientation);
+        orientationBound = true;
+      }
+      if (!motionBound) {
+        window.addEventListener("devicemotion", onMotion);
+        motionBound = true;
+      }
     }
 
     UI.showScreen("minigame", false);
@@ -911,6 +1012,8 @@ window.MiniGame = (function () {
   function stop() {
     active = false;
     introActive = false;
+    hadTargetLock = false;
+    lastTargetLockId = null;
     stopAllEnemyAudio();
     if (introTimer) {
       clearTimeout(introTimer);

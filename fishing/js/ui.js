@@ -1114,7 +1114,7 @@ window.UI = (function () {
     const locked = Date.now() < (r.lockoutUntil || 0);
     castHookBtn.classList.toggle("is-biting", r.phase === "biting" && !locked);
     if (locked) {
-      castLabelEl.textContent = "รอสักครู่...";
+      castLabelEl.textContent = r.travelTimer > 0 ? "กำลังเดินทาง..." : "เตรียมเบ็ด...";
     } else if (r.phase === "biting") {
       castLabelEl.textContent = formatBtnLabel("เกี่ยวปลา! (Space)");
     } else if (r.phase === "cast_waiting") {
