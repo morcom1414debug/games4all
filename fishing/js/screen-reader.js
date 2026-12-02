@@ -198,104 +198,10 @@ window.ScreenReader = (function () {
     return `${angleDeg}° (ขวาสุด)`;
   }
 
-  const isIOS =
-    typeof navigator !== "undefined" &&
-    (/iPhone|iPad|iPod/i.test(navigator.userAgent || "") ||
-      (navigator.platform === "MacIntel" && (navigator.maxTouchPoints || 0) > 1));
-  let ttsUnlocked = !isIOS;
-  const pendingTtsQueue = [];
-
-  function speakTtsNow(text, options = {}) {
-    if (!text) return;
-    if (
-      window.GameState &&
-      GameState.profile &&
-      GameState.profile.settings &&
-      GameState.profile.settings.socialTtsEnabled === false
-    ) {
-      return;
-    }
-    if (typeof window === "undefined" || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
-      return;
-    }
-    try {
-      const synth = window.speechSynthesis;
-      if (synth.paused && synth.resume) synth.resume();
-      if (options.interrupt) synth.cancel();
-      const utter = new SpeechSynthesisUtterance(String(text).trim());
-      utter.lang = "th-TH";
-      utter.rate = typeof options.rate === "number" ? options.rate : 1.08;
-      utter.volume = typeof options.volume === "number" ? options.volume : 1.0;
-      const voices = synth.getVoices ? synth.getVoices() : [];
-      const thLocal = voices.find(
-        (v) => v && v.lang && v.lang.toLowerCase().startsWith("th") && v.localService
-      );
-      const thAny = voices.find((v) => v && v.lang && v.lang.toLowerCase().startsWith("th"));
-      if (thLocal || thAny) utter.voice = thLocal || thAny;
-      synth.speak(utter);
-    } catch (e) {
-      // ignore speech synthesis errors
-    }
-  }
-
-  function unlockAndFlushIosTts() {
-    if (ttsUnlocked) return;
-    ttsUnlocked = true;
-    document.removeEventListener("click", unlockAndFlushIosTts, true);
-    document.removeEventListener("touchend", unlockAndFlushIosTts, true);
-    document.removeEventListener("touchstart", unlockAndFlushIosTts, true);
-    document.removeEventListener("pointerdown", unlockAndFlushIosTts, true);
-    document.removeEventListener("keydown", unlockAndFlushIosTts, true);
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      try {
-        const synth = window.speechSynthesis;
-        if (synth.getVoices) synth.getVoices();
-        if (synth.paused && synth.resume) synth.resume();
-        if (pendingTtsQueue.length) {
-          const items = pendingTtsQueue.splice(0);
-          items.forEach((item) => speakTtsNow(item.text, item.options));
-        } else if (typeof SpeechSynthesisUtterance !== "undefined") {
-          // ปลุก speechSynthesis ของ iOS Safari/VoiceOver ให้พร้อมตั้งแต่การแตะครั้งแรก
-          const warm = new SpeechSynthesisUtterance("");
-          warm.lang = "th-TH";
-          warm.volume = 0;
-          synth.speak(warm);
-        }
-      } catch (e) {}
-    }
-  }
-
-  if (isIOS && typeof document !== "undefined") {
-    document.addEventListener("click", unlockAndFlushIosTts, { capture: true, passive: true });
-    document.addEventListener("touchend", unlockAndFlushIosTts, { capture: true, passive: true });
-    document.addEventListener("touchstart", unlockAndFlushIosTts, { capture: true, passive: true });
-    document.addEventListener("pointerdown", unlockAndFlushIosTts, { capture: true, passive: true });
-    document.addEventListener("keydown", unlockAndFlushIosTts, { capture: true });
-  }
-
-  function speakTTS(text, options = {}) {
-    if (!text) return;
-    if (
-      window.GameState &&
-      GameState.profile &&
-      GameState.profile.settings &&
-      GameState.profile.settings.socialTtsEnabled === false
-    ) {
-      return;
-    }
-    if (isIOS && !ttsUnlocked) {
-      if (pendingTtsQueue.length >= 5) pendingTtsQueue.shift();
-      pendingTtsQueue.push({ text, options });
-      return;
-    }
-    speakTtsNow(text, options);
-  }
-
   return {
     announceStatus,
     announceAlert,
     announceResult,
-    speakTTS,
     notifyKeyInput,
     clearAll,
     describeDirection,

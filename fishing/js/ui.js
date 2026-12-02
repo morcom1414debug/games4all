@@ -147,7 +147,6 @@ window.UI = (function () {
     }
     AudioEngine.play(sfxPath, "alerts", { duck: true, volume: 0.9 });
     showModalToast(messageText, toastIcon);
-    ScreenReader.speakTTS(messageText);
   }
 
   function enqueueNewTitles(titles) {
@@ -359,7 +358,6 @@ window.UI = (function () {
             const expMsg = `คำท้าดวลจาก ${inv.fromUsername} หมดเวลาแล้ว`;
             closeModal(true);
             showScreenToast(expMsg, "⌛");
-            ScreenReader.speakTTS(expMsg);
           }
         }, 1000);
       },
@@ -519,7 +517,7 @@ window.UI = (function () {
       GameState.save();
       AudioEngine.play("social/duel_lose.mp3", "alerts", { duck: true, volume: 0.9 });
     } else {
-      AudioEngine.play("social/friend_request.mp3", "alerts", { duck: true, volume: 0.85 });
+      AudioEngine.play("system/success.mp3", "alerts", { duck: true, volume: 0.85 });
     }
 
     const outcome = isWin ? "win" : isLose ? "loss" : "tie";
@@ -602,7 +600,7 @@ window.UI = (function () {
         ? `${who} ขาดการเชื่อมต่อระหว่างการแข่งขัน การดวลจึงยุติลงโดยไม่มีผู้ได้รับรางวัล และไม่มีใครเสีย Coins`
         : `${who} ออกจากการดวลกลางคัน การแข่งขันจึงยุติลงโดยไม่มีผู้ได้รับรางวัล และไม่มีใครเสีย Coins`;
 
-    AudioEngine.play("system/back.mp3", "alerts", { duck: true, volume: 0.9 });
+    AudioEngine.play("social/duel_cancelled.mp3", "alerts", { duck: true, volume: 0.9 });
 
     openModal(
       `การดวลยุติลง (${who} ออกจากเกม)`,
@@ -745,7 +743,7 @@ window.UI = (function () {
         ? `เพื่อนใกล้ๆ: ${nearby[0].username}`
         : `เพื่อนใกล้ๆ ${nearby.length} คน: ${nearby.map((f) => f.username).join(", ")}`;
     if (!pendingSocialAlerts.some((a) => a.text === msg)) {
-      pendingSocialAlerts.push({ text: msg, isRare: false });
+      pendingSocialAlerts.push({ text: msg, isRare: false, isNearby: true });
     }
     scheduleGiftFlush(350);
   }
@@ -842,6 +840,7 @@ window.UI = (function () {
     const hasRareAlert = alertsToProcess.some((a) => a && a.isRare);
     const hasFriendAcceptAlert = alertsToProcess.some((a) => a && a.isFriendAccept);
     const hasDuelDeclineAlert = alertsToProcess.some((a) => a && a.isDuelDecline);
+    const hasNearbyAlert = alertsToProcess.some((a) => a && a.isNearby);
 
     // ลำดับ 4: ของขวัญ / Coins / แจ้งเตือนเพื่อนร่วมบ่อ / คำขอเป็นเพื่อน
     if (giftAnnouncements.length) {
@@ -854,21 +853,21 @@ window.UI = (function () {
       const combined = giftAnnouncements.concat(alertTexts);
       const fullText = combined.join(" | ");
       showScreenToast(fullText, "🎁");
-      ScreenReader.speakTTS(fullText);
     } else if (alertTexts.length) {
       if (hasRareAlert) {
-        AudioEngine.play("social/friend_rare.mp3", "alerts", { duck: true, volume: 0.85 });
+        AudioEngine.play("social/spot_rare_catch.mp3", "alerts", { duck: true, volume: 0.85 });
       } else if (hasFriendAcceptAlert) {
         AudioEngine.play("social/friend_accept.mp3", "alerts", { duck: true, volume: 0.85 });
       } else if (hasDuelDeclineAlert) {
-        AudioEngine.play("system/back.mp3", "alerts", { duck: true, volume: 0.85 });
+        AudioEngine.play("social/duel_cancelled.mp3", "alerts", { duck: true, volume: 0.85 });
+      } else if (hasNearbyAlert) {
+        AudioEngine.play("social/friend_nearby.mp3", "alerts", { volume: 0.78 });
       } else {
         AudioEngine.play("social/friend_request.mp3", "alerts", { volume: 0.75 });
       }
       const fullAlert = alertTexts.join(" | ");
       const toastIcon = hasRareAlert ? "🐟" : hasFriendAcceptAlert ? "🤝" : hasDuelDeclineAlert ? "❌" : "👋";
       showScreenToast(fullAlert, toastIcon);
-      ScreenReader.speakTTS(fullAlert);
     }
 
     // ลำดับ 5: คำท้าดวลตกปลา 3 นาทีจากเพื่อน (หลังสุดเมื่อทุกอย่างเคลียร์แล้ว)
@@ -983,9 +982,8 @@ window.UI = (function () {
                 const backdrop = document.getElementById("modal-backdrop");
                 const modalOpen = backdrop && !backdrop.hidden;
                 if (modalOpen && !GameState.round.duel && !(window.MiniGame && MiniGame.isActive())) {
-                  AudioEngine.play("system/back.mp3", "alerts", { duck: true, volume: 0.85 });
+                  AudioEngine.play("social/duel_cancelled.mp3", "alerts", { duck: true, volume: 0.85 });
                   showModalToast(offMsg, "⚠️");
-                  ScreenReader.speakTTS(offMsg);
                 } else {
                   pendingSocialAlerts.push({ text: offMsg, isRare: false, isDuelDecline: true });
                   scheduleGiftFlush(350);
@@ -1194,7 +1192,7 @@ window.UI = (function () {
               const inMiniGame = !!(window.MiniGame && typeof MiniGame.isActive === "function" && MiniGame.isActive());
               const canLiveInModal = modalOpen && !inDuel && !inMiniGame && r.phase === "idle" && (r.travelTimer || 0) <= 0;
               if (canLiveInModal) {
-                refreshActiveModalOnGift(msg, "system/back.mp3", "❌");
+                refreshActiveModalOnGift(msg, "social/duel_cancelled.mp3", "❌");
               } else {
                 pendingSocialAlerts.push({ text: msg, isRare: false, isDuelDecline: true });
                 scheduleGiftFlush(350);
@@ -1218,9 +1216,8 @@ window.UI = (function () {
             activeInviteModalFromName = "";
             closeModal(true);
             const cancelMsg = `${who} ออฟไลน์ไปแล้ว คำท้าถูกยกเลิก`;
-            AudioEngine.play("system/back.mp3", "alerts", { duck: true, volume: 0.85 });
+            AudioEngine.play("social/duel_cancelled.mp3", "alerts", { duck: true, volume: 0.85 });
             showScreenToast(cancelMsg, "⚠️");
-            ScreenReader.speakTTS(cancelMsg);
             return;
           }
           const now = Date.now();
@@ -2767,14 +2764,6 @@ window.UI = (function () {
         label: "เพลงประกอบ (BGM)",
         onChange: (v) => AudioEngine.toggleBgm(v)
       });
-      if (typeof s.socialTtsEnabled !== "boolean") s.socialTtsEnabled = true;
-      renderToggle(audioGroup, {
-        key: "socialTtsEnabled",
-        label: "เสียงพูดแจ้งเตือนเพื่อน (TTS)",
-        onChange: (v) => {
-          if (v) ScreenReader.speakTTS("เปิดเสียงพูดแจ้งเตือนเพื่อนแล้ว");
-        }
-      });
 
       // กลุ่ม 2: การควบคุมและการเข้าถึง
       const accessGroup = createGroup("set-grp-access", "การควบคุมและการเข้าถึง");
@@ -3820,7 +3809,7 @@ window.UI = (function () {
                 GameState.save();
               }
               await CloudAuth.acceptFriendRequest(fromKey, fromName);
-              AudioEngine.play("social/friend_accept.mp3", "ui", { volume: 0.85 });
+              AudioEngine.play("system/success.mp3", "ui", { volume: 0.85 });
               ScreenReader.announceResult(`เป็นเพื่อนกับ ${fromName} เรียบร้อยแล้ว`);
               openFriends("requests", searchQuery);
             } catch (err) {
@@ -3932,7 +3921,7 @@ window.UI = (function () {
                 btn.disabled = true;
                 try {
                   await CloudAuth.sendFriendRequest(u.userKey, u.username);
-                  AudioEngine.play("social/friend_request.mp3", "ui", { volume: 0.8 });
+                  AudioEngine.play("system/select.mp3", "ui", { volume: 0.8 });
                   ScreenReader.announceStatus(`ส่งคำขอเป็นเพื่อนถึง ${u.username} แล้ว`);
                   btn.textContent = "ส่งคำขอแล้ว";
                   btn.className = "btn btn-secondary btn-sm";
@@ -4156,7 +4145,7 @@ window.UI = (function () {
           try {
             await ensureIosMotionPermissionForDuel();
             await CloudAuth.sendDuelInvite(friendObj.userKey, friendObj.username, myCoins);
-            AudioEngine.play("social/friend_request.mp3", "ui", { volume: 0.8 });
+            AudioEngine.play("system/select.mp3", "ui", { volume: 0.8 });
             ScreenReader.announceStatus(`ส่งคำท้าดวล 3 นาทีถึง ${friendObj.username} แล้ว รอเพื่อนตอบรับ`);
             duelBtn.textContent = "ส่งคำท้าแล้ว (รอ 90 วิ)";
             clearPendingSentDuel();
@@ -4181,9 +4170,8 @@ window.UI = (function () {
               const backdrop = document.getElementById("modal-backdrop");
               const modalOpen = backdrop && !backdrop.hidden;
               if (modalOpen && !GameState.round.duel && !(window.MiniGame && MiniGame.isActive())) {
-                AudioEngine.play("system/back.mp3", "alerts", { duck: true, volume: 0.85 });
+                AudioEngine.play("social/duel_cancelled.mp3", "alerts", { duck: true, volume: 0.85 });
                 showModalToast(expMsg, "⌛");
-                ScreenReader.speakTTS(expMsg);
               } else {
                 pendingSocialAlerts.push({ text: expMsg, isRare: false, isDuelDecline: true });
                 scheduleGiftFlush(350);
@@ -4567,7 +4555,7 @@ window.UI = (function () {
             const myScore =
               activeCat.id === "rare" ? me.tier3PlusCount : activeCat.id === "weight" ? me.maxWeight : me.caughtTotal;
             if (myIndex === 0 && myScore > 0) {
-              AudioEngine.play("social/friend_accept.mp3", "ui", { volume: 0.75 });
+              AudioEngine.play("multiplayer/rank.mp3", "ui", { volume: 0.75 });
             }
           }
 
