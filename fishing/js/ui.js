@@ -147,7 +147,7 @@ window.UI = (function () {
     }
     AudioEngine.play(sfxPath, "alerts", { duck: true, volume: 0.9 });
     showModalToast(messageText, toastIcon);
-    announceModalLive(messageText);
+    ScreenReader.speakTTS(messageText);
   }
 
   function enqueueNewTitles(titles) {
@@ -359,7 +359,7 @@ window.UI = (function () {
             const expMsg = `คำท้าดวลจาก ${inv.fromUsername} หมดเวลาแล้ว`;
             closeModal(true);
             showScreenToast(expMsg, "⌛");
-            ScreenReader.announceStatus(expMsg);
+            ScreenReader.speakTTS(expMsg);
           }
         }, 1000);
       },
@@ -854,7 +854,7 @@ window.UI = (function () {
       const combined = giftAnnouncements.concat(alertTexts);
       const fullText = combined.join(" | ");
       showScreenToast(fullText, "🎁");
-      ScreenReader.announceResult(fullText);
+      ScreenReader.speakTTS(fullText);
     } else if (alertTexts.length) {
       if (hasRareAlert) {
         AudioEngine.play("social/friend_rare.mp3", "alerts", { duck: true, volume: 0.85 });
@@ -868,7 +868,7 @@ window.UI = (function () {
       const fullAlert = alertTexts.join(" | ");
       const toastIcon = hasRareAlert ? "🐟" : hasFriendAcceptAlert ? "🤝" : hasDuelDeclineAlert ? "❌" : "👋";
       showScreenToast(fullAlert, toastIcon);
-      ScreenReader.announceStatus(fullAlert);
+      ScreenReader.speakTTS(fullAlert);
     }
 
     // ลำดับ 5: คำท้าดวลตกปลา 3 นาทีจากเพื่อน (หลังสุดเมื่อทุกอย่างเคลียร์แล้ว)
@@ -985,7 +985,7 @@ window.UI = (function () {
                 if (modalOpen && !GameState.round.duel && !(window.MiniGame && MiniGame.isActive())) {
                   AudioEngine.play("system/back.mp3", "alerts", { duck: true, volume: 0.85 });
                   showModalToast(offMsg, "⚠️");
-                  announceModalLive(offMsg);
+                  ScreenReader.speakTTS(offMsg);
                 } else {
                   pendingSocialAlerts.push({ text: offMsg, isRare: false, isDuelDecline: true });
                   scheduleGiftFlush(350);
@@ -1220,7 +1220,7 @@ window.UI = (function () {
             const cancelMsg = `${who} ออฟไลน์ไปแล้ว คำท้าถูกยกเลิก`;
             AudioEngine.play("system/back.mp3", "alerts", { duck: true, volume: 0.85 });
             showScreenToast(cancelMsg, "⚠️");
-            ScreenReader.announceStatus(cancelMsg);
+            ScreenReader.speakTTS(cancelMsg);
             return;
           }
           const now = Date.now();
@@ -1841,7 +1841,7 @@ window.UI = (function () {
         return;
       }
     }
-    if (closeBtn && !closeBtn.hidden) closeBtn.focus();
+    if (closeBtn && !closeBtn.hidden && !suppressNextModalClick) closeBtn.focus();
   }
 
   function closeModal(restoreFocus = true) {
@@ -2766,6 +2766,14 @@ window.UI = (function () {
         key: "bgmEnabled",
         label: "เพลงประกอบ (BGM)",
         onChange: (v) => AudioEngine.toggleBgm(v)
+      });
+      if (typeof s.socialTtsEnabled !== "boolean") s.socialTtsEnabled = true;
+      renderToggle(audioGroup, {
+        key: "socialTtsEnabled",
+        label: "เสียงพูดแจ้งเตือนเพื่อน (TTS)",
+        onChange: (v) => {
+          if (v) ScreenReader.speakTTS("เปิดเสียงพูดแจ้งเตือนเพื่อนแล้ว");
+        }
       });
 
       // กลุ่ม 2: การควบคุมและการเข้าถึง
@@ -4175,7 +4183,7 @@ window.UI = (function () {
               if (modalOpen && !GameState.round.duel && !(window.MiniGame && MiniGame.isActive())) {
                 AudioEngine.play("system/back.mp3", "alerts", { duck: true, volume: 0.85 });
                 showModalToast(expMsg, "⌛");
-                announceModalLive(expMsg);
+                ScreenReader.speakTTS(expMsg);
               } else {
                 pendingSocialAlerts.push({ text: expMsg, isRare: false, isDuelDecline: true });
                 scheduleGiftFlush(350);

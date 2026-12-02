@@ -101,6 +101,7 @@ window.GameState = (function () {
       reduceMotion: false,
       highContrast: false,
       motionEnabled: true,
+      socialTtsEnabled: true,
       timeMode: "auto"
     }
   });
