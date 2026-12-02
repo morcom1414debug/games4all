@@ -68,11 +68,57 @@ window.Controls = (function () {
       });
     }
 
+    let seqBuf = "";
+    let seqStart = 0;
+
     // คีย์บอร์ดสำหรับหน้าตกปลา (ทำงานใน Focus Mode และใช้ Space ได้ทั้งเหวี่ยงและเกี่ยวปลา)
     document.addEventListener("keydown", (e) => {
       if (isTypingTarget(e.target)) return;
 
       const modalOpen = !document.getElementById("modal-backdrop").hidden;
+      if (!modalOpen && !e.repeat) {
+        const ch =
+          e.code === "Digit1" || e.code === "Numpad1" || e.key === "1"
+            ? "1"
+            : e.code === "Digit4" || e.code === "Numpad4" || e.key === "4"
+            ? "4"
+            : "";
+        if (ch) {
+          const now = Date.now();
+          if (!seqBuf || now - seqStart > 3000) {
+            seqBuf = ch;
+            seqStart = now;
+          } else {
+            seqBuf += ch;
+          }
+          if (!"14141414".startsWith(seqBuf)) {
+            seqBuf = ch === "1" ? "1" : "";
+            seqStart = seqBuf ? now : 0;
+          } else if (seqBuf === "14141414") {
+            seqBuf = "";
+            seqStart = 0;
+            const p = GameState.profile;
+            p.unlockedSpots = (FishingDB.SPOTS || []).map((s) => s.id);
+            if (!Array.isArray(p.ownedRods)) p.ownedRods = ["rod_1"];
+            if (!p.ownedRods.includes("rod_6")) p.ownedRods.push("rod_6");
+            p.equippedRodId = "rod_6";
+            if (!Array.isArray(p.ownedLines)) p.ownedLines = ["line_1"];
+            if (!p.ownedLines.includes("line_6")) p.ownedLines.push("line_6");
+            p.equippedLineId = "line_6";
+            if (!Array.isArray(p.ownedFloats)) p.ownedFloats = ["float_1"];
+            if (!p.ownedFloats.includes("float_6")) p.ownedFloats.push("float_6");
+            p.equippedFloatId = "float_6";
+            GameState.save();
+            UI.render();
+            AudioEngine.init();
+            AudioEngine.play("system/success.mp3", "alerts", { duck: true });
+            ScreenReader.announceResult("ปลดล็อกสถานที่ทุกแห่งและสวมใส่อุปกรณ์ระดับสูงสุดเรียบร้อยแล้ว");
+          }
+        } else if (e.key.length === 1) {
+          seqBuf = "";
+          seqStart = 0;
+        }
+      }
       if (modalOpen && e.key === "Tab") {
         const modalEl = document.getElementById("game-modal");
         const focusables = Array.from(

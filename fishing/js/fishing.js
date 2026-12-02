@@ -47,7 +47,12 @@ window.Fishing = (function () {
   let lastBoundarySoundTime = 0;
 
   function isLockedOut() {
-    return GameState.round.isUnlockPaused || Date.now() < (GameState.round.lockoutUntil || 0);
+    const r = GameState.round;
+    if (r.isUnlockPaused || Date.now() < (r.lockoutUntil || 0)) return true;
+    if (r.duel && r.duel.status !== "active") return true;
+    const backdrop = typeof document !== "undefined" ? document.getElementById("modal-backdrop") : null;
+    if (backdrop && !backdrop.hidden) return true;
+    return false;
   }
 
   function setRodAngle(newAngle, silent = false) {
@@ -263,6 +268,7 @@ window.Fishing = (function () {
 
   function updateWaiting(dt) {
     const r = GameState.round;
+    if (r.duel && r.duel.status !== "active") return;
     if (r.phase !== "cast_waiting" && r.phase !== "biting") return;
 
     if (r.isTreasure && r.activeTreasure) {

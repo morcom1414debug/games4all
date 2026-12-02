@@ -54,9 +54,18 @@ window.MotionControls = (function () {
     }
   }
 
+  function isBlockedByModalOrDuel() {
+    const backdrop = typeof document !== "undefined" ? document.getElementById("modal-backdrop") : null;
+    if (backdrop && !backdrop.hidden) return true;
+    const duel = GameState.round.duel;
+    if (duel && duel.status !== "active") return true;
+    return false;
+  }
+
   function onOrientation(e) {
     if (!active || UI.getCurrentScreen() !== "fishing") return;
     if (Date.now() < (GameState.round.lockoutUntil || 0)) return;
+    if (isBlockedByModalOrDuel()) return;
 
     let changed = false;
 
@@ -107,6 +116,7 @@ window.MotionControls = (function () {
   function onMotion(e) {
     if (!active || UI.getCurrentScreen() !== "fishing") return;
     if (Date.now() < (GameState.round.lockoutUntil || 0)) return;
+    if (isBlockedByModalOrDuel()) return;
     const acc = e.acceleration || e.accelerationIncludingGravity;
     if (!acc) return;
 

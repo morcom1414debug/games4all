@@ -368,8 +368,13 @@ window.Combat = (function () {
         Fishing.changePlayerHp(-fightDrain);
       }
       GameState.save();
-    } else if (window.CloudAuth && CloudAuth.getCurrentUsername()) {
-      CloudAuth.reportDuelCatch(r.duel.id, weight);
+    } else {
+      if (r.duel) {
+        r.duel.myScore = Math.round(((Number(r.duel.myScore) || 0) + (Number(weight) || 0)) * 100) / 100;
+      }
+      if (window.CloudAuth && CloudAuth.getCurrentUsername()) {
+        CloudAuth.reportDuelCatch(r.duel.id, weight);
+      }
     }
 
     if (fish.rarityTier >= 3) {
@@ -384,8 +389,9 @@ window.Combat = (function () {
     const tokenText = earnedTokens > 0 ? ` +${earnedTokens} Tokens` : "";
     const hint = !endHintShown ? " (กด Space ตกต่อ หรือ Esc ออก)" : "";
     endHintShown = true;
+    const duelTotalText = r.duel ? (Number(r.duel.myScore) || 0).toFixed(2) : Number(weight).toFixed(2);
     const catchMsg = inDuel
-      ? `จับ${fish.name}! ${weight} กก. ยาว ${lengthCm} ซม. (นับคะแนนดวล)${hint}`
+      ? `จับ${fish.name}! ${weight} กก. ยาว ${lengthCm} ซม. น้ำหนักรวมดวล ${duelTotalText} กก.${hint}`
       : `จับ${fish.name}! ${weight} กก. ยาว ${lengthCm} ซม. ได้ ${earnedCoins} Coins${tokenText}${hint}`;
     ScreenReader.announceResult(catchMsg);
 

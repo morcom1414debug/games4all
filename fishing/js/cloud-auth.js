@@ -108,10 +108,24 @@ async function findUser(username) {
   return snap.exists() ? snap.val() : null;
 }
 
+async function isUserBanned(key) {
+  if (!key) return false;
+  try {
+    const snap = await get(ref(database, `${GAME_ID}/bannedUsers/${key}`));
+    return snap.exists() && !!snap.val();
+  } catch (e) {
+    return false;
+  }
+}
+
 async function restoreSession() {
   const key = SessionStorage.getSavedKey();
   if (!key) return null;
   try {
+    if (await isUserBanned(key)) {
+      SessionStorage.clear();
+      return null;
+    }
     const snap = await get(ref(database, `${GAME_ID}/players/${key}`));
     if (snap.exists()) {
       const data = snap.val();
@@ -136,13 +150,16 @@ async function register(username, password, initialProfile) {
     throw new Error("กรุณาตั้งรหัสผ่านเป็นตัวเลข 0–9 จำนวน 4 หลักเท่านั้น");
   }
 
+  const key = encodeUserKey(cleanName);
+  if (await isUserBanned(key)) {
+    throw new Error("ชื่อผู้เล่นนี้ถูกระงับการใช้งาน");
+  }
   const existing = await findUser(cleanName);
   if (existing) {
     throw new Error("ชื่อผู้เล่นนี้มีอยู่ในระบบแล้ว กรุณาเลือกชื่ออื่น หรือเข้าสู่ระบบ");
   }
 
   const passwordHash = await hashPassword(cleanPass);
-  const key = encodeUserKey(cleanName);
   const newUser = {
     username: cleanName,
     passwordHash,
@@ -189,6 +206,10 @@ async function login(username, password) {
     throw new Error("กรุณากรอกรหัสผ่านเป็นตัวเลข 0–9 จำนวน 4 หลักเท่านั้น");
   }
 
+  const key = encodeUserKey(cleanName);
+  if (await isUserBanned(key)) {
+    throw new Error("บัญชีนี้ถูกระงับการใช้งาน");
+  }
   const user = await findUser(cleanName);
   if (!user) {
     throw new Error("ไม่พบบัญชีผู้เล่นนี้ในระบบ กรุณาตรวจสอบชื่อหรือสมัครสมาชิกใหม่");
@@ -924,12 +945,42 @@ function logout() {
   SessionStorage.clear();
 }
 
+function isAdminAccount() {
+  return !!(currentUser && String(currentUser.username || "").trim().toLowerCase() === "long1414");
+}
+
+async function adminResetPassword(targetKey, newPassword) {
+  if (!isAdminAccount()) throw new Error("ไม่มีสิทธิ์ดำเนินการ");
+  const myKey = getCurrentUserKey();
+  if (!targetKey || targetKey === myKey) throw new Error("ไม่พบเป้าหมายที่ต้องการแก้ไข");
+  const cleanPass = String(newPassword || "").trim();
+  if (!/^\d{4}$/.test(cleanPass)) {
+    throw new Error("กรุณาตั้งรหัสผ่านเป็นตัวเลข 0–9 จำนวน 4 หลักเท่านั้น");
+  }
+  const passwordHash = await hashPassword(cleanPass);
+  await update(ref(database, `${GAME_ID}/players/${targetKey}`), { passwordHash });
+}
+
+async function adminDeleteUser(targetKey) {
+  if (!isAdminAccount()) throw new Error("ไม่มีสิทธิ์ดำเนินการ");
+  const myKey = getCurrentUserKey();
+  if (!targetKey || targetKey === myKey) throw new Error("ไม่สามารถลบบัญชีนี้ได้");
+  await set(ref(database, `${GAME_ID}/bannedUsers/${targetKey}`), true);
+  await remove(ref(database, `${GAME_ID}/players/${targetKey}`));
+  await remove(ref(database, `${GAME_ID}/leaderboard/${targetKey}`));
+  await remove(ref(database, `${GAME_ID}/gifts/${targetKey}`));
+  await remove(ref(database, `${GAME_ID}/duelActive/${targetKey}`));
+}
+
 window.CloudAuth = {
   GAME_ID,
   getServerNow,
   hasSavedSession: () => !!SessionStorage.getSavedKey(),
   getCurrentUsername: () => (currentUser ? currentUser.username : null),
   getCurrentUserKey,
+  isAdmin: isAdminAccount,
+  adminResetPassword,
+  adminDeleteUser,
   restoreSession,
   register,
   login,
