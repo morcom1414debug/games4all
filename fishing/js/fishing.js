@@ -7,6 +7,9 @@ window.Fishing = (function () {
   function changePlayerHp(delta, silent = false) {
     const p = GameState.profile;
     const prev = typeof p.playerHp === "number" ? p.playerHp : 100;
+    if (GameState.round.duel && delta < 0) {
+      return prev;
+    }
     const next = Math.max(0, Math.min(100, Math.round(prev + delta)));
     p.playerHp = next;
     GameState.save();
@@ -114,6 +117,7 @@ window.Fishing = (function () {
   }
 
   function ensureBaitOrFallback() {
+    if (GameState.round.duel) return true;
     const p = GameState.profile;
     if ((p.baits[p.selectedBaitId] || 0) > 0) return true;
     // ป้องกันผู้เล่นติดล็อกถ้าเหยื่อและเงินหมดเกลี้ยง
@@ -170,7 +174,7 @@ window.Fishing = (function () {
     }
 
     const p = GameState.profile;
-    const inDuel = !!(r.duel && r.duel.status === "active");
+    const inDuel = !!r.duel;
     if (!inDuel) {
       const curHp = typeof p.playerHp === "number" ? p.playerHp : 100;
       if (curHp < 30) {

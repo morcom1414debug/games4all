@@ -303,7 +303,7 @@ window.Combat = (function () {
     r.tension = 0;
     r.reelProgress = 0;
     r.lockoutUntil = Date.now() + 2900;
-    if (window.Fishing && typeof Fishing.changePlayerHp === "function") {
+    if (!r.duel && window.Fishing && typeof Fishing.changePlayerHp === "function") {
       Fishing.changePlayerHp(-6);
     }
     GameState.save();
@@ -320,7 +320,7 @@ window.Combat = (function () {
     const profile = GameState.profile;
     const spot = FishingDB.getSpot(profile.spotId);
     const cfg = getCastConfig();
-    const inDuel = !!(r.duel && r.duel.status === "active");
+    const inDuel = !!r.duel;
 
     let earnedCoins = 0;
     let earnedTokens = 0;
@@ -460,7 +460,7 @@ window.Combat = (function () {
       msg = `เปิด${tr.name}! ได้รับ ${coins} Coins และ ${tokens} Rare Tokens${gotGold ? " พร้อมเหยื่อทองคำ 1 ชิ้น" : ""}`;
     }
 
-    if (window.Fishing && typeof Fishing.changePlayerHp === "function") {
+    if (!r.duel && window.Fishing && typeof Fishing.changePlayerHp === "function") {
       Fishing.changePlayerHp(-3);
     }
     GameState.save();

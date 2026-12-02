@@ -755,7 +755,7 @@ async function respondDuelInvite(fromKey, accept, inviteData) {
     status: "active",
     countdownStartAt: now,
     startAt: now + 5000,
-    endAt: now + 5000 + 180000,
+    endAt: now + 5000 + 150000,
     arena: (inviteData && inviteData.arena) || createRandomDuelArena(),
     players: {
       [fromKey]: {

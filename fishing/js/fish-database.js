@@ -676,7 +676,7 @@ window.FishingDB = (function () {
         ? {
             id: "duel_arena",
             name: "ลานประลองน้ำใส (สุ่มพิเศษ)",
-            desc: "สนามดวล 3 นาที เหยื่อและ HP ไม่ลด",
+            desc: "สนามดวล 2.30 นาที เหยื่อและ HP ไม่ลด",
             featuredFish: "ปลาสุ่มพิเศษ",
             depthBonus: 1.25
           }

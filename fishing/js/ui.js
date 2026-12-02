@@ -298,9 +298,9 @@ window.UI = (function () {
 
     AudioEngine.playAlertQueued("multiplayer/room_start.mp3", { duck: true, volume: 0.95 });
     AudioEngine.playAlertQueued("social/friend_rare.mp3", { volume: 0.85 });
-    logSocialNotification(`${inv.fromUsername} ส่งคำท้าดวล 3 นาทีถึงคุณ`, "⚔️");
+    logSocialNotification(`${inv.fromUsername} ส่งคำท้าดวล 2.30 นาทีถึงคุณ`, "⚔️");
     openModal(
-      `คำท้าดวลตกปลา 3 นาที`,
+      `คำท้าดวลตกปลา 2.30 นาที`,
       (body) => {
         if (window.ItemArt && typeof ItemArt.createCelebrationCanvas === "function") {
           body.appendChild(
@@ -310,7 +310,7 @@ window.UI = (function () {
         const infoCard = document.createElement("div");
         infoCard.className = "modal-card";
         infoCard.innerHTML = `<div class="modal-card-info">
-          <h3>${inv.fromUsername} ท้าคุณดวลตกปลา 3 นาที!</h3>
+          <h3>${inv.fromUsername} ท้าคุณดวลตกปลา 2.30 นาที!</h3>
           <p>สนามสุ่มพิเศษ (HP และเหยื่อไม่ลด) | เดิมพัน: ผู้ชนะ +100 Coins, ผู้แพ้ -50 Coins (ตอบรับภายใน ${initialSec} วินาที)</p>
           <p id="duel-invite-countdown" aria-hidden="true" style="margin-top:0.35rem;font-weight:700;color:#ffd166;">เหลือเวลาตอบรับ: ${initialSec} วินาที</p>
         </div>`;
@@ -327,7 +327,7 @@ window.UI = (function () {
         acceptBtn.setAttribute(
           "aria-label",
           canAfford
-            ? `ตกลงรับคำท้าดวลตกปลา 3 นาที จาก ${inv.fromUsername}, เดิมพันชนะ 100 แพ้เสีย 50 Coins`
+            ? `ตกลงรับคำท้าดวลตกปลา 2.30 นาที จาก ${inv.fromUsername}, เดิมพันชนะ 100 แพ้เสีย 50 Coins`
             : `Coins ไม่ถึง 50 ไม่สามารถรับคำท้าได้`
         );
 
@@ -410,15 +410,24 @@ window.UI = (function () {
   function scheduleDuelFinish() {
     const d = GameState.round.duel;
     if (!d || duelResultOpenedId === d.id) return;
-    if (isSafeToAnnounceGift()) {
-      openDuelResultModal();
+    if (awaitingDailyGate) {
+      if (duelFinishTimer) clearTimeout(duelFinishTimer);
+      duelFinishTimer = setTimeout(() => {
+        duelFinishTimer = null;
+        scheduleDuelFinish();
+      }, 350);
       return;
     }
-    if (duelFinishTimer) clearTimeout(duelFinishTimer);
-    duelFinishTimer = setTimeout(() => {
-      duelFinishTimer = null;
-      scheduleDuelFinish();
-    }, 350);
+    const r = GameState.round;
+    r.phase = "idle";
+    r.activeFish = null;
+    r.isTreasure = false;
+    r.activeTreasure = null;
+    r.biteStage = 0;
+    r.tension = 0;
+    r.reelProgress = 0;
+    r.isFishRunning = false;
+    openDuelResultModal();
   }
 
   function startDuelTimer() {
@@ -432,7 +441,7 @@ window.UI = (function () {
       }
       const remMs = Math.max(0, d.endAt - getDuelNow());
       const remSec = Math.ceil(remMs / 1000);
-      if (remSec <= 60 && remSec > 55 && !duelOneMinWarned && isSafeToAnnounceGift()) {
+      if (remSec <= 60 && remSec > 55 && !duelOneMinWarned && !awaitingDailyGate) {
         duelOneMinWarned = true;
         ScreenReader.announceStatus("เหลือเวลาดวลอีก 1 นาที!");
       }
@@ -458,7 +467,7 @@ window.UI = (function () {
         const info = document.createElement("div");
         info.className = "modal-card";
         info.innerHTML = `<div class="modal-card-info">
-          <h3>ส่งคำท้าดวล 3 นาทีถึง ${escapeHtml(friendObj.username)} แล้ว</h3>
+          <h3>ส่งคำท้าดวล 2.30 นาทีถึง ${escapeHtml(friendObj.username)} แล้ว</h3>
           <p>กรุณารอเพื่อนตอบรับ (เดิมพันชนะได้ 100 แพ้เสีย 50 Coins)</p>
         </div>`;
         body.appendChild(info);
@@ -548,7 +557,7 @@ window.UI = (function () {
         info.className = "modal-card";
         info.innerHTML = `<div class="modal-card-info">
           <h3>ลานประลองน้ำใส (${timeObj.name} | ${weather.name})</h3>
-          <p>แข่งจับปลา 3 นาที (น้ำหนักรวมมากสุดชนะ) | HP และเหยื่อไม่ลด</p>
+          <p>แข่งจับปลา 2.30 นาที (น้ำหนักรวมมากสุดชนะ) | HP และเหยื่อไม่ลด</p>
         </div>`;
         body.appendChild(info);
 
@@ -657,7 +666,7 @@ window.UI = (function () {
         const card = document.createElement("div");
         card.className = "modal-card";
         card.innerHTML = `<div class="modal-card-info">
-          <h3>สรุปผลการดวล 3 นาที</h3>
+          <h3>จบการดวลแล้ว (สรุปผล 2.30 นาที)</h3>
           <p>${outcomeDesc}</p>
         </div>`;
         body.appendChild(card);
@@ -1008,7 +1017,7 @@ window.UI = (function () {
       }
     }
 
-    // ลำดับ 5: คำท้าดวลตกปลา 3 นาทีจากเพื่อน (หลังสุดเมื่อทุกอย่างเคลียร์แล้ว)
+    // ลำดับ 5: คำท้าดวลตกปลา 2.30 นาทีจากเพื่อน (หลังสุดเมื่อทุกอย่างเคลียร์แล้ว)
     if (pendingDuelInvite && !GameState.round.duel && isSafeToAnnounceGift()) {
       const inv = pendingDuelInvite;
       pendingDuelInvite = null;
@@ -4452,7 +4461,7 @@ window.UI = (function () {
       const duelCard = document.createElement("div");
       duelCard.className = "modal-card";
       duelCard.innerHTML = `<div class="modal-card-info" aria-hidden="true">
-        <h3>ท้าดวลตกปลา 3 นาที</h3>
+        <h3>ท้าดวลตกปลา 2.30 นาที</h3>
         <p>${
           !friendObj.online
             ? "ต้องรอให้เพื่อนออนไลน์ก่อนจึงจะท้าดวลได้"
@@ -4464,13 +4473,13 @@ window.UI = (function () {
       const duelBtn = document.createElement("button");
       duelBtn.type = "button";
       duelBtn.className = canDuel ? "btn btn-primary" : "btn btn-secondary";
-      duelBtn.textContent = "ท้าดวล 3 นาที";
+      duelBtn.textContent = "ท้าดวล 2.30 นาที";
       duelBtn.disabled = !canDuel;
       duelBtn.setAttribute(
         "aria-label",
         canDuel
-          ? `ท้าดวลตกปลา 3 นาที กับ ${friendObj.username}, เดิมพันชนะได้ 100 แพ้เสีย 50 Coins`
-          : `ท้าดวลตกปลา 3 นาที, ${!friendObj.online ? "เพื่อนออฟไลน์อยู่" : "ต้องมีอย่างน้อย 50 Coins"}`
+          ? `ท้าดวลตกปลา 2.30 นาที กับ ${friendObj.username}, เดิมพันชนะได้ 100 แพ้เสีย 50 Coins`
+          : `ท้าดวลตกปลา 2.30 นาที, ${!friendObj.online ? "เพื่อนออฟไลน์อยู่" : "ต้องมีอย่างน้อย 50 Coins"}`
       );
       if (canDuel) {
         duelBtn.addEventListener("click", async () => {
@@ -4479,7 +4488,7 @@ window.UI = (function () {
             await ensureIosMotionPermissionForDuel();
             await CloudAuth.sendDuelInvite(friendObj.userKey, friendObj.username, myCoins);
             AudioEngine.play("system/select.mp3", "ui", { volume: 0.8 });
-            ScreenReader.announceStatus(`ส่งคำท้าดวล 3 นาทีถึง ${friendObj.username} แล้ว กำลังรอเพื่อนตอบรับ`);
+            ScreenReader.announceStatus(`ส่งคำท้าดวล 2.30 นาทีถึง ${friendObj.username} แล้ว กำลังรอเพื่อนตอบรับ`);
             clearPendingSentDuel();
             const expiresAt = getDuelNow() + 90000;
             pendingSentDuel = {
