@@ -2841,7 +2841,10 @@ window.UI = (function () {
               showToast("กรุณาเข้าสู่ระบบก่อนเปิดแชท", "⚠️", true);
               return;
             }
-            const friendObj = socialFriends[friendKey] || { userKey: friendKey, username: friendName };
+            const friendObj = Object.assign({}, socialFriends[friendKey] || {}, {
+              userKey: friendKey,
+              username: friendName
+            });
             AudioEngine.play("system/confirm.mp3", "ui");
             openFriendChat(friendObj);
           });
