@@ -294,7 +294,8 @@ window.MiniGame = (function () {
 
     const sumEl = document.getElementById("minigame-summary");
     if (sumEl) {
-      sumEl.textContent = `ด่าน ${level} (${spot.name}) | พลังกาย ${hp}% | ศัตรูที่เหลือ ${remaining} ตัว`;
+      const nextSum = `ด่าน ${level} (${spot.name}) | พลังกาย ${hp}% | ศัตรูที่เหลือ ${remaining} ตัว`;
+      if (sumEl.textContent !== nextSum) sumEl.textContent = nextSum;
     }
     const hudEl = document.getElementById("minigame-hud");
     if (hudEl) {

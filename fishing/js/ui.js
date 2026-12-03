@@ -1891,15 +1891,25 @@ window.UI = (function () {
     baitSelect.value = GameState.profile.selectedBaitId;
   }
 
+  function setTextIfChanged(id, text) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (el.textContent !== text) el.textContent = text;
+  }
+
   function renderHudChips(containerId, items) {
     const el = document.getElementById(containerId);
     if (!el) return;
-    el.innerHTML = items
+    const html = items
       .map(
         (it) =>
           `<span class="hud-chip${it.cls ? " " + it.cls : ""}" title="${it.title || ""}">${it.icon} ${it.val}</span>`
       )
       .join("");
+    if (el.dataset.lastHtml !== html) {
+      el.dataset.lastHtml = html;
+      el.innerHTML = html;
+    }
   }
 
   function render() {
@@ -1933,8 +1943,10 @@ window.UI = (function () {
     const cloudUser = window.CloudAuth && CloudAuth.getCurrentUsername();
     const myTitle = FishingDB.getTitle(p.equippedTitleId || "rookie");
     const userPrefix = cloudUser ? `ผู้เล่น: ${cloudUser} [${myTitle.name}] | ` : "";
-    document.getElementById("lobby-summary").textContent =
-      `${userPrefix}สถานที่: ${spot.name} | HP: ${hp}% | Coins: ${p.coins.toLocaleString()} | Rare Tokens: ${p.tokens.toLocaleString()} | จับได้: ${p.caughtTotal} ตัว | สมุดปลา: ${dexCount}/${FishingDB.FISH.length} | ${rod.name}`;
+    setTextIfChanged(
+      "lobby-summary",
+      `${userPrefix}สถานที่: ${spot.name} | HP: ${hp}% | Coins: ${p.coins.toLocaleString()} | Rare Tokens: ${p.tokens.toLocaleString()} | จับได้: ${p.caughtTotal} ตัว | สมุดปลา: ${dexCount}/${FishingDB.FISH.length} | ${rod.name}`
+    );
 
     renderHudChips("lobby-hud", [
       { icon: "📍", val: spot.name, title: "สถานที่ปัจจุบัน" },
@@ -2025,7 +2037,7 @@ window.UI = (function () {
     const overviewText = `${spot.name} ${timeObj.name} อากาศ${weather.name} | HP ${hp}% | จับได้ ${p.caughtTotal} ตัว | ${p.coins.toLocaleString()} Coins | คันเบ็ด ${ScreenReader.describeRodAngle(
       r.rodAngle
     )} | เหยื่อ${bait.name} (${p.baits[bait.id] || 0}) | ${castShort} | ${phaseLabels[r.phase] || r.phase}${nearbySuffix}${duelOverview}`;
-    document.getElementById("ui-status-overview").textContent = overviewText;
+    setTextIfChanged("ui-status-overview", overviewText);
 
     const timeIcons = { morning: "🌅", day: "☀️", evening: "🌆", night: "🌙" };
     const phaseShort = {
@@ -2064,10 +2076,12 @@ window.UI = (function () {
       const tension = Math.round(r.tension);
       const reelProg = Math.round(r.reelProgress);
       const stamPct = Math.round((r.fishStamina / Math.max(1, r.fishMaxStamina)) * 100);
-      document.getElementById("ui-status-combat").textContent =
+      setTextIfChanged(
+        "ui-status-combat",
         `ความตึงสาย ${tension}% (${Combat.getTensionLabel(tension)}) | เก็บสาย ${reelProg}% | ระยะปลา ${Math.round(
           r.fishDistance
-        )} ม. | พลังปลา ${stamPct}%`;
+        )} ม. | พลังปลา ${stamPct}%`
+      );
 
       renderHudChips("combat-hud", [
         { icon: "⚡", val: `${tension}%`, title: `ความตึงสาย (${Combat.getTensionLabel(tension)})`, cls: tension >= 70 ? "danger" : tension >= 40 ? "warn" : "" },
