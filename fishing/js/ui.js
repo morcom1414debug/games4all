@@ -4245,40 +4245,42 @@ window.UI = (function () {
         passCard.appendChild(savePassBtn);
         body.appendChild(passCard);
 
-        const delCard = document.createElement("div");
-        delCard.className = "modal-card";
-        const delInfo = document.createElement("div");
-        delInfo.className = "modal-card-info";
-        delInfo.innerHTML = `<h3>ลบบัญชีถาวร</h3><p>ลบ ${escapeHtml(userObj.username)} ออกจากระบบเกมทั้งหมดและระงับการเข้าใช้งานซ้ำ</p>`;
-        delCard.appendChild(delInfo);
+        if (!isTargetAdmin) {
+          const delCard = document.createElement("div");
+          delCard.className = "modal-card";
+          const delInfo = document.createElement("div");
+          delInfo.className = "modal-card-info";
+          delInfo.innerHTML = `<h3>ลบบัญชีถาวร</h3><p>ลบ ${escapeHtml(userObj.username)} ออกจากระบบเกมทั้งหมดและระงับการเข้าใช้งานซ้ำ</p>`;
+          delCard.appendChild(delInfo);
 
-        let confirmDelete = false;
-        const delBtn = document.createElement("button");
-        delBtn.type = "button";
-        delBtn.className = "btn btn-secondary btn-sm";
-        delBtn.textContent = "ลบบัญชีนี้";
-        delBtn.setAttribute("aria-label", `ลบบัญชี ${userObj.username} ออกจากเกมถาวร`);
-        delBtn.addEventListener("click", async () => {
-          if (!confirmDelete) {
-            confirmDelete = true;
-            delBtn.textContent = "ยืนยันลบถาวรอีกครั้ง";
-            delBtn.className = "btn btn-primary btn-sm";
-            ScreenReader.announceAlert(`กดอีกครั้งเพื่อยืนยันการลบบัญชี ${userObj.username} ออกจากเกมถาวร`);
-            return;
-          }
-          delBtn.disabled = true;
-          try {
-            await CloudAuth.adminDeleteUser(userObj.userKey);
-            AudioEngine.play("system/success.mp3", "ui");
-            ScreenReader.announceResult(`ลบบัญชี ${userObj.username} ออกจากเกมแล้ว`);
-            openFriends("all", searchQuery);
-          } catch (err) {
-            ScreenReader.announceAlert((err && err.message) || "ลบบัญชีไม่สำเร็จ");
-            delBtn.disabled = false;
-          }
-        });
-        delCard.appendChild(delBtn);
-        body.appendChild(delCard);
+          let confirmDelete = false;
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "btn btn-secondary btn-sm";
+          delBtn.textContent = "ลบบัญชีนี้";
+          delBtn.setAttribute("aria-label", `ลบบัญชี ${userObj.username} ออกจากเกมถาวร`);
+          delBtn.addEventListener("click", async () => {
+            if (!confirmDelete) {
+              confirmDelete = true;
+              delBtn.textContent = "ยืนยันลบถาวรอีกครั้ง";
+              delBtn.className = "btn btn-primary btn-sm";
+              ScreenReader.announceAlert(`กดอีกครั้งเพื่อยืนยันการลบบัญชี ${userObj.username} ออกจากเกมถาวร`);
+              return;
+            }
+            delBtn.disabled = true;
+            try {
+              await CloudAuth.adminDeleteUser(userObj.userKey);
+              AudioEngine.play("system/success.mp3", "ui");
+              ScreenReader.announceResult(`ลบบัญชี ${userObj.username} ออกจากเกมแล้ว`);
+              openFriends("all", searchQuery);
+            } catch (err) {
+              ScreenReader.announceAlert((err && err.message) || "ลบบัญชีไม่สำเร็จ");
+              delBtn.disabled = false;
+            }
+          });
+          delCard.appendChild(delBtn);
+          body.appendChild(delCard);
+        }
       },
       { theme: "friends" }
     );
@@ -4581,6 +4583,28 @@ window.UI = (function () {
       }
 
       if (activeTab === "all") {
+        if (isAdminUser) {
+          const selfAdminCard = document.createElement("div");
+          selfAdminCard.className = "modal-card";
+          const selfName = CloudAuth.getCurrentUsername() || "long1414";
+          const selfKey = CloudAuth.getCurrentUserKey() || "long1414";
+          selfAdminCard.innerHTML = `<div class="modal-card-info" aria-hidden="true">
+            <h3>${escapeHtml(selfName)} (บัญชีผู้ดูแล)</h3>
+            <p>เปลี่ยนรหัสผ่านบัญชีผู้ดูแลของคุณเอง (4–16 ตัวอักษร)</p>
+          </div>`;
+          const selfBtn = document.createElement("button");
+          selfBtn.type = "button";
+          selfBtn.className = "btn btn-primary btn-sm";
+          selfBtn.textContent = "จัดการบัญชีตัวเอง";
+          selfBtn.setAttribute("aria-label", `จัดการบัญชีผู้ดูแล ${selfName}`);
+          selfBtn.addEventListener("click", () => {
+            AudioEngine.play("system/select.mp3", "ui", { volume: 0.6 });
+            openAdminUserModal({ userKey: selfKey, username: selfName }, searchQuery);
+          });
+          selfAdminCard.appendChild(selfBtn);
+          body.appendChild(selfAdminCard);
+        }
+
         const searchCard = document.createElement("div");
         searchCard.className = "modal-card";
         const sLabel = document.createElement("label");
