@@ -23,6 +23,7 @@ window.UI = (function () {
   let friendPresenceUnsub = null;
   let pendingGiftQueue = [];
   let pendingSocialAlerts = [];
+  let latestAdminBroadcasts = [];
   const claimedGiftIds = new Set();
   const seenRequestKeys = new Set();
   const announcedRareCatchIds = new Set();
@@ -1005,8 +1006,9 @@ window.UI = (function () {
     const hasDuelDeclineAlert = alertsToProcess.some((a) => a && a.isDuelDecline);
     const hasNearbyAlert = alertsToProcess.some((a) => a && a.isNearby);
     const hasChatAlert = alertsToProcess.some((a) => a && a.isChat);
+    const hasBroadcastAlert = alertsToProcess.some((a) => a && a.isBroadcast);
 
-    // ลำดับ 4: ของขวัญ / Coins / แจ้งเตือนเพื่อนร่วมบ่อ / คำขอเป็นเพื่อน / แชท (เล่นทีละเสียงไม่ทับกัน)
+    // ลำดับ 4: ของขวัญ / Coins / แจ้งเตือนเพื่อนร่วมบ่อ / คำขอเป็นเพื่อน / แชท / ประกาศผู้ดูแล (เล่นทีละเสียงไม่ทับกัน)
     if (giftAnnouncements.length) {
       refreshBaitSelector();
       render();
@@ -1019,17 +1021,18 @@ window.UI = (function () {
       showScreenToast(fullText, "🎁");
     }
     if (alertTexts.length) {
+      if (hasBroadcastAlert) AudioEngine.playAlertQueued("social/admin_broadcast.mp3", { duck: true, volume: 0.92 });
       if (hasRareAlert) AudioEngine.playAlertQueued("social/spot_rare_catch.mp3", { duck: true, volume: 0.85 });
       if (hasFriendAcceptAlert) AudioEngine.playAlertQueued("social/friend_accept.mp3", { duck: true, volume: 0.85 });
       if (hasDuelDeclineAlert) AudioEngine.playAlertQueued("social/duel_cancelled.mp3", { duck: true, volume: 0.85 });
       if (hasNearbyAlert) AudioEngine.playAlertQueued("social/friend_nearby.mp3", { volume: 0.78 });
       if (hasChatAlert) AudioEngine.playAlertQueued("social/chat_receive.mp3", { volume: 0.8 });
-      if (!hasRareAlert && !hasFriendAcceptAlert && !hasDuelDeclineAlert && !hasNearbyAlert && !hasChatAlert) {
+      if (!hasBroadcastAlert && !hasRareAlert && !hasFriendAcceptAlert && !hasDuelDeclineAlert && !hasNearbyAlert && !hasChatAlert) {
         AudioEngine.playAlertQueued("social/friend_request.mp3", { volume: 0.75 });
       }
       if (!giftAnnouncements.length) {
         const fullAlert = alertTexts.join(" | ");
-        const toastIcon = hasRareAlert ? "🐟" : hasFriendAcceptAlert ? "🤝" : hasDuelDeclineAlert ? "❌" : hasNearbyAlert ? "📍" : hasChatAlert ? "💬" : "👋";
+        const toastIcon = hasBroadcastAlert ? "📢" : hasRareAlert ? "🐟" : hasFriendAcceptAlert ? "🤝" : hasDuelDeclineAlert ? "❌" : hasNearbyAlert ? "📍" : hasChatAlert ? "💬" : "👋";
         showScreenToast(fullAlert, toastIcon);
       }
     }
@@ -1327,6 +1330,46 @@ window.UI = (function () {
               } finally {
                 suppressNextModalClick = false;
               }
+            }
+          }
+        }
+      },
+      onAdminBroadcasts: (list) => {
+        latestAdminBroadcasts = Array.isArray(list) ? list.slice() : [];
+        const serverNow = getDuelNow();
+        const active = latestAdminBroadcasts.filter(
+          (b) => b && b.id && (!b.expiresAt || serverNow < Number(b.expiresAt))
+        );
+        if (!GameState.profile.seenBroadcastIds || typeof GameState.profile.seenBroadcastIds !== "object") {
+          GameState.profile.seenBroadcastIds = {};
+        }
+        const seenMap = GameState.profile.seenBroadcastIds;
+        const newOnes = active.filter((b) => !seenMap[b.id]);
+        if (newOnes.length) {
+          // บันทึกจากเก่าไปใหม่เพื่อให้รายการล่าสุดอยู่บนสุดในกล่องข้อความ
+          const ordered = newOnes.slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+          ordered.forEach((b) => {
+            seenMap[b.id] = Number(b.createdAt) || serverNow;
+            logSocialNotification(`${b.label || "ประกาศจากผู้ดูแล"}: ${b.text}`, b.icon || "📢");
+          });
+          const seenKeys = Object.keys(seenMap);
+          if (seenKeys.length > 40) {
+            seenKeys
+              .sort((a, b) => (seenMap[a] || 0) - (seenMap[b] || 0))
+              .slice(0, seenKeys.length - 40)
+              .forEach((k) => delete seenMap[k]);
+          }
+          GameState.save();
+
+          if (GameState.profile.avatar && GameState.profile.avatar.created) {
+            const alertMsg =
+              newOnes.length === 1
+                ? `${newOnes[0].label || "ประกาศจากผู้ดูแล"}: ${newOnes[0].text}`
+                : `มีประกาศจากผู้ดูแล ${newOnes.length} รายการใหม่ (อ่านได้ในกล่องข้อความ)`;
+            const alertIcon = newOnes.length === 1 ? newOnes[0].icon || "📢" : "📢";
+            if (!notifySocialRealtime(alertMsg, "social/admin_broadcast.mp3", alertIcon, { skipLog: true, volume: 0.92 })) {
+              pendingSocialAlerts.push({ text: alertMsg, isBroadcast: true });
+              scheduleGiftFlush(350);
             }
           }
         }
@@ -4009,12 +4052,40 @@ window.UI = (function () {
           passInput.maxLength = 4;
           passInput.minLength = 4;
           passInput.required = true;
+          const isAdminLoginUser = () => !isRegister && userInput.value.trim().toLowerCase() === "long1414";
+          const syncPassFieldRules = () => {
+            if (isAdminLoginUser()) {
+              passLabel.textContent = "รหัสผ่านผู้ดูแล (4–16 ตัวอักษร)";
+              passInput.inputMode = "text";
+              passInput.removeAttribute("pattern");
+              passInput.placeholder = "รหัสผ่าน 4–16 ตัวอักษร";
+              passInput.maxLength = 16;
+              passInput.minLength = 4;
+            } else {
+              passLabel.textContent = "รหัสผ่าน PIN ตัวเลข 4 หลัก (0–9)";
+              passInput.inputMode = "numeric";
+              passInput.setAttribute("pattern", "[0-9]*");
+              passInput.placeholder = "ตัวเลข 4 หลัก";
+              passInput.maxLength = 4;
+              passInput.minLength = 4;
+              const digitsOnly = passInput.value.replace(/\D/g, "").slice(0, 4);
+              if (passInput.value !== digitsOnly) {
+                passInput.value = digitsOnly;
+              }
+            }
+          };
+
+          userInput.addEventListener("input", syncPassFieldRules);
           passInput.addEventListener("input", () => {
-            const digitsOnly = passInput.value.replace(/\D/g, "").slice(0, 4);
-            if (passInput.value !== digitsOnly) {
-              passInput.value = digitsOnly;
+            if (isAdminLoginUser()) {
+              const noSpace = passInput.value.replace(/\s/g, "").slice(0, 16);
+              if (passInput.value !== noSpace) passInput.value = noSpace;
+            } else {
+              const digitsOnly = passInput.value.replace(/\D/g, "").slice(0, 4);
+              if (passInput.value !== digitsOnly) passInput.value = digitsOnly;
             }
           });
+          syncPassFieldRules();
           passCard.appendChild(passLabel);
           passCard.appendChild(passInput);
           form.appendChild(passCard);
@@ -4042,9 +4113,19 @@ window.UI = (function () {
               return;
             }
             const username = userInput.value.trim();
-            const password = passInput.value.replace(/\D/g, "").slice(0, 4);
+            const isAdminLogin = !isRegister && username.toLowerCase() === "long1414";
+            const password = isAdminLogin
+              ? passInput.value.replace(/\s/g, "").slice(0, 16)
+              : passInput.value.replace(/\D/g, "").slice(0, 4);
             passInput.value = password;
-            if (!/^\d{4}$/.test(password)) {
+            if (isAdminLogin) {
+              if (password.length < 4 || password.length > 16 || /\s/.test(password)) {
+                errorBox.textContent = "รหัสผ่านผู้ดูแลต้องมีความยาว 4–16 ตัวอักษร (ห้ามเว้นวรรค)";
+                ScreenReader.announceAlert(errorBox.textContent);
+                passInput.focus();
+                return;
+              }
+            } else if (!/^\d{4}$/.test(password)) {
               errorBox.textContent = "กรุณากรอกรหัสผ่านเป็นตัวเลข 0–9 จำนวน 4 หลักเท่านั้น";
               ScreenReader.announceAlert(errorBox.textContent);
               passInput.focus();
@@ -4119,18 +4200,28 @@ window.UI = (function () {
         });
         body.appendChild(backBtn);
 
+        const isTargetAdmin =
+          String(userObj.username || "").trim().toLowerCase() === "long1414" ||
+          String(userObj.userKey || "").trim().toLowerCase() === "long1414";
         const passCard = document.createElement("div");
         passCard.className = "modal-card";
         const passInfo = document.createElement("div");
         passInfo.className = "modal-card-info";
-        passInfo.innerHTML = `<h3>เปลี่ยนรหัสผ่าน (ตัวเลข 4 หลัก)</h3><p>ข้อมูลเกมและสถานะทั้งหมดของ ${escapeHtml(userObj.username)} จะยังคงอยู่ครบเหมือนเดิม</p>`;
+        passInfo.innerHTML = isTargetAdmin
+          ? `<h3>เปลี่ยนรหัสผ่านผู้ดูแล (4–16 ตัวอักษร)</h3><p>ตั้งรหัสผ่านใหม่ได้ทั้งตัวอักษร ตัวเลข หรือสัญลักษณ์ (ห้ามเว้นวรรค) สูงสุด 16 ตัวอักษร</p>`
+          : `<h3>เปลี่ยนรหัสผ่าน (ตัวเลข 4 หลัก)</h3><p>ข้อมูลเกมและสถานะทั้งหมดของ ${escapeHtml(userObj.username)} จะยังคงอยู่ครบเหมือนเดิม</p>`;
         const passInput = document.createElement("input");
         passInput.type = "text";
-        passInput.inputMode = "numeric";
-        passInput.maxLength = 4;
-        passInput.placeholder = "รหัสผ่านใหม่ 4 หลัก (0-9)";
+        passInput.inputMode = isTargetAdmin ? "text" : "numeric";
+        passInput.maxLength = isTargetAdmin ? 16 : 4;
+        passInput.placeholder = isTargetAdmin ? "รหัสผ่านใหม่ 4–16 ตัวอักษร" : "รหัสผ่านใหม่ 4 หลัก (0-9)";
         passInput.className = "control-input";
-        passInput.setAttribute("aria-label", `รหัสผ่านใหม่ 4 หลักสำหรับ ${userObj.username}`);
+        passInput.setAttribute(
+          "aria-label",
+          isTargetAdmin
+            ? `รหัสผ่านใหม่ 4 ถึง 16 ตัวอักษรสำหรับ ${userObj.username}`
+            : `รหัสผ่านใหม่ 4 หลักสำหรับ ${userObj.username}`
+        );
         passInfo.appendChild(passInput);
         passCard.appendChild(passInfo);
 
@@ -4209,11 +4300,16 @@ window.UI = (function () {
       tabBar.className = "screen-nav-actions";
       tabBar.style.marginTop = "0";
 
-      const tabs = [
+      const isAdminUser = !!(window.CloudAuth && typeof CloudAuth.isAdmin === "function" && CloudAuth.isAdmin());
+      const tabs = [];
+      if (isAdminUser) {
+        tabs.push({ id: "broadcast", label: "📢 ประกาศ" });
+      }
+      tabs.push(
         { id: "friends", label: `เพื่อนของฉัน (${friendKeys.length} คน)` },
         { id: "requests", label: reqCount > 0 ? `คำขอเป็นเพื่อน (${reqCount})` : "คำขอเป็นเพื่อน" },
         { id: "all", label: "ผู้เล่นทั้งหมด" }
-      ];
+      );
 
       const tabButtons = {};
       tabs.forEach((t) => {
@@ -4254,6 +4350,162 @@ window.UI = (function () {
           }
         })
         .catch(() => {});
+
+      if (activeTab === "broadcast" && isAdminUser) {
+        const categories = [
+          { id: "general", icon: "📢", label: "ประกาศทั่วไป" },
+          { id: "event", icon: "🎉", label: "กิจกรรม / Event" },
+          { id: "update", icon: "🔧", label: "แจ้งอัปเดต / ปิดปรับปรุง" }
+        ];
+        const durations = [
+          { value: "24", label: "แสดง 24 ชั่วโมง" },
+          { value: "72", label: "แสดง 3 วัน" },
+          { value: "168", label: "แสดง 7 วัน" },
+          { value: "0", label: "ไม่มีวันหมดอายุ (จนกว่าจะลบ)" }
+        ];
+
+        const formCard = document.createElement("form");
+        formCard.className = "modal-card";
+        formCard.style.flexDirection = "column";
+        formCard.style.alignItems = "stretch";
+        formCard.style.gap = "0.65rem";
+
+        const formTitle = document.createElement("h3");
+        formTitle.textContent = "ส่งประกาศพิเศษถึงผู้เล่นทุกคน";
+        formCard.appendChild(formTitle);
+
+        const catLabel = document.createElement("label");
+        catLabel.htmlFor = "admin-broadcast-cat";
+        catLabel.textContent = "ประเภทประกาศ:";
+        const catSel = document.createElement("select");
+        catSel.id = "admin-broadcast-cat";
+        catSel.className = "control-select";
+        categories.forEach((c) => {
+          const opt = document.createElement("option");
+          opt.value = c.id;
+          opt.textContent = `${c.icon} ${c.label}`;
+          catSel.appendChild(opt);
+        });
+        formCard.appendChild(catLabel);
+        formCard.appendChild(catSel);
+
+        const durLabel = document.createElement("label");
+        durLabel.htmlFor = "admin-broadcast-dur";
+        durLabel.textContent = "ระยะเวลาแสดงผล:";
+        const durSel = document.createElement("select");
+        durSel.id = "admin-broadcast-dur";
+        durSel.className = "control-select";
+        durations.forEach((d) => {
+          const opt = document.createElement("option");
+          opt.value = d.value;
+          opt.textContent = d.label;
+          durSel.appendChild(opt);
+        });
+        formCard.appendChild(durLabel);
+        formCard.appendChild(durSel);
+
+        const msgLabel = document.createElement("label");
+        msgLabel.htmlFor = "admin-broadcast-msg";
+        msgLabel.textContent = "ข้อความประกาศ (สูงสุด 300 ตัวอักษร):";
+        const msgInput = document.createElement("textarea");
+        msgInput.id = "admin-broadcast-msg";
+        msgInput.rows = 3;
+        msgInput.maxLength = 300;
+        msgInput.required = true;
+        msgInput.placeholder = "พิมพ์ข้อความแจ้งผู้เล่นทุกคน...";
+        msgInput.className = "control-input";
+        formCard.appendChild(msgLabel);
+        formCard.appendChild(msgInput);
+
+        const sendBtn = document.createElement("button");
+        sendBtn.type = "submit";
+        sendBtn.className = "btn btn-primary";
+        sendBtn.textContent = "ส่งประกาศถึงผู้เล่นทุกคน";
+        formCard.appendChild(sendBtn);
+
+        formCard.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const text = msgInput.value.trim();
+          if (!text) return;
+          const catObj = categories.find((c) => c.id === catSel.value) || categories[0];
+          const durHours = Number(durSel.value) || 0;
+          sendBtn.disabled = true;
+          try {
+            await CloudAuth.sendAdminBroadcast({
+              category: catObj.id,
+              icon: catObj.icon,
+              label: catObj.label,
+              text,
+              durationHours: durHours
+            });
+            msgInput.value = "";
+            AudioEngine.play("system/select.mp3", "ui", { volume: 0.75 });
+            openFriends("broadcast", searchQuery);
+          } catch (err) {
+            ScreenReader.announceAlert((err && err.message) || "ส่งประกาศไม่สำเร็จ");
+            sendBtn.disabled = false;
+          }
+        });
+        body.appendChild(formCard);
+
+        const listHeader = document.createElement("h3");
+        listHeader.textContent = `รายการประกาศที่ส่งไปแล้ว (${latestAdminBroadcasts.length})`;
+        listHeader.style.marginTop = "0.5rem";
+        body.appendChild(listHeader);
+
+        if (!latestAdminBroadcasts.length) {
+          const emptyCard = document.createElement("div");
+          emptyCard.className = "modal-card";
+          emptyCard.innerHTML = `<div class="modal-card-info"><p>ยังไม่มีประกาศที่ส่งไว้</p></div>`;
+          body.appendChild(emptyCard);
+          return;
+        }
+
+        const nowMs = getDuelNow();
+        latestAdminBroadcasts.forEach((b) => {
+          if (!b || !b.id) return;
+          const exp = Number(b.expiresAt) || 0;
+          let statusText = "ถาวร (จนกว่าจะลบ)";
+          if (exp > 0) {
+            if (nowMs >= exp) {
+              statusText = "หมดอายุแล้ว";
+            } else {
+              const hrsLeft = Math.ceil((exp - nowMs) / 3600000);
+              statusText = hrsLeft >= 24 ? `เหลืออีก ${Math.ceil(hrsLeft / 24)} วัน` : `เหลืออีก ${hrsLeft} ชม.`;
+            }
+          }
+          const createdStr = b.createdAt
+            ? new Date(b.createdAt).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" })
+            : "";
+          const bCard = document.createElement("div");
+          bCard.className = "modal-card";
+          bCard.innerHTML = `<div class="modal-card-info">
+            <h3>${escapeHtml(b.icon || "📢")} ${escapeHtml(b.label || "ประกาศจากผู้ดูแล")}</h3>
+            <p>${escapeHtml(b.text || "")}</p>
+            <p style="opacity:0.8;font-size:0.85em;">ส่งเมื่อ: ${escapeHtml(createdStr)} | สถานะ: ${escapeHtml(statusText)}</p>
+          </div>`;
+          const delBBtn = document.createElement("button");
+          delBBtn.type = "button";
+          delBBtn.className = "btn btn-secondary btn-sm";
+          delBBtn.textContent = "ลบประกาศ";
+          delBBtn.setAttribute("aria-label", `ลบประกาศ ${b.text || ""}`);
+          delBBtn.addEventListener("click", async () => {
+            delBBtn.disabled = true;
+            try {
+              await CloudAuth.deleteAdminBroadcast(b.id);
+              AudioEngine.play("system/back.mp3", "ui");
+              ScreenReader.announceStatus("ลบประกาศเรียบร้อยแล้ว");
+              openFriends("broadcast", searchQuery);
+            } catch (err) {
+              ScreenReader.announceAlert((err && err.message) || "ลบประกาศไม่สำเร็จ");
+              delBBtn.disabled = false;
+            }
+          });
+          bCard.appendChild(delBBtn);
+          body.appendChild(bCard);
+        });
+        return;
+      }
 
       if (activeTab === "requests") {
         const keys = Object.keys(socialRequests || {});

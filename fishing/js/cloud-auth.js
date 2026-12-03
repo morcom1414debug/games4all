@@ -202,7 +202,12 @@ async function login(username, password) {
   if (!cleanName || !cleanPass) {
     throw new Error("กรุณากรอกชื่อผู้เล่นและรหัสผ่านให้ครบถ้วน");
   }
-  if (!/^\d{4}$/.test(cleanPass)) {
+  const isAdminName = cleanName.toLowerCase() === "long1414";
+  if (isAdminName) {
+    if (cleanPass.length < 4 || cleanPass.length > 16 || /\s/.test(cleanPass)) {
+      throw new Error("รหัสผ่านสำหรับบัญชีผู้ดูแลต้องมีความยาว 4–16 ตัวอักษร (ห้ามเว้นวรรค)");
+    }
+  } else if (!/^\d{4}$/.test(cleanPass)) {
     throw new Error("กรุณากรอกรหัสผ่านเป็นตัวเลข 0–9 จำนวน 4 หลักเท่านั้น");
   }
 
@@ -356,6 +361,17 @@ function subscribeSocial(handlers) {
   attach(`${GAME_ID}/players/${myKey}/sentRequests`, handlers.onSent);
   attach(`${GAME_ID}/gifts/${myKey}`, handlers.onGifts);
   attach(`${GAME_ID}/chatInbox/${myKey}`, handlers.onChatInbox);
+  if (typeof handlers.onAdminBroadcasts === "function") {
+    const bQuery = query(ref(database, `${GAME_ID}/adminBroadcasts`), limitToLast(20));
+    const unsubB = onValue(bQuery, (snap) => {
+      const val = snap.exists() ? snap.val() : {};
+      const list = Object.keys(val)
+        .map((id) => Object.assign({ id }, val[id]))
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      handlers.onAdminBroadcasts(list);
+    });
+    activeSocialUnsubs.push(unsubB);
+  }
 
   return clearSocialListeners;
 }
@@ -951,10 +967,14 @@ function isAdminAccount() {
 
 async function adminResetPassword(targetKey, newPassword) {
   if (!isAdminAccount()) throw new Error("ไม่มีสิทธิ์ดำเนินการ");
-  const myKey = getCurrentUserKey();
-  if (!targetKey || targetKey === myKey) throw new Error("ไม่พบเป้าหมายที่ต้องการแก้ไข");
+  if (!targetKey) throw new Error("ไม่พบเป้าหมายที่ต้องการแก้ไข");
   const cleanPass = String(newPassword || "").trim();
-  if (!/^\d{4}$/.test(cleanPass)) {
+  const isAdminTarget = String(targetKey).trim().toLowerCase() === "long1414";
+  if (isAdminTarget) {
+    if (cleanPass.length < 4 || cleanPass.length > 16 || /\s/.test(cleanPass)) {
+      throw new Error("รหัสผ่านสำหรับบัญชีผู้ดูแลต้องมีความยาว 4–16 ตัวอักษร (ห้ามเว้นวรรค)");
+    }
+  } else if (!/^\d{4}$/.test(cleanPass)) {
     throw new Error("กรุณาตั้งรหัสผ่านเป็นตัวเลข 0–9 จำนวน 4 หลักเท่านั้น");
   }
   const passwordHash = await hashPassword(cleanPass);
@@ -972,6 +992,32 @@ async function adminDeleteUser(targetKey) {
   await remove(ref(database, `${GAME_ID}/duelActive/${targetKey}`));
 }
 
+async function sendAdminBroadcast({ category, icon, label, text, durationHours }) {
+  if (!isAdminAccount()) throw new Error("ไม่มีสิทธิ์ดำเนินการ");
+  const cleanText = String(text || "").replace(/[<>]/g, "").trim();
+  if (!cleanText) throw new Error("กรุณากรอกข้อความประกาศ");
+  const now = getServerNow();
+  const hrs = Number(durationHours) || 0;
+  const expiresAt = hrs > 0 ? now + hrs * 3600 * 1000 : 0;
+  const bRef = push(ref(database, `${GAME_ID}/adminBroadcasts`));
+  await set(bRef, {
+    id: bRef.key,
+    category: String(category || "general"),
+    icon: String(icon || "📢"),
+    label: String(label || "ประกาศจากผู้ดูแล"),
+    text: cleanText.slice(0, 300),
+    fromUsername: currentUser.username,
+    createdAt: now,
+    expiresAt
+  });
+}
+
+async function deleteAdminBroadcast(broadcastId) {
+  if (!isAdminAccount()) throw new Error("ไม่มีสิทธิ์ดำเนินการ");
+  if (!broadcastId) return;
+  await remove(ref(database, `${GAME_ID}/adminBroadcasts/${broadcastId}`));
+}
+
 window.CloudAuth = {
   GAME_ID,
   getServerNow,
@@ -981,6 +1027,8 @@ window.CloudAuth = {
   isAdmin: isAdminAccount,
   adminResetPassword,
   adminDeleteUser,
+  sendAdminBroadcast,
+  deleteAdminBroadcast,
   restoreSession,
   register,
   login,

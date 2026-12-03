@@ -350,6 +350,7 @@ window.AudioEngine = (function () {
       "social/friend_request.mp3",
       "social/friend_accept.mp3",
       "social/chat_receive.mp3",
+      "social/admin_broadcast.mp3",
       "social/friend_rare.mp3",
       "social/duel_cancelled.mp3",
       "social/spot_rare_catch.mp3",
