@@ -1007,7 +1007,8 @@ window.GameMain = (function () {
         ctx.fillStyle = "#fde047";
         ctx.font = "bold 16px sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(`★ ระดับตำนาน! ${catchAnim.fish.name} ★`, w * 0.5, by + 26);
+        const legBanner = `★ ระดับตำนาน! ${catchAnim.fish.name} ★`;
+        ctx.fillText(window.I18N ? I18N.tText(legBanner) : legBanner, w * 0.5, by + 26);
         ctx.restore();
       }
       if (p >= 1) catchAnim = null;
@@ -1080,13 +1081,16 @@ window.GameMain = (function () {
       ctx.textBaseline = "middle";
       ctx.textAlign = "left";
       ctx.fillStyle = "#fde047";
-      ctx.fillText(`คุณ ${mySc} กก.`, bx + 12, by + 17);
+      const myLbl = `คุณ ${mySc} กก.`;
+      ctx.fillText(window.I18N ? I18N.tText(myLbl) : myLbl, bx + 12, by + 17);
       ctx.textAlign = "center";
       ctx.fillStyle = remSec <= 30 ? "#fca5a5" : "#ffffff";
       ctx.fillText(`⚔️ ${mm}:${ss}`, bx + bw * 0.5, by + 17);
       ctx.textAlign = "right";
       ctx.fillStyle = "#7dd3fc";
-      ctx.fillText(`${(d.opponentName || "เพื่อน").slice(0, 10)} ${opSc} กก.`, bx + bw - 12, by + 17);
+      const oppName = (d.opponentName || (window.I18N && I18N.getLang() === "en" ? "Friend" : "เพื่อน")).slice(0, 10);
+      const opLbl = `${oppName} ${opSc} กก.`;
+      ctx.fillText(window.I18N ? I18N.tText(opLbl) : opLbl, bx + bw - 12, by + 17);
       ctx.restore();
     }
 
@@ -1119,8 +1123,9 @@ window.GameMain = (function () {
       ctx.textBaseline = "middle";
       ctx.strokeStyle = "rgba(0, 0, 0, 0.7)";
       ctx.lineWidth = 3;
-      ctx.strokeText(`ชาร์จเหวี่ยง: ${lvLabel}`, w * 0.5, cy + 13);
-      ctx.fillText(`ชาร์จเหวี่ยง: ${lvLabel}`, w * 0.5, cy + 13);
+      const chargeTxt = window.I18N ? I18N.tText(`ชาร์จเหวี่ยง: ${lvLabel}`) : `ชาร์จเหวี่ยง: ${lvLabel}`;
+      ctx.strokeText(chargeTxt, w * 0.5, cy + 13);
+      ctx.fillText(chargeTxt, w * 0.5, cy + 13);
       ctx.restore();
     }
 
