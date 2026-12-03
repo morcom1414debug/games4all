@@ -456,6 +456,67 @@ window.GameState = (function () {
     save();
   }
 
+  const EVENT_EFFECTS = {
+    none: { id: "none", label: "ไม่มีโบนัส (ประกาศข้อความอย่างเดียว)", coinsMult: 1, rareMult: 1, tokenBonus: 0, shopDiscount: 0 },
+    coins_1_5: { id: "coins_1_5", label: "💰 คูณ Coins ตกปลา x1.5", coinsMult: 1.5, rareMult: 1, tokenBonus: 0, shopDiscount: 0 },
+    coins_2: { id: "coins_2", label: "💰 คูณ Coins ตกปลา x2", coinsMult: 2, rareMult: 1, tokenBonus: 0, shopDiscount: 0 },
+    rare_2: { id: "rare_2", label: "🐟 เพิ่มโอกาสเจอปลาหายาก/ตำนาน x2", coinsMult: 1, rareMult: 2, tokenBonus: 0, shopDiscount: 0 },
+    tokens_bonus: { id: "tokens_bonus", label: "🪙 โบนัส Rare Tokens +1 (ปลา Tier 3+)", coinsMult: 1, rareMult: 1, tokenBonus: 1, shopDiscount: 0 },
+    shop_discount_20: { id: "shop_discount_20", label: "🛒 ลดราคาร้านค้า 20% (สินค้า Coins)", coinsMult: 1, rareMult: 1, tokenBonus: 0, shopDiscount: 0.2 },
+    super_event: { id: "super_event", label: "🎉 Super Event (Coins x2 + ปลาหายาก x2)", coinsMult: 2, rareMult: 2, tokenBonus: 0, shopDiscount: 0 }
+  };
+
+  let liveBroadcasts = [];
+
+  function setLiveBroadcasts(list) {
+    liveBroadcasts = Array.isArray(list) ? list.slice() : [];
+  }
+
+  function getActiveEvent() {
+    if (!liveBroadcasts.length) return null;
+    const now =
+      window.CloudAuth && typeof CloudAuth.getServerNow === "function"
+        ? CloudAuth.getServerNow()
+        : Date.now();
+    const sorted = liveBroadcasts.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    for (const b of sorted) {
+      if (!b || !b.eventEffect || b.eventEffect === "none") continue;
+      const exp = Number(b.expiresAt) || 0;
+      if (exp > 0 && now >= exp) continue;
+      const cfg = EVENT_EFFECTS[b.eventEffect];
+      if (!cfg) continue;
+      return Object.assign({}, cfg, {
+        broadcastId: b.id,
+        title: b.label || "กิจกรรมพิเศษ",
+        text: b.text || "",
+        expiresAt: exp
+      });
+    }
+    return null;
+  }
+
+  function getActiveMaintenance() {
+    if (!liveBroadcasts.length) return null;
+    const now =
+      window.CloudAuth && typeof CloudAuth.getServerNow === "function"
+        ? CloudAuth.getServerNow()
+        : Date.now();
+    const sorted = liveBroadcasts.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    for (const b of sorted) {
+      if (!b || !b.maintenanceMode) continue;
+      const exp = Number(b.expiresAt) || 0;
+      if (exp > 0 && now >= exp) continue;
+      return {
+        broadcastId: b.id,
+        title: b.label || "ปิดปรับปรุงระบบชั่วคราว",
+        text: b.text || "",
+        expiresAt: exp,
+        createdAt: b.createdAt || 0
+      };
+    }
+    return null;
+  }
+
   clearOldLocalSavesOnce();
   load();
 
@@ -478,6 +539,10 @@ window.GameState = (function () {
     markAllNotificationsRead,
     getUnreadNotificationCount,
     clearAllNotifications,
+    EVENT_EFFECTS,
+    setLiveBroadcasts,
+    getActiveEvent,
+    getActiveMaintenance,
     consumeNewlyUnlockedTitles,
     recordDuelOutcome,
     incrementGiftsSentCount

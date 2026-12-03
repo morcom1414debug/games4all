@@ -137,10 +137,12 @@
 
 .meter-bar {
   width: 100%;
-  height: 14px;
+  height: 16px;
   border-radius: 999px;
   overflow: hidden;
   appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5);
 }
 
 .meter-bar::-webkit-progress-bar {
@@ -149,25 +151,31 @@
 }
 
 .meter-bar::-webkit-progress-value {
-  background-color: #2bb673;
+  background: linear-gradient(90deg, #16a34a 0%, #4ade80 100%);
   border-radius: 999px;
   transition: width 0.12s linear;
 }
 
 .meter-bar.tension-warn::-webkit-progress-value {
-  background-color: var(--accent-warn);
+  background: linear-gradient(90deg, #d97706 0%, #fbbf24 100%);
 }
 
 .meter-bar.tension-danger::-webkit-progress-value {
-  background-color: #ff7b00;
+  background: linear-gradient(90deg, #ea580c 0%, #fb923c 100%);
 }
 
 .meter-bar.tension-critical::-webkit-progress-value {
-  background-color: var(--accent-danger);
+  background: linear-gradient(90deg, #dc2626 0%, #f87171 100%);
+  animation: meterPulse 0.45s ease-in-out infinite alternate;
+}
+
+@keyframes meterPulse {
+  from { filter: brightness(1); }
+  to { filter: brightness(1.35); }
 }
 
 .meter-bar.stamina-bar::-webkit-progress-value {
-  background-color: #4da6ff;
+  background: linear-gradient(90deg, #0284c7 0%, #38bdf8 100%);
 }
 
 .last-message {
@@ -554,21 +562,34 @@ body.reduce-motion .mission-celebration-card {
   }
 
   .visual-stage {
-    margin-bottom: 0;
+    margin-bottom: 0.25rem;
+    border-radius: 14px;
   }
 
   #lake-canvas {
-    max-height: clamp(95px, 20dvh, 155px);
+    min-height: clamp(165px, 31dvh, 235px);
+    max-height: 36dvh;
+    object-fit: cover;
   }
 
   .status-compact-panel {
-    gap: 0.35rem;
-    margin-bottom: 0;
+    gap: 0.3rem;
+    margin-bottom: 0.2rem;
+    padding: 0.45rem 0.55rem;
   }
 
   .status-group-box {
-    padding: 0.4rem 0.6rem;
-    font-size: 0.86rem;
+    padding: 0.32rem 0.5rem;
+    font-size: 0.82rem;
+  }
+
+  .hud-chips {
+    gap: 0.3rem;
+  }
+
+  .hud-chip {
+    padding: 0.2rem 0.45rem;
+    font-size: 0.78rem;
   }
 
   .last-message {

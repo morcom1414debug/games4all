@@ -31,6 +31,10 @@ window.FishAI = (function () {
           weight *= flt.rareBonus;
         }
       }
+      const liveEv = window.GameState && typeof GameState.getActiveEvent === "function" ? GameState.getActiveEvent() : null;
+      if (liveEv && liveEv.rareMult > 1 && f.rarityTier >= 3 && !duelFishIds) {
+        weight *= liveEv.rareMult;
+      }
 
       // ปรับโอกาสเจอปลาตามระยะเหวี่ยง และความชอบน้ำตื้น/น้ำลึกของปลาแต่ละชนิด (Soft Zone)
       if (Array.isArray(f.preferredRanges)) {

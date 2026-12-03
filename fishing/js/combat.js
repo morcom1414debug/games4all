@@ -324,6 +324,7 @@ window.Combat = (function () {
 
     let earnedCoins = 0;
     let earnedTokens = 0;
+    let eventBonusApplied = false;
     let claimableMissions = [];
     let newlyUnlockedSpots = [];
 
@@ -335,6 +336,18 @@ window.Combat = (function () {
           (cfg.coinBonus || 1.0)
       );
       earnedTokens = fish.tokens || (fish.rarityTier >= 3 ? 1 : 0);
+
+      const liveEv = window.GameState && typeof GameState.getActiveEvent === "function" ? GameState.getActiveEvent() : null;
+      if (liveEv) {
+        if (liveEv.coinsMult > 1) {
+          earnedCoins = Math.round(earnedCoins * liveEv.coinsMult);
+          eventBonusApplied = true;
+        }
+        if (liveEv.tokenBonus > 0 && fish.rarityTier >= 3) {
+          earnedTokens += liveEv.tokenBonus;
+          eventBonusApplied = true;
+        }
+      }
 
       profile.coins += earnedCoins;
       profile.tokens += earnedTokens;
@@ -387,12 +400,13 @@ window.Combat = (function () {
     }
 
     const tokenText = earnedTokens > 0 ? ` +${earnedTokens} Tokens` : "";
+    const evTag = eventBonusApplied ? " [โบนัสกิจกรรม]" : "";
     const hint = !endHintShown ? " (กด Space ตกต่อ หรือ Esc ออก)" : "";
     endHintShown = true;
     const duelTotalText = r.duel ? (Number(r.duel.myScore) || 0).toFixed(2) : Number(weight).toFixed(2);
     const catchMsg = inDuel
       ? `จับ${fish.name}! ${weight} กก. ยาว ${lengthCm} ซม. น้ำหนักรวมดวล ${duelTotalText} กก.${hint}`
-      : `จับ${fish.name}! ${weight} กก. ยาว ${lengthCm} ซม. ได้ ${earnedCoins} Coins${tokenText}${hint}`;
+      : `จับ${fish.name}! ${weight} กก. ยาว ${lengthCm} ซม. ได้ ${earnedCoins} Coins${tokenText}${evTag}${hint}`;
     ScreenReader.announceResult(catchMsg);
 
     r.phase = "idle";

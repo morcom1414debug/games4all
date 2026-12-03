@@ -5,17 +5,33 @@ window.GameMain = (function () {
   let wavePhase = 0;
   let prevPhase = "idle";
   let prevCaughtTotal = -1;
+  let prevCoinsSnap = -1;
+  let prevTokensSnap = -1;
   let prevBiteStage = 0;
   let lastActiveFish = null;
   let lastTreasureTs = 0;
   let screenShakeTimer = 0;
   const splashParticles = [];
   const goldSparkles = [];
+  const floatingTexts = [];
   let catchAnim = null;
   let treasureAnim = null;
   let castAnim = null;
   let fightSplashTimer = 0;
   let biteSplashTimer = 0;
+
+  function spawnFloatingText(x, y, text, color = "#fde047") {
+    if (!text) return;
+    floatingTexts.push({
+      x,
+      y,
+      vy: -38,
+      text,
+      color,
+      life: 1.5,
+      maxLife: 1.5
+    });
+  }
 
   function spawnGoldSparkles(x, y, count = 22) {
     for (let i = 0; i < count; i++) {
@@ -189,7 +205,7 @@ window.GameMain = (function () {
     ctx.restore();
   }
 
-  function drawWalkingCharacter(ctx, w, h, progress, avatar, reduceMotion) {
+  function drawWalkingCharacter(ctx, w, h, progress, avatar, reduceMotion, travelDir = 1) {
     const shirtHex = FishingDB.getAvatarColor(avatar.shirtColor).hex;
     const pantsHex = FishingDB.getAvatarColor(avatar.pantsColor).hex;
     const shoeHex = FishingDB.getAvatarColor(avatar.shoeColor).hex;
@@ -210,7 +226,8 @@ window.GameMain = (function () {
       ctx.stroke();
     }
 
-    const x = w * (0.16 + progress * 0.68);
+    const dir = travelDir < 0 ? -1 : 1;
+    const x = dir > 0 ? w * (0.16 + progress * 0.68) : w * (0.84 - progress * 0.68);
     const stepPhase = reduceMotion ? 0 : progress * Math.PI * 10;
     const stride = Math.sin(stepPhase);
     const bob = reduceMotion ? 0 : Math.abs(Math.cos(stepPhase)) * 4;
@@ -218,6 +235,7 @@ window.GameMain = (function () {
 
     ctx.save();
     ctx.translate(x, baseY);
+    if (dir < 0) ctx.scale(-1, 1);
 
     // เงาใต้เท้า
     ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
@@ -617,15 +635,28 @@ window.GameMain = (function () {
 
     drawAtmosphere(ctx, w, h, timeObj, reduceMotion);
 
-    // ฉากหลังและผิวน้ำเฉพาะสถานที่ทั้ง 8 แห่ง + ลานประลอง (ช่วงเดินสลับจากฉากเดิม -> ฉากใหม่)
+    // ฉากหลังและผิวน้ำเฉพาะสถานที่ทั้ง 8 แห่ง + ลานประลอง (เลื่อนฉากตามทิศทางเดินไป/กลับ)
     const parallax = -(r.rodAngle / 90) * 90;
-    const spotId = isTraveling
-      ? travelProg < 0.5
-        ? r.travelFromSpotId || GameState.profile.spotId || "dock"
-        : r.travelToSpotId || GameState.profile.spotId || "dock"
-      : GameState.profile.spotId || "dock";
+    const fromSpotId = r.travelFromSpotId || GameState.profile.spotId || "dock";
+    const toSpotId = r.travelToSpotId || GameState.profile.spotId || "dock";
+    const fromIdx = FishingDB.SPOTS ? FishingDB.SPOTS.findIndex((s) => s.id === fromSpotId) : -1;
+    const toIdx = FishingDB.SPOTS ? FishingDB.SPOTS.findIndex((s) => s.id === toSpotId) : -1;
+    const travelDir = fromIdx >= 0 && toIdx >= 0 && toIdx < fromIdx ? -1 : 1;
+    const spotId = isTraveling ? (travelProg < 0.5 ? fromSpotId : toSpotId) : GameState.profile.spotId || "dock";
     const weatherId = r.weatherId || "clear";
-    drawSpotBackdropAndWater(ctx, w, h, spotId, timeObj, weatherId, parallax, reduceMotion);
+    if (isTraveling && !reduceMotion && fromSpotId !== toSpotId) {
+      ctx.save();
+      ctx.translate(-travelDir * travelProg * w, 0);
+      drawSpotBackdropAndWater(ctx, w, h, fromSpotId, timeObj, weatherId, parallax, reduceMotion);
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(travelDir * (1 - travelProg) * w, 0);
+      drawSpotBackdropAndWater(ctx, w, h, toSpotId, timeObj, weatherId, parallax, reduceMotion);
+      ctx.restore();
+    } else {
+      drawSpotBackdropAndWater(ctx, w, h, spotId, timeObj, weatherId, parallax, reduceMotion);
+    }
 
     // วาดปลาที่ว่ายอยู่ใต้น้ำ (ใช้รูปปลาการ์ตูน 2D จางๆ ใต้น้ำ)
     r.ambientFish.forEach((f) => {
@@ -663,7 +694,11 @@ window.GameMain = (function () {
 
     // ตรวจจับจังหวะเหวี่ยง / ฮุบ / ตกปลาสำเร็จ เพื่อสร้างละอองน้ำและแอนิเมชันปลาลงกระชัง
     const curCaught = GameState.profile.caughtTotal || 0;
+    const curCoins = Number(GameState.profile.coins) || 0;
+    const curTokens = Number(GameState.profile.tokens) || 0;
     if (prevCaughtTotal < 0) prevCaughtTotal = curCaught;
+    if (prevCoinsSnap < 0) prevCoinsSnap = curCoins;
+    if (prevTokensSnap < 0) prevTokensSnap = curTokens;
     if (r.activeFish && !r.isTreasure) lastActiveFish = r.activeFish;
 
     const relFloat = r.floatAngle - r.rodAngle;
@@ -685,6 +720,10 @@ window.GameMain = (function () {
       } else if (prevPhase === "fighting" && r.phase === "idle" && curCaught > prevCaughtTotal && lastActiveFish) {
         const isLegend = (lastActiveFish.rarityTier || 1) >= 4 || lastActiveFish.id === "mekong";
         spawnSplash(curFloatX, curFloatY, isLegend ? 36 : 14);
+        const dCoins = curCoins - prevCoinsSnap;
+        const dTokens = curTokens - prevTokensSnap;
+        if (dCoins > 0) spawnFloatingText(curFloatX, curFloatY - 18, `+${dCoins} Coins`, "#fde047");
+        if (dTokens > 0) spawnFloatingText(curFloatX, curFloatY - 40, `+${dTokens} Tokens`, "#38bdf8");
         if (isLegend) {
           spawnGoldSparkles(curFloatX, curFloatY - 10, 28);
           screenShakeTimer = 0.55;
@@ -714,6 +753,8 @@ window.GameMain = (function () {
     prevPhase = r.phase;
     prevBiteStage = r.biteStage;
     prevCaughtTotal = curCaught;
+    prevCoinsSnap = curCoins;
+    prevTokensSnap = curTokens;
 
     // อัปเดตแอนิเมชันเหวี่ยงเบ็ดโค้งลงน้ำ และละอองน้ำขณะปลากิน/เย่อตามชนิดปลา
     if (castAnim) {
@@ -788,6 +829,27 @@ window.GameMain = (function () {
         ctx.beginPath();
         ctx.ellipse(floatX, floatY, rippleR * 1.6, rippleR * 0.55, 0, 0, Math.PI * 2);
         ctx.stroke();
+
+        // สัญญาณ "!" เด้งเหนือทุ่นเมื่อปลากินเบ็ดเต็มที่
+        if (r.phase === "biting" || r.biteStage === 4) {
+          const bounce = reduceMotion ? 0 : Math.abs(Math.sin(wavePhase * 9)) * 7;
+          const bx = floatX;
+          const by = floatY - 34 - bounce;
+          ctx.save();
+          ctx.fillStyle = "#ef4444";
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(bx, by, 14, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 18px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("!", bx, by + 1);
+          ctx.restore();
+        }
       }
 
       // สายเบ็ด (สีและความหนาตามสายที่สวมใส่อยู่)
@@ -858,7 +920,7 @@ window.GameMain = (function () {
     const bagY = h * 0.88;
     if (isTraveling) {
       const avatar = GameState.profile.avatar || { gender: "male", shirtColor: "blue", pantsColor: "black", shoeColor: "brown" };
-      drawWalkingCharacter(ctx, w, h, travelProg, avatar, reduceMotion);
+      drawWalkingCharacter(ctx, w, h, travelProg, avatar, reduceMotion, travelDir);
     } else {
       drawBambooBasket(ctx, basketX, basketY);
       if (window.ItemArt && typeof ItemArt.drawRecycleBag === "function") {
@@ -967,6 +1029,64 @@ window.GameMain = (function () {
       ctx.beginPath();
       ctx.arc(gs.x, gs.y, gs.r, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    }
+
+    // ตัวเลขลอยขึ้นเมื่อจับปลาได้รางวัล (+Coins / +Tokens)
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.life -= dt;
+      if (ft.life <= 0) {
+        floatingTexts.splice(i, 1);
+        continue;
+      }
+      ft.y += ft.vy * dt;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, ft.life / ft.maxLife));
+      ctx.font = "bold 17px sans-serif";
+      ctx.textAlign = "center";
+      ctx.strokeStyle = "rgba(10, 18, 30, 0.85)";
+      ctx.lineWidth = 4;
+      ctx.strokeText(ft.text, ft.x, ft.y);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    }
+
+    // แถบคะแนน VS บนหัวฉาก Canvas เมื่ออยู่ในโหมดดวล
+    if (r.duel && r.duel.status === "active") {
+      const d = r.duel;
+      const nowMs =
+        window.CloudAuth && typeof CloudAuth.getServerNow === "function"
+          ? CloudAuth.getServerNow()
+          : Date.now();
+      const remSec = Math.max(0, Math.ceil((d.endAt - nowMs) / 1000));
+      const mm = String(Math.floor(remSec / 60)).padStart(2, "0");
+      const ss = String(remSec % 60).padStart(2, "0");
+      const mySc = (Number(d.myScore) || 0).toFixed(2);
+      const opSc = (Number(d.oppScore) || 0).toFixed(2);
+      const bw = Math.min(w - 24, 380);
+      const bx = (w - bw) * 0.5;
+      const by = 44;
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.84)";
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, 34, 10);
+      ctx.fill();
+      ctx.strokeStyle = remSec <= 30 ? "#ef4444" : "#38bdf8";
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.font = "bold 13px sans-serif";
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#fde047";
+      ctx.fillText(`คุณ ${mySc} กก.`, bx + 12, by + 17);
+      ctx.textAlign = "center";
+      ctx.fillStyle = remSec <= 30 ? "#fca5a5" : "#ffffff";
+      ctx.fillText(`⚔️ ${mm}:${ss}`, bx + bw * 0.5, by + 17);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#7dd3fc";
+      ctx.fillText(`${(d.opponentName || "เพื่อน").slice(0, 10)} ${opSc} กก.`, bx + bw - 12, by + 17);
       ctx.restore();
     }
 

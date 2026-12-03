@@ -699,6 +699,12 @@ function createRandomDuelArena() {
   };
 }
 
+function isDuelStale(duelObj, now = getServerNow()) {
+  if (!duelObj || typeof duelObj !== "object") return true;
+  const endAt = Number(duelObj.endAt) || 0;
+  return endAt > 0 && now > endAt + 120000;
+}
+
 async function sendDuelInvite(targetKey, targetUsername, myCoins) {
   const myKey = getCurrentUserKey();
   if (!myKey || !currentUser) throw new Error("กรุณาเข้าสู่ระบบก่อน");
@@ -719,7 +725,14 @@ async function sendDuelInvite(targetKey, targetUsername, myCoins) {
 
   const busySnap = await get(ref(database, `${GAME_ID}/duelActive/${targetKey}`));
   if (busySnap.exists() && busySnap.val()) {
-    throw new Error(`${targetUsername} กำลังอยู่ในการดวลอื่น`);
+    const busyDuelId = busySnap.val();
+    const dRoomSnap = await get(ref(database, `${GAME_ID}/duels/${busyDuelId}`));
+    const dRoom = dRoomSnap.exists() ? dRoomSnap.val() : null;
+    if (isDuelStale(dRoom, getServerNow())) {
+      await remove(ref(database, `${GAME_ID}/duelActive/${targetKey}`)).catch(() => {});
+    } else {
+      throw new Error(`${targetUsername} กำลังอยู่ในการดวลอื่น`);
+    }
   }
 
   const targetCoinsSnap = await get(ref(database, `${GAME_ID}/players/${targetKey}/profile/coins`));
@@ -837,13 +850,37 @@ function subscribeDuelState(handlers) {
   };
 
   const uInvites = onValue(ref(database, `${GAME_ID}/duelInvites/${myKey}`), (snap) => {
-    const val = snap.exists() ? snap.val() : {};
-    if (typeof handlers.onInvites === "function") handlers.onInvites(val || {});
+    const raw = snap.exists() ? snap.val() : {};
+    const now = getServerNow();
+    const clean = {};
+    Object.keys(raw || {}).forEach((fromK) => {
+      const inv = raw[fromK];
+      if (!inv) return;
+      const exp = Number(inv.expiresAt) || 0;
+      if (exp > 0 && now > exp + 10000) {
+        remove(ref(database, `${GAME_ID}/duelInvites/${myKey}/${fromK}`)).catch(() => {});
+      } else {
+        clean[fromK] = inv;
+      }
+    });
+    if (typeof handlers.onInvites === "function") handlers.onInvites(clean);
   });
 
   const uDeclines = onValue(ref(database, `${GAME_ID}/duelDeclines/${myKey}`), (snap) => {
-    const val = snap.exists() ? snap.val() : {};
-    if (typeof handlers.onDeclines === "function") handlers.onDeclines(val || {});
+    const raw = snap.exists() ? snap.val() : {};
+    const now = getServerNow();
+    const clean = {};
+    Object.keys(raw || {}).forEach((tKey) => {
+      const dec = raw[tKey];
+      if (!dec) return;
+      const until = Number(dec.until) || 0;
+      if (until > 0 && now > until) {
+        remove(ref(database, `${GAME_ID}/duelDeclines/${myKey}/${tKey}`)).catch(() => {});
+      } else {
+        clean[tKey] = dec;
+      }
+    });
+    if (typeof handlers.onDeclines === "function") handlers.onDeclines(clean);
   });
 
   const uActive = onValue(ref(database, `${GAME_ID}/duelActive/${myKey}`), (snap) => {
@@ -866,7 +903,14 @@ function subscribeDuelState(handlers) {
     const duelRef = ref(database, `${GAME_ID}/duels/${duelId}`);
     activeDuelRoomUnsub = onValue(duelRef, (dSnap) => {
       const duel = dSnap.exists() ? dSnap.val() : null;
-      if (duel && !duel.abortedBy && Date.now() < duel.endAt) {
+      const now = getServerNow();
+      if (isDuelStale(duel, now)) {
+        clearDuelDisconnect();
+        remove(ref(database, `${GAME_ID}/duelActive/${myKey}`)).catch(() => {});
+        if (typeof handlers.onDuelUpdate === "function") handlers.onDuelUpdate(null);
+        return;
+      }
+      if (duel && !duel.abortedBy && now < duel.endAt) {
         if (registeredDisconnectFor !== duelId) {
           registeredDisconnectFor = duelId;
           duelDisconnectRef = duelRef;
@@ -992,7 +1036,7 @@ async function adminDeleteUser(targetKey) {
   await remove(ref(database, `${GAME_ID}/duelActive/${targetKey}`));
 }
 
-async function sendAdminBroadcast({ category, icon, label, text, durationHours }) {
+async function sendAdminBroadcast({ category, icon, label, text, durationHours, eventEffect, eventLabel, maintenanceMode }) {
   if (!isAdminAccount()) throw new Error("ไม่มีสิทธิ์ดำเนินการ");
   const cleanText = String(text || "").replace(/[<>]/g, "").trim();
   if (!cleanText) throw new Error("กรุณากรอกข้อความประกาศ");
@@ -1006,6 +1050,9 @@ async function sendAdminBroadcast({ category, icon, label, text, durationHours }
     icon: String(icon || "📢"),
     label: String(label || "ประกาศจากผู้ดูแล"),
     text: cleanText.slice(0, 300),
+    eventEffect: String(eventEffect || "none"),
+    eventLabel: String(eventLabel || ""),
+    maintenanceMode: !!maintenanceMode,
     fromUsername: currentUser.username,
     createdAt: now,
     expiresAt
@@ -1018,6 +1065,62 @@ async function deleteAdminBroadcast(broadcastId) {
   await remove(ref(database, `${GAME_ID}/adminBroadcasts/${broadcastId}`));
 }
 
+async function adminListBannedUsers() {
+  if (!isAdminAccount()) throw new Error("ไม่มีสิทธิ์ดำเนินการ");
+  const snap = await get(ref(database, `${GAME_ID}/bannedUsers`));
+  if (!snap.exists()) return [];
+  const val = snap.val() || {};
+  return Object.keys(val)
+    .filter((k) => !!val[k])
+    .map((k) => {
+      let decoded = k;
+      try {
+        decoded = decodeURIComponent(k);
+      } catch (e) {}
+      return { userKey: k, username: decoded };
+    })
+    .sort((a, b) => a.username.localeCompare(b.username));
+}
+
+async function adminUnbanUser(targetKey) {
+  if (!isAdminAccount()) throw new Error("ไม่มีสิทธิ์ดำเนินการ");
+  if (!targetKey) return;
+  await remove(ref(database, `${GAME_ID}/bannedUsers/${targetKey}`));
+}
+
+async function adminGetPlayerSummary(targetKey) {
+  if (!isAdminAccount()) throw new Error("ไม่มีสิทธิ์ดำเนินการ");
+  if (!targetKey) return null;
+  const [pSnap, dSnap] = await Promise.all([
+    get(ref(database, `${GAME_ID}/players/${targetKey}`)),
+    get(ref(database, `${GAME_ID}/duelActive/${targetKey}`))
+  ]);
+  if (!pSnap.exists()) return null;
+  const data = pSnap.val() || {};
+  const prof = data.profile || {};
+  const pres = data.presence || {};
+  return {
+    username: data.username || targetKey,
+    online: !!pres.online,
+    spotId: pres.spotId || prof.spotId || "dock",
+    lastSeen: Number(pres.lastSeen) || 0,
+    coins: sanitizeNumber(prof.coins, 0),
+    tokens: sanitizeNumber(prof.tokens, 0),
+    playerHp: sanitizeNumber(prof.playerHp, 100),
+    caughtTotal: sanitizeNumber(prof.caughtTotal, 0),
+    rodLevel: sanitizeNumber(prof.rodLevel, 1),
+    lineLevel: sanitizeNumber(prof.lineLevel, 1),
+    floatLevel: sanitizeNumber(prof.floatLevel, 1),
+    hasActiveDuel: !!(dSnap.exists() && dSnap.val())
+  };
+}
+
+async function adminClearPlayerDuel(targetKey) {
+  if (!isAdminAccount()) throw new Error("ไม่มีสิทธิ์ดำเนินการ");
+  if (!targetKey) return;
+  await remove(ref(database, `${GAME_ID}/duelActive/${targetKey}`));
+}
+
 window.CloudAuth = {
   GAME_ID,
   getServerNow,
@@ -1027,6 +1130,10 @@ window.CloudAuth = {
   isAdmin: isAdminAccount,
   adminResetPassword,
   adminDeleteUser,
+  adminListBannedUsers,
+  adminUnbanUser,
+  adminGetPlayerSummary,
+  adminClearPlayerDuel,
   sendAdminBroadcast,
   deleteAdminBroadcast,
   restoreSession,
