@@ -37,7 +37,7 @@ window.ScreenReader = (function () {
     if (clearTimers[key]) clearTimeout(clearTimers[key]);
     clearTimers[key] = setTimeout(() => {
       el.textContent = "";
-    }, 5000);
+    }, 1000);
 
     const visibleMsg = elLastMsg();
     if (visibleMsg) {
