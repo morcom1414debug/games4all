@@ -7,10 +7,17 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <title>Fishing World – โลกแห่งการตกปลา</title>
-  <link rel="stylesheet" href="css/main.css?v=20261203al">
-  <link rel="stylesheet" href="css/game.css?v=20261203al">
-  <link rel="stylesheet" href="css/controls.css?v=20261203al">
-  <link rel="stylesheet" href="css/accessibility.css?v=20261203al">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0f2738">
+  <link rel="stylesheet" href="css/main.css?v=20261203ap">
+  <link rel="stylesheet" href="css/game.css?v=20261203ap">
+  <link rel="stylesheet" href="css/controls.css?v=20261203ap">
+  <link rel="stylesheet" href="css/accessibility.css?v=20261203ap">
 </head>
 <body>
   <header id="app-header" class="app-header">
@@ -43,22 +50,6 @@
       <div class="summary-strip" role="region" aria-label="สรุปข้อมูลผู้เล่น">
         <span id="lobby-summary" class="sr-only">Coins: 250 | Rare Tokens: 0 | จับปลาได้แล้ว: 0 ตัว | สมุดปลา: 0/12</span>
         <div id="lobby-hud" class="hud-chips" aria-hidden="true"></div>
-      </div>
-
-      <div class="setup-controls setup-controls-two">
-        <div class="control-field">
-          <label for="select-bait">เหยื่อ:</label>
-          <select id="select-bait"></select>
-        </div>
-
-        <div class="control-field">
-          <label for="select-cast-level">ระยะเหวี่ยงเบ็ด:</label>
-          <select id="select-cast-level">
-            <option value="1" selected>1. ใกล้ (ริมฝั่ง)</option>
-            <option value="2">2. กลาง (มาตรฐาน)</option>
-            <option value="3">3. ไกล (น้ำลึก)</option>
-          </select>
-        </div>
       </div>
 
       <div class="screen-nav-actions">
@@ -187,22 +178,22 @@
   <div id="alert-live" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
   <div id="result-live" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
 
-  <script src="js/fish-database.js?v=20261203al"></script>
-  <script src="js/fish-art.js?v=20261203al"></script>
-  <script src="js/item-art.js?v=20261203al"></script>
-  <script src="js/game-state.js?v=20261203al"></script>
-  <script src="js/screen-reader.js?v=20261203al"></script>
-  <script src="js/audio.js?v=20261203al"></script>
-  <script src="js/spatial-audio.js?v=20261203al"></script>
-  <script src="js/fish-ai.js?v=20261203al"></script>
-  <script src="js/combat.js?v=20261203al"></script>
-  <script src="js/fishing.js?v=20261203al"></script>
-  <script src="js/missions.js?v=20261203al"></script>
-  <script src="js/motion.js?v=20261203al"></script>
-  <script src="js/ui.js?v=20261203al"></script>
-  <script src="js/controls.js?v=20261203al"></script>
-  <script type="module" src="js/cloud-auth.js?v=20261203al"></script>
-  <script src="js/minigame.js?v=20261203al"></script>
-  <script src="js/game.js?v=20261203al"></script>
+  <script src="js/fish-database.js?v=20261203ap"></script>
+  <script src="js/fish-art.js?v=20261203ap"></script>
+  <script src="js/item-art.js?v=20261203ap"></script>
+  <script src="js/game-state.js?v=20261203ap"></script>
+  <script src="js/screen-reader.js?v=20261203ap"></script>
+  <script src="js/audio.js?v=20261203ap"></script>
+  <script src="js/spatial-audio.js?v=20261203ap"></script>
+  <script src="js/fish-ai.js?v=20261203ap"></script>
+  <script src="js/combat.js?v=20261203ap"></script>
+  <script src="js/fishing.js?v=20261203ap"></script>
+  <script src="js/missions.js?v=20261203ap"></script>
+  <script src="js/motion.js?v=20261203ap"></script>
+  <script src="js/ui.js?v=20261203ap"></script>
+  <script src="js/controls.js?v=20261203ap"></script>
+  <script type="module" src="js/cloud-auth.js?v=20261203ap"></script>
+  <script src="js/minigame.js?v=20261203ap"></script>
+  <script src="js/game.js?v=20261203ap"></script>
 </body>
 </html>

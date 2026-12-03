@@ -189,9 +189,15 @@ window.Controls = (function () {
           e.preventDefault();
           if (e.repeat || isActionLocked) return;
           if (!UI.isFocusMode()) UI.enterFocusMode(false);
-          if (GameState.round.phase === "biting") Fishing.hook();
-          else Fishing.cast();
-          UI.render();
+          if (GameState.round.phase === "idle") {
+            startSpaceCharge();
+          } else if (GameState.round.phase === "biting") {
+            Fishing.hook();
+            UI.render();
+          } else {
+            Fishing.cast();
+            UI.render();
+          }
           break;
         case "r":
         case "R":
@@ -208,6 +214,62 @@ window.Controls = (function () {
           break;
       }
     });
+
+    let spaceCastCharge = null;
+    let spaceChargeInterval = null;
+
+    function clearSpaceCharge() {
+      if (spaceChargeInterval) {
+        clearInterval(spaceChargeInterval);
+        spaceChargeInterval = null;
+      }
+      spaceCastCharge = null;
+      GameState.round.castCharge = null;
+    }
+
+    function startSpaceCharge() {
+      if (spaceCastCharge) return;
+      AudioEngine.init();
+      spaceCastCharge = { startAt: Date.now(), lastTier: 1 };
+      GameState.round.castCharge = { active: true, level: 1, progress: 0 };
+      spaceChargeInterval = setInterval(() => {
+        if (!spaceCastCharge || GameState.round.phase !== "idle" || UI.getCurrentScreen() !== "fishing") {
+          clearSpaceCharge();
+          return;
+        }
+        const held = Date.now() - spaceCastCharge.startAt;
+        const lv = held >= 2000 ? 3 : held >= 1000 ? 2 : 1;
+        GameState.round.castCharge = {
+          active: true,
+          level: lv,
+          progress: Math.min(1, held / 2000)
+        };
+        if (lv > spaceCastCharge.lastTier) {
+          spaceCastCharge.lastTier = lv;
+          AudioEngine.playPullTone(lv === 2 ? 3 : 5);
+        }
+      }, 50);
+    }
+
+    document.addEventListener("keyup", (e) => {
+      if (e.key !== " " && e.key !== "Spacebar") return;
+      if (!spaceCastCharge) return;
+      e.preventDefault();
+      const held = Date.now() - spaceCastCharge.startAt;
+      const lv = held >= 2000 ? 3 : held >= 1000 ? 2 : 1;
+      clearSpaceCharge();
+      if (
+        UI.getCurrentScreen() === "fishing" &&
+        GameState.round.phase === "idle" &&
+        !(GameState.round.travelTimer > 0) &&
+        Date.now() >= (GameState.round.lockoutUntil || 0)
+      ) {
+        Fishing.cast(lv);
+        UI.render();
+      }
+    });
+
+    window.addEventListener("blur", clearSpaceCharge);
   }
 
   return { init };

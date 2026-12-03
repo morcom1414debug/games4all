@@ -2854,7 +2854,8 @@ window.UI = (function () {
               .map((sid) => FishingDB.getSpot(sid).name)
               .join(", ")}`;
         const card = document.createElement("div");
-        card.className = "modal-card";
+        card.className = "modal-card rarity-card";
+        card.setAttribute("data-tier", String(f.rarityTier || 1));
         if (window.FishArt && typeof FishArt.createFishCanvas === "function") {
           card.appendChild(FishArt.createFishCanvas(f, !!entry, 88, 52));
         }
@@ -4144,6 +4145,38 @@ window.UI = (function () {
       openModal(
         modalTitle,
         (body) => {
+          const bannerCanvas = document.createElement("canvas");
+          bannerCanvas.width = 340;
+          bannerCanvas.height = 86;
+          bannerCanvas.className = "auth-title-banner";
+          bannerCanvas.setAttribute("aria-hidden", "true");
+          const bCtx = bannerCanvas.getContext("2d");
+          if (bCtx) {
+            const grad = bCtx.createLinearGradient(0, 0, 0, 86);
+            grad.addColorStop(0, "#0284c7");
+            grad.addColorStop(0.58, "#0f4c75");
+            grad.addColorStop(1, "#091722");
+            bCtx.fillStyle = grad;
+            bCtx.fillRect(0, 0, 340, 86);
+            bCtx.fillStyle = "rgba(255, 255, 255, 0.14)";
+            bCtx.beginPath();
+            bCtx.moveTo(0, 56);
+            bCtx.quadraticCurveTo(85, 46, 170, 56);
+            bCtx.quadraticCurveTo(255, 66, 340, 56);
+            bCtx.lineTo(340, 86);
+            bCtx.lineTo(0, 86);
+            bCtx.closePath();
+            bCtx.fill();
+            bCtx.fillStyle = "#fde047";
+            bCtx.font = "bold 22px sans-serif";
+            bCtx.textAlign = "center";
+            bCtx.fillText("🎣 Fishing World", 170, 38);
+            bCtx.fillStyle = "#e0f2fe";
+            bCtx.font = "12px sans-serif";
+            bCtx.fillText("โลกแห่งการตกปลาออนไลน์ 2.5D", 170, 62);
+          }
+          body.appendChild(bannerCanvas);
+
           const desc = document.createElement("p");
           desc.id = "auth-desc";
           desc.textContent = isRegister

@@ -158,7 +158,7 @@ window.Fishing = (function () {
       (weather.biteMult || 1.0);
   }
 
-  function cast() {
+  function cast(overrideCastLevel) {
     if (isLockedOut()) return;
     const r = GameState.round;
     if (r.phase === "biting") {
@@ -179,6 +179,11 @@ window.Fishing = (function () {
     }
 
     const p = GameState.profile;
+    if (overrideCastLevel !== undefined && overrideCastLevel !== null) {
+      const lv = Math.max(1, Math.min(3, Number(overrideCastLevel) || 1));
+      r.castLevel = lv;
+      p.castLevel = lv;
+    }
     const inDuel = !!r.duel;
     if (!inDuel) {
       const curHp = typeof p.playerHp === "number" ? p.playerHp : 100;
@@ -344,6 +349,9 @@ window.Fishing = (function () {
       r.biteStage = 4;
       r.phase = "biting";
       SpatialAudio.playEventAt("fishing/bite.mp3", "alerts", relAngle, r.floatDistance, { duck: true });
+      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+        try { navigator.vibrate([45, 30, 45]); } catch (e) {}
+      }
       const baseWindow = (HOOK_WINDOWS[r.castLevel] || 4.2) + (flt.hookWindowBonus || 0);
       r.biteTimer = baseWindow;
       ScreenReader.announceAlert("ปลากินเหยื่อแล้ว! กดเกี่ยวปลาทันที");

@@ -1090,6 +1090,40 @@ window.GameMain = (function () {
       ctx.restore();
     }
 
+    // แถบชาร์จแรงเหวี่ยงเบ็ดเมื่อกด Space ค้าง
+    if (r.castCharge && r.castCharge.active && r.phase === "idle") {
+      const cc = r.castCharge;
+      const cw = Math.min(w - 40, 260);
+      const cx = (w - cw) * 0.5;
+      const cy = h - 42;
+      const lvColor = cc.level === 3 ? "#facc15" : cc.level === 2 ? "#38bdf8" : "#4ade80";
+      const lvLabel = cc.level === 3 ? "ระยะ 3 (ไกล)" : cc.level === 2 ? "ระยะ 2 (กลาง)" : "ระยะ 1 (ใกล้)";
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.86)";
+      ctx.beginPath();
+      ctx.roundRect(cx, cy, cw, 26, 13);
+      ctx.fill();
+      ctx.strokeStyle = lvColor;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      const fillW = Math.max(12, (cw - 8) * Math.max(0.06, cc.progress));
+      ctx.fillStyle = lvColor;
+      ctx.beginPath();
+      ctx.roundRect(cx + 4, cy + 4, fillW, 18, 9);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.7)";
+      ctx.lineWidth = 3;
+      ctx.strokeText(`ชาร์จเหวี่ยง: ${lvLabel}`, w * 0.5, cy + 13);
+      ctx.fillText(`ชาร์จเหวี่ยง: ${lvLabel}`, w * 0.5, cy + 13);
+      ctx.restore();
+    }
+
     // แอนิเมชันของที่ไม่ใช่ปลา 6 ชนิด (ขยะลงกระเป๋า/ตกพื้น, ห่อเสบียง/กล่องเหยื่อ/หีบสมบัติเปิดบนฝั่ง)
     if (treasureAnim && window.ItemArt) {
       treasureAnim.elapsed += dt;

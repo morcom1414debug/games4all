@@ -6,6 +6,9 @@ window.MotionControls = (function () {
   let lastBeta = null;
   let lastCastTime = 0;
   let lastReelTime = 0;
+  let castPeakTimer = null;
+  let castPeakMag = 0;
+  let castPeakHasLinear = true;
   let lastPullLevel = null;
   let permissionGrantedInSession = false;
 
@@ -122,20 +125,59 @@ window.MotionControls = (function () {
 
     const now = Date.now();
     const mag = Math.sqrt((acc.x || 0) ** 2 + (acc.y || 0) ** 2 + (acc.z || 0) ** 2);
-    const thresholdCast = e.acceleration ? 8.2 : 15.5;
-    const thresholdReel = e.acceleration ? 4.6 : 12.6;
+    const hasLinear = !!e.acceleration;
+    const thresholdCast = hasLinear ? 8.2 : 15.5;
+    const thresholdReel = hasLinear ? 4.6 : 12.6;
 
     const phase = GameState.round.phase;
 
-    // สะบัด: เหวี่ยงเบ็ด (idle) / เก็บสายกลับ (cast_waiting) / เกี่ยวปลา (biting)
+    if (castPeakTimer && phase === "idle") {
+      if (mag > castPeakMag) castPeakMag = mag;
+      return;
+    }
+
+    // สะบัด: เหวี่ยงเบ็ด (idle วัดแรง 3 ระดับ) / เก็บสายกลับ (cast_waiting) / เกี่ยวปลา (biting)
     if ((phase === "idle" || phase === "cast_waiting" || phase === "biting") && mag > thresholdCast) {
       const cooldown = phase === "cast_waiting" ? 1400 : 1000;
       if (now - lastCastTime > cooldown) {
-        lastCastTime = now;
-        AudioEngine.init();
-        if (phase === "biting") Fishing.hook();
-        else Fishing.cast();
-        UI.render();
+        if (phase === "biting") {
+          lastCastTime = now;
+          AudioEngine.init();
+          Fishing.hook();
+          UI.render();
+          return;
+        }
+        if (phase === "cast_waiting") {
+          lastCastTime = now;
+          AudioEngine.init();
+          Fishing.cast();
+          UI.render();
+          return;
+        }
+        // phase === "idle": เก็บค่าแรงสะบัดสูงสุด 130ms เพื่อแยกระยะ 1 / 2 / 3
+        castPeakMag = mag;
+        castPeakHasLinear = hasLinear;
+        castPeakTimer = setTimeout(() => {
+          castPeakTimer = null;
+          if (!active || UI.getCurrentScreen() !== "fishing" || GameState.round.phase !== "idle") return;
+          if (isBlockedByModalOrDuel() || Date.now() < (GameState.round.lockoutUntil || 0)) return;
+          const peak = castPeakMag;
+          const lv = castPeakHasLinear
+            ? peak >= 23.0
+              ? 3
+              : peak >= 15.0
+              ? 2
+              : 1
+            : peak >= 31.0
+            ? 3
+            : peak >= 22.5
+            ? 2
+            : 1;
+          lastCastTime = Date.now();
+          AudioEngine.init();
+          Fishing.cast(lv);
+          UI.render();
+        }, 130);
         return;
       }
     }
@@ -169,6 +211,10 @@ window.MotionControls = (function () {
 
   function stop() {
     active = false;
+    if (castPeakTimer) {
+      clearTimeout(castPeakTimer);
+      castPeakTimer = null;
+    }
     document.body.classList.remove("motion-active");
     const recenterBtn = document.getElementById("btn-recenter-motion");
     if (recenterBtn) recenterBtn.hidden = true;

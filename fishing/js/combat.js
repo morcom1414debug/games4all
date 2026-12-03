@@ -298,6 +298,9 @@ window.Combat = (function () {
   function failEscape(reason) {
     const r = GameState.round;
     AudioEngine.play("combat/escape.mp3", "alerts", { duck: true });
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      try { navigator.vibrate(110); } catch (e) {}
+    }
     r.phase = "idle";
     r.activeFish = null;
     r.tension = 0;
@@ -392,11 +395,17 @@ window.Combat = (function () {
 
     if (fish.rarityTier >= 3) {
       AudioEngine.play("system/rare.mp3", "alerts", { duck: true });
+      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+        try { navigator.vibrate([50, 35, 90]); } catch (e) {}
+      }
       if (!inDuel && window.CloudAuth && CloudAuth.getCurrentUsername()) {
         CloudAuth.broadcastRareCatch(profile.spotId, fish.name, weight);
       }
     } else {
       AudioEngine.play("system/catch.mp3", "alerts", { duck: true });
+      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+        try { navigator.vibrate(45); } catch (e) {}
+      }
     }
 
     const tokenText = earnedTokens > 0 ? ` +${earnedTokens} Tokens` : "";

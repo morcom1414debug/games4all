@@ -221,6 +221,9 @@ window.MiniGame = (function () {
 
     if (best) {
       best.hp -= 1;
+      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+        try { navigator.vibrate(25); } catch (e) {}
+      }
       const rel = best.angle - playerAngle;
       for (let i = 0; i < 6; i++) {
         particles.push({
@@ -492,9 +495,11 @@ window.MiniGame = (function () {
       GameMain.drawSpotBackdrop(ctx, w, h, toSpotId, timeObj, r.weatherId || "clear", parallax, reduceMotion);
     }
 
-    // วาดกองปลา & วัตถุดิบ 3 จุด (ซ้าย กลาง ขวา) ที่ต้องปกป้อง
+    // วาดกองปลา & วัตถุดิบ 3 จุด (ซ้าย กลาง ขวา) ที่ต้องปกป้อง — ปลาค่อยๆ หายไปทีละตัวตาม HP จนหมดเมื่อแพ้
     const supplyY = Math.min(h * 0.77, h - 108);
-    LANES.forEach((laneAng) => {
+    const curHp = typeof GameState.profile.playerHp === "number" ? GameState.profile.playerHp : 100;
+    const totalFishLeft = curHp <= 35 ? 0 : Math.max(1, Math.min(6, Math.ceil(((curHp - 35) / 65) * 6)));
+    LANES.forEach((laneAng, laneIdx) => {
       const rel = laneAng - playerAngle;
       if (Math.abs(rel) > 85) return;
       const px = w * 0.5 + (rel / 75) * (w * 0.42);
@@ -503,11 +508,16 @@ window.MiniGame = (function () {
       ctx.beginPath();
       ctx.ellipse(px, py, 24, 9, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#93c5fd";
-      ctx.beginPath();
-      ctx.ellipse(px - 6, py - 4, 8, 4, -0.2, 0, Math.PI * 2);
-      ctx.ellipse(px + 6, py - 3, 8, 4, 0.2, 0, Math.PI * 2);
-      ctx.fill();
+      const fishInTray = Math.max(0, Math.min(2, totalFishLeft - laneIdx * 2));
+      if (fishInTray > 0) {
+        ctx.fillStyle = "#93c5fd";
+        ctx.beginPath();
+        ctx.ellipse(px - 6, py - 4, 8, 4, -0.2, 0, Math.PI * 2);
+        if (fishInTray > 1) {
+          ctx.ellipse(px + 6, py - 3, 8, 4, 0.2, 0, Math.PI * 2);
+        }
+        ctx.fill();
+      }
     });
 
     // วาดมอนสเตอร์เรียงตามระยะไกล -> ใกล้
