@@ -4533,7 +4533,7 @@ window.UI = (function () {
           body.appendChild(delCard);
         }
       },
-      { theme: "friends" }
+      { theme: "friends", focusHeading: true }
     );
   }
 
@@ -5465,7 +5465,7 @@ window.UI = (function () {
       backBtn.textContent = "กลับไปรายชื่อเพื่อน";
       backBtn.addEventListener("click", () => openFriends("friends", ""));
       body.appendChild(backBtn);
-    });
+    }, { focusHeading: true });
   }
 
   function openFriendChat(friendObj) {
@@ -5569,7 +5569,7 @@ window.UI = (function () {
         }
         lastMsgCount = messages.length;
       });
-    });
+    }, { focusHeading: true });
   }
 
   function openSendCoins(friendObj) {
@@ -5655,7 +5655,7 @@ window.UI = (function () {
         card.appendChild(btn);
         body.appendChild(card);
       });
-    });
+    }, { focusHeading: true });
   }
 
   function openSendGift(friendObj, giftTab = "supplies") {
@@ -5725,7 +5725,7 @@ window.UI = (function () {
         card.appendChild(btn);
         body.appendChild(card);
       });
-    });
+    }, { focusHeading: true });
   }
 
   function openLeaderboard(category = "rare") {
