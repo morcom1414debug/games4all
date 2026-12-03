@@ -47,8 +47,16 @@ window.I18N = (function () {
 
     // Lobby & Fishing Controls
     "หน้าแรก: เตรียมตัวก่อนตกปลา": "Lobby: Gear Up Before Fishing",
+    "หน้าจอตกปลา": "Fishing Stage",
+    "เตรียมตัวให้พร้อม แล้วกดลงไปตกปลาได้ทันที": "Get ready, then hit the water to start fishing!",
     "เลือกเหยื่อและระยะเหวี่ยง จากนั้นกดลงไปตกปลาได้ทันที": "Pick your bait and cast distance, then hit the water!",
     "หน้าแรก เลือกสถานที่ เหยื่อ ระยะเหวี่ยง แล้วกดลงไปตกปลา": "Lobby: choose your spot, bait, and cast distance, then hit Go Fishing.",
+    'กดปุ่ม "เหวี่ยงเบ็ด" หรือ Space เพื่อเริ่มตกปลา': 'Press "Cast" or Space to start fishing',
+    "สมุดสะสมปลา": "Fish Collection",
+    "อันดับ": "Leaderboard",
+    "ยังไม่มีข้อความแจ้งเตือน": "No notifications yet",
+    "เมื่อเพื่อนส่งของ คำขอเป็นเพื่อน แชท หรือคำท้าดวล ประวัติล่าสุด 30 รายการจะถูกเก็บไว้ที่นี่":
+      "The latest 30 alerts from gifts, friend requests, chat, and duels will appear here.",
     "เหยื่อ:": "Bait:",
     "เหยื่อที่ใช้:": "Selected Bait:",
     "ระยะเหวี่ยงเบ็ด:": "Cast Distance:",
@@ -558,7 +566,64 @@ window.I18N = (function () {
     "สนามดวล 2.30 นาที เหยื่อและ HP ไม่ลด": "2:30 Duel Arena — no HP or bait consumed",
     "ปลาสุ่มพิเศษ": "Special Random Fish",
     "รอบกลางวัน (06:00 – 18:00)": "Day Shift (06:00 – 18:00)",
-    "รอบกลางคืน (18:00 – 06:00)": "Night Shift (18:00 – 06:00)"
+    "รอบกลางคืน (18:00 – 06:00)": "Night Shift (18:00 – 06:00)",
+
+    // Additional UI, Canvas, Duel, Rest, Shop, Friends & Admin Strings
+    "โลกแห่งการตกปลาออนไลน์ 2.5D": "2.5D Online Audio Fishing",
+    "มินิเกมป้องกันเสบียงระหว่างเดินทาง": "Supply Defense Travel Mini-Game",
+    "พักผ่อน & อาหาร": "Rest & Food",
+    "(กด Space ตกต่อ หรือ Esc ออก)": "(Space to cast, Esc to exit)",
+    "แพ้": "Lose",
+    "เสมอ": "Tie",
+    "และโบนัสเสบียงเข้ากระเป๋า:": "And bonus supplies added to your bag:",
+    "สลับเข้าสู่ Focus Mode เพื่อตกปลาต่อได้แล้ว กด Space เหวี่ยงหรือเกี่ยวปลา ลูกศรหมุนและปรับแรงดึง R เก็บสาย S ฟังสถานะ กด Escape เพื่อสลับกลับ Browse Mode":
+      "Switched to Focus Mode. Press Space to cast or hook, Arrow keys to reel & adjust tension, R to retrieve line, S for status, or Escape for Browse Mode.",
+    "กลับมาเป็น Browse Mode แล้ว สามารถปัดหรือเลื่อนอ่านข้อมูลและทำภารกิจได้ตามปกติ กด Escape อีกครั้งเพื่อกลับเข้า Focus Mode":
+      "Returned to Browse Mode. You can navigate menus and missions normally. Press Escape again for Focus Mode.",
+    "พลังกาย (HP)": "Stamina (HP)",
+    "ระยะปลา": "Fish Dist",
+    "ภารกิจและรางวัล": "Missions & Rewards",
+    "🔒 กำลังเปิดโหมดปิดปรับปรุงระบบ (ผู้เล่นทั่วไปเข้าเล่นไม่ได้)": "🔒 Maintenance Mode Active (Regular players locked out)",
+    "เหยื่อ": "Bait",
+    "คันเบ็ด": "Rod",
+    "| อุปกรณ์เริ่มต้น": "| Starter Gear",
+    "| กระเป๋าเริ่มต้น": "| Starter Bag",
+    "[อยู่ที่นี่]": "[Here]",
+    "[ล็อค]": "[Locked]",
+    "คู่มือการเล่น": "How-to-Play Guide",
+    "และจะยุติการดวลปัจจุบันทันทีโดยไม่ได้รับรางวัล": "This will also end your active duel immediately with no reward.",
+    "อาหาร": "Food",
+    "งีบพักสั้น ฟรี, พลังกายเต็ม 100% แล้ว": "Quick Nap (Free) — Stamina is already at 100%",
+    "งีบพักสั้น 3 วินาที ฟรี, ฟื้นพลังกาย +35% HP": "Quick Nap (3s, Free) — Restores +35% HP",
+    "พักผ่อนเต็มอิ่ม ฟรี, ข้ามไปช่วงเวลาถัดไปและฟื้นพลังกายเต็ม 100% HP": "Full Rest (Free) — Advances to next time of day & restores 100% HP",
+    "พักห้องรับรอง VIP, พลังกายเต็ม 100% แล้ว": "VIP Lounge — Stamina is already at 100%",
+    "Coins ไม่พอ (ต้องมี 50)": "Not enough Coins (need 50)",
+    "Coins ไม่ถึง 50 ไม่สามารถรับคำท้าได้": "Need at least 50 Coins to accept the challenge",
+    "ข้อมูลย่อของบัญชี": "Account Summary",
+    "กำลังโหลดข้อมูล...": "Loading data...",
+    "ล้างสถานะดวลค้าง (Clear Duel)": "Clear Stuck Duel State",
+    "ใช้เมื่อผู้เล่นหลุดกลางดวลแล้วท้าดวลต่อไม่ได้": "Use if a player disconnected mid-duel and can't duel again.",
+    "ไม่พบข้อมูลบัญชีในระบบ": "Account not found",
+    "| ⚔️ มีสถานะดวลค้างอยู่": "| ⚔️ Stuck Duel State Active",
+    "โหลดข้อมูลไม่สำเร็จ": "Failed to load data",
+    "เปลี่ยนรหัสผ่านผู้ดูแล (4–16 ตัวอักษร)": "Change Admin Password (4–16 characters)",
+    "ตั้งรหัสผ่านใหม่ได้ทั้งตัวอักษร ตัวเลข หรือสัญลักษณ์ (ห้ามเว้นวรรค) สูงสุด 16 ตัวอักษร":
+      "Use letters, numbers, or symbols (no spaces), up to 16 characters.",
+    "ยังไม่มีประกาศที่ส่งไว้": "No broadcasts sent yet",
+    "🔒 โหมดปิดปรับปรุง (ล็อกผู้เล่นทั่วไป)": "🔒 Maintenance Mode (Players locked out)",
+    "กำลังโหลดรายชื่อบัญชีที่ถูกแบน...": "Loading banned accounts...",
+    "ไม่มีบัญชีที่ถูกแบน": "No Banned Accounts",
+    "ขณะนี้ไม่มีผู้เล่นถูกระงับการใช้งาน": "No players are currently suspended.",
+    "ถูกแบนถาวร (ปลดแบนเพื่อให้ชื่อนี้กลับมาสมัครเล่นใหม่ได้)": "Permanently banned (unban to allow this username to register again)",
+    "ไม่สามารถโหลดรายชื่อผู้ถูกแบนได้": "Failed to load banned accounts",
+    "กำลังโหลดสถานะระบบ...": "Loading system status...",
+    "✅ ปกติ (เปิดให้เล่น)": "✅ Normal (Open to Players)",
+    "ไม่สามารถโหลดสถานะระบบได้": "Failed to load system status",
+    "ไม่สามารถรับคำขอได้": "Failed to accept request",
+    "ปฏิเสธคำขอไม่สำเร็จ": "Failed to decline request",
+    "ส่งคำขอไม่สำเร็จ": "Failed to send request",
+    "ไม่มีน้ำหรืออาหารในกระเป๋าสำหรับส่ง": "No drinks or food in your bag to send",
+    "เพื่อน": "Friend"
   };
 
   const TERM_MAP = {
@@ -750,6 +815,7 @@ window.I18N = (function () {
     "ทางขวา": "to the right",
     "ซ้ายสุด": "far left",
     "ขวาสุด": "far right",
+    "ปลาทั่วไป": "Common Fish",
     "ออนไลน์": "Online",
     "ออฟไลน์": "Offline"
   };
@@ -817,16 +883,19 @@ window.I18N = (function () {
     [/^เปิด(.+?)! ได้รับ (\d+) Coins และ (\d+) Rare Tokens(.*)$/, (_, tr, c, t, extra) => `Opened ${tEntity(tr)}! Got ${c} Coins and ${t} Rare Tokens${extra ? " + 1 Golden Bait" : ""}!`],
 
     // Missions & Spot Unlock
-    [/^จับ(.+?) (\d+) ตัว$/, (_, fish, n) => `Catch ${n} ${tEntity(fish)}`],
+    [/^ด่าน (\d+) \| พลังกาย (\d+)% \| ศัตรูที่เหลือ (\d+) ตัว$/, (_, lv, hp, rem) => `Stage ${lv} | HP ${hp}% | Enemies left: ${rem}`],
+    [/^จับปลาระดับไม่ธรรมดาขึ้นไป (\d+) ตัว$/, (_, n) => `Catch ${n} Uncommon+ fish`],
+    [/^จับปลาหายากขึ้นไป (\d+) ตัว$/, (_, n) => `Catch ${n} Rare+ fish`],
+    [/^จับปลาด้วยเหยื่อปลอม (\d+) ตัว$/, (_, n) => `Catch ${n} fish with lures`],
+    [/^จับทั้งหมด (\d+) ตัว$/, (_, n) => `Total caught: ${n}`],
+    [/^จับปลาน้ำหนักเกิน ([\d.]+) กิโลกรัม(?: (\d+) ตัว)?$/, (_, w, n) => n ? `Catch ${n} fish over ${w} kg` : `Catch a fish over ${w} kg`],
     [/^จับปลาให้ครบ (\d+) ตัว$/, (_, n) => `Catch ${n} fish`],
     [/^จับปลาด้วยเหยื่อ(.+?) (\d+) ตัว$/, (_, b, n) => `Catch ${n} fish using ${tEntity(b)}`],
     [/^จับปลาด้วย(.+?) (\d+) ตัว$/, (_, b, n) => `Catch ${n} fish using ${tEntity(b)}`],
+    [/^จับ(?!ได้:|ปลาได้แล้ว:)(.+?) (\d+) ตัว$/, (_, fish, n) => `Catch ${n} ${tEntity(fish)}`],
     [/^ตกปลาระยะ (\d+) \((.+?)\) ให้ได้ (\d+) ตัว$/, (_, lv, lbl, n) => `Catch ${n} fish at Range ${lv} (${tEntity(lbl)})`],
     [/^ตกปลาระยะ (\d+) ขึ้นไป ให้ได้ (\d+) ตัว$/, (_, lv, n) => `Catch ${n} fish at Range ${lv}+`],
-    [/^จับปลาน้ำหนักเกิน ([\d.]+) กิโลกรัม(?: (\d+) ตัว)?$/, (_, w, n) => n ? `Catch ${n} fish over ${w} kg` : `Catch a fish over ${w} kg`],
     [/^สะสมน้ำหนักปลารวมให้ได้ ([\d.]+) กิโลกรัม$/, (_, w) => `Catch ${w} kg total fish weight`],
-    [/^จับปลาระดับไม่ธรรมดาขึ้นไป (\d+) ตัว$/, (_, n) => `Catch ${n} Uncommon+ fish`],
-    [/^จับปลาหายากขึ้นไป (\d+) ตัว$/, (_, n) => `Catch ${n} Rare+ fish`],
     [/^จับปลาหายากหรือระดับตำนานให้สำเร็จ$/, () => `Catch a Rare or Legendary fish`],
     [/^รับรางวัลภารกิจ "(.+?)" สำเร็จ! ได้รับ (\d+) Coins, (\d+) Rare Tokens(.*)$/, (_, title, c, t, extra) => `Mission "${translateText(title)}" claimed! +${c} Coins, +${t} Rare Tokens${extra ? " & bonus supplies!" : "!"}`],
     [/^รับรางวัลภารกิจ (\d+) รายการสำเร็จ! ได้รับ (\d+) Coins, (\d+) Rare Tokens(.*)$/, (_, n, c, t, extra) => `Claimed ${n} missions! +${c} Coins, +${t} Rare Tokens${extra ? " & bonus supplies!" : "!"}`],
@@ -845,10 +914,9 @@ window.I18N = (function () {
     [/^ต้องการเดินทางไปยัง (.+?) เพื่อตกปลาเลยหรือไม่\?$/, (_, sp) => `Would you like to travel to ${tEntity(sp)} now?`],
 
     // Supplies, Cooking, Rest
-    [/^เครื่องดื่ม \| (.+?) ฟื้นพลังกาย \+(\d+)% HP$/, (_, d, hp) => `Drink | Restores +${hp}% HP`],
-    [/^เครื่องดื่ม \| ฟื้นพลังกาย \+(\d+)% HP$/, (_, hp) => `Drink | Restores +${hp}% HP`],
-    [/^อาหาร \| (.+?) ฟื้นพลังกายเต็ม 100% HP$/, () => `Food | Full 100% HP restore`],
-    [/^อาหาร \| (.+?) ฟื้นพลังกาย \+(\d+)% HP$/, (_, d, hp) => `Food | Restores +${hp}% HP`],
+    [/^เครื่องดื่ม \| (?:(.+?) )?ฟื้นพลังกาย \+(\d+)% HP$/, (_, d, hp) => `Drink | Restores +${hp}% HP`],
+    [/^อาหาร \| (?:(.+?) )?ฟื้นพลังกายเต็ม 100% HP$/, () => `Food | Full 100% HP restore`],
+    [/^อาหาร \| (?:(.+?) )?ฟื้นพลังกาย \+(\d+)% HP$/, (_, d, hp) => `Food | Restores +${hp}% HP`],
     [/^พักผ่อน & อาหาร \(พลังกาย: (\d+)% \| Coins: ([\d,]+)\)$/, (_, hp, c) => `Rest & Food (HP: ${hp}% | Coins: ${c})`],
     [/^(.+?) \(เหลือ (\d+)\)$/, (_, name, q) => `${tEntity(name)} (${q} left)`],
     [/^เพิ่ม \+(\d+) HP \(พลังกาย (\d+)%\)$/, (_, g, hp) => `Restored +${g} HP (Now ${hp}% HP)`],
@@ -895,7 +963,10 @@ window.I18N = (function () {
     [/^ทนแรงตึง ([\d.]+)x \| เก็บสาย ([\d.]+)x \| ราคา (\d+) Coins$/, (_, mr, rb, pr) => `Max Tension ${mr}x | Reel Bonus ${rb}x | ${pr} Coins`],
     [/^ทนแรงตึง ([\d.]+)x \| เก็บสาย ([\d.]+)x \| อุปกรณ์เริ่มต้น$/, (_, mr, rb) => `Max Tension ${mr}x | Reel Bonus ${rb}x | Starter Gear`],
     [/^ทนแรงตึง ([\d.]+)x \| เก็บสาย ([\d.]+)x \| ใช้ (\d+) Rare Tokens$/, (_, mr, rb, tp) => `Max Tension ${mr}x | Reel Bonus ${rb}x | ${tp} Rare Tokens`],
-    [/^เหมาะกับ: (.+?) \| ความน่าดึงดูด: ([\d.]+)x \| ชุดละ (\d+) ชิ้น \((\d+) Coins(.*)$/, (_, suit, att, pack, pr) => `Best for: ${tEntity(suit)} | Attraction: ${att}x | Pack of ${pack} (${pr} Coins)`],
+    [/^เหมาะกับ: (.+?) \| ความน่าดึงดูด: ([\d.]+)x \| ชุดละ (\d+) ชิ้น \((\d+) Coins(.*)\)$/, (_, suit, att, pack, pr, reg) => {
+      const m = reg && reg.match(/ปกติ (\d+)/);
+      return `Best for: ${tEntity(suit)} | Attraction: ${att}x | Pack of ${pack} (${pr} Coins${m ? `, reg. ${m[1]}` : ""})`;
+    }],
     [/^เหมาะกับ: (.+?) \| ความน่าดึงดูด: ([\d.]+)x \| ใช้ 3 Rare Tokens แลก 1 ชิ้น$/, (_, suit, att) => `Best for: ${tEntity(suit)} | Attraction: ${att}x | 3 Rare Tokens for 1`],
     [/^สมุดสะสมปลา \((\d+) ชนิด\)$/, (_, n) => `Fish Collection (${n} Species)`],
     [/^(.+?) \(ยังไม่เคยจับ\)$/, (_, f) => `${tEntity(f)} (Not caught yet)`],
@@ -908,11 +979,17 @@ window.I18N = (function () {
     [/^โปรโมชั่นกิจกรรม: ลดราคาสินค้า Coins (\d+)%$/, (_, pct) => `Event Promo: ${pct}% off Coin items!`],
 
     // HUD & Status Overviews
-    [/^ผู้เล่น: (.+?) \[(.+?)\] \|$/, (_, u, t) => `Player: ${u} [${tEntity(t)}] |`],
+    [/^ผู้เล่น: (.+?) \[(.+?)\](?: \|)?$/, (_, u, t) => `Player: ${u} [${tEntity(t)}]`],
+    [/^สถานที่: (.+)$/, (_, sp) => `Spot: ${tEntity(sp)}`],
+    [/^(?:จับได้|จับปลาได้แล้ว): (\d+) ตัว$/, (_, n) => `Fish Caught: ${n}`],
+    [/^สมุดปลา: (\d+\/\d+)$/, (_, d) => `Fish Dex: ${d}`],
+    [/^ความตึง (\d+)% \((.+?)\) \| เก็บสาย (\d+)% \| ระยะปลา (.+?) \| พลังปลา (.+)$/, (_, t, lbl, r, d, s) => `Tension ${t}% (${tEntity(lbl)}) | Reel ${r}% | Distance ${d === "-" ? "-" : d.replace(" ม.", " m")} | Stamina ${s}`],
     [/^สถานที่: (.+?) \| HP: (\d+)% \| Coins: ([\d,]+) \| Rare Tokens: (\d+) \| จับได้: (\d+) ตัว \| สมุดปลา: (\d+\/\d+) \| (.+)$/, (_, sp, hp, c, tk, ct, dx, rod) => `Spot: ${tEntity(sp)} | HP: ${hp}% | Coins: ${c} | Rare Tokens: ${tk} | Caught: ${ct} | Fish Dex: ${dx} | ${tEntity(rod)}`],
     [/^(.+?) (.+?) อากาศ(.+?) \| HP (\d+)% \| จับได้ (\d+) ตัว \| ([\d,]+) Coins \| คันเบ็ด (.+?) \| เหยื่อ(.+?) \((\d+)\) \| (.+?) \| (.+?)( \| .+)?$/, (_, sp, tm, w, hp, ct, c, rod, bait, bq, rng, ph, tail) => `${tEntity(sp)} | ${tEntity(tm)} | Weather: ${tEntity(w)} | HP ${hp}% | Caught ${ct} | ${c} Coins | Rod ${tEntity(rod)} | Bait ${tEntity(bait)} (${bq}) | ${tEntity(rng)} | ${tEntity(ph)}${tail ? translateText(tail.trim()) : ""}`],
     [/^กำลังสู้กับปลา \(แรงดึงระดับ (\d+)\/5\)$/, (_, lv) => `Fighting fish (Tension Lv.${lv}/5)`],
     [/^ดึง Lv\.(\d+)$/, (_, lv) => `Pull Lv.${lv}`],
+    [/^รอบ(.+?) • เหลือเวลาอีก (.+)$/, (_, slot, rem) => `${tEntity(slot)} • Time left: ${translateText(rem)}`],
+    [/^รางวัล: (.+)$/, (_, rew) => `Reward: ${rew}`],
 
     // Friends, Chat, Gifts, Mailbox, Duel, Leaderboard, Admin
     [/^เพื่อนทั้งหมด \((\d+) คน\)$/, (_, n) => `All Friends (${n})`],
@@ -951,11 +1028,19 @@ window.I18N = (function () {
     [/^ยังไม่มีข้อความ เริ่มทักทาย (.+?) ได้เลย$/, (_, u) => `No messages yet. Say hi to ${u}!`],
     [/^(.+?) พิมพ์ว่า: (.+)$/, (_, u, m) => `${u} says: ${m}`],
     [/^(.+?) ตอบรับคำขอเป็นเพื่อนของคุณแล้ว$/, (_, u) => `${u} accepted your friend request!`],
+    [/^เพื่อนชื่อ (.+?) ส่งคำขอเป็นเพื่อนถึงคุณ.*$/, (_, u) => `${u} sent you a friend request!`],
     [/^(.+?) ส่งคำขอเป็นเพื่อนถึงคุณ.*$/, (_, u) => `${u} sent you a friend request!`],
     [/^เป็นเพื่อนกับ (.+?) เรียบร้อยแล้ว$/, (_, u) => `You are now friends with ${u}!`],
+    [/^ลบเพื่อน (.+)$/, (_, u) => `Remove friend ${u}`],
     [/^ลบ (.+?) ออกจากรายชื่อเพื่อนแล้ว$/, (_, u) => `Removed ${u} from your friends list.`],
 
     // Duel
+    [/^สถิติเจอกับ (.+?): ชนะ (\d+) \| แพ้ (\d+) \| เสมอ (\d+)$/, (_, o2, w, l, t) => `Record vs ${o2}: ${w}W - ${l}L - ${t}T`],
+    [/^คุณตกได้รวม ([\d.]+) กก\. ส่วน (.+?) ตกได้รวม ([\d.]+) กก\.$/, (_, my, opp, oppW) => `Your total: ${my} kg | ${opp}'s total: ${oppW} kg`],
+    [/^ทั้งคู่ตกได้รวมเท่ากัน ([\d.]+) กก\.$/, (_, my) => `Both caught the exact same total: ${my} kg!`],
+    [/^ได้รับรางวัล \+100 Coins!$/, () => `Reward: +100 Coins!`],
+    [/^คุณเสียเดิมพัน -50 Coins \(คงเหลือ ([\d,]+) Coins\)$/, (_, rem) => `Wager lost: -50 Coins (Remaining: ${rem} Coins)`],
+    [/^ไม่มีใครเสีย Coins$/, () => `No Coins lost`],
     [/^คุณชนะการดวล (.+?)!$/, (_, opp) => `You won the duel against ${opp}!`],
     [/^คุณพ่ายแพ้ในการดวล (.+?)$/, (_, opp) => `You lost the duel against ${opp}`],
     [/^เสมอกันในการดวล (.+?)!$/, (_, opp) => `It's a tie with ${opp}!`],
@@ -988,6 +1073,9 @@ window.I18N = (function () {
     // Language & Admin
     [/^(.+?): (เปิดอยู่|ปิดอยู่)$/, (_, label, state) => `${translateText(label)}: ${state === "เปิดอยู่" ? "On" : "Off"}`],
     [/^ระดับเสียงรวม \((\d+)%\)$/, (_, pct) => `Master Volume (${pct}%)`],
+    [/^เลือกภาษา, ภาษาปัจจุบัน (.+)$/, (_, l) => `Choose Language, Current: ${l}`],
+    [/^ออกจากระบบบัญชี (.+?), กลับไปหน้าเข้าสู่ระบบหรือสมัครสมาชิก$/, (_, u) => `Log out of account ${u}, return to Log In / Sign Up`],
+    [/^ยืนยันออกจากระบบบัญชี (.+?) โดยเก็บข้อมูลทั้งหมดไว้(.*)$/, (_, u, warn) => `Confirm log out of ${u}? All your progress will be saved.${warn ? " Any active duel will end immediately without reward." : ""}`],
     [/^เข้าสู่ระบบอัตโนมัติในชื่อ (.+)$/, (_, u) => `Signed in automatically as ${u}`],
     [/^สมัครสมาชิกสำเร็จ ยินดีต้อนรับ (.+)$/, (_, u) => `Registration successful! Welcome, ${u}!`],
     [/^ปลดล็อกสถานที่ทุกแห่งและสวมใส่อุปกรณ์ระดับสูงสุดเรียบร้อยแล้ว$/, () => `Unlocked all fishing spots and equipped the top-tier gear!`],
@@ -1006,7 +1094,156 @@ window.I18N = (function () {
     [/^ไม่สามารถเปลี่ยนเพศได้หลังจากสร้างตัวละครแล้ว$/, () => `Gender cannot be changed after avatar creation.`],
     [/^ยินดีต้อนรับสู่ Fishing World! สร้างตัวละครเพศ(.+?) เสื้อสี(.+?) กางเกงสี(.+?) เรียบร้อย พร้อมออกตกปลาแล้ว$/, (_, g, s, p) => `Welcome to Fishing World! Created ${tEntity(g)} angler with ${tEntity(s)} shirt & ${tEntity(p)} pants. Ready to fish!`],
     [/^รายการประกาศที่ส่งไปแล้ว \((\d+)\)$/, (_, n) => `Sent Broadcasts (${n})`],
-    [/^ลบประกาศที่หมดอายุทั้งหมด \((\d+)\)$/, (_, n) => `Delete Expired (${n})`]
+    [/^ลบประกาศที่หมดอายุทั้งหมด \((\d+)\)$/, (_, n) => `Delete Expired (${n})`],
+
+    // Additional Cloud Auth, Minigame, Combat & Controls
+    [/^(.+?) เพิ่งปฏิเสธคำท้า กรุณารออีกประมาณ (\d+) นาที$/, (_, u, m) => `${u} recently declined a duel. Please wait ~${m} min.`],
+    [/^(.+?) กำลังอยู่ในการดวลอื่น$/, (_, u) => `${u} is currently in another duel.`],
+    [/^ระบบปฏิเสธคำท้า: เพื่อนชื่อ (.+?) มี Coins ไม่ถึง 50 Coins \((\d+) Coins\)$/, (_, u, c) => `Challenge declined: ${u} has fewer than 50 Coins (${c} Coins).`],
+    [/^(.+?) ออฟไลน์ไปแล้ว ไม่สามารถเริ่มดวลได้$/, (_, u) => `${u} went offline — cannot start duel.`],
+    [/^(.+?) ออฟไลน์ไปแล้ว คำท้าดวลถูกยกเลิก$/, (_, u) => `${u} went offline. Duel challenge cancelled.`],
+    [/^(.+?) ออฟไลน์ไปแล้ว คำท้าถูกยกเลิก$/, (_, u) => `${u} went offline. Challenge cancelled.`],
+    [/^เลือกเหยื่อ (.+?) \(คงเหลือ (\d+)\)$/, (_, b, q) => `Selected bait: ${tEntity(b)} (${q} left)`],
+    [/^คันเบ็ดหันที่ (.+?) พร้อมตกปลา$/, (_, dir) => `Rod aimed ${tEntity(dir)}. Ready to fish.`],
+    [/^คันเบ็ด (.+)$/, (_, rest) => `Rod ${tEntity(rest)}`],
+    [/^เหยื่อ(.+?) \((\d+)\)$/, (_, b, q) => `Bait: ${tEntity(b)} (${q})`],
+    [/^เหยื่อ: (.+)$/, (_, b) => `Bait: ${tEntity(b)}`],
+    [/^⚔️ ด่าน (\d+): (.+)$/, (_, lv, sp) => `⚔️ Stage ${lv}: ${tEntity(sp)}`],
+    [/^👾 เหลือ (\d+\/\d+)$/, (_, rem) => `👾 Left ${rem}`],
+    [/^และโบนัสเสบียง: (.+)$/, (_, items) => ` & bonus supplies: ${tEntity(items)}`],
+
+    // Fish Database Unlock Conditions
+    [/^จับปลาระดับไม่ธรรมดาขึ้นไป (\d+) ตัว$/, (_, n) => `Catch ${n} Uncommon+ fish`],
+    [/^จับปลาหายากขึ้นไป (\d+) ตัว$/, (_, n) => `Catch ${n} Rare+ fish`],
+    [/^จับปลาด้วยเหยื่อปลอม (\d+) ตัว$/, (_, n) => `Catch ${n} fish with lures`],
+
+    // Time Remaining & Badges
+    [/^เหลือเวลาอีกประมาณ (\d+) ชม\. (\d+) นาที$/, (_, h, m) => `~${h}h ${m}m remaining`],
+    [/^เหลือเวลาอีกประมาณ (\d+) ชม\.$/, (_, h) => `~${h}h remaining`],
+    [/^เหลือเวลาอีกประมาณ (\d+) นาที$/, (_, m) => `~${m}m remaining`],
+    [/^\(เหลืออีก (\d+) วัน\)$/, (_, d) => `(${d}d left)`],
+    [/^\(เหลืออีก (\d+) ชม\.\)$/, (_, h) => `(${h}h left)`],
+    [/^เหลืออีก (\d+) วัน$/, (_, d) => `${d}d left`],
+    [/^เหลืออีก (\d+) ชม\.$/, (_, h) => `${h}h left`],
+    [/^เหลือเวลาอีก (\d+)$/, (_, n) => `Time left: ${n}`],
+    [/^ปลดล็อกฉายาใหม่ (\d+) รายการ!$/, (_, n) => `Unlocked ${n} new title${Number(n) > 1 ? "s" : ""}!`],
+    [/^🎉 กิจกรรมพิเศษ: (.+)$/, (_, name) => `🎉 Special Event: ${tEntity(name)}`],
+    [/^🛒 โปรโมชั่นกิจกรรม: ลดราคาสินค้า Coins (\d+)%$/, (_, pct) => `🛒 Event Sale: ${pct}% off Coin items!`],
+
+    // Duel & Notifications
+    [/^ตกลงรับคำท้าดวลตกปลา 2\.30 นาที จาก (.+?), เดิมพันชนะ 100 แพ้เสีย 50 Coins$/, (_, u) => `Accept 2:30 Fishing Duel from ${u}? Win +100 Coins, lose -50 Coins.`],
+    [/^ปฏิเสธคำท้าดวลจาก (.+)$/, (_, u) => `Decline duel challenge from ${u}`],
+    [/^คำท้าดวลจาก (.+?) หมดเวลาแล้ว$/, (_, u) => `Duel challenge from ${u} expired.`],
+    [/^คำท้าดวลที่ส่งถึง (.+?) หมดเวลาแล้ว$/, (_, u) => `Duel challenge sent to ${u} expired.`],
+    [/^ยกเลิกคำท้าดวลกับ (.+?) แล้ว$/, (_, u) => `Cancelled duel challenge with ${u}.`],
+    [/^ยกเลิกคำท้าดวลกับ (.+)$/, (_, u) => `Cancel duel challenge with ${u}`],
+    [/^(.+?) ปฏิเสธคำท้าดวลของคุณ \(ท้าใหม่ได้อีกครั้งใน 3 นาที\)$/, (_, u) => `${u} declined your duel challenge (you can challenge again in 3 min).`],
+    [/^เพื่อน, มีคำขอเป็นเพื่อนใหม่ (\d+) รายการ$/, (_, n) => `Friends (${n} new request${Number(n) > 1 ? "s" : ""})`],
+    [/^กล่องข้อความ \(มี (\d+) ข้อความใหม่\)$/, (_, n) => `Mailbox (${n} new)`],
+    [/^เพื่อนใหม่ (\d+) คนตอบรับคำขอเป็นเพื่อนแล้ว: (.+)$/, (_, n, names) => `${n} new friend${Number(n) > 1 ? "s" : ""} accepted your request: ${translateText(names)}`],
+    [/^มีคำขอเป็นเพื่อนใหม่ (\d+) รายการ จาก (.+?) กดเมนูเพื่อนเพื่อตรวจสอบ$/, (_, n, names) => `${n} new friend request${Number(n) > 1 ? "s" : ""} from ${translateText(names)}. Open Friends to review.`],
+    [/^ได้รับของขวัญ (\d+) รายการ จาก (.+?): รวม (.+?) เข้ากระเป๋าแล้ว$/, (_, n, senders, items) => `Received ${n} gift${Number(n) > 1 ? "s" : ""} from ${translateText(senders)}: ${translateText(items)} added to your bag!`],
+    [/^(.+?) และอีก (\d+) คน$/, (_, name, n) => `${name} and ${n} other${Number(n) > 1 ? "s" : ""}`],
+    [/^และอีก (\d+) คน$/, (_, n) => `and ${n} other${Number(n) > 1 ? "s" : ""}`],
+    [/^(.+?) ตก (.+?) ([\d.]+) กก\. ได้ที่จุดนี้!$/, (_, u, fish, w) => `${u} caught a ${w} kg ${tEntity(fish)} at this spot!`],
+    [/^(.+?) ส่งข้อความแชทถึงคุณ: "(.+)"$/, (_, u, msg) => `${u} sent you a chat message: "${msg}"`],
+    [/^(.+?) ส่งข้อความแชทถึงคุณ$/, (_, u) => `${u} sent you a chat message`],
+    [/^มีประกาศจากผู้ดูแล (\d+) รายการใหม่ \(อ่านได้ในกล่องข้อความ\)$/, (_, n) => `${n} new admin announcement${Number(n) > 1 ? "s" : ""} (check Mailbox).`],
+    [/^\| เพื่อนจุดนี้ (\d+) คน$/, (_, n) => `| ${n} friend${Number(n) > 1 ? "s" : ""} here`],
+    [/^เพื่อนจุดนี้: (.+)$/, (_, names) => `Friends here: ${names}`],
+    [/^\| ดวลกับ (.+?) เหลือ (\d+:\d+) \(คุณ ([\d.]+) vs ([\d.]+) กก\.\)$/, (_, u, tm, my, op) => `| Duel vs ${u} (${tm} left | You ${my} vs ${op} kg)`],
+    [/^([\d.]+) ม\.$/, (_, d) => `${d} m`],
+
+    // Shop, Sell, Spots, Dex & Leaderboard
+    [/^ขายขยะรีไซเคิลทั้งหมด (\d+) ชิ้น, รับเงินรวม (\d+) Coins, กดเพื่อขายทันที$/, (_, n, c) => `Sell all ${n} recyclables for ${c} Coins total, press to sell now`],
+    [/^ราคาชิ้นละ (\d+) Coins \| รวม \+(\d+) Coins$/, (_, p, tot) => `${p} Coins each | Total +${tot} Coins`],
+    [/^ขาย \(\+(\d+) Coins\)$/, (_, c) => `Sell (+${c} Coins)`],
+    [/^(.+?) จำนวน (\d+) ชิ้น, ราคาชิ้นละ (\d+) Coins, ขายได้ (\d+) Coins, กดเพื่อขายทันที$/, (_, name, q, p, tot) => `${tEntity(name)} x${q}, ${p} Coins each, total ${tot} Coins, press to sell now`],
+    [/^(.+?), (.+?), กำลังใช้งานอยู่$/, (_, n, s) => `${tEntity(n)}, ${tEntity(s)}, Currently Equipped`],
+    [/^(.+?), (.+?), มีแล้ว กดเพื่อสวมใส่$/, (_, n, s) => `${tEntity(n)}, ${tEntity(s)}, Owned — press to equip`],
+    [/^เลือกใช้เหยื่อ(.+?) \(เหลือ (\d+) ชิ้น\)$/, (_, b, q) => `Select bait ${tEntity(b)} (${q} left)`],
+    [/^(.+?), มีอยู่ (\d+) ชิ้น(.*?), เหมาะกับ (.+?), ความน่าดึงดูด ([\d.]+)x, ซื้อ (\d+) ชิ้น ราคา (\d+) Coins$/, (_, n, q, eq, suit, att, pack, pr) => `${tEntity(n)}, Owned ${q}${eq ? " (Equipped)" : ""}, Best for ${tEntity(suit)}, Attraction ${att}x, Buy ${pack} for ${pr} Coins`],
+    [/^(.+?), มีอยู่ (\d+) ชิ้น, เหมาะกับ (.+?), ความน่าดึงดูด ([\d.]+)x, แลก 1 ชิ้น ใช้ 3 Rare Tokens$/, (_, n, q, suit, att) => `${tEntity(n)}, Owned ${q}, Best for ${tEntity(suit)}, Attraction ${att}x, Redeem 1 for 3 Rare Tokens`],
+    [/^(.+?), มีอยู่ (\d+) ชิ้น, (.+?), กดเพื่อซื้อ 1 ชิ้น ราคา (\d+) Coins$/, (_, n, q, desc, pr) => `${tEntity(n)}, Owned ${q}, ${tEntity(desc)}, Buy 1 for ${pr} Coins`],
+    [/^(.+?) \| ราคา (\d+) Coins(.*)$/, (_, desc, pr, rest) => {
+      const m = rest && rest.match(/\(ปกติ (\d+)\)/);
+      const cleanRest = rest ? rest.replace(/\s*\(ปกติ \d+\)/, "") : "";
+      return `${translateText(desc)} | ${pr} Coins${m ? ` (reg. ${m[1]})` : ""}${cleanRest ? translateText(cleanRest) : ""}`;
+    }],
+    [/^\| ราคา (\d+) Coins$/, (_, p) => `| ${p} Coins`],
+    [/^(.+?) \| ใช้ (\d+) Rare Tokens$/, (_, desc, tp) => `${translateText(desc)} | ${tp} Rare Tokens`],
+    [/^(.+?) \(เหลือ (\d+)\) - เหมาะกับ: (.+)$/, (_, n, q, suit) => `${tEntity(n)} (${q} left) — Best for: ${tEntity(suit)}`],
+    [/^(.+?) \((.+?) - ปลาเด่น: (.+?)\)$/, (_, sp, d, f) => `${tEntity(sp)} (${tEntity(d)} — Featured: ${tEntity(f)})`],
+    [/^(.+?), (.+?), ปลาเด่น (.+?), อยู่ที่จุดนี้แล้ว$/, (_, sp, d, f) => `${tEntity(sp)}, ${tEntity(d)}, Featured: ${tEntity(f)}, Currently here`],
+    [/^(.+?), (.+?), ปลาเด่น (.+?), กดเพื่อเดินทางไปจุดนี้$/, (_, sp, d, f) => `${tEntity(sp)}, ${tEntity(d)}, Featured: ${tEntity(f)}, Press to travel here`],
+    [/^(.+?) ยังไม่ปลดล็อค, เงื่อนไข: (.+)$/, (_, sp, cond) => `${tEntity(sp)} Locked, Requirement: ${translateText(cond)}`],
+    [/^\| ยาวสุด ([\d.]+) ซม\.$/, (_, len) => `| Longest: ${len} cm`],
+    [/^(.+?), (.+?), ฟังเสียงปลา$/, (_, f, info) => `${tEntity(f)}, ${translateText(info)}, Listen to fish sound`],
+    [/^จับทั้งหมด (\d+) ตัว$/, (_, n) => `Total caught: ${n}`],
+    [/^(.+?) \| จับปลาแล้ว (\d+) ตัว \| สถิติดวล: ชนะ (\d+) แพ้ (\d+) เสมอ (\d+)$/, (_, st, c, w, l, t) => `${tEntity(st)} | Caught: ${c} fish | Duel Record: ${w}W ${l}L ${t}T`],
+    [/^(.+?) \| จับปลาแล้ว (\d+) ตัว$/, (_, st, c) => `${tEntity(st)} | Caught: ${c} fish`],
+    [/^ส่ง (.+?) 1 ชิ้น ให้ (.+?), คงเหลือ (\d+) ชิ้น$/, (_, n, u, q) => `Send 1x ${tEntity(n)} to ${u}, ${q} left`],
+    [/^(.+?) (\d+) ชิ้น$/, (_, name, q) => `${tEntity(name)} x${q}`],
+    [/^(\d+) ชิ้น$/, (_, q) => `${q} pcs`],
+
+    // Rest & Food Dynamic Strings
+    [/^ใช้ \(\+(\d+) HP\)$/, (_, hp) => `Use (+${hp} HP)`],
+    [/^(.+?) เหลือ (\d+) เพิ่ม \+(\d+) HP พลังกายเต็ม 100% แล้ว$/, (_, n, q, hp) => `${tEntity(n)} (${q} left), +${hp} HP — Stamina full (100%)`],
+    [/^(.+?) เหลือ (\d+) เพิ่ม \+(\d+) HP$/, (_, n, q, hp) => `${tEntity(n)} (${q} left), +${hp} HP`],
+    [/^ใช้: (.+?) \| \+(\d+) HP$/, (_, ing, hp) => `Uses: ${tEntity(ing)} | +${hp} HP`],
+    [/^(.+?) ใช้ (.+?) เพิ่ม \+(\d+) HP พลังกายเต็ม 100% แล้ว$/, (_, n, ing, hp) => `${tEntity(n)}, Uses ${tEntity(ing)}, +${hp} HP — Stamina full (100%)`],
+    [/^(.+?) ใช้ (.+?) เพิ่ม \+(\d+) HP(.*)$/, (_, n, ing, hp, rest) => `${tEntity(n)}, Uses ${tEntity(ing)}, +${hp} HP${rest ? " " + translateText(rest) : ""}`],
+    [/^พักห้องรับรอง VIP, ไม่ต้องรอเวลาและไม่ข้ามช่วงเวลา ฟื้นพลังกายเต็ม 100% ทันที ราคา (\d+) Coins$/, (_, p) => `VIP Lounge: instant 100% HP without waiting or skipping time, ${p} Coins`],
+
+    // Avatar, Settings, Friends & Admin
+    [/^เปิดแชทกับ (.+)$/, (_, u) => `Open chat with ${u}`],
+    [/^เปลี่ยนภาษาเป็น(.+)$/, (_, l) => `Switch language to ${l}`],
+    [/^เลือกเพศ(.+)$/, (_, g) => `Select gender: ${tEntity(g)}`],
+    [/^เลือกสีเสื้อ สี(.+)$/, (_, c) => `Select shirt color: ${tEntity(c)}`],
+    [/^เลือกสีกางเกง สี(.+)$/, (_, c) => `Select pants color: ${tEntity(c)}`],
+    [/^สี(.+)$/, (_, c) => `${tEntity(c)}`],
+    [/^ล้างสถานะดวลค้างของ (.+?) เรียบร้อยแล้ว$/, (_, u) => `Cleared stuck duel state for ${u}!`],
+    [/^ล้างสถานะดวลค้างของ (.+)$/, (_, u) => `Clear stuck duel state for ${u}`],
+    [/^ข้อมูลเกมและสถานะทั้งหมดของ (.+?) จะยังคงอยู่ครบเหมือนเดิม$/, (_, u) => `All game data and progress for ${u} will remain intact.`],
+    [/^รหัสผ่านใหม่ 4 ถึง 16 ตัวอักษรสำหรับ (.+)$/, (_, u) => `New 4–16 character password for ${u}`],
+    [/^รหัสผ่านใหม่ 4 หลักสำหรับ (.+)$/, (_, u) => `New 4-digit PIN for ${u}`],
+    [/^ลบ (.+?) ออกจากระบบเกมทั้งหมดและระงับการเข้าใช้งานซ้ำ$/, (_, u) => `Permanently delete ${u} and block re-registration.`],
+    [/^กดอีกครั้งเพื่อยืนยันการลบบัญชี (.+?) ออกจากเกมถาวร$/, (_, u) => `Click again to permanently delete account ${u}.`],
+    [/^ลบบัญชี (.+?) ออกจากเกมถาวร$/, (_, u) => `Permanently delete account ${u}`],
+    [/^ผู้เล่นทั้งหมด \((\d+) คน \| ออนไลน์ (\d+)\)$/, (_, tot, on) => `All Players (${tot} | Online ${on})`],
+    [/^ผู้เล่นทั้งหมด (\d+) คน ออนไลน์ (\d+) คน$/, (_, tot, on) => `All Players: ${tot} total, ${on} online`],
+    [/^เพื่อนของฉัน \((\d+) คน \| ออนไลน์ (\d+)\)$/, (_, tot, on) => `My Friends (${tot} | Online ${on})`],
+    [/^เพื่อนของฉัน (\d+) คน ออนไลน์ (\d+) คน$/, (_, tot, on) => `My Friends: ${tot} total, ${on} online`],
+    [/^ลบประกาศที่หมดอายุทั้งหมด (\d+) รายการเรียบร้อยแล้ว$/, (_, n) => `Deleted ${n} expired broadcast${Number(n) > 1 ? "s" : ""}!`],
+    [/^โบนัสกิจกรรม: (.+)$/, (_, b) => `Event Bonus: ${tEntity(b)}`],
+    [/^ลบประกาศ (.+)$/, (_, t) => `Delete broadcast ${t}`],
+    [/^ปลดแบนบัญชี (.+)$/, (_, u) => `Unban account ${u}`],
+    [/^ปลดแบน (.+?) เรียบร้อยแล้ว$/, (_, u) => `Unbanned ${u}!`],
+    [/^🔒 เปิดอยู่ \((.+)\)$/, (_, r) => `🔒 Active (${r})`],
+    [/^(.+?) \[ผู้ดูแล\] \((.+)\)$/, (_, u, r) => `${u} [Admin] (${r})`],
+    [/^รับ (.+?) เป็นเพื่อน$/, (_, u) => `Accept ${u} as friend`],
+    [/^ปฏิเสธคำขอเป็นเพื่อนจาก (.+)$/, (_, u) => `Decline friend request from ${u}`],
+    [/^ปฏิเสธคำขอของ (.+?) แล้ว$/, (_, u) => `Declined ${u}'s friend request.`],
+    [/^(.+?), (.+?), เพื่อน$/, (_, u, st) => `${u}, ${tEntity(st)}, Friend`],
+    [/^(.+?), มีคำขอเป็นเพื่อน$/, (_, u) => `${u}, Incoming friend request`],
+    [/^(.+?), ส่งคำขอเป็นเพื่อนไปแล้ว$/, (_, u) => `${u}, Friend request sent`],
+    [/^ส่งคำขอเป็นเพื่อนถึง (.+?), (.+)$/, (_, u, st) => `Send friend request to ${u}, ${tEntity(st)}`],
+    [/^ส่งคำขอเป็นเพื่อนถึง (.+?) แล้ว$/, (_, u) => `Friend request sent to ${u}!`],
+    [/^จัดการบัญชี (.+)$/, (_, u) => `Manage account ${u}`],
+    [/^(.+?), (.+?), จับปลาแล้ว (\d+) ตัว, กดเพื่อแชทหรือส่งของ$/, (_, u, st, c) => `${u}, ${tEntity(st)}, Caught: ${c} fish, press to chat or send gifts`],
+    [/^แชทกับ (.+)$/, (_, u) => `Chat with ${u}`],
+    [/^ส่งของให้ (.+)$/, (_, u) => `Send gifts to ${u}`],
+    [/^ส่ง Coins ให้ (.+?), ส่งแล้ววันนี้$/, (_, u) => `Send Coins to ${u}, Already sent today`],
+    [/^ส่ง Coins ให้ (.+)$/, (_, u) => `Send Coins to ${u}`],
+    [/^ท้าดวลตกปลา 2\.30 นาที กับ (.+?), เดิมพันชนะได้ 100 แพ้เสีย 50 Coins$/, (_, u) => `Challenge ${u} to a 2:30 Fishing Duel (Win +100 / Lose -50 Coins)`],
+    [/^ท้าดวลตกปลา 2\.30 นาที, (.+)$/, (_, st) => `2:30 Fishing Duel, ${translateText(st)}`],
+    [/^กดปุ่มเพื่อส่ง (\d+) Coins ให้ (.+?) ทันที$/, (_, c, u) => `Press to send ${c} Coins to ${u} now`],
+    [/^ส่ง (\d+) Coins, วันนี้ส่งให้ (.+?) ไปแล้ว$/, (_, c, u) => `Send ${c} Coins, Already sent to ${u} today`],
+    [/^ส่ง (\d+) Coins ให้ (.+?) ทันที$/, (_, c, u) => `Send ${c} Coins to ${u} now`],
+    [/^ส่ง (\d+) Coins, เงินไม่พอ$/, (_, c) => `Send ${c} Coins, Not enough Coins`],
+    [/^ส่งน้ำและอาหารให้ (.+)$/, (_, u) => `Send drinks & food to ${u}`],
+    [/^(.+?) \(มี (\d+) ชิ้น\)$/, (_, n, q) => `${tEntity(n)} (${q} owned)`],
+    [/^ส่ง (.+?) 1 ชิ้น ให้ (.+?), คงเหลือ (\d+) ชิ้น$/, (_, n, u, q) => `Send 1x ${tEntity(n)} to ${u}, ${q} left`]
   ];
 
   function hasThai(str) {
@@ -1027,6 +1264,11 @@ window.I18N = (function () {
       if (rx.test(trimmed)) {
         return str.replace(trimmed, trimmed.replace(rx, fn));
       }
+    }
+
+    const progMatch = trimmed.match(/^(.+?) \((\d+(?:\.\d+)?\/\d+(?:\.\d+)?)\)$/);
+    if (progMatch) {
+      return str.replace(trimmed, `${translateText(progMatch[1])} (${progMatch[2]})`);
     }
 
     if (TERM_MAP[trimmed]) {

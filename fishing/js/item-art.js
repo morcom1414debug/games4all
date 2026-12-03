@@ -565,7 +565,8 @@ window.ItemArt = (function () {
       ctx.fillStyle = "#e2e8f0";
       ctx.font = "600 12px sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(options.itemName || "", canvas.width / 2, 16);
+      const itemLabel = options.itemName ? (window.I18N ? I18N.tText(options.itemName) : options.itemName) : "";
+      ctx.fillText(itemLabel, canvas.width / 2, 16);
 
       if (elapsed < durationMs) {
         activeRaf = requestAnimationFrame(frame);
@@ -802,11 +803,12 @@ window.ItemArt = (function () {
       } else if (kind === "duel_lose") {
         ctx.fillStyle = "#94a3b8";
         ctx.font = "bold 18px sans-serif";
-        ctx.fillText("แพ้", width * 0.5, 48);
+        ctx.fillText(window.I18N ? I18N.tText("แพ้") : "แพ้", width * 0.5, 48);
       } else {
         ctx.fillStyle = "#fde047";
         ctx.font = "bold 20px sans-serif";
-        ctx.fillText(kind === "duel_tie" ? "เสมอ" : "VS", width * 0.5, 48);
+        const duelLbl = kind === "duel_tie" ? (window.I18N ? I18N.tText("เสมอ") : "เสมอ") : "VS";
+        ctx.fillText(duelLbl, width * 0.5, 48);
       }
     }
 

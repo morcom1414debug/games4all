@@ -4278,7 +4278,7 @@ window.UI = (function () {
             bCtx.fillText("🎣 Fishing World", 170, 38);
             bCtx.fillStyle = "#e0f2fe";
             bCtx.font = "12px sans-serif";
-            bCtx.fillText("โลกแห่งการตกปลาออนไลน์ 2.5D", 170, 62);
+            bCtx.fillText(window.I18N ? I18N.tText("โลกแห่งการตกปลาออนไลน์ 2.5D") : "โลกแห่งการตกปลาออนไลน์ 2.5D", 170, 62);
           }
           body.appendChild(bannerCanvas);
 

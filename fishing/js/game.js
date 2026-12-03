@@ -1048,9 +1048,10 @@ window.GameMain = (function () {
       ctx.textAlign = "center";
       ctx.strokeStyle = "rgba(10, 18, 30, 0.85)";
       ctx.lineWidth = 4;
-      ctx.strokeText(ft.text, ft.x, ft.y);
+      const ftTxt = window.I18N ? I18N.tText(ft.text) : ft.text;
+      ctx.strokeText(ftTxt, ft.x, ft.y);
       ctx.fillStyle = ft.color;
-      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.fillText(ftTxt, ft.x, ft.y);
       ctx.restore();
     }
 
