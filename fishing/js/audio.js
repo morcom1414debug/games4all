@@ -94,7 +94,7 @@ window.AudioEngine = (function () {
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
-  const AUDIO_VERSION = "20261203bh";
+  const AUDIO_VERSION = "20261203bj";
 
   function audioUrl(relPath) {
     return "audio/" + relPath + "?v=" + AUDIO_VERSION;

@@ -11,6 +11,8 @@ window.MotionControls = (function () {
   let castPeakHasLinear = true;
   let lastPullLevel = null;
   let permissionGrantedInSession = false;
+  let wasHeldByModal = false;
+  let resumeHoldUntil = 0;
 
   function isSupported() {
     return typeof window !== "undefined" && ("DeviceMotionEvent" in window || "DeviceOrientationEvent" in window);
@@ -57,11 +59,38 @@ window.MotionControls = (function () {
     }
   }
 
+  function holdForModal() {
+    if (castPeakTimer) {
+      clearTimeout(castPeakTimer);
+      castPeakTimer = null;
+    }
+    lastAlpha = null;
+    baseBeta = null;
+    wasHeldByModal = true;
+  }
+
   function isBlockedByModalOrDuel() {
     const backdrop = typeof document !== "undefined" ? document.getElementById("modal-backdrop") : null;
-    if (backdrop && !backdrop.hidden) return true;
-    const duel = GameState.round.duel;
-    if (duel && duel.status !== "active") return true;
+    const modalOpen = !!(backdrop && !backdrop.hidden);
+    const unlockPaused = !!(window.GameState && GameState.round && GameState.round.isUnlockPaused);
+    const minigameOpen = !!(window.MiniGame && typeof MiniGame.isActive === "function" && MiniGame.isActive());
+    const duel = window.GameState && GameState.round ? GameState.round.duel : null;
+    const duelBlocked = !!(duel && duel.status !== "active");
+
+    if (modalOpen || unlockPaused || minigameOpen || duelBlocked) {
+      holdForModal();
+      return true;
+    }
+
+    const now = Date.now();
+    if (wasHeldByModal) {
+      wasHeldByModal = false;
+      resumeHoldUntil = now + 550;
+      return true;
+    }
+    if (now < resumeHoldUntil) {
+      return true;
+    }
     return false;
   }
 

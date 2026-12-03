@@ -930,6 +930,7 @@ window.I18N = (function () {
 
     // Travel, Fishing, Combat
     [/^กำลังเดินทางไปยัง(.+?)\.\.\.$/, (_, spot) => `Traveling to ${tEntity(spot)}...`],
+    [/^ถึง(.+?) \((.+?)\) แล้ว เข้าสู่ Focus Mode พร้อมตกปลา$/, (_, spot, desc) => `Arrived at ${tEntity(spot)} (${tEntity(desc)}). Entered Focus Mode — ready to fish!`],
     [/^ถึง(.+?) \((.+?)\) แล้ว พร้อมตกปลา$/, (_, spot, desc) => `Arrived at ${tEntity(spot)} (${tEntity(desc)}). Ready to fish!`],
     [/^เลือกสถานที่ (.+?) \((.+?)\)$/, (_, spot, desc) => `Selected spot: ${tEntity(spot)} (${tEntity(desc)})`],
     [/^เลือกเหยื่อ (.+?) \(คงเหลือ (\d+)\)$/, (_, bait, qty) => `Selected bait: ${tEntity(bait)} (${qty} left)`],

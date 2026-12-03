@@ -2855,8 +2855,18 @@ window.UI = (function () {
       AudioEngine.setBgmForContext();
       AudioEngine.updateEnvironmentByTime();
       AudioEngine.play("environment/splash.mp3", "environment", { volume: 0.55 });
-      ScreenReader.announceStatus(`ถึง${spot.name} (${spot.desc}) แล้ว พร้อมตกปลา`);
       render();
+      const backdrop = document.getElementById("modal-backdrop");
+      const hasOpenModal = !!(backdrop && !backdrop.hidden);
+      const canAutoFocus = currentScreen === "fishing" && !hasOpenModal && !MotionControls.isMobileDevice();
+      if (canAutoFocus) {
+        enterFocusMode(false);
+      }
+      ScreenReader.announceStatus(
+        canAutoFocus
+          ? `ถึง${spot.name} (${spot.desc}) แล้ว เข้าสู่ Focus Mode พร้อมตกปลา`
+          : `ถึง${spot.name} (${spot.desc}) แล้ว พร้อมตกปลา`
+      );
       queueNearbyCheck(true);
       scheduleGiftFlush(350);
     }, 3150);

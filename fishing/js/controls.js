@@ -234,7 +234,15 @@ window.Controls = (function () {
       spaceCastCharge = { startAt: Date.now(), lastTier: 1 };
       GameState.round.castCharge = { active: true, level: 1, progress: 0 };
       spaceChargeInterval = setInterval(() => {
-        if (!spaceCastCharge || GameState.round.phase !== "idle" || UI.getCurrentScreen() !== "fishing") {
+        const modalEl = document.getElementById("modal-backdrop");
+        const isModalOpen = !!(modalEl && !modalEl.hidden);
+        if (
+          !spaceCastCharge ||
+          isModalOpen ||
+          GameState.round.isUnlockPaused ||
+          GameState.round.phase !== "idle" ||
+          UI.getCurrentScreen() !== "fishing"
+        ) {
           clearSpaceCharge();
           return;
         }
@@ -259,7 +267,11 @@ window.Controls = (function () {
       const held = Date.now() - spaceCastCharge.startAt;
       const lv = held >= 2000 ? 3 : held >= 1000 ? 2 : 1;
       clearSpaceCharge();
+      const modalEl = document.getElementById("modal-backdrop");
+      const isModalOpen = !!(modalEl && !modalEl.hidden);
       if (
+        !isModalOpen &&
+        !GameState.round.isUnlockPaused &&
         UI.getCurrentScreen() === "fishing" &&
         GameState.round.phase === "idle" &&
         !(GameState.round.travelTimer > 0) &&
