@@ -230,6 +230,7 @@ window.Controls = (function () {
     function startSpaceCharge() {
       if (spaceCastCharge) return;
       AudioEngine.init();
+      AudioEngine.play("fishing/charge_1.mp3", "ui", { volume: 0.72 });
       spaceCastCharge = { startAt: Date.now(), lastTier: 1 };
       GameState.round.castCharge = { active: true, level: 1, progress: 0 };
       spaceChargeInterval = setInterval(() => {
@@ -246,7 +247,7 @@ window.Controls = (function () {
         };
         if (lv > spaceCastCharge.lastTier) {
           spaceCastCharge.lastTier = lv;
-          AudioEngine.playPullTone(lv === 2 ? 3 : 5);
+          AudioEngine.play(lv === 2 ? "fishing/charge_2.mp3" : "fishing/charge_3.mp3", "ui", { volume: 0.78 });
         }
       }, 50);
     }

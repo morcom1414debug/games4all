@@ -163,14 +163,14 @@ window.MotionControls = (function () {
           if (isBlockedByModalOrDuel() || Date.now() < (GameState.round.lockoutUntil || 0)) return;
           const peak = castPeakMag;
           const lv = castPeakHasLinear
-            ? peak >= 23.0
+            ? peak >= 32.0
               ? 3
-              : peak >= 15.0
+              : peak >= 20.0
               ? 2
               : 1
-            : peak >= 31.0
+            : peak >= 40.0
             ? 3
-            : peak >= 22.5
+            : peak >= 28.0
             ? 2
             : 1;
           lastCastTime = Date.now();
