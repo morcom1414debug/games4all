@@ -1879,6 +1879,7 @@ window.UI = (function () {
 
   function refreshBaitSelector() {
     const baitSelect = document.getElementById("select-bait");
+    if (!baitSelect) return;
     baitSelect.innerHTML = "";
     FishingDB.BAITS.forEach((b) => {
       const qty = GameState.profile.baits[b.id] || 0;
