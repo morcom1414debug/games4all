@@ -669,7 +669,16 @@ window.I18N = (function () {
     "ส่งของให้เพื่อน": "Send Gifts",
     "ส่ง Coins ให้เพื่อน": "Send Coins",
     "จัดการเพื่อน": "Manage Friend",
-    "ลบออกจากรายชื่อเพื่อน": "Remove from Friends List"
+    "ลบออกจากรายชื่อเพื่อน": "Remove from Friends List",
+    "ใกล้": "Near",
+    "ไกล": "Far",
+    "พร้อม": "Ready",
+    "รอปลากิน": "Waiting",
+    "แตะเหยื่อ!": "Nibbling!",
+    "กินแล้ว!": "Biting!",
+    "ชั้นดี": "Quality",
+    "ชั้นเลิศ": "Prime",
+    "สายเบ็ดขาด! ปลาหลุดไปแล้ว (กด Space ตกต่อ หรือ Esc ออก)": "Line snapped! The fish got away. (Space to cast, Esc to exit)"
   };
 
   const TERM_MAP = {
@@ -874,6 +883,16 @@ window.I18N = (function () {
     "ยาก": "Hard",
     "(คุณ)": "(You)",
     "(เพื่อน)": "(Friend)",
+    "ขวดแก้ว": "Glass Bottle",
+    "หีบสมบัติ": "Treasure Chest",
+    "ห่อเสบียง": "Supply Pack",
+    "กล่องเหยื่อ": "Bait Box",
+    "น้ำดื่ม": "Drinking Water",
+    "ชั้นดี": "Quality",
+    "ชั้นเลิศ": "Prime",
+    "กระเป๋าเริ่มต้น": "Starter Bag",
+    "อุปกรณ์เริ่มต้น": "Starter Gear",
+    "แกงส้มปลา": "Sour Fish Curry",
     "ออนไลน์": "Online",
     "ออฟไลน์": "Offline"
   };
@@ -944,7 +963,7 @@ window.I18N = (function () {
     [/^(.+?), ความคืบหน้า (.+?) จาก (.+?), รางวัล (\d+) Coins และ (\d+) Rare Tokens, (.+)$/, (_, titleText, prog, goal, c, t, st) => `${translateText(titleText)}, Progress ${prog} of ${goal}, Reward ${c} Coins and ${t} Rare Tokens, ${translateText(st)}`],
     [/^\[(ง่าย|กลาง|ยาก)\] (.+)$/, (_, diff, title) => `[${tEntity(diff)}] ${translateText(title)}`],
     [/^ภารกิจสำเร็จ \((\d+)\)$/, (_, n) => `Completed Missions (${n})`],
-    [/^ภารกิจสำเร็จ (\d+) รายการ: (.+?) — รางวัลรวม$/, (_, n, list) => `${n} Mission${Number(n) > 1 ? "s" : ""} Completed: ${list} — Total Rewards`],
+    [/^ภารกิจสำเร็จ (\d+) รายการ: (.+?) — รางวัลรวม$/, (_, n, list) => `${n} Mission${Number(n) > 1 ? "s" : ""} Completed: ${list.split(", ").map((item) => translateText(item)).join(", ")} — Total Rewards: `],
     [/^กระเป๋ารีไซเคิลว่างเปล่า \((\d+\/\d+) ชิ้น\)$/, (_, cap) => `Recycle Bag Empty (${cap})`],
     [/^กำลังสู้กับปลา ระยะ ([\d.]+) เมตร อยู่(.+?) ความตึงสาย (\d+)% \((.+?)\) คืบหน้า (\d+)%$/, (_, d, dir, t, lbl, p) => `Fighting fish at ${d} m (${tEntity(dir)}), tension ${t}% (${tEntity(lbl)}), progress ${p}%`],
     [/^พบปลา(.+?) ระยะประมาณ ([\d.]+) เมตร คันเบ็ดหันที่ (.+)$/, (_, dir, d, rod) => `Fish spotted ${tEntity(dir)} ~${d} m away; rod aimed ${tEntity(rod)}`],
@@ -957,7 +976,8 @@ window.I18N = (function () {
     [/^จับปลาให้ครบ (\d+) ตัว$/, (_, n) => `Catch ${n} fish`],
     [/^จับปลาด้วยเหยื่อ(.+?) (\d+) ตัว$/, (_, b, n) => `Catch ${n} fish using ${tEntity(b)}`],
     [/^จับปลาด้วย(.+?) (\d+) ตัว$/, (_, b, n) => `Catch ${n} fish using ${tEntity(b)}`],
-    [/^จับ(?!ได้:|ปลาได้แล้ว:)(.+?) (\d+) ตัว$/, (_, fish, n) => `Catch ${n} ${tEntity(fish)}`],
+    [/^จับ(?!ได้:|ปลาได้แล้ว:)([^\n|]+?) (\d+) ตัว$/, (_, fish, n) => `Catch ${n} ${tEntity(fish)}`],
+    [/^จับปลาครบ (\d+) ตัว, สะสมปลา (\d+) ชนิด และปลาหนักเกิน ([\d.]+) (?:กก\.|kg)$/, (_, n, sp, w) => `Catch ${n} fish, collect ${sp} species, and land a fish over ${w} kg`],
     [/^ตกปลาระยะ (\d+) \((.+?)\) ให้ได้ (\d+) ตัว$/, (_, lv, lbl, n) => `Catch ${n} fish at Range ${lv} (${tEntity(lbl)})`],
     [/^ตกปลาระยะ (\d+) ขึ้นไป ให้ได้ (\d+) ตัว$/, (_, lv, n) => `Catch ${n} fish at Range ${lv}+`],
     [/^สะสมน้ำหนักปลารวมให้ได้ ([\d.]+) กิโลกรัม$/, (_, w) => `Catch ${w} kg total fish weight`],
@@ -1058,7 +1078,7 @@ window.I18N = (function () {
     [/^กำลังสู้กับปลา \(แรงดึงระดับ (\d+)\/5\)$/, (_, lv) => `Fighting fish (Tension Lv.${lv}/5)`],
     [/^ดึง Lv\.(\d+)$/, (_, lv) => `Pull Lv.${lv}`],
     [/^รอบ(.+?) • เหลือเวลาอีก (.+)$/, (_, slot, rem) => `${tEntity(slot)} • Time left: ${translateText(rem)}`],
-    [/^รางวัล: (.+)$/, (_, rew) => `Reward: ${rew}`],
+    [/^รางวัล: (.+)$/, (_, rew) => `Reward: ${translateText(rew)}`],
 
     // Friends, Chat, Gifts, Mailbox, Duel, Leaderboard, Admin
     [/^เพื่อนทั้งหมด \((\d+) คน\)$/, (_, n) => `All Friends (${n})`],
@@ -1087,8 +1107,8 @@ window.I18N = (function () {
     [/^เพื่อนใกล้ๆ: (.+)$/, (_, u) => `Nearby friend: ${u}`],
     [/^เพื่อนใกล้ๆ (\d+) คน: (.+)$/, (_, n, list) => `${n} nearby friends: ${list}`],
     [/^เพื่อนชื่อ (.+?) ส่ง (\d+) Coins ให้คุณในกระเป๋าแล้ว$/, (_, u, q) => `${u} sent you ${q} Coins!`],
-    [/^เพื่อนชื่อ (.+?) ส่ง (.+?) ให้คุณในกระเป๋าแล้ว$/, (_, u, item) => `${u} sent you ${tEntity(item)}!`],
-    [/^ได้รับของขวัญ (\d+) รายการ จาก (.+?): รวม (.+?) เข้ากระเป๋าแล้ว$/, (_, n, s, p) => `Received ${n} gift(s) from ${s}: ${tEntity(p)} added to your bag!`],
+    [/^เพื่อนชื่อ (.+?) ส่ง (.+?) ให้คุณในกระเป๋าแล้ว$/, (_, u, item) => `${u} sent you ${translateText(item)}!`],
+    [/^ได้รับของขวัญ (\d+) รายการ จาก (.+?): รวม (.+?) เข้ากระเป๋าแล้ว$/, (_, n, s, p) => `Received ${n} gift(s) from ${translateText(s)}: ${p.split(", ").map((x) => translateText(x)).join(", ")} added to your bag!`],
     [/^ส่ง (\d+) Coins ให้ (.+?) เรียบร้อยแล้ว$/, (_, q, u) => `Sent ${q} Coins to ${u}!`],
     [/^ส่ง (.+?) ให้ (.+?) เรียบร้อยแล้ว$/, (_, item, u) => `Sent ${tEntity(item)} to ${u}!`],
     [/^ส่ง (\d+) Coins$/, (_, q) => `Send ${q} Coins`],
@@ -1136,7 +1156,7 @@ window.I18N = (function () {
     [/^รอ (.+?) ตอบรับคำท้าดวล$/, (_, u) => `Waiting for ${u} to respond`],
     [/^ส่งคำท้าดวล 2\.30 นาทีถึง (.+?) แล้ว(.*)$/, (_, u) => `Sent 2:30 duel challenge to ${u}! Waiting for response...`],
     [/^คุณ ([\d.]+) กก\.$/, (_, w) => `You ${w} kg`],
-    [/^(.+?) ([\d.]+) กก\.$/, (_, u, w) => `${tEntity(u)} ${w} kg`],
+    [/^([^\s,:|]+?) ([\d.]+) กก\.$/, (_, u, w) => `${tEntity(u)} ${w} kg`],
     [/^ดวลกับ (.+?) เหลือ (\d+:\d+) \(คุณ ([\d.]+) vs ([\d.]+) กก\.\)$/, (_, u, tm, my, op) => `Duel vs ${u} (${tm} left | You ${my} vs ${op} kg)`],
     [/^ดวลกับ (.+)$/, (_, u) => `Duel vs ${u}`],
     [/^(.+?) ขาดการเชื่อมต่อระหว่างการแข่งขัน การดวลจึงยุติลงโดยไม่มีผู้ได้รับรางวัล และไม่มีใครเสีย Coins$/, (_, u) => `${u} disconnected. The duel ended with no Coins won or lost.`],
@@ -1216,7 +1236,7 @@ window.I18N = (function () {
     [/^กล่องข้อความ \(มี (\d+) ข้อความใหม่\)$/, (_, n) => `Mailbox (${n} new)`],
     [/^เพื่อนใหม่ (\d+) คนตอบรับคำขอเป็นเพื่อนแล้ว: (.+)$/, (_, n, names) => `${n} new friend${Number(n) > 1 ? "s" : ""} accepted your request: ${translateText(names)}`],
     [/^มีคำขอเป็นเพื่อนใหม่ (\d+) รายการ จาก (.+?) กดเมนูเพื่อนเพื่อตรวจสอบ$/, (_, n, names) => `${n} new friend request${Number(n) > 1 ? "s" : ""} from ${translateText(names)}. Open Friends to review.`],
-    [/^ได้รับของขวัญ (\d+) รายการ จาก (.+?): รวม (.+?) เข้ากระเป๋าแล้ว$/, (_, n, senders, items) => `Received ${n} gift${Number(n) > 1 ? "s" : ""} from ${translateText(senders)}: ${translateText(items)} added to your bag!`],
+    [/^ได้รับของขวัญ (\d+) รายการ จาก (.+?): รวม (.+?) เข้ากระเป๋าแล้ว$/, (_, n, senders, items) => `Received ${n} gift${Number(n) > 1 ? "s" : ""} from ${translateText(senders)}: ${items.split(", ").map((x) => translateText(x)).join(", ")} added to your bag!`],
     [/^(.+?) และอีก (\d+) คน$/, (_, name, n) => `${name} and ${n} other${Number(n) > 1 ? "s" : ""}`],
     [/^และอีก (\d+) คน$/, (_, n) => `and ${n} other${Number(n) > 1 ? "s" : ""}`],
     [/^(.+?) ตก (.+?) ([\d.]+) กก\. ได้ที่จุดนี้!$/, (_, u, fish, w) => `${u} caught a ${w} kg ${tEntity(fish)} at this spot!`],
@@ -1233,12 +1253,15 @@ window.I18N = (function () {
     [/^ราคาชิ้นละ (\d+) Coins \| รวม \+(\d+) Coins$/, (_, p, tot) => `${p} Coins each | Total +${tot} Coins`],
     [/^ขาย \(\+(\d+) Coins\)$/, (_, c) => `Sell (+${c} Coins)`],
     [/^(.+?) จำนวน (\d+) ชิ้น, ราคาชิ้นละ (\d+) Coins, ขายได้ (\d+) Coins, กดเพื่อขายทันที$/, (_, name, q, p, tot) => `${tEntity(name)} x${q}, ${p} Coins each, total ${tot} Coins, press to sell now`],
-    [/^(.+?), (.+?), กำลังใช้งานอยู่$/, (_, n, s) => `${tEntity(n)}, ${tEntity(s)}, Currently Equipped`],
-    [/^(.+?), (.+?), มีแล้ว กดเพื่อสวมใส่$/, (_, n, s) => `${tEntity(n)}, ${tEntity(s)}, Owned — press to equip`],
     [/^เลือกใช้เหยื่อ(.+?) \(เหลือ (\d+) ชิ้น\)$/, (_, b, q) => `Select bait ${tEntity(b)} (${q} left)`],
     [/^(.+?), มีอยู่ (\d+) ชิ้น(.*?), เหมาะกับ (.+?), ความน่าดึงดูด ([\d.]+)x, ซื้อ (\d+) ชิ้น ราคา (\d+) Coins$/, (_, n, q, eq, suit, att, pack, pr) => `${tEntity(n)}, Owned ${q}${eq ? " (Equipped)" : ""}, Best for ${tEntity(suit)}, Attraction ${att}x, Buy ${pack} for ${pr} Coins`],
     [/^(.+?), มีอยู่ (\d+) ชิ้น, เหมาะกับ (.+?), ความน่าดึงดูด ([\d.]+)x, แลก 1 ชิ้น ใช้ 3 Rare Tokens$/, (_, n, q, suit, att) => `${tEntity(n)}, Owned ${q}, Best for ${tEntity(suit)}, Attraction ${att}x, Redeem 1 for 3 Rare Tokens`],
-    [/^(.+?), มีอยู่ (\d+) ชิ้น, (.+?), กดเพื่อซื้อ 1 ชิ้น ราคา (\d+) Coins$/, (_, n, q, desc, pr) => `${tEntity(n)}, Owned ${q}, ${tEntity(desc)}, Buy 1 for ${pr} Coins`],
+    [/^(.+?), (.+?), กดเพื่อซื้อและสวมใส่ (\d+) Coins$/, (_, n, stat, pr) => `${translateText(n)}, ${translateText(stat)}, Press to buy & equip for ${pr} Coins`],
+    [/^(.+?), (.+?), กดเพื่อแลก (\d+) Rare Tokens$/, (_, n, stat, tp) => `${translateText(n)}, ${translateText(stat)}, Press to redeem for ${tp} Rare Tokens`],
+    [/^(.+?), (.+?), กำลังใช้งานอยู่$/, (_, n, stat) => `${translateText(n)}, ${translateText(stat)}, Currently Equipped`],
+    [/^(.+?), (.+?), มีแล้ว กดเพื่อสวมใส่$/, (_, n, stat) => `${translateText(n)}, ${translateText(stat)}, Owned — press to equip`],
+    [/^ความจุ (\d+) ชิ้น$/, (_, cap) => `Capacity: ${cap}`],
+    [/^(.+?), มีอยู่ (\d+) ชิ้น, (.+?), กดเพื่อซื้อ 1 ชิ้น ราคา (\d+) Coins$/, (_, n, q, desc, pr) => `${tEntity(n)}, Owned ${q}, ${translateText(desc)}, Buy 1 for ${pr} Coins`],
     [/^(.+?) \| ราคา (\d+) Coins(.*)$/, (_, desc, pr, rest) => {
       const m = rest && rest.match(/\(ปกติ (\d+)\)/);
       const cleanRest = rest ? rest.replace(/\s*\(ปกติ \d+\)/, "") : "";
@@ -1373,6 +1396,12 @@ window.I18N = (function () {
     if (trimmed.includes(" | ")) {
       const parts = trimmed.split(" | ").map((part) => translateText(part));
       return str.replace(trimmed, parts.join(" | "));
+    }
+
+    // Leading emoji/icon prefix fallback (e.g. "📏 ใกล้", "🎯 พร้อม", "📍 85 ม.")
+    const iconMatch = trimmed.match(/^([^\u0E00-\u0E7FA-Za-z0-9\s]+\s+)(.+)$/);
+    if (iconMatch && hasThai(iconMatch[2])) {
+      return str.replace(trimmed, `${iconMatch[1]}${translateText(iconMatch[2])}`);
     }
 
     return tEntity(str);
