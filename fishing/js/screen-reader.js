@@ -25,14 +25,15 @@ window.ScreenReader = (function () {
 
   function setLiveText(el, key, text, minGapMs) {
     if (!el || !text) return;
+    const finalMsg = window.I18N && typeof I18N.tText === "function" ? I18N.tText(text) : text;
     const now = Date.now();
     // ป้องกันการเขียนข้อความเดิมซ้ำและป้องกันการประกาศถี่เกินไป
-    if (lastSent[key] === text && now - lastTime[key] < 2500) return;
+    if (lastSent[key] === finalMsg && now - lastTime[key] < 2500) return;
     if (now - lastTime[key] < minGapMs) return;
 
-    lastSent[key] = text;
+    lastSent[key] = finalMsg;
     lastTime[key] = now;
-    el.textContent = text;
+    el.textContent = finalMsg;
 
     if (clearTimers[key]) clearTimeout(clearTimers[key]);
     clearTimers[key] = setTimeout(() => {
@@ -41,7 +42,7 @@ window.ScreenReader = (function () {
 
     const visibleMsg = elLastMsg();
     if (visibleMsg) {
-      visibleMsg.textContent = text;
+      visibleMsg.textContent = finalMsg;
     }
   }
 

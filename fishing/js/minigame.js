@@ -13,8 +13,8 @@ window.MiniGame = (function () {
     dock: 1,
     reeds: 1,
     trees: 2,
-    rocks: 3,
-    deep: 4,
+    deep: 3,
+    rocks: 4,
     waterfall: 5,
     lotus: 6,
     dam: 7

@@ -13,6 +13,7 @@ window.UI = (function () {
   let inFocusMode = false;
   let wasInFocusModeBeforeModal = false;
   let preserveFocusForNextModal = false;
+  let modalLangBackFn = null;
   let modalDismissible = true;
   let unlockRevealTimer = null;
 
@@ -1699,6 +1700,10 @@ window.UI = (function () {
     };
     document.getElementById("btn-community-home")?.addEventListener("click", goCommunityHome);
     document.getElementById("btn-modal-community-home")?.addEventListener("click", goCommunityHome);
+    document.getElementById("btn-modal-lang")?.addEventListener("click", () => {
+      AudioEngine.play("system/select.mp3", "ui", { volume: 0.65 });
+      openLanguagePicker(modalLangBackFn);
+    });
     document.getElementById("btn-close-modal").addEventListener("click", () => closeModal());
 
     document.getElementById("modal-backdrop").addEventListener("click", (e) => {
@@ -2155,6 +2160,9 @@ window.UI = (function () {
     if (closeBtn) closeBtn.hidden = !!options.hideClose;
     const modalHomeBtn = document.getElementById("btn-modal-community-home");
     if (modalHomeBtn) modalHomeBtn.hidden = !options.showHomeButton;
+    const modalLangBtn = document.getElementById("btn-modal-lang");
+    if (modalLangBtn) modalLangBtn.hidden = !options.showLangButton;
+    modalLangBackFn = typeof options.onLangBack === "function" ? options.onLangBack : null;
     activeModalRefreshFn = typeof options.onRefresh === "function" ? options.onRefresh : nextModalRefreshFn;
     nextModalRefreshFn = null;
 
@@ -3302,6 +3310,60 @@ window.UI = (function () {
     });
   }
 
+  function openLanguagePicker(onBack) {
+    if (!window.I18N) return;
+    const curInfo = I18N.getCurrentLangInfo();
+    const others = I18N.getOtherLanguages();
+    openModal(
+      "เลือกภาษา",
+      (body) => {
+        const infoCard = document.createElement("div");
+        infoCard.className = "modal-card";
+        infoCard.innerHTML = `<div class="modal-card-info"><h3>ภาษาปัจจุบัน / Current: ${escapeHtml(curInfo.nativeLabel)}</h3><p>เลือกภาษาที่ต้องการเปลี่ยน</p></div>`;
+        body.appendChild(infoCard);
+
+        others.forEach((lang) => {
+          const card = document.createElement("div");
+          card.className = "modal-card";
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn btn-primary btn-large";
+          btn.textContent = `🌐 ${lang.nativeLabel}`;
+          btn.setAttribute("aria-label", lang.id === "en" ? "Switch language to English" : `เปลี่ยนภาษาเป็น${lang.name}`);
+          btn.addEventListener("click", () => {
+            I18N.setLanguage(lang.id);
+            AudioEngine.play("system/select.mp3", "ui", { volume: 0.75 });
+            refreshBaitSelector();
+            render();
+            ScreenReader.announceStatus(
+              lang.id === "en" ? "Language switched to English" : "เปลี่ยนภาษาเป็นภาษาไทยแล้ว"
+            );
+            if (typeof onBack === "function") {
+              onBack();
+            } else {
+              closeModal(true);
+            }
+          });
+          card.appendChild(btn);
+          body.appendChild(card);
+        });
+
+        if (typeof onBack === "function") {
+          const backBtn = document.createElement("button");
+          backBtn.type = "button";
+          backBtn.className = "btn btn-secondary";
+          backBtn.textContent = I18N.getLang() === "en" ? "← Back" : "← กลับ";
+          backBtn.addEventListener("click", () => {
+            AudioEngine.play("system/back.mp3", "ui");
+            onBack();
+          });
+          body.appendChild(backBtn);
+        }
+      },
+      { hideClose: typeof onBack === "function", focusHeading: true, theme: "settings" }
+    );
+  }
+
   function openSettings() {
     setNextModalRefresher(() => openSettings());
     openModal("ตั้งค่าเสียงและการเข้าถึง", (body) => {
@@ -3340,6 +3402,26 @@ window.UI = (function () {
         card.appendChild(btn);
         container.appendChild(card);
       };
+
+      // กลุ่ม 0: ภาษา (อยู่บนสุดเสมอเพื่อให้หาสลับกลับง่ายแม้เปลี่ยนเป็นภาษาอื่น)
+      if (window.I18N) {
+        const langGroup = createGroup("set-grp-lang", "🌐 ภาษา / Language");
+        const langCard = document.createElement("div");
+        langCard.className = "modal-card";
+        const curLangInfo = I18N.getCurrentLangInfo();
+        langCard.innerHTML = `<div class="modal-card-info" aria-hidden="true"><h3>ภาษาปัจจุบัน: ${escapeHtml(curLangInfo.nativeLabel)}</h3></div>`;
+        const langBtn = document.createElement("button");
+        langBtn.type = "button";
+        langBtn.className = "btn btn-primary";
+        langBtn.textContent = "เลือกภาษา";
+        langBtn.setAttribute("aria-label", `เลือกภาษา, ภาษาปัจจุบัน ${curLangInfo.nativeLabel}`);
+        langBtn.addEventListener("click", () => {
+          AudioEngine.play("system/select.mp3", "ui", { volume: 0.65 });
+          openLanguagePicker(() => openSettings());
+        });
+        langCard.appendChild(langBtn);
+        langGroup.appendChild(langCard);
+      }
 
       // กลุ่ม 1: เสียง
       const audioGroup = createGroup("set-grp-audio", "ตั้งค่าเสียง");
@@ -3641,6 +3723,14 @@ window.UI = (function () {
             wasInFocusModeBeforeModal = hadFocus;
             preserveFocusForNextModal = true;
             onAfterClaim();
+            const backdrop = document.getElementById("modal-backdrop");
+            if (backdrop && backdrop.hidden) {
+              preserveFocusForNextModal = false;
+              wasInFocusModeBeforeModal = false;
+              if (currentScreen === "fishing" && hadFocus) {
+                enterFocusMode(true);
+              }
+            }
           } else if (currentScreen === "fishing" && hadFocus) {
             enterFocusMode(true);
           }
@@ -4144,7 +4234,7 @@ window.UI = (function () {
         });
         body.appendChild(confirmBtn);
       },
-      { describedById: "avatar-creator-desc", hideClose: true, focusHeading: true, showHomeButton: true }
+      { describedById: "avatar-creator-desc", hideClose: true, focusHeading: true, showHomeButton: true, showLangButton: true, onLangBack: () => openAvatarCreator() }
     );
   }
 
@@ -4392,7 +4482,7 @@ window.UI = (function () {
 
           body.appendChild(form);
         },
-        { describedById: "auth-desc", hideClose: true, focusHeading: true, showHomeButton: true }
+        { describedById: "auth-desc", hideClose: true, focusHeading: true, showHomeButton: true, showLangButton: true, onLangBack: () => openAuthScreen(mode) }
       );
     }
 

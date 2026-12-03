@@ -62,8 +62,17 @@ h1, h2, h3 {
   flex-shrink: 0;
 }
 
-.btn-community-home[hidden] {
+.btn-community-home[hidden],
+.btn-modal-lang[hidden] {
   display: none;
+}
+
+.btn-modal-lang {
+  min-height: 40px;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .modal-header {

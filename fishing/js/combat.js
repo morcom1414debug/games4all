@@ -435,7 +435,7 @@ window.Combat = (function () {
           }
         };
         if (claimableMissions.length > 0 && typeof UI.openMissionCompletePrompt === "function") {
-          UI.openMissionCompletePrompt(claimableMissions, showSpotUnlock);
+          UI.openMissionCompletePrompt(claimableMissions, newlyUnlockedSpots.length > 0 ? showSpotUnlock : null);
         } else {
           showSpotUnlock();
         }
