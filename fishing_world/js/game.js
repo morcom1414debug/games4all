@@ -492,9 +492,17 @@ window.GameMain = (function () {
         ctx.closePath();
         ctx.fill();
       });
+      const activeDuel = window.GameState && GameState.round && GameState.round.duel;
       drawNearbyFriend(ctx, w * 0.72 + pMid, horY + 2, {
-        username: "คู่แข่ง",
-        avatar: { gender: "male", shirtColor: "red", pantsColor: "navy" }
+        username:
+          (activeDuel && activeDuel.opponentName) ||
+          (window.I18N && I18N.getLang() === "en" ? "Opponent" : "คู่แข่ง"),
+        avatar:
+          (activeDuel && activeDuel.opponentAvatar) || {
+            gender: "male",
+            shirtColor: "red",
+            pantsColor: "navy"
+          }
       });
     }
 
