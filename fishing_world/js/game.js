@@ -658,18 +658,38 @@ window.GameMain = (function () {
       drawSpotBackdropAndWater(ctx, w, h, spotId, timeObj, weatherId, parallax, reduceMotion);
     }
 
-    // วาดปลาที่ว่ายอยู่ใต้น้ำ (ใช้รูปปลาการ์ตูน 2D จางๆ ใต้น้ำ)
+    function getFishWaterScale(fish, distNorm, weightOverride) {
+      const distFactor = 1 - Math.max(0, Math.min(100, Number(distNorm) || 0)) / 100;
+      const perspective = 0.58 + distFactor * 0.48;
+      const refWeight = Number(weightOverride) || (fish && fish.maxWeight) || 2.0;
+      const sizeBonus = Math.min(1.36, 0.86 + Math.log10(1 + Math.max(0.2, refWeight)) * 0.34);
+      return +(perspective * sizeBonus).toFixed(3);
+    }
+
+    function getSpotWaterAlpha(spId, tId, distNorm) {
+      const distFactor = 1 - Math.max(0, Math.min(100, Number(distNorm) || 0)) / 100;
+      const isDeepDark = spId === "dam" || spId === "deep" || tId === "night";
+      const base = isDeepDark ? 0.54 : 0.64;
+      return Math.min(0.9, base + distFactor * 0.24);
+    }
+
+    // วาดปลาที่ว่ายอยู่ใต้น้ำ (ใช้รูปปลาจริง ปรับขนาดตามระยะใกล้-ไกล และความชัดตามสภาพน้ำ)
     r.ambientFish.forEach((f) => {
       const rel = f.angle - r.rodAngle;
       if (Math.abs(rel) > 65) return;
       const fx = w * 0.5 + (rel / 65) * (w * 0.44);
       const fy = h * 0.52 + (1 - f.distance / 100) * (h * 0.38);
       if (window.FishArt) {
+        const fishScale = getFishWaterScale(f, f.distance);
+        const dir = f.swimDir >= 0 ? 1 : -1;
+        const speedMult = f.behavior ? Math.max(0.75, f.behavior.swimSpeed) : 1.0;
+        const swimTilt = reduceMotion ? 0 : Math.sin(wavePhase * 2.2 + fx * 0.03) * 0.07 * dir;
         ctx.save();
-        ctx.globalAlpha = 0.36;
-        FishArt.drawFish(ctx, f, fx, fy, 0.52, {
-          dir: f.swimDir >= 0 ? 1 : -1,
-          tailPhase: wavePhase * 3 + fx * 0.05
+        ctx.globalAlpha = getSpotWaterAlpha(spotId, timeObj.id, f.distance);
+        FishArt.drawFish(ctx, f, fx, fy, fishScale, {
+          dir,
+          tailPhase: wavePhase * 4.2 * speedMult + fx * 0.05,
+          angle: swimTilt
         });
         ctx.restore();
       } else {
@@ -864,17 +884,72 @@ window.GameMain = (function () {
       ctx.quadraticCurveTo((rodTipX + floatX) * 0.5, Math.max(rodTipY, floatY) + lineSlack, floatX, floatY);
       ctx.stroke();
 
-      // ปลาโผล่สะบัดตัวขณะสู้ (หันหัวตามทิศที่พุ่งหนีจริง และความถี่การสะบัดตามชนิดปลา)
+      // ปลาว่ายเข้ามาตอด/กินเหยื่อใต้น้ำ (เห็นหัว-หางชัดเจนขณะเข้าหาทุ่น)
+      if (
+        !isInFlight &&
+        (r.phase === "cast_waiting" || r.phase === "biting") &&
+        !r.isTreasure &&
+        r.activeFish &&
+        r.biteStage >= 1 &&
+        window.FishArt
+      ) {
+        const beh = r.activeFish.behavior;
+        const speedMult = beh ? Math.max(0.75, beh.swimSpeed) : 1.0;
+        const approach = r.phase === "biting" ? 1 : Math.min(0.92, r.biteStage * 0.24);
+        const sideSign = relFloat >= 0 ? -1 : 1;
+        const appX =
+          floatX +
+          sideSign * (1 - approach) * 46 +
+          (reduceMotion ? 0 : Math.sin(wavePhase * 3.2) * (1 - approach) * 8);
+        const appY = floatY + 11 + (1 - approach) * 14;
+        const appDir = sideSign > 0 ? -1 : 1;
+        const appScale = getFishWaterScale(r.activeFish, r.floatDistance, r.fishWeight);
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.92, 0.56 + approach * 0.34);
+        FishArt.drawFish(ctx, r.activeFish, appX, appY, appScale, {
+          dir: appDir,
+          tailPhase: wavePhase * (5 + approach * 4) * speedMult,
+          angle: -0.16 * appDir
+        });
+        ctx.restore();
+      }
+
+      // ปลาโผล่สะบัดตัวขณะสู้ (ปรับขนาดตามระยะจริง และหันหัวตามทิศพุ่งหนีหรือโดนดึงเข้าหาฝั่ง)
       if (!isInFlight && r.phase === "fighting" && !r.isTreasure && r.activeFish && window.FishArt) {
         const beh = r.activeFish.behavior;
         const speedMult = beh ? Math.max(0.7, beh.swimSpeed) : 1.0;
-        const jumpAmp = r.isFishRunning ? 14 : 6;
+        const fightScale = getFishWaterScale(r.activeFish, r.fishDistance, r.fishWeight);
+        const isReelingIn = !r.isFishRunning && (r.reelPulse || 0) > 0.08;
+        const jumpAmp = r.isFishRunning ? 14 : isReelingIn ? 4 : 7;
         const jumpY = reduceMotion ? 0 : Math.max(0, Math.sin(wavePhase * 4.5 * speedMult)) * jumpAmp;
-        const fishDir = r.isFishRunning ? (r.fishRunDir >= 0 ? 1 : -1) : relFloat >= 0 ? -1 : 1;
-        FishArt.drawFish(ctx, r.activeFish, floatX, floatY + 6 - jumpY, 0.75, {
+
+        let fishDir;
+        let fishAngle;
+        if (r.isFishRunning) {
+          fishDir = r.fishRunDir >= 0 ? 1 : -1;
+          fishAngle = -0.24 * fishDir;
+        } else if (isReelingIn) {
+          fishDir = floatX <= rodTipX ? 1 : -1;
+          fishAngle = 0.4 * fishDir;
+        } else {
+          fishDir = relFloat >= 0 ? -1 : 1;
+          fishAngle = reduceMotion ? 0.08 * fishDir : Math.sin(wavePhase * 5 * speedMult) * 0.14;
+        }
+
+        if (r.isFishRunning || jumpY > 4) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(224, 242, 254, 0.65)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(floatX, floatY + 8, 22 * fightScale, 7 * fightScale, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        FishArt.drawFish(ctx, r.activeFish, floatX, floatY + 7 - jumpY, fightScale, {
           dir: fishDir,
-          tailPhase: wavePhase * 8 * speedMult,
-          angle: jumpY > 4 ? -0.22 * fishDir : 0.08 * fishDir
+          tailPhase: wavePhase * (r.isFishRunning ? 11 : 8) * speedMult,
+          angle: fishAngle
         });
       } else if (!isInFlight && r.phase === "fighting" && r.isTreasure && r.activeTreasure && window.ItemArt) {
         ItemArt.drawTreasureItem(ctx, r.activeTreasure, floatX, floatY + 4, 0.85, 0);
