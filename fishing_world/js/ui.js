@@ -2041,7 +2041,6 @@ window.UI = (function () {
           evBanner = document.createElement("div");
           evBanner.id = "lobby-event-banner";
           evBanner.className = "modal-card";
-          evBanner.setAttribute("role", "status");
           evBanner.style.marginTop = "0.5rem";
           if (lobbyHud && lobbyHud.parentNode === lobbyPanel) {
             lobbyHud.insertAdjacentElement("afterend", evBanner);
@@ -2061,7 +2060,13 @@ window.UI = (function () {
           }
           parts.push(`<div><strong>🎉 กิจกรรมพิเศษ: ${escapeHtml(activeEv.label)}${escapeHtml(remText)}</strong>${activeEv.text ? `<p>${escapeHtml(activeEv.text)}</p>` : ""}</div>`);
         }
-        evBanner.innerHTML = `<div class="modal-card-info">${parts.join("")}</div>`;
+        const bannerHtml = `<div class="modal-card-info">${parts.join("")}</div>`;
+        const bannerLang = window.I18N && typeof I18N.getLang === "function" ? I18N.getLang() : "th";
+        const bannerKey = `${bannerLang}:${bannerHtml}`;
+        if (evBanner.dataset.lastBannerKey !== bannerKey) {
+          evBanner.dataset.lastBannerKey = bannerKey;
+          evBanner.innerHTML = bannerHtml;
+        }
       } else if (evBanner) {
         evBanner.remove();
       }
