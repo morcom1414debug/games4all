@@ -232,6 +232,7 @@ window.I18N = (function () {
     // Cloud Auth Errors & Messages
     "ไม่สามารถกู้คืนเซสชัน FishingWorld ได้:": "Unable to restore FishingWorld session:",
     "กรุณาตั้งชื่อผู้เล่นอย่างน้อย 2 ตัวอักษร": "Please choose a username of at least 2 characters.",
+    "กรุณาตั้งชื่อผู้เล่นไม่เกิน 16 ตัวอักษร": "Username must be 16 characters or fewer.",
     "ไม่สามารถใช้ชื่อผู้ใช้นี้ได้ กรุณาตั้งใหม่": "This username cannot be used. Please choose another.",
     "กรุณาตั้งรหัสผ่านเป็นตัวเลข 0–9 จำนวน 4 หลักเท่านั้น": "Please set a 4-digit numeric PIN (0–9 only).",
     "ชื่อผู้เล่นนี้ถูกระงับการใช้งาน": "This username has been suspended.",

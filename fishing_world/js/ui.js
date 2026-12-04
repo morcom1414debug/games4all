@@ -4412,7 +4412,7 @@ window.UI = (function () {
           userInput.type = "text";
           userInput.autocomplete = "username";
           userInput.placeholder = "เช่น fisher01";
-          userInput.maxLength = 24;
+          userInput.maxLength = 16;
           userInput.required = true;
           userCard.appendChild(userLabel);
           userCard.appendChild(userInput);

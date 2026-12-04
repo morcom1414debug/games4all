@@ -202,6 +202,9 @@ async function register(username, password, initialProfile) {
   if (cleanName.length < 2) {
     throw new Error("กรุณาตั้งชื่อผู้เล่นอย่างน้อย 2 ตัวอักษร");
   }
+  if (cleanName.length > 16) {
+    throw new Error("กรุณาตั้งชื่อผู้เล่นไม่เกิน 16 ตัวอักษร");
+  }
   if (isForbiddenUsername(cleanName)) {
     throw new Error("ไม่สามารถใช้ชื่อผู้ใช้นี้ได้ กรุณาตั้งใหม่");
   }

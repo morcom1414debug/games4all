@@ -350,7 +350,7 @@ window.Fishing = (function () {
       r.phase = "biting";
       SpatialAudio.playEventAt("fishing/bite.mp3", "alerts", relAngle, r.floatDistance, { duck: true });
       if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-        try { navigator.vibrate([45, 30, 45]); } catch (e) {}
+        try { navigator.vibrate([120, 45, 180]); } catch (e) {}
       }
       const baseWindow = (HOOK_WINDOWS[r.castLevel] || 4.2) + (flt.hookWindowBonus || 0);
       r.biteTimer = baseWindow;
