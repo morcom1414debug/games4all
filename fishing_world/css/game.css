@@ -556,14 +556,18 @@ body.reduce-motion .mission-celebration-card {
   }
 
   .screen-nav-actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+    display: flex;
+    flex-wrap: wrap;
     gap: 0.55rem;
     margin-top: 0.65rem;
   }
 
+  .screen-nav-actions > .btn {
+    flex: 1 1 calc(50% - 0.3rem);
+  }
+
   #btn-go-fishing {
-    grid-column: 1 / -1;
+    flex: 1 1 100%;
     min-height: 54px;
     font-size: 1.08rem;
   }

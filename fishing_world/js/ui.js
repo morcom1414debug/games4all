@@ -1900,7 +1900,12 @@ window.UI = (function () {
   function setTextIfChanged(id, text) {
     const el = document.getElementById(id);
     if (!el) return;
-    if (el.textContent !== text) el.textContent = text;
+    const lang = window.I18N && typeof I18N.getLang === "function" ? I18N.getLang() : "th";
+    const cacheKey = `${lang}:${text}`;
+    if (el.dataset.lastRawKey === cacheKey) return;
+    el.dataset.lastRawKey = cacheKey;
+    const finalText = window.I18N && typeof I18N.tText === "function" ? I18N.tText(text) : text;
+    if (el.textContent !== finalText) el.textContent = finalText;
   }
 
   function renderHudChips(containerId, items) {
@@ -1929,13 +1934,17 @@ window.UI = (function () {
     const line = FishingDB.getLine(p.equippedLineId || p.lineLevel);
     const hp = Math.round(typeof p.playerHp === "number" ? p.playerHp : 100);
 
-    // ปุ่มสลับ เปิด/ปิดเสียง พร้อม aria-pressed
+    // ปุ่มสลับ เปิด/ปิดเสียง พร้อม aria-pressed (อัปเดตเฉพาะเมื่อค่าเปลี่ยน)
     const audioBtn = document.getElementById("btn-audio-start");
     if (audioBtn) {
       const soundOn = !!p.settings.soundEnabled;
-      audioBtn.innerHTML = `<span aria-hidden="true">${soundOn ? "🔊" : "🔇"}</span>`;
-      audioBtn.setAttribute("aria-label", soundOn ? "ปิดเสียงเกม" : "เปิดเสียงเกม");
-      audioBtn.setAttribute("aria-pressed", soundOn ? "true" : "false");
+      const soundKey = soundOn ? "1" : "0";
+      if (audioBtn.dataset.lastSound !== soundKey) {
+        audioBtn.dataset.lastSound = soundKey;
+        audioBtn.innerHTML = `<span aria-hidden="true">${soundOn ? "🔊" : "🔇"}</span>`;
+        audioBtn.setAttribute("aria-label", soundOn ? "ปิดเสียงเกม" : "เปิดเสียงเกม");
+        audioBtn.setAttribute("aria-pressed", soundOn ? "true" : "false");
+      }
     }
 
     // หน้า 1 Lobby & Setup summary
@@ -1966,9 +1975,16 @@ window.UI = (function () {
     ]);
     const lobbyHud = document.getElementById("lobby-hud");
     if (lobbyHud && window.ItemArt && typeof ItemArt.createAvatarCanvas === "function") {
-      const avCanvas = ItemArt.createAvatarCanvas(p.avatar, 42, 42);
-      avCanvas.style.marginRight = "0.25rem";
-      lobbyHud.prepend(avCanvas);
+      const avSig = JSON.stringify(p.avatar || {});
+      const existingAv = lobbyHud.querySelector(".lobby-avatar-slot");
+      if (!existingAv || existingAv.dataset.avatarSig !== avSig) {
+        if (existingAv) existingAv.remove();
+        const avCanvas = ItemArt.createAvatarCanvas(p.avatar, 42, 42);
+        avCanvas.className = "lobby-avatar-slot";
+        avCanvas.dataset.avatarSig = avSig;
+        avCanvas.style.marginRight = "0.25rem";
+        lobbyHud.prepend(avCanvas);
+      }
     }
 
     // แสดงแถบกิจกรรมพิเศษ / สถานะปิดปรับปรุงในหน้าล็อบบี้
