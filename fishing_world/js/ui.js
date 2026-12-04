@@ -168,6 +168,46 @@ window.UI = (function () {
   let duelOneMinWarned = false;
   let duelResultOpenedId = null;
   let awaitingDailyGate = false;
+  const LOBBY_GREETINGS = [
+    (u) => `สวัสดี ${u} พร้อมลุยหรือยัง?`,
+    (u) => `สวัสดี ${u} วันนี้ขอปลาใหญ่เลยนะ!`,
+    (u) => `สวัสดี ${u} เหยื่อพร้อม คันเบ็ดพร้อม!`,
+    (u) => `สวัสดี ${u} น้ำกำลังนิ่ง น่าตกสุดๆ`,
+    (u) => `สวัสดี ${u} ขอให้ได้ปลาหายากนะ!`,
+    (u) => `สวัสดี ${u} ลองเปลี่ยนจุดตกปลาดูไหม?`,
+    (u) => `สวัสดี ${u} อย่าลืมเช็คภารกิจนะ`,
+    (u) => `สวัสดี ${u} เสบียงเต็มกระเป๋าหรือยัง?`,
+    (u) => `สวัสดี ${u} ปลากำลังรออยู่ริมฝั่ง!`,
+    (u) => `สวัสดี ${u} ขอให้โชคดีทุกไม้เหวี่ยง!`
+  ];
+  let sessionLobbyGreetingIdx = -1;
+
+  function pickNextLobbyGreeting() {
+    const key = "fw_lobby_greet_idx";
+    let prev = sessionLobbyGreetingIdx;
+    try {
+      const saved = parseInt(localStorage.getItem(key), 10);
+      if (!Number.isNaN(saved)) prev = saved;
+    } catch (e) {}
+    const candidates = [];
+    for (let i = 0; i < LOBBY_GREETINGS.length; i++) {
+      if (i !== prev) candidates.push(i);
+    }
+    const nextIdx = candidates[Math.floor(Math.random() * candidates.length)];
+    sessionLobbyGreetingIdx = nextIdx;
+    try {
+      localStorage.setItem(key, String(nextIdx));
+    } catch (e) {}
+    return nextIdx;
+  }
+
+  function getLobbyGreetingText(username) {
+    if (!username) return "หน้าแรก: เตรียมตัวก่อนตกปลา";
+    if (sessionLobbyGreetingIdx < 0 || sessionLobbyGreetingIdx >= LOBBY_GREETINGS.length) {
+      pickNextLobbyGreeting();
+    }
+    return LOBBY_GREETINGS[sessionLobbyGreetingIdx](username);
+  }
   let activeModalRefreshFn = null;
   let nextModalRefreshFn = null;
   let suppressNextModalClick = false;
@@ -1164,6 +1204,7 @@ window.UI = (function () {
     lastAnnouncedSpotNearby = "";
     loginRequestAnnounced = false;
     awaitingDailyGate = false;
+    sessionLobbyGreetingIdx = -1;
     updateFriendsButtonBadge();
     updateMailboxButtonBadge();
   }
@@ -1958,6 +1999,7 @@ window.UI = (function () {
     const cloudUser = window.CloudAuth && CloudAuth.getCurrentUsername();
     const myTitle = FishingDB.getTitle(p.equippedTitleId || "rookie");
     const userPrefix = cloudUser ? `ผู้เล่น: ${cloudUser} [${myTitle.name}] | ` : "";
+    setTextIfChanged("heading-lobby", getLobbyGreetingText(cloudUser));
     setTextIfChanged(
       "lobby-summary",
       `${userPrefix}สถานที่: ${spot.name} | HP: ${hp}% | Coins: ${p.coins.toLocaleString()} | Rare Tokens: ${p.tokens.toLocaleString()} | จับได้: ${p.caughtTotal} ตัว | สมุดปลา: ${dexCount}/${FishingDB.FISH.length} | ${rod.name}`
@@ -3133,6 +3175,7 @@ window.UI = (function () {
             }
           }
           awaitingDailyGate = false;
+          pickNextLobbyGreeting();
           closeModal(false);
           render();
           flushGiftQueueIfSafe();

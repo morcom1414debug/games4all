@@ -546,7 +546,10 @@ body.reduce-motion .mission-celebration-card {
 
   #screen-lobby h2 {
     margin-bottom: 0.35rem;
-    font-size: 1.02rem;
+    font-size: 0.92rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .summary-strip {

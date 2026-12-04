@@ -140,11 +140,70 @@ async function restoreSession() {
   return null;
 }
 
+const FORBIDDEN_SUBSTRINGS = [
+  // English profanity & sexual
+  "fuck", "fuk", "shit", "bitch", "cunt", "pussy", "porn", "hentai", "vagina", "penis",
+  "asshole", "bastard", "nigger", "nigga", "faggot", "blowjob", "handjob", "masturbat",
+  "orgasm", "dildo", "cumshot", "boobs", "tits", "slut", "whore",
+  // English religion & royal
+  "allah", "buddha", "jesus", "christ", "muhammad", "mohammad", "monarch", "royalty",
+  // Thai profanity & sexual
+  "ควย", "เย็ด", "เหี้ย", "สัส", "เชี่ย", "อีดอก", "อีสัตว์", "ไอ้สัตว์", "หน้าหี", "เลียหี",
+  "หีใหญ่", "อีหี", "ส้นตีน", "ระยำ", "จัญไร", "สถุน", "กระหรี่", "กะหรี่", "โสเภณี",
+  "เงี่ยน", "ชักว่าว", "ดูดควย", "แตกใน", "หนังโป๊", "ลามก", "อนาจาร", "เซ็กส์", "ข่มขืน",
+  "แม่ง", "พ่อง", "ไอ้เหี้ย", "อีเหี้ย", "ชาติชั่ว",
+  // Thai royal & religion
+  "ในหลวง", "พระมหากษัตริย์", "กษัตริย์", "พระเจ้าอยู่หัว", "พระราชินี", "ราชินี",
+  "เจ้าฟ้า", "ภูมิพล", "วชิราลงกรณ", "ราชวงศ์", "พระพุทธเจ้า", "พระเยซู",
+  "อัลลอฮ์", "อัลเลาะห์", "มูฮัมหมัด", "พระสงฆ์", "พระภิกษุ", "สามเณร", "บาทหลวง"
+];
+
+const FORBIDDEN_EXACT_TOKENS = new Set([
+  "sex", "xxx", "dick", "cock", "cum", "rape", "nude", "milf", "ass", "god",
+  "king", "queen", "royal", "monk", "rama", "หี", "กู", "มึง", "หำ", "แตด", "โป๊",
+  "ร9", "ร10", "นบี", "พราหมณ์", "ฮินดู", "อิสลาม", "คริสต์"
+]);
+
+function isForbiddenUsername(username) {
+  const raw = String(username || "").toLowerCase().trim();
+  if (!raw) return false;
+  const tokens = raw.split(/[\s._\-*`~'"!?@#$%^&()+=|\\/:;,<>[\]{}]+/).filter(Boolean);
+  const compact = tokens.join("");
+  const deleet = compact
+    .replace(/0/g, "o")
+    .replace(/1/g, "i")
+    .replace(/3/g, "e")
+    .replace(/4/g, "a")
+    .replace(/5/g, "s")
+    .replace(/7/g, "t");
+
+  for (let i = 0; i < FORBIDDEN_SUBSTRINGS.length; i++) {
+    const bad = FORBIDDEN_SUBSTRINGS[i];
+    if (compact.includes(bad) || deleet.includes(bad)) return true;
+  }
+  if (FORBIDDEN_EXACT_TOKENS.has(compact) || FORBIDDEN_EXACT_TOKENS.has(deleet)) return true;
+  for (let i = 0; i < tokens.length; i++) {
+    const tk = tokens[i];
+    const tkDeleet = tk
+      .replace(/0/g, "o")
+      .replace(/1/g, "i")
+      .replace(/3/g, "e")
+      .replace(/4/g, "a")
+      .replace(/5/g, "s")
+      .replace(/7/g, "t");
+    if (FORBIDDEN_EXACT_TOKENS.has(tk) || FORBIDDEN_EXACT_TOKENS.has(tkDeleet)) return true;
+  }
+  return false;
+}
+
 async function register(username, password, initialProfile) {
   const cleanName = String(username || "").replace(/[<>]/g, "").trim().slice(0, 40);
   const cleanPass = String(password || "");
   if (cleanName.length < 2) {
     throw new Error("กรุณาตั้งชื่อผู้เล่นอย่างน้อย 2 ตัวอักษร");
+  }
+  if (isForbiddenUsername(cleanName)) {
+    throw new Error("ไม่สามารถใช้ชื่อผู้ใช้นี้ได้ กรุณาตั้งใหม่");
   }
   if (!/^\d{4}$/.test(cleanPass)) {
     throw new Error("กรุณาตั้งรหัสผ่านเป็นตัวเลข 0–9 จำนวน 4 หลักเท่านั้น");
