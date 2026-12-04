@@ -266,43 +266,142 @@ window.ItemArt = (function () {
     ctx.restore();
   }
 
-  function drawTreasureItem(ctx, itemOrId, x, y, scale = 1, openProgress = 0) {
+  function drawTreasureItem(ctx, itemOrId, x, y, scale = 1, openProgress = 0, options = {}) {
     const id = typeof itemOrId === "string" ? itemOrId : (itemOrId && itemOrId.id) || "empty_bottle";
+    const inWater = !!(options && options.inWater);
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(scale, scale);
 
-    if (id === "empty_bottle" || id === "old_boot") {
-      // ขวดแก้ว (เขียว) / ขวดพลาสติกใส (ฟ้า)
-      const isGlass = id === "empty_bottle";
-      ctx.fillStyle = isGlass ? "#4ade80" : "rgba(125, 211, 252, 0.85)";
+    if (inWater) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(224, 242, 254, 0.48)";
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.roundRect(-7, -8, 14, 20, 4);
+      ctx.ellipse(0, 6, 17, 5.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (id === "empty_bottle") {
+      // ขวดแก้วสีเขียว (คอเรียว + ฝาจีบ + เงาสะท้อน)
+      const g = ctx.createLinearGradient(-8, -16, 8, 13);
+      g.addColorStop(0, "#22c55e");
+      g.addColorStop(0.55, "#15803d");
+      g.addColorStop(1, "#14532d");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(-3.2, -16);
+      ctx.lineTo(3.2, -16);
+      ctx.lineTo(3.6, -9);
+      ctx.quadraticCurveTo(7.5, -5, 7.5, -1);
+      ctx.lineTo(7.5, 10);
+      ctx.quadraticCurveTo(7.5, 13, 4.5, 13);
+      ctx.lineTo(-4.5, 13);
+      ctx.quadraticCurveTo(-7.5, 13, -7.5, 10);
+      ctx.lineTo(-7.5, -1);
+      ctx.quadraticCurveTo(-7.5, -5, -3.6, -9);
+      ctx.closePath();
       ctx.fill();
-      ctx.fillRect(-3.5, -15, 7, 7);
-      ctx.fillStyle = isGlass ? "#bbf7d0" : "#ffffff";
-      ctx.fillRect(-4, -3, 3, 11);
+      ctx.strokeStyle = "rgba(187, 247, 208, 0.65)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      // ฝาจีบโลหะ
+      ctx.fillStyle = "#eab308";
+      ctx.beginPath();
+      ctx.roundRect(-4, -18.5, 8, 3.2, 1);
+      ctx.fill();
+      // แถบฉลาก + เงาแก้ว
+      ctx.fillStyle = "rgba(240, 253, 244, 0.82)";
+      ctx.fillRect(-6.5, 0, 13, 6.5);
+      ctx.fillStyle = "rgba(220, 252, 231, 0.72)";
+      ctx.fillRect(-4.8, -6, 2.2, 15);
+    } else if (id === "old_boot") {
+      // ขวดน้ำพลาสติกใส (ฝาเกลียวฟ้า + รอยหยัก + ฉลากน้ำดื่ม)
+      const g = ctx.createLinearGradient(-7.5, -15, 7.5, 13);
+      g.addColorStop(0, "rgba(224, 242, 254, 0.88)");
+      g.addColorStop(0.5, "rgba(125, 211, 252, 0.68)");
+      g.addColorStop(1, "rgba(56, 189, 248, 0.78)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(-3.4, -14);
+      ctx.lineTo(3.4, -14);
+      ctx.lineTo(4.2, -10);
+      ctx.quadraticCurveTo(7.8, -7, 7.6, -3);
+      ctx.lineTo(6.8, 0);
+      ctx.lineTo(7.6, 3);
+      ctx.lineTo(7.4, 10.5);
+      ctx.quadraticCurveTo(7.4, 13, 4.5, 13);
+      ctx.lineTo(-4.5, 13);
+      ctx.quadraticCurveTo(-7.4, 13, -7.4, 10.5);
+      ctx.lineTo(-7.6, 3);
+      ctx.lineTo(-6.8, 0);
+      ctx.lineTo(-7.6, -3);
+      ctx.quadraticCurveTo(-7.8, -7, -4.2, -10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.82)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      // ฝาเกลียวสีน้ำเงิน
+      ctx.fillStyle = "#0284c7";
+      ctx.beginPath();
+      ctx.roundRect(-4.2, -18, 8.4, 4.2, 1.2);
+      ctx.fill();
+      // ฉลากคาดกลาง + รอยหยัก
+      ctx.fillStyle = "#0ea5e9";
+      ctx.fillRect(-6.8, -2.5, 13.6, 5.5);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+      ctx.fillRect(-5.5, -1, 11, 2);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
+      ctx.fillRect(-4.8, -7, 2, 16);
     } else if (id === "driftwood") {
-      // กระป๋องอลูมิเนียม
-      ctx.fillStyle = "#94a3b8";
+      // กระป๋องอลูมิเนียม (ขอบโลหะบน-ล่าง + ห่วงเปิด + แถบแดง)
+      const g = ctx.createLinearGradient(-8, 0, 8, 0);
+      g.addColorStop(0, "#64748b");
+      g.addColorStop(0.35, "#e2e8f0");
+      g.addColorStop(0.7, "#94a3b8");
+      g.addColorStop(1, "#475569");
+      ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.roundRect(-8, -10, 16, 21, 3);
+      ctx.roundRect(-8, -11, 16, 22, 3);
       ctx.fill();
-      ctx.fillStyle = "#ef4444";
-      ctx.fillRect(-8, -3, 16, 7);
+      ctx.fillStyle = "#dc2626";
+      ctx.fillRect(-8, -4.5, 16, 8.5);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+      ctx.fillRect(-5.5, -1.5, 11, 2);
+      // ฝาบน + ห่วงเปิด
       ctx.fillStyle = "#e2e8f0";
       ctx.beginPath();
-      ctx.ellipse(0, -10, 8, 2.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, -11, 8, 2.6, 0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.ellipse(1.5, -11, 2.2, 1, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      // ขอบล่าง
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillRect(-7, 9.5, 14, 1.8);
     } else if (id === "supply_pack") {
-      // ห่อเสบียงกันน้ำ
-      ctx.fillStyle = "#0ea5e9";
+      // ห่อเสบียงกันน้ำ (หูหิ้ว + ซิปล็อก + กากบาทปฐมพยาบาล)
+      ctx.strokeStyle = "#0284c7";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, -10.5, 5.5, Math.PI, 0);
+      ctx.stroke();
+      const g = ctx.createLinearGradient(-14, -10, 14, 12);
+      g.addColorStop(0, "#38bdf8");
+      g.addColorStop(1, "#0369a1");
+      ctx.fillStyle = g;
       ctx.beginPath();
       ctx.roundRect(-14, -10, 28, 22, 5);
       ctx.fill();
+      ctx.fillStyle = "#0284c7";
+      ctx.fillRect(-14, -7.5, 28, 3);
       ctx.fillStyle = "#f8fafc";
-      ctx.fillRect(-2, -6, 4, 14);
-      ctx.fillRect(-7, -1, 14, 4);
+      ctx.fillRect(-2, -3, 4, 12);
+      ctx.fillRect(-6, 1, 12, 4);
       if (openProgress > 0) {
         ctx.fillStyle = `rgba(74, 222, 128, ${(1 - openProgress * 0.4).toFixed(2)})`;
         ctx.beginPath();
@@ -310,16 +409,23 @@ window.ItemArt = (function () {
         ctx.fill();
       }
     } else if (id === "bait_box") {
-      // กล่องเหยื่อหลงทาง
+      // กล่องเหยื่อหลงทาง (ฝาพับ + ตัวล็อกหน้า + หูหิ้ว)
       ctx.fillStyle = "#ea580c";
       ctx.beginPath();
       ctx.roundRect(-14, -6, 28, 18, 4);
       ctx.fill();
+      ctx.fillStyle = "#9a3412";
+      ctx.fillRect(-3.5, -5.5, 7, 4.5);
       ctx.save();
       ctx.translate(-14, -6);
       ctx.rotate(-openProgress * 0.7);
       ctx.fillStyle = "#fb923c";
-      ctx.fillRect(0, -6, 28, 7);
+      ctx.beginPath();
+      ctx.roundRect(0, -6.5, 28, 7.5, 3);
+      ctx.fill();
+      ctx.strokeStyle = "#fed7aa";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(10, -8.5, 8, 2);
       ctx.restore();
       if (openProgress > 0) {
         ctx.fillStyle = "#fde047";
@@ -328,7 +434,7 @@ window.ItemArt = (function () {
         ctx.fill();
       }
     } else {
-      // หีบสมบัติจมน้ำ (treasure_chest)
+      // หีบสมบัติจมน้ำ (treasure_chest: ลายไม้ + ขอบทอง + ตัวล็อก)
       ctx.fillStyle = "#78350f";
       ctx.beginPath();
       ctx.roundRect(-16, -4, 32, 18, 4);
@@ -336,6 +442,8 @@ window.ItemArt = (function () {
       ctx.strokeStyle = "#facc15";
       ctx.lineWidth = 2;
       ctx.strokeRect(-16, -4, 32, 18);
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(-3, -4, 6, 6);
       // ฝาหีบเปิดอ้า
       ctx.save();
       ctx.translate(-16, -4);

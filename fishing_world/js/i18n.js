@@ -317,26 +317,49 @@ window.I18N = (function () {
     "1. ขั้นตอนการตกปลา (5 ขั้นตอน)": "1. How to Fish (5 Easy Steps)",
     "เลือกสถานที่ตกปลา เหยื่อ และระยะเหวี่ยง แล้วกด 'ลงไปตกปลา'": "Choose your spot, bait, and cast distance, then press 'Go Fishing'.",
     "หมุนคันเบ็ดซ้าย/ขวา (◀ / ▶) เพื่อหันไปยังทิศทางที่มีเสียงน้ำกระเพื่อม": "Turn your rod Left/Right (◀ / ▶) toward the splashing water sound.",
-    "กด 'เหวี่ยงเบ็ด' (Space) แล้วรอฟังเสียงทุ่นจมหรือแรงสั่น": "Press 'Cast' (Space) and listen for the float splash or vibration.",
-    "เมื่อปลากินเบ็ด กด 'เกี่ยวปลา' (Space) ทันที": "When a fish bites, press 'Hook' (Space) immediately!",
+    "กด 'เหวี่ยงเบ็ด' (Space) เพื่อเริ่มตกปลา หากต้องการเปลี่ยนใจเก็บสายกลับขณะรอปลา ให้กด Space หรือสะบัดเบ็ดอีกครั้ง":
+      "Press 'Cast' (Space) to start fishing. While waiting for a bite, press Space or flick again to retrieve your line.",
+    "เมื่อปลากินเบ็ดหรือมีวัตถุลอยน้ำ (ขยะรีไซเคิล ห่อเสบียง กล่องเหยื่อ หีบสมบัติ) มาเกี่ยวสาย ให้กด 'เกี่ยวปลา' (Space) ทันที":
+      "When a fish bites—or a floating item (recyclables, supply pack, bait box, treasure chest) snags—press 'Hook' (Space) immediately!",
     "กด 'เก็บสาย' (R) สลับกับคุม 'แรงดึง' (▲ / ▼) อย่าให้ตึงเกิน 100% จนสายขาด หรือหย่อนเกินไปจนปลาหลุด":
       "Alternate 'Reel' (R) and 'Tension' (▲ / ▼) — keep tension under 100% so it doesn't snap, and not too slack!",
     "2. แป้นพิมพ์ลัด (PC / คีย์บอร์ด)": "2. Keyboard Shortcuts (PC)",
-    "Space : เหวี่ยงเบ็ด / เกี่ยวปลาเมื่อปลากินเบ็ด": "Space : Cast line / Hook fish on bite",
-    "ลูกศรซ้าย / ขวา (← / →) : หมุนคันเบ็ดซ้าย / ขวา": "Left / Right Arrows (← / →) : Turn rod left / right",
-    "ลูกศรขึ้น / ลง (↑ / ↓) : เพิ่ม / ลดแรงดึงสายเบ็ด": "Up / Down Arrows (↑ / ↓) : Increase / decrease line tension",
+    "Space (กดแล้วปล่อยทันที) : เหวี่ยงตามระยะที่ตั้งไว้ / เกี่ยวปลาเมื่อปลากิน / เก็บสายกลับขณะรอ / ยิงเวทมนตร์ในมินิเกม":
+      "Space (Quick Tap) : Cast at your preset range / Hook fish on bite / Retrieve line while waiting / Fire magic in the mini-game",
+    "Space (กดค้าง 1–2 วินาที) : ชาร์จแรงเหวี่ยงเบ็ด 3 ระดับ (ใกล้ / กลาง / ไกล)":
+      "Space (Hold 1–2s) : Charge cast power across 3 levels (Near / Mid / Far)",
+    "ลูกศรซ้าย / ขวา (← / →) : หมุนคันเบ็ดซ้าย / ขวา (หรือเล็งทิศทางในมินิเกม)":
+      "Left / Right Arrows (← / →) : Turn rod left / right (or aim in the mini-game)",
+    "ลูกศรขึ้น / ลง (↑ / ↓) : เพิ่ม / ลดแรงดึงสายเบ็ด (1–5 ระดับ)":
+      "Up / Down Arrows (↑ / ↓) : Increase / decrease line tension (Levels 1–5)",
     "R : หมุนเก็บสาย": "R : Reel in line",
-    "S : ฟังสถานะปลาและแรงตึงล่าสุด": "S : Announce fish status & line tension",
-    "Esc : ออกจากโหมดควบคุม (Focus Mode) หรือปิดหน้าต่าง": "Esc : Exit Focus Mode or close dialog",
+    "S : ฟังสถานะปลา ระยะทาง และแรงตึงล่าสุด": "S : Announce fish status, distance & line tension",
+    "Esc : สลับระหว่าง Focus Mode (ควบคุมเกม) กับ Browse Mode (เลื่อนอ่านเมนู) หรือปิดหน้าต่าง":
+      "Esc : Toggle Focus Mode (game controls) / Browse Mode (menus) or close dialog",
     "3. การเล่นบนมือถือ & Motion Mode": "3. Mobile & Motion Mode",
     "แตะปุ่มบนหน้าจอเพื่อหมุนคันเบ็ด เหวี่ยงเบ็ด เก็บสาย และปรับแรงดึง": "Tap on-screen buttons to turn rod, cast, reel, and adjust tension.",
-    "หากเปิด Motion Mode ในตั้งค่า สามารถเอียงเครื่องหันคันเบ็ด สะบัดเพื่อเหวี่ยง/เกี่ยวเบ็ด และดึงเข้าหาตัวเพื่อเก็บสายได้":
-      "With Motion Mode enabled in Settings, tilt to aim, flick to cast/hook, and pull toward you to reel in!",
+    "สะบัดเบา / กลาง / แรง (ก่อนเหวี่ยงเบ็ด) : วัดแรงสะบัดเพื่อเหวี่ยงเบ็ด 3 ระดับอัตโนมัติ (ใกล้ / กลาง / ไกล)":
+      "Light / Medium / Hard Flick (before casting) : Measures flick strength to cast Near / Mid / Far automatically!",
+    "สะบัดอีกครั้ง : เก็บสายกลับขณะรอปลา หรือเกี่ยวปลาทันทีเมื่อปลากินเบ็ด":
+      "Flick Again : Retrieve line while waiting, or hook immediately when a fish bites.",
+    "หันเครื่องซ้าย–ขวา : หมุนทิศทางคันเบ็ด (กด 'ตั้งศูนย์กลาง Motion' หากต้องการรีเซ็ตมุม)":
+      "Turn Device Left/Right : Aim the rod (tap 'Recenter Motion' anytime to reset angle).",
+    "ก้ม–เงยเครื่อง (ขณะสู้กับปลา) : ปรับระดับแรงดึงสาย 1–5 อัตโนมัติ และดึงเข้าหาตัว/ตวัดเบาๆ เป็นจังหวะเพื่อเก็บสาย":
+      "Tilt Up/Down (while fighting) : Auto-adjust tension Levels 1–5, and pull/flick gently in rhythm to reel in.",
+    "ระบบ Hold อัตโนมัติ : เมื่อเปิดหน้าต่างร้านค้า พักผ่อน ภารกิจ หรือเลือกสถานที่ ระบบจะพัก Motion ชั่วคราวเพื่อไม่ให้เผลอเหวี่ยงเบ็ด":
+      "Auto-Hold in Menus : Opening Shop, Rest, Missions, or Spot Picker pauses Motion temporarily so you don't accidentally cast.",
     "4. พลังงาน อุปกรณ์ และเมนูเสริม": "4. Energy, Gear & Extra Menus",
-    "การตกปลาใช้พลังงานและความหิว หากใกล้หมดให้เข้าเมนู 'พักผ่อน & อาหาร' เพื่อฟื้นฟู":
-      "Fishing consumes HP. When running low, visit 'Rest & Food' to recover!",
-    "ซื้อเหยื่อและอัปเกรดคันเบ็ด รอก สายเอ็น ได้ที่เมนู 'ร้านค้า'": "Buy bait and upgrade rods, lines, and floats in the 'Shop'.",
-    "ทำภารกิจรายวันและภารกิจหลัก เพื่อปลดล็อกสถานที่ใหม่และรับฉายา": "Complete daily & main missions to unlock new spots and earn titles!",
+    "การตกปลาใช้พลังงาน (HP) หากเหลือน้อยให้เข้าเมนู 'พักผ่อน & อาหาร' เพื่อดื่มน้ำ ทานอาหาร งีบพัก หรือปรุงอาหารจากเนื้อปลาที่จับได้":
+      "Fishing uses Stamina (HP). When low, open 'Rest & Food' to drink, eat, nap, or cook meals from caught fish!",
+    "ซื้อเหยื่อ เสบียง อัปเกรดคันเบ็ด สายเบ็ด ทุ่นลอย กระเป๋ารีไซเคิล แลกของ Rare Tokens และขายขยะรีไซเคิลได้ที่เมนู 'ร้านค้า'":
+      "Visit 'Shop' to buy bait & supplies, upgrade rods/lines/floats/recycle bags, redeem Rare Tokens, and sell recyclables.",
+    "ทำภารกิจรายวันและภารกิจหลักเพื่อรับ Coins, Rare Tokens, เสบียง, ปลดล็อกสถานที่ใหม่ และรับฉายา":
+      "Complete Daily & Main Missions to earn Coins, Rare Tokens, supplies, unlock new spots, and collect titles!",
+    "5. มินิเกมเดินทาง & ระบบออนไลน์": "5. Travel Mini-Game & Online Features",
+    "มินิเกมพิทักษ์เสบียงระหว่างเดินทาง : ใช้ปุ่ม ← / → และ Space (หรือปัดซ้าย–ขวา / แตะยิงบนมือถือ) ปราบตัวป่วนให้หมดก่อนถึงจุดหมาย":
+      "Supply Defense Travel Mini-Game : Use ← / → and Space (or swipe & tap on mobile) to clear critters before arriving!",
+    "ระบบเพื่อน & ท้าดวล : เพิ่มเพื่อน ส่งข้อความแชท ส่งน้ำ/อาหาร/Coins ท้าดวลตกปลา 2.30 นาที และแข่งอันดับ Top 20 Leaderboard":
+      "Friends & Duels : Add friends, chat, send drinks/food/Coins, challenge to 2:30 Fishing Duels, and climb the Top 20 Leaderboard!",
 
     // Shop, Rest, Cook, Missions, Leaderboard, Friends, Admin
     "ซื้อ": "Buy",

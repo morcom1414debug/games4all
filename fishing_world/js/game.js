@@ -674,6 +674,11 @@ window.GameMain = (function () {
       return +(perspective * sizeBonus).toFixed(3);
     }
 
+    function getTreasureWaterScale(distNorm) {
+      const distFactor = 1 - Math.max(0, Math.min(100, Number(distNorm) || 0)) / 100;
+      return +(0.58 + distFactor * 0.48).toFixed(3);
+    }
+
     function getSpotWaterAlpha(spId, tId, distNorm) {
       const distFactor = 1 - Math.max(0, Math.min(100, Number(distNorm) || 0)) / 100;
       const isDeepDark = spId === "dam" || spId === "deep" || tId === "night";
@@ -922,6 +927,18 @@ window.GameMain = (function () {
         ctx.restore();
       }
 
+      // วัตถุที่ไม่ใช่ปลา 6 ชนิด (ขวด/กระป๋อง/ห่อ/กล่อง/หีบ) ลอยจางๆ เข้ามาใกล้ทุ่นตอนกำลังมาเกี่ยว
+      if (!isInFlight && (r.phase === "cast_waiting" || r.phase === "biting") && r.isTreasure && r.activeTreasure && window.ItemArt) {
+        const tScale = getTreasureWaterScale(r.floatDistance);
+        const sideSign = relFloat >= 0 ? -1 : 1;
+        const driftX = floatX + sideSign * 14 + (reduceMotion ? 0 : Math.sin(wavePhase * 2.2) * 4);
+        const driftY = floatY + 6 + (reduceMotion ? 0 : Math.cos(wavePhase * 2.6) * 2);
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.68, getSpotWaterAlpha(spotId, timeObj.id, r.floatDistance) * 0.72);
+        ItemArt.drawTreasureItem(ctx, r.activeTreasure, driftX, driftY, tScale * 0.9, 0, { inWater: true });
+        ctx.restore();
+      }
+
       // ปลาโผล่สะบัดตัวขณะสู้ (ปรับขนาดตามระยะจริง และหันหัวตามทิศพุ่งหนีหรือโดนดึงเข้าหาฝั่ง)
       if (!isInFlight && r.phase === "fighting" && !r.isTreasure && r.activeFish && window.FishArt) {
         const beh = r.activeFish.behavior;
@@ -960,7 +977,12 @@ window.GameMain = (function () {
           angle: fishAngle
         });
       } else if (!isInFlight && r.phase === "fighting" && r.isTreasure && r.activeTreasure && window.ItemArt) {
-        ItemArt.drawTreasureItem(ctx, r.activeTreasure, floatX, floatY + 4, 0.85, 0);
+        const tScale = getTreasureWaterScale(r.fishDistance);
+        const bobY = reduceMotion ? 0 : Math.sin(wavePhase * 3.8) * 2.5;
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.86, getSpotWaterAlpha(spotId, timeObj.id, r.fishDistance));
+        ItemArt.drawTreasureItem(ctx, r.activeTreasure, floatX, floatY + 5 + bobY, tScale, 0, { inWater: true });
+        ctx.restore();
       }
 
       // ตัวลูกลอย (กระตุกเบาๆ ตอนปลาเข้าใกล้, จมแวบตอนแตะเหยื่อ, กระชากแรงตอนกินเต็มที่)
