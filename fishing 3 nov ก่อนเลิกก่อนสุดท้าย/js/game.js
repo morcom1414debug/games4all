@@ -1317,7 +1317,40 @@ window.GameMain = (function () {
     requestAnimationFrame(loop);
   }
 
+  async function recordPlayStatOnce() {
+    const STAT_KEY = "fw_sheet_logged";
+    try {
+      const nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
+      if (nav && nav.type === "reload") return;
+      if (sessionStorage.getItem(STAT_KEY) === "1") return;
+    } catch (e) {}
+
+    let enabled = true;
+    if (window.CloudAuth && typeof CloudAuth.getStatsTrackingEnabled === "function") {
+      try {
+        enabled = await CloudAuth.getStatsTrackingEnabled();
+      } catch (e) {
+        enabled = true;
+      }
+    }
+    if (!enabled) return;
+
+    try {
+      sessionStorage.setItem(STAT_KEY, "1");
+    } catch (e) {}
+    try {
+      const url =
+        "https://script.google.com/macros/s/AKfycbyXDJunIJPDA3oaMlLxQwvDkhsKMo4q7dC5qioccxAxTBJ_sJ-vBMnRrbXQlfZaD7Kt/exec" +
+        "?game=" + encodeURIComponent("Fishing World") +
+        "&agent=" + encodeURIComponent(navigator.userAgent || "") +
+        "&page=" + encodeURIComponent(window.location.href) +
+        "&sheetname=" + encodeURIComponent("statistics");
+      fetch(url, { mode: "no-cors", keepalive: true }).catch(() => {});
+    } catch (e) {}
+  }
+
   function start() {
+    recordPlayStatOnce();
     FishAI.populateSpot();
     UI.init();
     Controls.init();

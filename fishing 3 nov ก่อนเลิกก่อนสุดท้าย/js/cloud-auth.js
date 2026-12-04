@@ -1121,6 +1121,26 @@ async function adminClearPlayerDuel(targetKey) {
   await remove(ref(database, `${GAME_ID}/duelActive/${targetKey}`));
 }
 
+async function getStatsTrackingEnabled() {
+  try {
+    const snap = await Promise.race([
+      get(ref(database, `${GAME_ID}/systemConfig/statsTrackingEnabled`)),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 2000))
+    ]);
+    if (!snap || !snap.exists()) return true;
+    return snap.val() !== false;
+  } catch (e) {
+    return true;
+  }
+}
+
+async function setStatsTrackingEnabled(enabled) {
+  if (!isAdminAccount()) throw new Error("ไม่มีสิทธิ์ดำเนินการ");
+  const next = !!enabled;
+  await set(ref(database, `${GAME_ID}/systemConfig/statsTrackingEnabled`), next);
+  return next;
+}
+
 window.CloudAuth = {
   GAME_ID,
   getServerNow,
@@ -1128,6 +1148,8 @@ window.CloudAuth = {
   getCurrentUsername: () => (currentUser ? currentUser.username : null),
   getCurrentUserKey,
   isAdmin: isAdminAccount,
+  getStatsTrackingEnabled,
+  setStatsTrackingEnabled,
   adminResetPassword,
   adminDeleteUser,
   adminListBannedUsers,
