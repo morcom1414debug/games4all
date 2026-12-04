@@ -15,9 +15,9 @@ window.FishingDB = (function () {
       featuredFish: "ปลาตะเพียน",
       depthBonus: 1.05,
       unlock: {
-        minCaught: 5,
+        minCaught: 8,
         minSpecies: 2,
-        label: "จับปลาครบ 5 ตัว และสะสมปลาต่างชนิด 2 ชนิด"
+        label: "จับปลาครบ 8 ตัว และสะสมปลาต่างชนิด 2 ชนิด"
       }
     },
     {
@@ -27,10 +27,10 @@ window.FishingDB = (function () {
       featuredFish: "ปลาคาร์ป",
       depthBonus: 1.1,
       unlock: {
-        minCaught: 15,
-        minMaxWeight: 2.5,
+        minCaught: 20,
+        minMaxWeight: 3.0,
         minGearUpgrade: true,
-        label: "จับปลาครบ 15 ตัว, ปลาหนักเกิน 2.5 กก. 1 ตัว และอัปเกรดคันเบ็ดหรือสาย 1 ขั้น"
+        label: "จับปลาครบ 20 ตัว, ปลาหนักเกิน 3.0 กก. 1 ตัว และอัปเกรดคันเบ็ดหรือสาย 1 ขั้น"
       }
     },
     {
@@ -40,10 +40,10 @@ window.FishingDB = (function () {
       featuredFish: "ปลาดุก",
       depthBonus: 1.2,
       unlock: {
-        minCaught: 50,
-        minMaxWeight: 6.0,
-        minTier3Plus: 2,
-        label: "จับปลาครบ 50 ตัว, ปลาหนักเกิน 6.0 กก. 1 ตัว และปลาหายาก 2 ตัว"
+        minCaught: 65,
+        minMaxWeight: 7.0,
+        minTier3Plus: 3,
+        label: "จับปลาครบ 65 ตัว, ปลาหนักเกิน 7.0 กก. 1 ตัว และปลาหายาก 3 ตัว"
       }
     },
     {
@@ -53,10 +53,10 @@ window.FishingDB = (function () {
       featuredFish: "ปลาช่อน",
       depthBonus: 1.15,
       unlock: {
-        minCaught: 30,
-        minTier2Plus: 5,
-        minSpecies: 5,
-        label: "จับปลาครบ 30 ตัว, ปลาระดับไม่ธรรมดา 5 ตัว และสะสมปลา 5 ชนิด"
+        minCaught: 40,
+        minTier2Plus: 7,
+        minSpecies: 6,
+        label: "จับปลาครบ 40 ตัว, ปลาระดับไม่ธรรมดา 7 ตัว และสะสมปลา 6 ชนิด"
       }
     },
     {
@@ -66,10 +66,10 @@ window.FishingDB = (function () {
       featuredFish: "ปลากระสูบจุด",
       depthBonus: 1.25,
       unlock: {
-        minCaught: 70,
-        minSpecies: 8,
-        minMaxWeight: 10.0,
-        label: "จับปลาครบ 70 ตัว, สะสมปลา 8 ชนิด และปลาหนักเกิน 10.0 กก."
+        minCaught: 90,
+        minSpecies: 9,
+        minMaxWeight: 11.5,
+        label: "จับปลาครบ 90 ตัว, สะสมปลา 9 ชนิด และปลาหนักเกิน 11.5 กก."
       }
     },
     {
@@ -79,10 +79,10 @@ window.FishingDB = (function () {
       featuredFish: "ปลากราย",
       depthBonus: 1.3,
       unlock: {
-        minCaught: 95,
-        minTier3Plus: 5,
-        minSpecies: 10,
-        label: "จับปลาครบ 95 ตัว, ปลาหายากขึ้นไป 5 ตัว และสะสมปลา 10 ชนิด"
+        minCaught: 120,
+        minTier3Plus: 7,
+        minSpecies: 11,
+        label: "จับปลาครบ 120 ตัว, ปลาหายากขึ้นไป 7 ตัว และสะสมปลา 11 ชนิด"
       }
     },
     {
@@ -92,10 +92,10 @@ window.FishingDB = (function () {
       featuredFish: "ปลาบึกยักษ์",
       depthBonus: 1.4,
       unlock: {
-        minCaught: 125,
-        minMaxWeight: 18.0,
-        minTier3Plus: 10,
-        label: "จับปลาครบ 125 ตัว, ปลาหนักเกิน 18.0 กก. และปลาหายากขึ้นไป 10 ตัว"
+        minCaught: 160,
+        minMaxWeight: 20.0,
+        minTier3Plus: 13,
+        label: "จับปลาครบ 160 ตัว, ปลาหนักเกิน 20.0 กก. และปลาหายากขึ้นไป 13 ตัว"
       }
     }
   ];
@@ -412,43 +412,43 @@ window.FishingDB = (function () {
 
   const RODS = [
     { id: "rod_1", level: 1, style: "เริ่มต้น", name: "คันเบ็ดไม้ไผ่", power: 1.0, tensionFactor: 1.0, price: 0, tokenPrice: 0 },
-    { id: "rod_2_bal", level: 2, style: "สมดุล", name: "คันเบ็ดไฟเบอร์กลาส (สมดุล)", power: 1.22, tensionFactor: 1.0, price: 260, tokenPrice: 0 },
-    { id: "rod_2_spd", level: 2, style: "สปีด", name: "คันเบ็ดไฟเบอร์กลาส (สปีด)", power: 1.32, tensionFactor: 1.08, price: 280, tokenPrice: 0 },
-    { id: "rod_2_ctl", level: 2, style: "คุมสาย", name: "คันเบ็ดไฟเบอร์กลาส (คุมสาย)", power: 1.16, tensionFactor: 0.9, price: 270, tokenPrice: 0 },
-    { id: "rod_3_bal", level: 3, style: "สมดุล", name: "คันเบ็ดคาร์บอน (สมดุล)", power: 1.45, tensionFactor: 1.0, price: 650, tokenPrice: 0 },
-    { id: "rod_3_spd", level: 3, style: "สปีด", name: "คันเบ็ดคาร์บอน (สปีด)", power: 1.58, tensionFactor: 1.08, price: 680, tokenPrice: 0 },
-    { id: "rod_3_ctl", level: 3, style: "คุมสาย", name: "คันเบ็ดคาร์บอน (คุมสาย)", power: 1.38, tensionFactor: 0.88, price: 670, tokenPrice: 0 },
-    { id: "rod_4_bal", level: 4, style: "สมดุล", name: "คันเบ็ดโปรซีรีส์ (สมดุล)", power: 1.7, tensionFactor: 1.0, price: 1400, tokenPrice: 0 },
-    { id: "rod_4_spd", level: 4, style: "สปีด", name: "คันเบ็ดโปรซีรีส์ (สปีด)", power: 1.85, tensionFactor: 1.08, price: 1450, tokenPrice: 0 },
-    { id: "rod_4_ctl", level: 4, style: "คุมสาย", name: "คันเบ็ดโปรซีรีส์ (คุมสาย)", power: 1.62, tensionFactor: 0.86, price: 1430, tokenPrice: 0 },
-    { id: "rod_token_pro", level: 4, style: "พิเศษ", name: "คันเบ็ดเรซิ่นคาร์บอน (พิเศษ)", power: 1.82, tensionFactor: 0.88, price: 0, tokenPrice: 8 },
-    { id: "rod_5", level: 5, style: "ตำนาน", name: "คันเบ็ดทองคำแห่งตำนาน", power: 2.05, tensionFactor: 0.9, price: 2600, tokenPrice: 0 },
-    { id: "rod_6", level: 6, style: "จ้าวเขื่อน", name: "คันเบ็ดจ้าวเขื่อนยักษ์", power: 2.35, tensionFactor: 0.84, price: 4800, tokenPrice: 0 }
+    { id: "rod_2_bal", level: 2, style: "สมดุล", name: "คันเบ็ดไฟเบอร์กลาส (สมดุล)", power: 1.22, tensionFactor: 1.0, price: 300, tokenPrice: 0 },
+    { id: "rod_2_spd", level: 2, style: "สปีด", name: "คันเบ็ดไฟเบอร์กลาส (สปีด)", power: 1.32, tensionFactor: 1.08, price: 320, tokenPrice: 0 },
+    { id: "rod_2_ctl", level: 2, style: "คุมสาย", name: "คันเบ็ดไฟเบอร์กลาส (คุมสาย)", power: 1.16, tensionFactor: 0.9, price: 310, tokenPrice: 0 },
+    { id: "rod_3_bal", level: 3, style: "สมดุล", name: "คันเบ็ดคาร์บอน (สมดุล)", power: 1.45, tensionFactor: 1.0, price: 850, tokenPrice: 0 },
+    { id: "rod_3_spd", level: 3, style: "สปีด", name: "คันเบ็ดคาร์บอน (สปีด)", power: 1.58, tensionFactor: 1.08, price: 880, tokenPrice: 0 },
+    { id: "rod_3_ctl", level: 3, style: "คุมสาย", name: "คันเบ็ดคาร์บอน (คุมสาย)", power: 1.38, tensionFactor: 0.88, price: 870, tokenPrice: 0 },
+    { id: "rod_4_bal", level: 4, style: "สมดุล", name: "คันเบ็ดโปรซีรีส์ (สมดุล)", power: 1.7, tensionFactor: 1.0, price: 2100, tokenPrice: 0 },
+    { id: "rod_4_spd", level: 4, style: "สปีด", name: "คันเบ็ดโปรซีรีส์ (สปีด)", power: 1.85, tensionFactor: 1.08, price: 2200, tokenPrice: 0 },
+    { id: "rod_4_ctl", level: 4, style: "คุมสาย", name: "คันเบ็ดโปรซีรีส์ (คุมสาย)", power: 1.62, tensionFactor: 0.86, price: 2100, tokenPrice: 0 },
+    { id: "rod_token_pro", level: 4, style: "พิเศษ", name: "คันเบ็ดเรซิ่นคาร์บอน (พิเศษ)", power: 1.82, tensionFactor: 0.88, price: 0, tokenPrice: 20 },
+    { id: "rod_5", level: 5, style: "ตำนาน", name: "คันเบ็ดทองคำแห่งตำนาน", power: 2.05, tensionFactor: 0.9, price: 3900, tokenPrice: 0 },
+    { id: "rod_6", level: 6, style: "จ้าวเขื่อน", name: "คันเบ็ดจ้าวเขื่อนยักษ์", power: 2.35, tensionFactor: 0.84, price: 7200, tokenPrice: 0 }
   ];
 
   const LINES = [
     { id: "line_1", level: 1, style: "เริ่มต้น", name: "สายเอ็นมาตรฐาน", maxTensionResist: 1.0, reelBonus: 1.0, price: 0, tokenPrice: 0 },
-    { id: "line_2_bal", level: 2, style: "สมดุล", name: "สายเอ็นเหนียวพิเศษ (สมดุล)", maxTensionResist: 1.2, reelBonus: 1.0, price: 220, tokenPrice: 0 },
-    { id: "line_2_spd", level: 2, style: "สปีด", name: "สายเอ็นเหนียวพิเศษ (สปีด)", maxTensionResist: 1.14, reelBonus: 1.08, price: 230, tokenPrice: 0 },
-    { id: "line_2_ctl", level: 2, style: "เหนียว", name: "สายเอ็นเหนียวพิเศษ (เหนียว)", maxTensionResist: 1.28, reelBonus: 0.95, price: 240, tokenPrice: 0 },
-    { id: "line_3_bal", level: 3, style: "สมดุล", name: "สายถัก PE (สมดุล)", maxTensionResist: 1.42, reelBonus: 1.0, price: 580, tokenPrice: 0 },
-    { id: "line_3_spd", level: 3, style: "สปีด", name: "สายถัก PE (สปีด)", maxTensionResist: 1.35, reelBonus: 1.1, price: 600, tokenPrice: 0 },
-    { id: "line_3_ctl", level: 3, style: "เหนียว", name: "สายถัก PE (เหนียว)", maxTensionResist: 1.52, reelBonus: 0.95, price: 610, tokenPrice: 0 },
-    { id: "line_4_bal", level: 4, style: "สมดุล", name: "สายฟลูออโรคาร์บอน (สมดุล)", maxTensionResist: 1.65, reelBonus: 1.0, price: 1250, tokenPrice: 0 },
-    { id: "line_4_spd", level: 4, style: "สปีด", name: "สายฟลูออโรคาร์บอน (สปีด)", maxTensionResist: 1.56, reelBonus: 1.12, price: 1290, tokenPrice: 0 },
-    { id: "line_4_ctl", level: 4, style: "เหนียว", name: "สายฟลูออโรคาร์บอน (เหนียว)", maxTensionResist: 1.76, reelBonus: 0.95, price: 1310, tokenPrice: 0 },
-    { id: "line_token_pro", level: 4, style: "พิเศษ", name: "สายถักไทเทเนียม (พิเศษ)", maxTensionResist: 1.78, reelBonus: 1.08, price: 0, tokenPrice: 7 },
-    { id: "line_5", level: 5, style: "ตำนาน", name: "สายไหมจักรพรรดิ", maxTensionResist: 1.95, reelBonus: 1.05, price: 2400, tokenPrice: 0 },
-    { id: "line_6", level: 6, style: "จ้าวเขื่อน", name: "สายเคฟลาร์ถักพิเศษ", maxTensionResist: 2.25, reelBonus: 1.15, price: 4500, tokenPrice: 0 }
+    { id: "line_2_bal", level: 2, style: "สมดุล", name: "สายเอ็นเหนียวพิเศษ (สมดุล)", maxTensionResist: 1.2, reelBonus: 1.0, price: 250, tokenPrice: 0 },
+    { id: "line_2_spd", level: 2, style: "สปีด", name: "สายเอ็นเหนียวพิเศษ (สปีด)", maxTensionResist: 1.14, reelBonus: 1.08, price: 270, tokenPrice: 0 },
+    { id: "line_2_ctl", level: 2, style: "เหนียว", name: "สายเอ็นเหนียวพิเศษ (เหนียว)", maxTensionResist: 1.28, reelBonus: 0.95, price: 280, tokenPrice: 0 },
+    { id: "line_3_bal", level: 3, style: "สมดุล", name: "สายถัก PE (สมดุล)", maxTensionResist: 1.42, reelBonus: 1.0, price: 750, tokenPrice: 0 },
+    { id: "line_3_spd", level: 3, style: "สปีด", name: "สายถัก PE (สปีด)", maxTensionResist: 1.35, reelBonus: 1.1, price: 780, tokenPrice: 0 },
+    { id: "line_3_ctl", level: 3, style: "เหนียว", name: "สายถัก PE (เหนียว)", maxTensionResist: 1.52, reelBonus: 0.95, price: 790, tokenPrice: 0 },
+    { id: "line_4_bal", level: 4, style: "สมดุล", name: "สายฟลูออโรคาร์บอน (สมดุล)", maxTensionResist: 1.65, reelBonus: 1.0, price: 1900, tokenPrice: 0 },
+    { id: "line_4_spd", level: 4, style: "สปีด", name: "สายฟลูออโรคาร์บอน (สปีด)", maxTensionResist: 1.56, reelBonus: 1.12, price: 1900, tokenPrice: 0 },
+    { id: "line_4_ctl", level: 4, style: "เหนียว", name: "สายฟลูออโรคาร์บอน (เหนียว)", maxTensionResist: 1.76, reelBonus: 0.95, price: 2000, tokenPrice: 0 },
+    { id: "line_token_pro", level: 4, style: "พิเศษ", name: "สายถักไทเทเนียม (พิเศษ)", maxTensionResist: 1.78, reelBonus: 1.08, price: 0, tokenPrice: 16 },
+    { id: "line_5", level: 5, style: "ตำนาน", name: "สายไหมจักรพรรดิ", maxTensionResist: 1.95, reelBonus: 1.05, price: 3600, tokenPrice: 0 },
+    { id: "line_6", level: 6, style: "จ้าวเขื่อน", name: "สายเคฟลาร์ถักพิเศษ", maxTensionResist: 2.25, reelBonus: 1.15, price: 6800, tokenPrice: 0 }
   ];
 
   const FLOATS = [
     { id: "float_1", name: "ทุ่นไม้ก๊อกพื้นฐาน", desc: "ทุ่นมาตรฐานสำหรับผู้เริ่มต้น", biteSpeedMult: 1.0, hookWindowBonus: 0, rareBonus: 1.0, price: 0, tokenPrice: 0 },
-    { id: "float_2", name: "ทุ่นไวต่อการแตะเหยื่อ", desc: "ปลาเข้ามากินเร็วขึ้น 15% | +0.3 วิ ตอนเกี่ยว", biteSpeedMult: 0.85, hookWindowBonus: 0.3, rareBonus: 1.0, price: 180, tokenPrice: 0 },
-    { id: "float_3", name: "ทุ่นเรืองแสง", desc: "ปลาเข้ามากินเร็วขึ้น 20% | +0.45 วิ | เด่นช่วงเย็น/กลางคืน", biteSpeedMult: 0.8, hookWindowBonus: 0.45, rareBonus: 1.18, nightBonus: true, price: 450, tokenPrice: 0 },
-    { id: "float_4", name: "ทุ่นน้ำลึกแม่นยำ", desc: "ปลาเข้ามากินเร็วขึ้น 22% | +0.6 วิ | เพิ่มโอกาสปลาหายาก", biteSpeedMult: 0.78, hookWindowBonus: 0.6, rareBonus: 1.25, price: 950, tokenPrice: 0 },
-    { id: "float_6", name: "ทุ่นไทเทเนียมน้ำลึก", desc: "ปลาเข้ามากินเร็วขึ้น 30% | +0.9 วิ | ดึงดูดปลาหายากสูง", biteSpeedMult: 0.7, hookWindowBonus: 0.9, rareBonus: 1.45, price: 2800, tokenPrice: 0 },
-    { id: "float_token_gold", name: "ทุ่นทองคำนำโชค (พิเศษ)", desc: "ปลาเข้ามากินเร็วขึ้น 28% | +0.75 วิ | ดึงดูดปลาหายากสูง", biteSpeedMult: 0.72, hookWindowBonus: 0.75, rareBonus: 1.4, price: 0, tokenPrice: 6 }
+    { id: "float_2", name: "ทุ่นไวต่อการแตะเหยื่อ", desc: "ปลาเข้ามากินเร็วขึ้น 15% | +0.3 วิ ตอนเกี่ยว", biteSpeedMult: 0.85, hookWindowBonus: 0.3, rareBonus: 1.0, price: 210, tokenPrice: 0 },
+    { id: "float_3", name: "ทุ่นเรืองแสง", desc: "ปลาเข้ามากินเร็วขึ้น 20% | +0.45 วิ | เด่นช่วงเย็น/กลางคืน", biteSpeedMult: 0.8, hookWindowBonus: 0.45, rareBonus: 1.18, nightBonus: true, price: 590, tokenPrice: 0 },
+    { id: "float_4", name: "ทุ่นน้ำลึกแม่นยำ", desc: "ปลาเข้ามากินเร็วขึ้น 22% | +0.6 วิ | เพิ่มโอกาสปลาหายาก", biteSpeedMult: 0.78, hookWindowBonus: 0.6, rareBonus: 1.25, price: 1400, tokenPrice: 0 },
+    { id: "float_6", name: "ทุ่นไทเทเนียมน้ำลึก", desc: "ปลาเข้ามากินเร็วขึ้น 30% | +0.9 วิ | ดึงดูดปลาหายากสูง", biteSpeedMult: 0.7, hookWindowBonus: 0.9, rareBonus: 1.45, price: 4200, tokenPrice: 0 },
+    { id: "float_token_gold", name: "ทุ่นทองคำนำโชค (พิเศษ)", desc: "ปลาเข้ามากินเร็วขึ้น 28% | +0.75 วิ | ดึงดูดปลาหายากสูง", biteSpeedMult: 0.72, hookWindowBonus: 0.75, rareBonus: 1.4, price: 0, tokenPrice: 13 }
   ];
 
   const SUPPLIES = [
@@ -498,81 +498,81 @@ window.FishingDB = (function () {
   ];
 
   const MISSIONS = [
-    { id: "m_tilapia_5", title: "จับปลานิล 5 ตัว", type: "species", targetId: "tilapia", goal: 5, rewardCoins: 70, rewardTokens: 1 },
-    { id: "m_catfish_3", title: "จับปลาดุก 3 ตัว", type: "species", targetId: "catfish", goal: 3, rewardCoins: 110, rewardTokens: 1 },
-    { id: "m_weight_5", title: "จับปลาน้ำหนักเกิน 5 กิโลกรัม", type: "weight_over", goalWeight: 5.0, goal: 1, rewardCoins: 120, rewardTokens: 2 },
-    { id: "m_bread_3", title: "จับปลาด้วยเหยื่อขนมปัง 3 ตัว", type: "bait", targetId: "bread", goal: 3, rewardCoins: 65, rewardTokens: 1 },
-    { id: "m_total_10", title: "จับปลาให้ครบ 10 ตัว", type: "total", goal: 10, rewardCoins: 150, rewardTokens: 2 },
-    { id: "m_rare_1", title: "จับปลาหายากหรือระดับตำนานให้สำเร็จ", type: "rarity_min", minTier: 3, goal: 1, rewardCoins: 210, rewardTokens: 3 }
+    { id: "m_tilapia_5", title: "จับปลานิล 10 ตัว", type: "species", targetId: "tilapia", goal: 10, rewardCoins: 90, rewardTokens: 0 },
+    { id: "m_catfish_3", title: "จับปลาดุก 6 ตัว", type: "species", targetId: "catfish", goal: 6, rewardCoins: 140, rewardTokens: 1 },
+    { id: "m_weight_5", title: "จับปลาน้ำหนักเกิน 7 กิโลกรัม", type: "weight_over", goalWeight: 7.0, goal: 1, rewardCoins: 150, rewardTokens: 1 },
+    { id: "m_bread_3", title: "จับปลาด้วยเหยื่อขนมปัง 8 ตัว", type: "bait", targetId: "bread", goal: 8, rewardCoins: 85, rewardTokens: 0 },
+    { id: "m_total_10", title: "จับปลาให้ครบ 25 ตัว", type: "total", goal: 25, rewardCoins: 200, rewardTokens: 1 },
+    { id: "m_rare_1", title: "จับปลาหายากหรือระดับตำนานครบ 3 ตัว", type: "rarity_min", minTier: 3, goal: 3, rewardCoins: 260, rewardTokens: 2 }
   ];
 
   // คลังภารกิจประจำวัน 60 ภารกิจ (ง่าย 20 / กลาง 20 / ยาก 20) ไม่ซ้ำกับ 6 ภารกิจหลัก
   const DAILY_MISSIONS = [
     // --- ง่าย (20) ---
-    { id: "d_e_01", difficulty: "easy", title: "จับปลาให้ครบ 3 ตัว", type: "total", goal: 3, rewardCoins: 40, rewardTokens: 0 },
-    { id: "d_e_02", difficulty: "easy", title: "จับปลาให้ครบ 5 ตัว", type: "total", goal: 5, rewardCoins: 55, rewardTokens: 0 },
+    { id: "d_e_01", difficulty: "easy", title: "จับปลาให้ครบ 4 ตัว", type: "total", goal: 4, rewardCoins: 40, rewardTokens: 0 },
+    { id: "d_e_02", difficulty: "easy", title: "จับปลาให้ครบ 6 ตัว", type: "total", goal: 6, rewardCoins: 55, rewardTokens: 0 },
     { id: "d_e_03", difficulty: "easy", title: "จับปลากระดี่ 2 ตัว", type: "species", targetId: "gourami", goal: 2, rewardCoins: 45, rewardTokens: 0 },
-    { id: "d_e_04", difficulty: "easy", title: "จับปลากระดี่ 4 ตัว", type: "species", targetId: "gourami", goal: 4, rewardCoins: 58, rewardTokens: 1 },
+    { id: "d_e_04", difficulty: "easy", title: "จับปลากระดี่ 5 ตัว", type: "species", targetId: "gourami", goal: 5, rewardCoins: 58, rewardTokens: 0 },
     { id: "d_e_05", difficulty: "easy", title: "จับปลานิล 2 ตัว", type: "species", targetId: "tilapia", goal: 2, rewardCoins: 42, rewardTokens: 0 },
-    { id: "d_e_06", difficulty: "easy", title: "จับปลานิล 3 ตัว", type: "species", targetId: "tilapia", goal: 3, rewardCoins: 50, rewardTokens: 0 },
+    { id: "d_e_06", difficulty: "easy", title: "จับปลานิล 4 ตัว", type: "species", targetId: "tilapia", goal: 4, rewardCoins: 50, rewardTokens: 0 },
     { id: "d_e_07", difficulty: "easy", title: "จับปลาตะเพียน 2 ตัว", type: "species", targetId: "barb", goal: 2, rewardCoins: 45, rewardTokens: 0 },
-    { id: "d_e_08", difficulty: "easy", title: "จับปลาตะเพียน 4 ตัว", type: "species", targetId: "barb", goal: 4, rewardCoins: 58, rewardTokens: 1 },
-    { id: "d_e_09", difficulty: "easy", title: "จับปลาคาร์ป 2 ตัว", type: "species", targetId: "carp", goal: 2, rewardCoins: 50, rewardTokens: 0 },
-    { id: "d_e_10", difficulty: "easy", title: "ตกปลาระยะ 1 (ใกล้) ให้ได้ 3 ตัว", type: "cast_level", targetCastLevel: 1, goal: 3, rewardCoins: 42, rewardTokens: 0 },
-    { id: "d_e_11", difficulty: "easy", title: "ตกปลาระยะ 1 (ใกล้) ให้ได้ 5 ตัว", type: "cast_level", targetCastLevel: 1, goal: 5, rewardCoins: 58, rewardTokens: 0 },
-    { id: "d_e_12", difficulty: "easy", title: "จับปลาด้วยเหยื่อไส้เดือน 3 ตัว", type: "bait", targetId: "worm", goal: 3, rewardCoins: 45, rewardTokens: 0 },
-    { id: "d_e_13", difficulty: "easy", title: "จับปลาด้วยเหยื่อไส้เดือน 5 ตัว", type: "bait", targetId: "worm", goal: 5, rewardCoins: 58, rewardTokens: 1 },
-    { id: "d_e_14", difficulty: "easy", title: "จับปลาด้วยเหยื่อแมลง 3 ตัว", type: "bait", targetId: "insect", goal: 3, rewardCoins: 45, rewardTokens: 0 },
-    { id: "d_e_15", difficulty: "easy", title: "จับปลาด้วยเหยื่อแมลง 5 ตัว", type: "bait", targetId: "insect", goal: 5, rewardCoins: 58, rewardTokens: 1 },
-    { id: "d_e_16", difficulty: "easy", title: "จับปลาด้วยเหยื่อขนมปัง 2 ตัว", type: "bait", targetId: "bread", goal: 2, rewardCoins: 42, rewardTokens: 0 },
-    { id: "d_e_17", difficulty: "easy", title: "จับปลาน้ำหนักเกิน 1.0 กิโลกรัม 1 ตัว", type: "weight_over", goalWeight: 1.0, goal: 1, rewardCoins: 48, rewardTokens: 0 },
-    { id: "d_e_18", difficulty: "easy", title: "จับปลาน้ำหนักเกิน 1.5 กิโลกรัม 1 ตัว", type: "weight_over", goalWeight: 1.5, goal: 1, rewardCoins: 54, rewardTokens: 0 },
-    { id: "d_e_19", difficulty: "easy", title: "สะสมน้ำหนักปลารวมให้ได้ 4 กิโลกรัม", type: "weight_sum", goal: 4, rewardCoins: 50, rewardTokens: 0 },
-    { id: "d_e_20", difficulty: "easy", title: "สะสมน้ำหนักปลารวมให้ได้ 6 กิโลกรัม", type: "weight_sum", goal: 6, rewardCoins: 60, rewardTokens: 1 },
+    { id: "d_e_08", difficulty: "easy", title: "จับปลาตะเพียน 5 ตัว", type: "species", targetId: "barb", goal: 5, rewardCoins: 58, rewardTokens: 0 },
+    { id: "d_e_09", difficulty: "easy", title: "จับปลาคาร์ป 3 ตัว", type: "species", targetId: "carp", goal: 3, rewardCoins: 50, rewardTokens: 0 },
+    { id: "d_e_10", difficulty: "easy", title: "ตกปลาระยะ 1 (ใกล้) ให้ได้ 4 ตัว", type: "cast_level", targetCastLevel: 1, goal: 4, rewardCoins: 42, rewardTokens: 0 },
+    { id: "d_e_11", difficulty: "easy", title: "ตกปลาระยะ 1 (ใกล้) ให้ได้ 6 ตัว", type: "cast_level", targetCastLevel: 1, goal: 6, rewardCoins: 58, rewardTokens: 0 },
+    { id: "d_e_12", difficulty: "easy", title: "จับปลาด้วยเหยื่อไส้เดือน 4 ตัว", type: "bait", targetId: "worm", goal: 4, rewardCoins: 45, rewardTokens: 0 },
+    { id: "d_e_13", difficulty: "easy", title: "จับปลาด้วยเหยื่อไส้เดือน 6 ตัว", type: "bait", targetId: "worm", goal: 6, rewardCoins: 58, rewardTokens: 0 },
+    { id: "d_e_14", difficulty: "easy", title: "จับปลาด้วยเหยื่อแมลง 4 ตัว", type: "bait", targetId: "insect", goal: 4, rewardCoins: 45, rewardTokens: 0 },
+    { id: "d_e_15", difficulty: "easy", title: "จับปลาด้วยเหยื่อแมลง 6 ตัว", type: "bait", targetId: "insect", goal: 6, rewardCoins: 58, rewardTokens: 0 },
+    { id: "d_e_16", difficulty: "easy", title: "จับปลาด้วยเหยื่อขนมปัง 3 ตัว", type: "bait", targetId: "bread", goal: 3, rewardCoins: 42, rewardTokens: 0 },
+    { id: "d_e_17", difficulty: "easy", title: "จับปลาน้ำหนักเกิน 1.2 กิโลกรัม 1 ตัว", type: "weight_over", goalWeight: 1.2, goal: 1, rewardCoins: 48, rewardTokens: 0 },
+    { id: "d_e_18", difficulty: "easy", title: "จับปลาน้ำหนักเกิน 1.8 กิโลกรัม 1 ตัว", type: "weight_over", goalWeight: 1.8, goal: 1, rewardCoins: 54, rewardTokens: 0 },
+    { id: "d_e_19", difficulty: "easy", title: "สะสมน้ำหนักปลารวมให้ได้ 5 กิโลกรัม", type: "weight_sum", goal: 5, rewardCoins: 50, rewardTokens: 0 },
+    { id: "d_e_20", difficulty: "easy", title: "สะสมน้ำหนักปลารวมให้ได้ 7 กิโลกรัม", type: "weight_sum", goal: 7, rewardCoins: 60, rewardTokens: 0 },
 
     // --- กลาง (20) ---
-    { id: "d_m_01", difficulty: "medium", title: "จับปลาให้ครบ 8 ตัว", type: "total", goal: 8, rewardCoins: 95, rewardTokens: 1 },
-    { id: "d_m_02", difficulty: "medium", title: "จับปลาให้ครบ 12 ตัว", type: "total", goal: 12, rewardCoins: 120, rewardTokens: 1 },
-    { id: "d_m_03", difficulty: "medium", title: "จับปลาคาร์ป 4 ตัว", type: "species", targetId: "carp", goal: 4, rewardCoins: 100, rewardTokens: 1 },
-    { id: "d_m_04", difficulty: "medium", title: "จับปลาดุก 2 ตัว", type: "species", targetId: "catfish", goal: 2, rewardCoins: 95, rewardTokens: 1 },
-    { id: "d_m_05", difficulty: "medium", title: "จับปลาดุก 4 ตัว", type: "species", targetId: "catfish", goal: 4, rewardCoins: 125, rewardTokens: 1 },
-    { id: "d_m_06", difficulty: "medium", title: "จับปลาช่อน 2 ตัว", type: "species", targetId: "snakehead", goal: 2, rewardCoins: 102, rewardTokens: 1 },
-    { id: "d_m_07", difficulty: "medium", title: "จับปลาช่อน 3 ตัว", type: "species", targetId: "snakehead", goal: 3, rewardCoins: 126, rewardTokens: 1 },
-    { id: "d_m_08", difficulty: "medium", title: "จับปลาระดับไม่ธรรมดาขึ้นไป 2 ตัว", type: "rarity_min", minTier: 2, goal: 2, rewardCoins: 100, rewardTokens: 1 },
-    { id: "d_m_09", difficulty: "medium", title: "จับปลาระดับไม่ธรรมดาขึ้นไป 4 ตัว", type: "rarity_min", minTier: 2, goal: 4, rewardCoins: 130, rewardTokens: 1 },
-    { id: "d_m_10", difficulty: "medium", title: "ตกปลาระยะ 2 (กลาง) ให้ได้ 3 ตัว", type: "cast_level", targetCastLevel: 2, goal: 3, rewardCoins: 95, rewardTokens: 1 },
-    { id: "d_m_11", difficulty: "medium", title: "ตกปลาระยะ 2 (กลาง) ให้ได้ 5 ตัว", type: "cast_level", targetCastLevel: 2, goal: 5, rewardCoins: 118, rewardTokens: 1 },
-    { id: "d_m_12", difficulty: "medium", title: "ตกปลาระยะ 2 ขึ้นไป ให้ได้ 6 ตัว", type: "cast_min", minCastLevel: 2, goal: 6, rewardCoins: 120, rewardTokens: 1 },
-    { id: "d_m_13", difficulty: "medium", title: "จับปลาด้วยเหยื่อลูกปลา 3 ตัว", type: "bait", targetId: "minnow", goal: 3, rewardCoins: 102, rewardTokens: 1 },
-    { id: "d_m_14", difficulty: "medium", title: "จับปลาด้วยเหยื่อลูกปลา 5 ตัว", type: "bait", targetId: "minnow", goal: 5, rewardCoins: 130, rewardTokens: 1 },
-    { id: "d_m_15", difficulty: "medium", title: "จับปลาด้วยเหยื่อปลอม 2 ตัว", type: "bait", targetId: "lure", goal: 2, rewardCoins: 100, rewardTokens: 1 },
-    { id: "d_m_16", difficulty: "medium", title: "จับปลาด้วยเหยื่อปลอม 4 ตัว", type: "bait", targetId: "lure", goal: 4, rewardCoins: 135, rewardTokens: 1 },
-    { id: "d_m_17", difficulty: "medium", title: "จับปลาด้วยเหยื่อขนมปัง 5 ตัว", type: "bait", targetId: "bread", goal: 5, rewardCoins: 95, rewardTokens: 1 },
-    { id: "d_m_18", difficulty: "medium", title: "จับปลาน้ำหนักเกิน 3.0 กิโลกรัม 1 ตัว", type: "weight_over", goalWeight: 3.0, goal: 1, rewardCoins: 105, rewardTokens: 1 },
-    { id: "d_m_19", difficulty: "medium", title: "จับปลาน้ำหนักเกิน 4.0 กิโลกรัม 2 ตัว", type: "weight_over", goalWeight: 4.0, goal: 2, rewardCoins: 126, rewardTokens: 1 },
-    { id: "d_m_20", difficulty: "medium", title: "สะสมน้ำหนักปลารวมให้ได้ 15 กิโลกรัม", type: "weight_sum", goal: 15, rewardCoins: 115, rewardTokens: 1 },
+    { id: "d_m_01", difficulty: "medium", title: "จับปลาให้ครบ 10 ตัว", type: "total", goal: 10, rewardCoins: 95, rewardTokens: 0 },
+    { id: "d_m_02", difficulty: "medium", title: "จับปลาให้ครบ 14 ตัว", type: "total", goal: 14, rewardCoins: 120, rewardTokens: 0 },
+    { id: "d_m_03", difficulty: "medium", title: "จับปลาคาร์ป 5 ตัว", type: "species", targetId: "carp", goal: 5, rewardCoins: 100, rewardTokens: 0 },
+    { id: "d_m_04", difficulty: "medium", title: "จับปลาดุก 3 ตัว", type: "species", targetId: "catfish", goal: 3, rewardCoins: 95, rewardTokens: 0 },
+    { id: "d_m_05", difficulty: "medium", title: "จับปลาดุก 5 ตัว", type: "species", targetId: "catfish", goal: 5, rewardCoins: 125, rewardTokens: 0 },
+    { id: "d_m_06", difficulty: "medium", title: "จับปลาช่อน 2 ตัว", type: "species", targetId: "snakehead", goal: 2, rewardCoins: 102, rewardTokens: 0 },
+    { id: "d_m_07", difficulty: "medium", title: "จับปลาช่อน 4 ตัว", type: "species", targetId: "snakehead", goal: 4, rewardCoins: 126, rewardTokens: 0 },
+    { id: "d_m_08", difficulty: "medium", title: "จับปลาระดับไม่ธรรมดาขึ้นไป 3 ตัว", type: "rarity_min", minTier: 2, goal: 3, rewardCoins: 100, rewardTokens: 0 },
+    { id: "d_m_09", difficulty: "medium", title: "จับปลาระดับไม่ธรรมดาขึ้นไป 5 ตัว", type: "rarity_min", minTier: 2, goal: 5, rewardCoins: 130, rewardTokens: 0 },
+    { id: "d_m_10", difficulty: "medium", title: "ตกปลาระยะ 2 (กลาง) ให้ได้ 4 ตัว", type: "cast_level", targetCastLevel: 2, goal: 4, rewardCoins: 95, rewardTokens: 0 },
+    { id: "d_m_11", difficulty: "medium", title: "ตกปลาระยะ 2 (กลาง) ให้ได้ 6 ตัว", type: "cast_level", targetCastLevel: 2, goal: 6, rewardCoins: 118, rewardTokens: 1 },
+    { id: "d_m_12", difficulty: "medium", title: "ตกปลาระยะ 2 ขึ้นไป ให้ได้ 7 ตัว", type: "cast_min", minCastLevel: 2, goal: 7, rewardCoins: 120, rewardTokens: 1 },
+    { id: "d_m_13", difficulty: "medium", title: "จับปลาด้วยเหยื่อลูกปลา 4 ตัว", type: "bait", targetId: "minnow", goal: 4, rewardCoins: 102, rewardTokens: 1 },
+    { id: "d_m_14", difficulty: "medium", title: "จับปลาด้วยเหยื่อลูกปลา 6 ตัว", type: "bait", targetId: "minnow", goal: 6, rewardCoins: 130, rewardTokens: 1 },
+    { id: "d_m_15", difficulty: "medium", title: "จับปลาด้วยเหยื่อปลอม 3 ตัว", type: "bait", targetId: "lure", goal: 3, rewardCoins: 100, rewardTokens: 1 },
+    { id: "d_m_16", difficulty: "medium", title: "จับปลาด้วยเหยื่อปลอม 5 ตัว", type: "bait", targetId: "lure", goal: 5, rewardCoins: 135, rewardTokens: 1 },
+    { id: "d_m_17", difficulty: "medium", title: "จับปลาด้วยเหยื่อขนมปัง 6 ตัว", type: "bait", targetId: "bread", goal: 6, rewardCoins: 95, rewardTokens: 1 },
+    { id: "d_m_18", difficulty: "medium", title: "จับปลาน้ำหนักเกิน 3.5 กิโลกรัม 1 ตัว", type: "weight_over", goalWeight: 3.5, goal: 1, rewardCoins: 105, rewardTokens: 1 },
+    { id: "d_m_19", difficulty: "medium", title: "จับปลาน้ำหนักเกิน 4.5 กิโลกรัม 2 ตัว", type: "weight_over", goalWeight: 4.5, goal: 2, rewardCoins: 126, rewardTokens: 1 },
+    { id: "d_m_20", difficulty: "medium", title: "สะสมน้ำหนักปลารวมให้ได้ 18 กิโลกรัม", type: "weight_sum", goal: 18, rewardCoins: 115, rewardTokens: 1 },
 
     // --- ยาก (20) ---
-    { id: "d_h_01", difficulty: "hard", title: "จับปลาให้ครบ 18 ตัว", type: "total", goal: 18, rewardCoins: 190, rewardTokens: 2 },
-    { id: "d_h_02", difficulty: "hard", title: "จับปลาให้ครบ 25 ตัว", type: "total", goal: 25, rewardCoins: 235, rewardTokens: 3 },
-    { id: "d_h_03", difficulty: "hard", title: "ตกปลาระยะ 3 (ไกล) ให้ได้ 3 ตัว", type: "cast_level", targetCastLevel: 3, goal: 3, rewardCoins: 185, rewardTokens: 2 },
-    { id: "d_h_04", difficulty: "hard", title: "ตกปลาระยะ 3 (ไกล) ให้ได้ 5 ตัว", type: "cast_level", targetCastLevel: 3, goal: 5, rewardCoins: 230, rewardTokens: 3 },
-    { id: "d_h_05", difficulty: "hard", title: "ตกปลาระยะ 3 (ไกล) ให้ได้ 8 ตัว", type: "cast_level", targetCastLevel: 3, goal: 8, rewardCoins: 260, rewardTokens: 3 },
-    { id: "d_h_06", difficulty: "hard", title: "จับปลาหายากขึ้นไป 2 ตัว", type: "rarity_min", minTier: 3, goal: 2, rewardCoins: 200, rewardTokens: 2 },
-    { id: "d_h_07", difficulty: "hard", title: "จับปลาหายากขึ้นไป 3 ตัว", type: "rarity_min", minTier: 3, goal: 3, rewardCoins: 240, rewardTokens: 3 },
-    { id: "d_h_08", difficulty: "hard", title: "จับปลาเวียน 2 ตัว", type: "species", targetId: "wien", goal: 2, rewardCoins: 205, rewardTokens: 2 },
-    { id: "d_h_09", difficulty: "hard", title: "จับปลายี่สก 2 ตัว", type: "species", targetId: "yisok", goal: 2, rewardCoins: 210, rewardTokens: 2 },
-    { id: "d_h_10", difficulty: "hard", title: "จับปลาชะโด 2 ตัว", type: "species", targetId: "chado", goal: 2, rewardCoins: 225, rewardTokens: 3 },
-    { id: "d_h_11", difficulty: "hard", title: "จับปลากดคัง 2 ตัว", type: "species", targetId: "kang", goal: 2, rewardCoins: 235, rewardTokens: 3 },
-    { id: "d_h_12", difficulty: "hard", title: "จับปลาระดับไม่ธรรมดาขึ้นไป 7 ตัว", type: "rarity_min", minTier: 2, goal: 7, rewardCoins: 195, rewardTokens: 2 },
-    { id: "d_h_13", difficulty: "hard", title: "จับปลาน้ำหนักเกิน 7.0 กิโลกรัม 1 ตัว", type: "weight_over", goalWeight: 7.0, goal: 1, rewardCoins: 185, rewardTokens: 2 },
-    { id: "d_h_14", difficulty: "hard", title: "จับปลาน้ำหนักเกิน 10.0 กิโลกรัม 1 ตัว", type: "weight_over", goalWeight: 10.0, goal: 1, rewardCoins: 225, rewardTokens: 3 },
-    { id: "d_h_15", difficulty: "hard", title: "จับปลาน้ำหนักเกิน 8.0 กิโลกรัม 2 ตัว", type: "weight_over", goalWeight: 8.0, goal: 2, rewardCoins: 250, rewardTokens: 3 },
-    { id: "d_h_16", difficulty: "hard", title: "สะสมน้ำหนักปลารวมให้ได้ 35 กิโลกรัม", type: "weight_sum", goal: 35, rewardCoins: 205, rewardTokens: 2 },
-    { id: "d_h_17", difficulty: "hard", title: "สะสมน้ำหนักปลารวมให้ได้ 50 กิโลกรัม", type: "weight_sum", goal: 50, rewardCoins: 250, rewardTokens: 3 },
-    { id: "d_h_18", difficulty: "hard", title: "จับปลาด้วยเหยื่อปลอม 6 ตัว", type: "bait", targetId: "lure", goal: 6, rewardCoins: 200, rewardTokens: 2 },
-    { id: "d_h_19", difficulty: "hard", title: "จับปลาด้วยเหยื่อลูกปลา 8 ตัว", type: "bait", targetId: "minnow", goal: 8, rewardCoins: 195, rewardTokens: 2 },
-    { id: "d_h_20", difficulty: "hard", title: "จับปลาช่อน 5 ตัว", type: "species", targetId: "snakehead", goal: 5, rewardCoins: 205, rewardTokens: 2 }
+    { id: "d_h_01", difficulty: "hard", title: "จับปลาให้ครบ 21 ตัว", type: "total", goal: 21, rewardCoins: 190, rewardTokens: 1 },
+    { id: "d_h_02", difficulty: "hard", title: "จับปลาให้ครบ 30 ตัว", type: "total", goal: 30, rewardCoins: 235, rewardTokens: 1 },
+    { id: "d_h_03", difficulty: "hard", title: "ตกปลาระยะ 3 (ไกล) ให้ได้ 4 ตัว", type: "cast_level", targetCastLevel: 3, goal: 4, rewardCoins: 185, rewardTokens: 1 },
+    { id: "d_h_04", difficulty: "hard", title: "ตกปลาระยะ 3 (ไกล) ให้ได้ 6 ตัว", type: "cast_level", targetCastLevel: 3, goal: 6, rewardCoins: 230, rewardTokens: 1 },
+    { id: "d_h_05", difficulty: "hard", title: "ตกปลาระยะ 3 (ไกล) ให้ได้ 9 ตัว", type: "cast_level", targetCastLevel: 3, goal: 9, rewardCoins: 260, rewardTokens: 1 },
+    { id: "d_h_06", difficulty: "hard", title: "จับปลาหายากขึ้นไป 2 ตัว", type: "rarity_min", minTier: 3, goal: 2, rewardCoins: 200, rewardTokens: 1 },
+    { id: "d_h_07", difficulty: "hard", title: "จับปลาหายากขึ้นไป 4 ตัว", type: "rarity_min", minTier: 3, goal: 4, rewardCoins: 240, rewardTokens: 1 },
+    { id: "d_h_08", difficulty: "hard", title: "จับปลาเวียน 3 ตัว", type: "species", targetId: "wien", goal: 3, rewardCoins: 205, rewardTokens: 1 },
+    { id: "d_h_09", difficulty: "hard", title: "จับปลายี่สก 3 ตัว", type: "species", targetId: "yisok", goal: 3, rewardCoins: 210, rewardTokens: 1 },
+    { id: "d_h_10", difficulty: "hard", title: "จับปลาชะโด 3 ตัว", type: "species", targetId: "chado", goal: 3, rewardCoins: 225, rewardTokens: 1 },
+    { id: "d_h_11", difficulty: "hard", title: "จับปลากดคัง 3 ตัว", type: "species", targetId: "kang", goal: 3, rewardCoins: 235, rewardTokens: 1 },
+    { id: "d_h_12", difficulty: "hard", title: "จับปลาระดับไม่ธรรมดาขึ้นไป 8 ตัว", type: "rarity_min", minTier: 2, goal: 8, rewardCoins: 195, rewardTokens: 1 },
+    { id: "d_h_13", difficulty: "hard", title: "จับปลาน้ำหนักเกิน 8.0 กิโลกรัม 1 ตัว", type: "weight_over", goalWeight: 8.0, goal: 1, rewardCoins: 185, rewardTokens: 1 },
+    { id: "d_h_14", difficulty: "hard", title: "จับปลาน้ำหนักเกิน 11.5 กิโลกรัม 1 ตัว", type: "weight_over", goalWeight: 11.5, goal: 1, rewardCoins: 225, rewardTokens: 1 },
+    { id: "d_h_15", difficulty: "hard", title: "จับปลาน้ำหนักเกิน 9.0 กิโลกรัม 2 ตัว", type: "weight_over", goalWeight: 9.0, goal: 2, rewardCoins: 250, rewardTokens: 1 },
+    { id: "d_h_16", difficulty: "hard", title: "สะสมน้ำหนักปลารวมให้ได้ 40 กิโลกรัม", type: "weight_sum", goal: 40, rewardCoins: 205, rewardTokens: 1 },
+    { id: "d_h_17", difficulty: "hard", title: "สะสมน้ำหนักปลารวมให้ได้ 58 กิโลกรัม", type: "weight_sum", goal: 58, rewardCoins: 250, rewardTokens: 1 },
+    { id: "d_h_18", difficulty: "hard", title: "จับปลาด้วยเหยื่อปลอม 7 ตัว", type: "bait", targetId: "lure", goal: 7, rewardCoins: 200, rewardTokens: 1 },
+    { id: "d_h_19", difficulty: "hard", title: "จับปลาด้วยเหยื่อลูกปลา 9 ตัว", type: "bait", targetId: "minnow", goal: 9, rewardCoins: 195, rewardTokens: 1 },
+    { id: "d_h_20", difficulty: "hard", title: "จับปลาช่อน 6 ตัว", type: "species", targetId: "snakehead", goal: 6, rewardCoins: 205, rewardTokens: 1 }
   ];
 
   const TIMES_OF_DAY = [
@@ -609,12 +609,12 @@ window.FishingDB = (function () {
   ];
 
   const TREASURES = [
-    { id: "empty_bottle", name: "ขวดแก้วเปล่า", kind: "junk", weight: 16, sellPrice: 6 },
-    { id: "old_boot", name: "ขวดพลาสติกใส", kind: "junk", weight: 14, sellPrice: 5 },
-    { id: "driftwood", name: "กระป๋องอลูมิเนียม", kind: "junk", weight: 14, sellPrice: 8 },
+    { id: "empty_bottle", name: "ขวดแก้วเปล่า", kind: "junk", weight: 20, sellPrice: 6 },
+    { id: "old_boot", name: "ขวดพลาสติกใส", kind: "junk", weight: 17, sellPrice: 5 },
+    { id: "driftwood", name: "กระป๋องอลูมิเนียม", kind: "junk", weight: 17, sellPrice: 8 },
     { id: "supply_pack", name: "ห่อเสบียงกันน้ำ", kind: "supplies", weight: 22 },
     { id: "bait_box", name: "กล่องเหยื่อหลงทาง", kind: "baits", weight: 19 },
-    { id: "treasure_chest", name: "หีบสมบัติจมน้ำ", kind: "chest", weight: 15 }
+    { id: "treasure_chest", name: "หีบสมบัติจมน้ำ", kind: "chest", weight: 5 }
   ];
 
   const AVATAR_COLORS = [

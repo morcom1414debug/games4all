@@ -480,7 +480,7 @@ window.Combat = (function () {
       msg = `พบ${tr.name}! ได้รับเหยื่อ${bObj.name} ${qty} ชิ้น`;
     } else if (tr.kind === "chest") {
       const coins = 50 + Math.floor(Math.random() * 61);
-      const tokens = Math.random() < 0.15 ? 2 : 1;
+      const tokens = 1;
       const gotGold = Math.random() < 0.15;
       p.coins += coins;
       p.tokens += tokens;

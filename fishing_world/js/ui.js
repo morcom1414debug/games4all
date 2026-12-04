@@ -1695,6 +1695,7 @@ window.UI = (function () {
     document.getElementById("btn-open-mailbox")?.addEventListener("click", () => openMailbox());
     document.getElementById("btn-open-settings").addEventListener("click", () => openSettings());
     const goCommunityHome = () => {
+      try { sessionStorage.removeItem("fw_sheet_logged"); } catch (e) {}
       AudioEngine.play("system/select.mp3", "ui", { volume: 0.7 });
       window.location.href = "../index.html";
     };
@@ -4041,23 +4042,30 @@ window.UI = (function () {
       napCard.appendChild(napBtn);
       body.appendChild(napCard);
 
+      const fullRestPrice = 20;
       const sleepCard = document.createElement("div");
       sleepCard.className = "modal-card";
       if (window.ItemArt) sleepCard.appendChild(ItemArt.createItemCanvas("sleep", "tent", 64, 52));
       const slInfo = document.createElement("div");
       slInfo.className = "modal-card-info";
       slInfo.setAttribute("aria-hidden", "true");
-      slInfo.innerHTML = `<h3>พักผ่อนเต็มอิ่ม (ฟรี)</h3><p>ข้ามไปช่วงเวลาถัดไป ฟื้นพลังกายเต็ม 100% HP</p>`;
+      slInfo.innerHTML = `<h3>พักผ่อนเต็มอิ่ม (${fullRestPrice} Coins)</h3><p>ข้ามไปช่วงเวลาถัดไป ฟื้นพลังกายเต็ม 100% HP | ${fullRestPrice} Coins</p>`;
       sleepCard.appendChild(slInfo);
       const sleepBtn = document.createElement("button");
       sleepBtn.type = "button";
-      sleepBtn.className = "btn btn-primary";
-      sleepBtn.textContent = "พักข้ามช่วงเวลา (เต็ม 100%)";
+      sleepBtn.className = p.coins >= fullRestPrice ? "btn btn-primary" : "btn btn-secondary";
+      sleepBtn.textContent = `พักข้ามช่วงเวลา (${fullRestPrice} Coins)`;
+      sleepBtn.disabled = p.coins < fullRestPrice;
       sleepBtn.setAttribute(
         "aria-label",
-        "พักผ่อนเต็มอิ่ม ฟรี, ข้ามไปช่วงเวลาถัดไปและฟื้นพลังกายเต็ม 100% HP"
+        p.coins < fullRestPrice
+          ? `พักผ่อนเต็มอิ่ม, ราคา ${fullRestPrice} Coins, เงินไม่พอ`
+          : `พักผ่อนเต็มอิ่ม, ข้ามไปช่วงเวลาถัดไปและฟื้นพลังกายเต็ม 100% HP ราคา ${fullRestPrice} Coins`
       );
       sleepBtn.addEventListener("click", () => {
+        if (p.coins < fullRestPrice) return;
+        p.coins -= fullRestPrice;
+        GameState.save();
         closeModal();
         r.lockoutUntil = Date.now() + 3000;
         r.timeElapsed = 0;
@@ -5047,8 +5055,12 @@ window.UI = (function () {
         wrap.innerHTML = `<p>กำลังโหลดสถานะระบบ...</p>`;
         body.appendChild(wrap);
 
-        Promise.all([playersPromise, CloudAuth.adminListBannedUsers()])
-          .then(([players, banned]) => {
+        const statsPromise = typeof CloudAuth.getStatsTrackingEnabled === "function"
+          ? CloudAuth.getStatsTrackingEnabled()
+          : Promise.resolve(true);
+
+        Promise.all([playersPromise, CloudAuth.adminListBannedUsers(), statsPromise])
+          .then(([players, banned, statsEnabled]) => {
             if (!wrap.isConnected) return;
             wrap.innerHTML = "";
             const totalPlayers = players.length + 1;
@@ -5073,6 +5085,43 @@ window.UI = (function () {
               <p>โหมดปิดปรับปรุง: ${activeMaint ? `🔒 เปิดอยู่ (${escapeHtml(formatRemShort(activeMaint.expiresAt))})` : "✅ ปกติ (เปิดให้เล่น)"}</p>
             </div>`;
             wrap.appendChild(summaryCard);
+
+            const statsCard = document.createElement("div");
+            statsCard.className = "modal-card";
+            statsCard.innerHTML = `<div class="modal-card-info" aria-hidden="true">
+              <h3>บันทึกสถิติเข้า Google Sheet</h3>
+              <p>${statsEnabled ? "สถานะ: ✅ เปิดใช้งาน (บันทึกตามปกติ)" : "สถานะ: ⏸️ ปิดชั่วคราว (โหมดทดสอบ — ไม่บันทึก)"}</p>
+            </div>`;
+            const statsBtn = document.createElement("button");
+            statsBtn.type = "button";
+            statsBtn.className = statsEnabled ? "btn btn-secondary" : "btn btn-primary";
+            statsBtn.textContent = statsEnabled ? "ปิดการเก็บสถิติ" : "เปิดการเก็บสถิติ";
+            statsBtn.setAttribute("aria-pressed", statsEnabled ? "true" : "false");
+            statsBtn.setAttribute(
+              "aria-label",
+              statsEnabled
+                ? "บันทึกสถิติเข้า Google Sheet: เปิดอยู่, กดเพื่อปิดชั่วคราว"
+                : "บันทึกสถิติเข้า Google Sheet: ปิดอยู่, กดเพื่อเปิดใช้งาน"
+            );
+            statsBtn.addEventListener("click", async () => {
+              statsBtn.disabled = true;
+              try {
+                const next = await CloudAuth.setStatsTrackingEnabled(!statsEnabled);
+                AudioEngine.play("system/select.mp3", "ui", { volume: 0.75 });
+                ScreenReader.announceResult(
+                  next
+                    ? "เปิดการบันทึกสถิติเข้า Google Sheet ตามปกติแล้ว"
+                    : "ปิดการบันทึกสถิติเข้า Google Sheet ชั่วคราวแล้ว"
+                );
+                openFriends("status", searchQuery);
+              } catch (err) {
+                AudioEngine.play("system/fail.mp3", "alerts");
+                ScreenReader.announceAlert((err && err.message) || "ไม่สามารถบันทึกการตั้งค่าได้");
+                statsBtn.disabled = false;
+              }
+            });
+            statsCard.appendChild(statsBtn);
+            wrap.appendChild(statsCard);
 
             const onCard = document.createElement("div");
             onCard.className = "modal-card";
