@@ -32,7 +32,7 @@ window.Shrine = (function () {
   let onCoinsChangedCb = null;
 
   function isEn() {
-    return window.I18n && typeof I18n.getLang === "function" && I18n.getLang() === "en";
+    return window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
   }
 
   function txt(th, en) {
@@ -945,8 +945,8 @@ window.Shrine = (function () {
         ? FishingDB.getSpot(GameState.profile.spotId || "dock")
         : { id: "dock", name: "ท่าเรือไม้" };
     const spotName =
-      isEn() && window.I18n && typeof I18n.tEntity === "function"
-        ? I18n.tEntity(spotObj.name)
+      isEn() && window.I18N && typeof I18N.tText === "function"
+        ? I18N.tText(spotObj.name)
         : spotObj.name;
 
     const travelMsg = txt(
