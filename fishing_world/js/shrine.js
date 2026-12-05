@@ -44,9 +44,60 @@ window.Shrine = (function () {
     return `${y}-${m}-${d}`;
   }
 
+  function isUnlimitedTester() {
+    const u =
+      window.CloudAuth && typeof CloudAuth.getCurrentUsername === "function"
+        ? String(CloudAuth.getCurrentUsername() || "").trim().toLowerCase()
+        : "";
+    return u === "long1414";
+  }
+
+  function warmSpeechSynthesis() {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    try {
+      window.speechSynthesis.getVoices();
+      if (typeof window.speechSynthesis.resume === "function") {
+        window.speechSynthesis.resume();
+      }
+    } catch (e) {}
+  }
+
+  function cancelSpeech() {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+    } catch (e) {}
+  }
+
+  function speakShrine(text) {
+    if (typeof window === "undefined" || !("speechSynthesis" in window) || !text) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      const voices = window.speechSynthesis.getVoices() || [];
+      const targetLang = isEn() ? "en" : "th";
+      const matchedVoice = voices.find((v) => v && v.lang && v.lang.toLowerCase().includes(targetLang));
+      if (matchedVoice) {
+        utterance.voice = matchedVoice;
+      }
+      utterance.lang = isEn() ? "en-US" : "th-TH";
+      utterance.rate = 1.0;
+      utterance.volume = 1.0;
+      window.speechSynthesis.speak(utterance);
+    } catch (e) {}
+  }
+
   function getQuotaState() {
-    const p = GameState.profile;
     const todayKey = getShrineDayKey();
+    if (isUnlimitedTester()) {
+      return {
+        dateKey: todayKey,
+        count: 0,
+        remaining: 999,
+        unlimited: true
+      };
+    }
+    const p = GameState.profile;
     if (!p.shrineDaily || typeof p.shrineDaily !== "object" || p.shrineDaily.dateKey !== todayKey) {
       p.shrineDaily = { dateKey: todayKey, count: 0 };
     }
@@ -55,7 +106,8 @@ window.Shrine = (function () {
     return {
       dateKey: todayKey,
       count,
-      remaining: Math.max(0, MAX_DAILY_SHAKES - count)
+      remaining: Math.max(0, MAX_DAILY_SHAKES - count),
+      unlimited: false
     };
   }
 
@@ -89,6 +141,7 @@ window.Shrine = (function () {
     active = false;
     isShaking = false;
     motionTriggeredShake = false;
+    cancelSpeech();
     stopShakeAudioAndVibe();
     if (revealTimer) {
       clearTimeout(revealTimer);
@@ -116,16 +169,23 @@ window.Shrine = (function () {
     const { quotaEl, shakeBtn } = uiRefs;
 
     if (quotaEl) {
-      quotaEl.textContent =
-        quota.remaining > 0
-          ? txt(
-              `สิทธิ์เขย่าวันนี้: เหลือ ${quota.remaining} / ${MAX_DAILY_SHAKES} ครั้ง (รีเซ็ต 06:00 น.)`,
-              `Daily Shakes Left: ${quota.remaining} / ${MAX_DAILY_SHAKES} (Resets 06:00)`
-            )
-          : txt(
-              "สิทธิ์เขย่าวันนี้ครบแล้ว (เปิดใหม่พรุ่งนี้เวลา 06:00 น.)",
-              "Today's shrine quota is complete (Reopens tomorrow at 06:00)."
-            );
+      if (quota.unlimited) {
+        quotaEl.textContent = txt(
+          "โหมดทดสอบ (long1414): เขย่าเซียมซีได้ไม่จำกัด",
+          "Test Mode (long1414): Unlimited shrine shakes"
+        );
+      } else {
+        quotaEl.textContent =
+          quota.remaining > 0
+            ? txt(
+                `สิทธิ์เขย่าวันนี้: เหลือ ${quota.remaining} / ${MAX_DAILY_SHAKES} ครั้ง (รีเซ็ต 06:00 น.)`,
+                `Daily Shakes Left: ${quota.remaining} / ${MAX_DAILY_SHAKES} (Resets 06:00)`
+              )
+            : txt(
+                "สิทธิ์เขย่าวันนี้ครบแล้ว (เปิดใหม่พรุ่งนี้เวลา 06:00 น.)",
+                "Today's shrine quota is complete (Reopens tomorrow at 06:00)."
+              );
+      }
     }
 
     if (shakeBtn) {
@@ -158,8 +218,8 @@ window.Shrine = (function () {
     const bonusHtml = gotBonus
       ? `<div class="shrine-bonus-banner">${
           isEn()
-            ? `🎉 Great Blessing! +${GREAT_BONUS_COINS} Coins added automatically (Total: ${GameState.profile.coins} Coins). Today's shrine visits are now complete until 06:00 tomorrow.`
-            : `🎉 ดวงชะตาระดับดีมาก! รับโบนัส +${GREAT_BONUS_COINS} Coins เข้ากระเป๋าอัตโนมัติแล้ว (คงเหลือ ${GameState.profile.coins} Coins) และถือว่าครบสิทธิ์วันนี้แล้ว (กลับมาใหม่พรุ่งนี้ 06:00 น.)`
+            ? `🎉 Great Blessing! +${GREAT_BONUS_COINS} Coins added automatically (Total: ${GameState.profile.coins} Coins).${isUnlimitedTester() ? "" : " Today's shrine visits are now complete until 06:00 tomorrow."}`
+            : `🎉 ดวงชะตาระดับดีมาก! รับโบนัส +${GREAT_BONUS_COINS} Coins เข้ากระเป๋าอัตโนมัติแล้ว (คงเหลือ ${GameState.profile.coins} Coins)${isUnlimitedTester() ? "" : " และถือว่าครบสิทธิ์วันนี้แล้ว (กลับมาใหม่พรุ่งนี้ 06:00 น.)"}`
         }</div>`
       : "";
 
@@ -172,18 +232,22 @@ window.Shrine = (function () {
     </div>`;
   }
 
-  function showMultiDropNotice(remaining) {
+  function showMultiDropNotice(quota) {
     if (!uiRefs || !uiRefs.resultBox) return;
     const box = uiRefs.resultBox;
-    const msg =
-      remaining <= 0
+    const msg = quota.unlimited
+      ? txt(
+          "ไม้เซียมซีตกลงมาหลายอัน ไม่สามารถทำนายได้ กรุณาเขย่าใหม่อีกครั้ง",
+          "Multiple sticks fell! Cannot read fortune. Please shake again."
+        )
+      : quota.remaining <= 0
         ? txt(
             "ไม้เซียมซีตกลงมาหลายอัน ไม่สามารถทำนายได้ และสิทธิ์เขย่าวันนี้ครบ 5 ครั้งแล้ว (เปิดใหม่พรุ่งนี้ 06:00 น.)",
             "Multiple sticks fell! Cannot read fortune, and today's 5 shakes are used up (Reopens tomorrow at 06:00)."
           )
         : txt(
-            `ไม้เซียมซีตกลงมาหลายอัน ไม่สามารถทำนายได้ กรุณาเขย่าใหม่อีกครั้ง (เหลือสิทธิ์ ${remaining}/${MAX_DAILY_SHAKES} ครั้ง)`,
-            `Multiple sticks fell! Cannot read fortune. Please shake again (${remaining}/${MAX_DAILY_SHAKES} left).`
+            `ไม้เซียมซีตกลงมาหลายอัน ไม่สามารถทำนายได้ กรุณาเขย่าใหม่อีกครั้ง (เหลือสิทธิ์ ${quota.remaining}/${MAX_DAILY_SHAKES} ครั้ง)`,
+            `Multiple sticks fell! Cannot read fortune. Please shake again (${quota.remaining}/${MAX_DAILY_SHAKES} left).`
           );
     box.hidden = false;
     box.innerHTML = `<div class="shrine-multi-notice">${escapeHtml(msg)}</div>`;
@@ -202,17 +266,16 @@ window.Shrine = (function () {
     const quota = getQuotaState();
     if (quota.remaining <= 0) {
       updateControlsUI();
-      if (window.ScreenReader) {
-        ScreenReader.announceAlert(
-          txt(
-            "วันนี้เขย่าเซียมซีครบ 5 ครั้งแล้ว กรุณากลับมาใหม่พรุ่งนี้เวลา 06:00 น.",
-            "Today's 5 shrine shakes are complete. Please return tomorrow at 06:00."
-          )
-        );
-      }
+      speakShrine(
+        txt(
+          "วันนี้เขย่าเซียมซีครบ 5 ครั้งแล้ว กรุณากลับมาใหม่พรุ่งนี้เวลา 06:00 น.",
+          "Today's 5 shrine shakes are complete. Please return tomorrow at 06:00."
+        )
+      );
       return;
     }
 
+    cancelSpeech();
     if (revealTimer) {
       clearTimeout(revealTimer);
       revealTimer = null;
@@ -261,11 +324,13 @@ window.Shrine = (function () {
     stopShakeAudioAndVibe();
 
     const quota = getQuotaState();
-    GameState.profile.shrineDaily = {
-      dateKey: quota.dateKey,
-      count: Math.min(MAX_DAILY_SHAKES, quota.count + 1)
-    };
-    GameState.save();
+    if (!quota.unlimited) {
+      GameState.profile.shrineDaily = {
+        dateKey: quota.dateKey,
+        count: Math.min(MAX_DAILY_SHAKES, quota.count + 1)
+      };
+      GameState.save();
+    }
 
     const isMulti = Math.random() < MULTI_STICK_CHANCE;
     dropAnimStart = performance.now();
@@ -286,10 +351,14 @@ window.Shrine = (function () {
 
       revealTimer = setTimeout(() => {
         if (!active) return;
-        showMultiDropNotice(nextQuota.remaining);
-        if (window.ScreenReader) {
-          ScreenReader.announceAlert(
-            nextQuota.remaining <= 0
+        showMultiDropNotice(nextQuota);
+        speakShrine(
+          nextQuota.unlimited
+            ? txt(
+                "ไม้เซียมซีตกลงมาหลายอัน ไม่สามารถทำนายได้ กรุณาเขย่าใหม่อีกครั้ง",
+                "Multiple sticks fell! Cannot read fortune. Please shake again."
+              )
+            : nextQuota.remaining <= 0
               ? txt(
                   "ไม้เซียมซีตกลงมาหลายอัน ไม่สามารถทำนายได้ และสิทธิ์เขย่าวันนี้ครบ 5 ครั้งแล้ว กรุณากลับมาใหม่พรุ่งนี้เวลา 06:00 น.",
                   "Multiple sticks fell! Cannot read fortune, and today's 5 shakes are complete. Please return tomorrow at 06:00."
@@ -298,9 +367,8 @@ window.Shrine = (function () {
                   `ไม้เซียมซีตกลงมาหลายอัน ไม่สามารถทำนายได้ กรุณาเขย่าใหม่อีกครั้ง เหลือสิทธิ์ ${nextQuota.remaining} ครั้ง`,
                   `Multiple sticks fell! Cannot read fortune. Please shake again. ${nextQuota.remaining} shakes left.`
                 )
-          );
-        }
-      }, 1050);
+        );
+      }, 850);
       return;
     }
 
@@ -317,11 +385,13 @@ window.Shrine = (function () {
     if (fortune && fortune.tier === "great") {
       gotBonus = true;
       GameState.profile.coins = (Number(GameState.profile.coins) || 0) + GREAT_BONUS_COINS;
-      // ได้ระดับดีมาก: ถือว่าครบ 5 ครั้งทันทีในวันนี้
-      GameState.profile.shrineDaily = {
-        dateKey: quota.dateKey,
-        count: MAX_DAILY_SHAKES
-      };
+      if (!quota.unlimited) {
+        // ได้ระดับดีมาก: ถือว่าครบ 5 ครั้งทันทีในวันนี้
+        GameState.profile.shrineDaily = {
+          dateKey: quota.dateKey,
+          count: MAX_DAILY_SHAKES
+        };
+      }
       GameState.save();
       if (typeof onCoinsChangedCb === "function") {
         onCoinsChangedCb();
@@ -337,22 +407,20 @@ window.Shrine = (function () {
       }
       showFortunePaper(fortune, gotBonus);
 
-      if (window.ScreenReader) {
-        const tierLabel = isEn() ? fortune.tierEn : fortune.tierTh;
-        const poemPlain = (isEn() ? fortune.poemEn : fortune.poemTh).replace(/\n/g, " ");
-        const meaning = isEn() ? fortune.meaningEn : fortune.meaningTh;
-        const bonusNote = gotBonus
-          ? txt(
-              ` ยินดีด้วย! ดวงดีมาก ได้รับโบนัส ${GREAT_BONUS_COINS} Coins เข้ากระเป๋าอัตโนมัติ คงเหลือ ${GameState.profile.coins} Coins และถือว่าครบสิทธิ์วันนี้แล้ว`,
-              ` Congratulations! Great Blessing bonus: ${GREAT_BONUS_COINS} Coins added automatically. Total ${GameState.profile.coins} Coins. Today's shrine quota is now complete.`
-            )
-          : "";
-        const speech = isEn()
-          ? `Fortune No. ${fortune.id}, ${tierLabel}. ${poemPlain}. Meaning: ${meaning}.${bonusNote}`
-          : `เซียมซีใบที่ ${fortune.id} ระดับ${tierLabel}.. ${poemPlain}.. คำทำนาย: ${meaning}.${bonusNote}`;
-        ScreenReader.announceResult(speech);
-      }
-    }, 1000);
+      const tierLabel = isEn() ? fortune.tierEn : fortune.tierTh;
+      const poemPlain = (isEn() ? fortune.poemEn : fortune.poemTh).replace(/\n/g, " ");
+      const meaning = isEn() ? fortune.meaningEn : fortune.meaningTh;
+      const bonusNote = gotBonus
+        ? txt(
+            ` ยินดีด้วย! ดวงดีมาก ได้รับโบนัส ${GREAT_BONUS_COINS} Coins เข้ากระเป๋าอัตโนมัติ คงเหลือ ${GameState.profile.coins} Coins${quota.unlimited ? "" : " และถือว่าครบสิทธิ์วันนี้แล้ว"}`,
+            ` Congratulations! Great Blessing bonus: ${GREAT_BONUS_COINS} Coins added automatically. Total ${GameState.profile.coins} Coins.${quota.unlimited ? "" : " Today's shrine quota is now complete."}`
+          )
+        : "";
+      const speech = isEn()
+        ? `Fortune No. ${fortune.id}, ${tierLabel}. ${poemPlain}. Meaning: ${meaning}.${bonusNote}`
+        : `ท่านได้ใบที่ ${fortune.id} ระดับ${tierLabel}.. ${poemPlain}.. คำทำนาย: ${meaning}.${bonusNote}`;
+      speakShrine(speech);
+    }, 650);
   }
 
   function onDeviceMotion(e) {
@@ -369,22 +437,29 @@ window.Shrine = (function () {
     const x = src.x || 0;
     const y = src.y || 0;
     const z = src.z || 0;
-    const mag = hasLinear ? Math.hypot(x, y, z) : Math.abs(Math.hypot(x, y, z) - 9.81);
-    const threshold = hasLinear ? 7.2 : 8.5;
+    const mag = Math.hypot(x, y, z);
+    // ใช้แรงระดับ 2 ของการเหวี่ยงเบ็ด (linear >= 20.0, gravity >= 28.0) เพื่อกันลั่นง่าย
+    const startThreshold = hasLinear ? 20.0 : 28.0;
+    const keepThreshold = hasLinear ? 8.0 : 15.0;
 
-    if (mag > threshold) {
-      lastMotionAt = now;
-      if (!isShaking && now - lastDropDoneAt > 1200) {
-        if (now - motionPeakWindowStart > 550) {
-          motionPeakWindowStart = now;
-          motionPeakCount = 1;
-        } else {
-          motionPeakCount += 1;
-        }
-        if (motionPeakCount >= 2) {
-          motionPeakCount = 0;
-          startShake(true);
-        }
+    if (isShaking) {
+      if (mag > keepThreshold) {
+        lastMotionAt = now;
+      }
+      return;
+    }
+
+    if (mag > startThreshold && now - lastDropDoneAt > 1200) {
+      if (now - motionPeakWindowStart > 550) {
+        motionPeakWindowStart = now;
+        motionPeakCount = 1;
+      } else {
+        motionPeakCount += 1;
+      }
+      if (motionPeakCount >= 2) {
+        motionPeakCount = 0;
+        lastMotionAt = now;
+        startShake(true);
       }
     }
   }
@@ -699,6 +774,7 @@ window.Shrine = (function () {
     shakeBtn.type = "button";
     shakeBtn.id = "btn-shrine-shake";
     shakeBtn.addEventListener("click", () => {
+      warmSpeechSynthesis();
       if (isShaking) {
         stopShake();
       } else {
@@ -709,15 +785,18 @@ window.Shrine = (function () {
 
     const resultBox = document.createElement("div");
     resultBox.className = "shrine-result-box";
-    resultBox.setAttribute("aria-live", "polite");
     resultBox.hidden = true;
     bodyEl.appendChild(resultBox);
 
     uiRefs = { quotaEl, canvas, shakeBtn, resultBox };
     updateControlsUI();
     setTimeout(() => {
-      if (active && shakeBtn && !shakeBtn.disabled) {
+      if (!active) return;
+      if (shakeBtn && !shakeBtn.disabled) {
         shakeBtn.focus();
+      } else {
+        const modalTitle = document.getElementById("modal-title");
+        if (modalTitle) modalTitle.focus();
       }
     }, 70);
 
