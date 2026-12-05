@@ -61,6 +61,7 @@ window.GameState = (function () {
     giftsSentCount: 0,
     equippedTitleId: "rookie",
     unlockedTitles: ["rookie"],
+    claimedBroadcastCoinsIds: [],
     duelStats: {
       total: { wins: 0, losses: 0, ties: 0 },
       byFriend: {}
@@ -463,7 +464,8 @@ window.GameState = (function () {
     rare_2: { id: "rare_2", label: "🐟 เพิ่มโอกาสเจอปลาหายาก/ตำนาน x2", coinsMult: 1, rareMult: 2, tokenBonus: 0, shopDiscount: 0 },
     tokens_bonus: { id: "tokens_bonus", label: "🪙 โบนัส Rare Tokens +1 (ปลา Tier 3+)", coinsMult: 1, rareMult: 1, tokenBonus: 1, shopDiscount: 0 },
     shop_discount_20: { id: "shop_discount_20", label: "🛒 ลดราคาร้านค้า 20% (สินค้า Coins)", coinsMult: 1, rareMult: 1, tokenBonus: 0, shopDiscount: 0.2 },
-    super_event: { id: "super_event", label: "🎉 Super Event (Coins x2 + ปลาหายาก x2)", coinsMult: 2, rareMult: 2, tokenBonus: 0, shopDiscount: 0 }
+    super_event: { id: "super_event", label: "🎉 Super Event (Coins x2 + ปลาหายาก x2)", coinsMult: 2, rareMult: 2, tokenBonus: 0, shopDiscount: 0 },
+    free_coins: { id: "free_coins", label: "🪙 แจก Coins ฟรีตามเวลา (2 ชม.)", coinsMult: 1, rareMult: 1, tokenBonus: 0, shopDiscount: 0 }
   };
 
   let liveBroadcasts = [];
@@ -480,7 +482,7 @@ window.GameState = (function () {
         : Date.now();
     const sorted = liveBroadcasts.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     for (const b of sorted) {
-      if (!b || !b.eventEffect || b.eventEffect === "none") continue;
+      if (!b || !b.eventEffect || b.eventEffect === "none" || b.eventEffect === "free_coins") continue;
       const exp = Number(b.expiresAt) || 0;
       if (exp > 0 && now >= exp) continue;
       const cfg = EVENT_EFFECTS[b.eventEffect];
@@ -504,17 +506,125 @@ window.GameState = (function () {
     const sorted = liveBroadcasts.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     for (const b of sorted) {
       if (!b || !b.maintenanceMode) continue;
+      const startsAt = Number(b.maintenanceStartsAt) || 0;
+      if (startsAt > 0 && now < startsAt) continue;
       const exp = Number(b.expiresAt) || 0;
       if (exp > 0 && now >= exp) continue;
       return {
         broadcastId: b.id,
         title: b.label || "ปิดปรับปรุงระบบชั่วคราว",
         text: b.text || "",
+        startsAt,
         expiresAt: exp,
         createdAt: b.createdAt || 0
       };
     }
     return null;
+  }
+
+  function getPendingMaintenance() {
+    if (!liveBroadcasts.length) return null;
+    const now =
+      window.CloudAuth && typeof CloudAuth.getServerNow === "function"
+        ? CloudAuth.getServerNow()
+        : Date.now();
+    const sorted = liveBroadcasts.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    for (const b of sorted) {
+      if (!b || !b.maintenanceMode) continue;
+      const startsAt = Number(b.maintenanceStartsAt) || 0;
+      if (!startsAt || now >= startsAt) continue;
+      const exp = Number(b.expiresAt) || 0;
+      if (exp > 0 && now >= exp) continue;
+      return {
+        broadcastId: b.id,
+        title: b.label || "ปิดปรับปรุงระบบชั่วคราว",
+        text: b.text || "",
+        startsAt,
+        expiresAt: exp,
+        createdAt: b.createdAt || 0
+      };
+    }
+    return null;
+  }
+
+  function formatDateKey(ts) {
+    const d = new Date(ts);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function getTimedFreeCoinsStatus() {
+    if (!liveBroadcasts.length) return null;
+    const now =
+      window.CloudAuth && typeof CloudAuth.getServerNow === "function"
+        ? CloudAuth.getServerNow()
+        : Date.now();
+    const sorted = liveBroadcasts.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    for (const b of sorted) {
+      if (!b || b.eventEffect !== "free_coins" || !(Number(b.freeCoinsAmount) > 0)) continue;
+      const amount = Math.floor(Number(b.freeCoinsAmount) || 0);
+      const startHour = Math.max(0, Math.min(23, Math.floor(Number(b.freeCoinsStartHour) || 0)));
+      const repeat = b.freeCoinsRepeat === "daily" ? "daily" : "once";
+      const exp = Number(b.expiresAt) || 0;
+      if (repeat === "once" && exp > 0 && now >= exp) continue;
+
+      let startAt = 0;
+      let endAt = 0;
+      let windowKey = b.id;
+
+      if (repeat === "daily") {
+        const d = new Date(now);
+        d.setHours(startHour, 0, 0, 0);
+        let st = d.getTime();
+        if (now >= st + 2 * 3600 * 1000) {
+          st += 24 * 3600 * 1000;
+        }
+        startAt = st;
+        endAt = st + 2 * 3600 * 1000;
+        windowKey = `${b.id}_${formatDateKey(startAt)}`;
+      } else {
+        startAt = Number(b.claimStartAt) || 0;
+        endAt = Number(b.claimEndAt) || (startAt ? startAt + 2 * 3600 * 1000 : 0);
+      }
+
+      if (!startAt || !endAt) continue;
+      const inWindow = now >= startAt && now < endAt;
+      const claimedIds = Array.isArray(profile.claimedBroadcastCoinsIds) ? profile.claimedBroadcastCoinsIds : [];
+      const claimed = claimedIds.includes(windowKey);
+
+      return {
+        broadcastId: b.id,
+        title: b.label || "กิจกรรมพิเศษ",
+        text: b.text || "",
+        amount,
+        startHour,
+        repeat,
+        startAt,
+        endAt,
+        windowKey,
+        inWindow,
+        claimed
+      };
+    }
+    return null;
+  }
+
+  function claimTimedFreeCoins(statusObj) {
+    const st = statusObj || getTimedFreeCoinsStatus();
+    if (!st || !st.inWindow || !(st.amount > 0)) return 0;
+    if (!Array.isArray(profile.claimedBroadcastCoinsIds)) {
+      profile.claimedBroadcastCoinsIds = [];
+    }
+    if (profile.claimedBroadcastCoinsIds.includes(st.windowKey)) return 0;
+    profile.claimedBroadcastCoinsIds.push(st.windowKey);
+    if (profile.claimedBroadcastCoinsIds.length > 40) {
+      profile.claimedBroadcastCoinsIds = profile.claimedBroadcastCoinsIds.slice(-40);
+    }
+    profile.coins = (Number(profile.coins) || 0) + st.amount;
+    save();
+    return st.amount;
   }
 
   clearOldLocalSavesOnce();
@@ -543,6 +653,9 @@ window.GameState = (function () {
     setLiveBroadcasts,
     getActiveEvent,
     getActiveMaintenance,
+    getPendingMaintenance,
+    getTimedFreeCoinsStatus,
+    claimTimedFreeCoins,
     consumeNewlyUnlockedTitles,
     recordDuelOutcome,
     incrementGiftsSentCount

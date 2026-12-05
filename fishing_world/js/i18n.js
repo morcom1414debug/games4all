@@ -713,7 +713,32 @@ window.I18N = (function () {
     "กินแล้ว!": "Biting!",
     "ชั้นดี": "Quality",
     "ชั้นเลิศ": "Prime",
-    "สายเบ็ดขาด! ปลาหลุดไปแล้ว (กด Space ตกต่อ หรือ Esc ออก)": "Line snapped! The fish got away. (Space to cast, Esc to exit)"
+    "สายเบ็ดขาด! ปลาหลุดไปแล้ว (กด Space ตกต่อ หรือ Esc ออก)": "Line snapped! The fish got away. (Space to cast, Esc to exit)",
+    "ระบบจะปิดปรับปรุงในอีก 1 นาที กรุณาจบการตกปลาหรือดวล": "Server maintenance starts in 1 minute. Please finish fishing or your duel!",
+    "เตือนล่วงหน้าก่อนปิดปรับปรุง:": "Maintenance Countdown:",
+    "เตือนล่วงหน้า 3 นาที (แนะนำ)": "3-Minute Warning (Recommended)",
+    "ล็อกทันที (0 นาที)": "Lock Immediately (0 min)",
+    "เตือนล่วงหน้า 5 นาที": "5-Minute Warning",
+    "แบนชั่วคราว (Temp Ban)": "Temporary Ban (Temp Ban)",
+    "แบน 1 ชม.": "Ban 1h",
+    "แบน 24 ชม.": "Ban 24h",
+    "แบน 7 วัน": "Ban 7d",
+    "ปลดแบนชั่วคราว": "Lift Temp Ban",
+    "ระงับแชท (Mute)": "Mute Chat",
+    "ปิดแชท 1 ชม.": "Mute 1h",
+    "ปิดแชท 24 ชม.": "Mute 24h",
+    "ปิดแชทถาวร": "Mute Permanently",
+    "เปิดแชท": "Unmute",
+    "บัญชีนี้ถูกระงับชั่วคราว": "This account is temporarily suspended.",
+    "⛔ ถูกแบนชั่วคราว": "⛔ Temp Banned",
+    "🔇 ถูกระงับแชท": "🔇 Chat Muted",
+    "ดำเนินการไม่สำเร็จ": "Action failed",
+    "🪙 แจก Coins ฟรีตามเวลา (2 ชม.)": "🪙 Timed Free Coins Event (2h)",
+    "เวลาเริ่มแจก (เปิดรับ 2 ชั่วโมง):": "Start Time (2-hour window):",
+    "จำนวน Coins ฟรี:": "Free Coins Amount:",
+    "รูปแบบกิจกรรม:": "Event Schedule:",
+    "ครั้งเดียว (หมดอายุเมื่อจบ 2 ชม.)": "One-time (expires after 2h)",
+    "ทุกวัน (วนซ้ำเวลาเดิมทุกวัน)": "Daily (repeats at the same time every day)"
   };
 
   const TERM_MAP = {
@@ -1425,7 +1450,24 @@ window.I18N = (function () {
     [/^เงินของคุณ: ([\d,]+) Coins$/, (_, c) => `Your Balance: ${c} Coins`],
     [/^ส่ง (.+?) ให้ (.+?) เรียบร้อยแล้ว$/, (_, item, u) => `Sent ${tEntity(item)} to ${u}!`],
     [/^เพื่อนชื่อ (.+?) ส่ง (\d+) Coins ให้คุณในกระเป๋าแล้ว$/, (_, u, c) => `${u} sent you ${c} Coins!`],
-    [/^เพื่อนชื่อ (.+?) ส่ง (.+?) ให้คุณในกระเป๋าแล้ว$/, (_, u, item) => `${u} sent you ${tEntity(item)}!`]
+    [/^เพื่อนชื่อ (.+?) ส่ง (.+?) ให้คุณในกระเป๋าแล้ว$/, (_, u, item) => `${u} sent you ${tEntity(item)}!`],
+    [/^ระบบจะปิดปรับปรุงชั่วคราวในอีก (\d+) นาที(?:: (.+))?$/, (_, m, msg) => `Server maintenance starts in ${m} min${msg ? `: ${msg}` : "."}`],
+    [/^⏳ กำลังนับถอยหลังปิดปรับปรุงระบบ \(อีก (\d+) นาที\)$/, (_, m) => `⏳ Maintenance countdown (${m} min left)`],
+    [/^บัญชีนี้ถูกระงับชั่วคราว \((.+)\)$/, (_, rem) => `This account is temporarily suspended (${translateText(rem)}).`],
+    [/^คุณถูกระงับการส่งข้อความแชท \((.+)\)$/, (_, rem) => `You are muted from sending chat messages (${translateText(rem)}).`],
+    [/^อีก (\d+) ชม\. (\d+) นาที$/, (_, h, m) => `${h}h ${m}m left`],
+    [/^อีก (\d+) ชม\.$/, (_, h) => `${h}h left`],
+    [/^อีก (\d+) นาที$/, (_, m) => `${m}m left`],
+    [/^ระงับการเข้าเล่นชั่วคราวโดยไม่ลบข้อมูลบัญชีของ (.+)$/, (_, u) => `Temporarily suspend ${u} without deleting their game data.`],
+    [/^ปิดการส่งข้อความแชทของ (.+?) ชั่วคราวหรือถาวร \(ยังตกปลาได้ปกติ\)$/, (_, u) => `Mute ${u}'s chat temporarily or permanently (they can still fish normally).`],
+    [/^แบนชั่วคราว (.+?) เรียบร้อยแล้ว$/, (_, u) => `Temporarily banned ${u}!`],
+    [/^ปลดแบนชั่วคราว (.+?) เรียบร้อยแล้ว$/, (_, u) => `Lifted temporary ban for ${u}!`],
+    [/^ระงับแชท (.+?) เรียบร้อยแล้ว$/, (_, u) => `Muted ${u}'s chat!`],
+    [/^เปิดแชทให้ (.+?) เรียบร้อยแล้ว$/, (_, u) => `Unmuted ${u}'s chat!`],
+    [/^ได้รับ \+(\d+) Coins พิเศษจากกิจกรรม Admin!(?: \((.+)\))?$/, (_, amt, msg) => `Received +${amt} bonus Coins from the Admin Special Event!${msg ? ` (${msg})` : ""}`],
+    [/^🪙 กิจกรรมแจกฟรี (\d+) Coins กำลังเปิดรับ! \(([^)]+)\)(.*)$/, (_, amt, range, claimed) => `🪙 Free ${amt} Coins Event LIVE NOW! (${range})${claimed && claimed.includes("รับแล้ว") ? " [Claimed]" : ""}`],
+    [/^⏳ กิจกรรมแจกฟรี (\d+) Coins เวลา ([^\s(]+(?: – [^\s(]+)?)(.*)$/, (_, amt, range, rep) => `⏳ Free ${amt} Coins Event at ${range}${rep && rep.includes("ทุกวัน") ? " (Daily)" : ""}`],
+    [/^🪙 แจกฟรี (\d+) Coins \(([^)]+)\)$/, (_, amt, range) => `🪙 Free ${amt} Coins (${range})`]
   ];
 
   function hasThai(str) {

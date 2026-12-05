@@ -199,10 +199,59 @@ window.ScreenReader = (function () {
     return `${angleDeg}° (ขวาสุด)`;
   }
 
+  const socialQueue = [];
+  let socialTimer = null;
+  let socialBusy = false;
+
+  function processSocialQueue() {
+    if (socialBusy || !socialQueue.length) return;
+    const phase = window.GameState && GameState.round ? GameState.round.phase : "idle";
+    if (phase === "biting" || phase === "fighting") {
+      if (socialTimer) clearTimeout(socialTimer);
+      socialTimer = setTimeout(processSocialQueue, 500);
+      return;
+    }
+    const nextText = socialQueue.shift();
+    const sEl = elStatus();
+    if (!sEl || !nextText) {
+      if (socialQueue.length) {
+        socialTimer = setTimeout(processSocialQueue, 200);
+      }
+      return;
+    }
+    socialBusy = true;
+    const finalMsg = window.I18N && typeof I18N.tText === "function" ? I18N.tText(nextText) : nextText;
+    sEl.textContent = "";
+    setTimeout(() => {
+      sEl.textContent = finalMsg;
+      if (clearTimers.status) clearTimeout(clearTimers.status);
+      clearTimers.status = setTimeout(() => {
+        if (sEl.textContent === finalMsg) sEl.textContent = "";
+      }, 350);
+      socialBusy = false;
+      if (socialQueue.length) {
+        socialTimer = setTimeout(processSocialQueue, 650);
+      }
+    }, 30);
+  }
+
+  function announceSocial(text, delayMs = 0) {
+    if (!text || typeof text !== "string") return;
+    const clean = text.trim();
+    if (!clean) return;
+    if (socialQueue.length >= 6) socialQueue.shift();
+    socialQueue.push(clean);
+    if (!socialBusy) {
+      if (socialTimer) clearTimeout(socialTimer);
+      socialTimer = setTimeout(processSocialQueue, Math.max(30, Number(delayMs) || 0));
+    }
+  }
+
   return {
     announceStatus,
     announceAlert,
     announceResult,
+    announceSocial,
     notifyKeyInput,
     clearAll,
     describeDirection,

@@ -1,0 +1,17 @@
+Created SKILL.md
+
+สร้างเป็น **Skill** และคู่มือใช้งานไว้ให้เรียบร้อยแล้วครับที่:
+[SKILL.md](file:///C:/Users/morco/.gemini/config/skills/games4all-stats-tracker/SKILL.md) (ชื่อ Skill: `games4all-stats-tracker`)
+
+### วิธีนำไปใช้ในอนาคต & การใช้ที่บ้าน
+1. **บนเครื่องนี้:** เวลาทำเกมอื่น แค่สั่งว่า *"เพิ่มระบบบันทึกสถิติเข้า Google Sheet แบบเดียวกับ Fishing World (ใช้ skill games4all-stats-tracker)"* ระบบจะดึงคู่มือและโค้ดชุดนี้ไปใส่ให้ทันทีครับ
+2. **การนำไปใช้ที่บ้าน (สำคัญ):** ไฟล์ Skill ใน `C:\Users\morco\.gemini\config\skills\` จะเก็บอยู่ **เฉพาะในเครื่องนี้** (ไม่ซิงก์ข้ามเครื่องตามบัญชีอัตโนมัติ)
+   * **วิธีพกไปใช้ที่บ้าน:** ก๊อปปี้โฟลเดอร์ `C:\Users\morco\.gemini\config\skills\games4all-stats-tracker` ไปวางในตำแหน่งเดียวกันบนคอมพิวเตอร์ที่บ้าน (`%USERPROFILE%\.gemini\config\skills\games4all-stats-tracker`) หรืออัปไฟล์ [SKILL.md](file:///C:/Users/morco/.gemini/config/skills/games4all-stats-tracker/SKILL.md) เก็บไว้ใน Google Drive / GitHub แล้วส่งให้แชทที่บ้านอ่านได้เลยครับ
+
+ทำตามนี้ได้เลยครับ (4 ขั้นสั้นๆ):
+
+1. กดปุ่ม **`Win + R`** บนคีย์บอร์ด
+2. วางเส้นทางนี้ลงไป แล้วกด **Enter**:
+   `C:\Users\morco\.gemini\config\skills\games4all-stats-tracker`
+3. จะเปิดโฟลเดอร์ที่มีไฟล์ `SKILL.md` ขึ้นมาทันที → **ก๊อปปี้ทั้งโฟลเดอร์ `games4all-stats-tracker`** เก็บใส่ Flash Drive / Google Drive / LINE หรือส่งเข้าอีเมลตัวเองไว้
+4. **เมื่อถึงบ้าน:** กด **`Win + R`** → พิมพ์ `%USERPROFILE%\.gemini\config\skills` → กด **Enter** แล้ววางโฟลเดอร์ `games4all-stats-tracker` ลงไปครับ *(ถ้ายังไม่มีโฟลเดอร์ `skills` ให้สร้างโฟลเดอร์ชื่อนี้ได้เลย)*
