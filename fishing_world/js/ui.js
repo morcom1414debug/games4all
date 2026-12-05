@@ -3276,6 +3276,9 @@ window.UI = (function () {
       shrineBtn.style.width = "100%";
       shrineBtn.textContent = "⛩️ ศาลเจ้าคุ้งน้ำ";
       shrineBtn.addEventListener("click", () => {
+        if (window.Shrine && typeof Shrine.warmSpeech === "function") {
+          Shrine.warmSpeech();
+        }
         AudioEngine.play("system/select.mp3", "ui", { volume: 0.7 });
         openShrineTravel();
       });
@@ -3288,10 +3291,19 @@ window.UI = (function () {
     openModal(
       "กำลังเดินทางไปศาลเจ้าคุ้งน้ำ...",
       (body) => {
-        if (window.Shrine && typeof Shrine.mountTravel === "function") {
-          Shrine.mountTravel(body, () => openShrineSpot());
-        } else {
+        const announceArrival = () => {
+          const isEn = window.I18n && typeof I18n.getLang === "function" && I18n.getLang() === "en";
+          ScreenReader.announceStatus(
+            isEn
+              ? "Arrived at Riverbend Shrine! You may make a wish now."
+              : "ถึงศาลเจ้าคุ้งน้ำแล้ว ขอพรได้เลย"
+          );
           openShrineSpot();
+        };
+        if (window.Shrine && typeof Shrine.mountTravel === "function") {
+          Shrine.mountTravel(body, announceArrival);
+        } else {
+          announceArrival();
         }
       },
       { focusHeading: true }

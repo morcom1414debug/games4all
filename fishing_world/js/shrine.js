@@ -59,9 +59,11 @@ window.Shrine = (function () {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     try {
       window.speechSynthesis.getVoices();
-      if (typeof window.speechSynthesis.resume === "function") {
-        window.speechSynthesis.resume();
-      }
+      const u = new SpeechSynthesisUtterance(" ");
+      u.volume = 0;
+      u.rate = 2.0;
+      u.lang = isEn() ? "en-US" : "th-TH";
+      window.speechSynthesis.speak(u);
     } catch (e) {}
   }
 
@@ -72,7 +74,9 @@ window.Shrine = (function () {
     }
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     try {
-      window.speechSynthesis.cancel();
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel();
+      }
     } catch (e) {}
   }
 
@@ -94,13 +98,18 @@ window.Shrine = (function () {
     }
 
     try {
-      window.speechSynthesis.cancel();
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel();
+      }
       const utterance = new SpeechSynthesisUtterance(text);
-      const voices = window.speechSynthesis.getVoices() || [];
-      const targetLang = isEn() ? "en" : "th";
-      const matchedVoice = voices.find((v) => v && v.lang && v.lang.toLowerCase().includes(targetLang));
-      if (matchedVoice) {
-        utterance.voice = matchedVoice;
+      const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent || "");
+      if (!isIOS) {
+        const voices = window.speechSynthesis.getVoices() || [];
+        const targetLang = isEn() ? "en" : "th";
+        const matchedVoice = voices.find((v) => v && v.lang && v.lang.toLowerCase().includes(targetLang));
+        if (matchedVoice) {
+          utterance.voice = matchedVoice;
+        }
       }
       utterance.lang = isEn() ? "en-US" : "th-TH";
       utterance.rate = 1.0;
@@ -385,6 +394,12 @@ window.Shrine = (function () {
       isRevealing = false;
       lastDropDoneAt = Date.now();
       updateControlsUI();
+      if (uiRefs && uiRefs.shakeBtn && !uiRefs.shakeBtn.disabled) {
+        uiRefs.shakeBtn.focus();
+      } else {
+        const modalTitle = document.getElementById("modal-title");
+        if (modalTitle) modalTitle.focus();
+      }
     };
 
     const quota = getQuotaState();
@@ -1105,6 +1120,7 @@ window.Shrine = (function () {
     mount,
     mountTravel,
     cleanup,
+    warmSpeech: warmSpeechSynthesis,
     getQuotaState,
     getShrineDayKey
   };
