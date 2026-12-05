@@ -212,8 +212,10 @@ window.ScreenReader = (function () {
       return;
     }
     const nextText = socialQueue.shift();
-    const sEl = elStatus();
-    if (!sEl || !nextText) {
+    const useModal = isModalOpen() && elModalLive();
+    const targetEl = useModal ? elModalLive() : elStatus();
+    const timerKey = useModal ? "modal" : "status";
+    if (!targetEl || !nextText) {
       if (socialQueue.length) {
         socialTimer = setTimeout(processSocialQueue, 200);
       }
@@ -221,18 +223,28 @@ window.ScreenReader = (function () {
     }
     socialBusy = true;
     const finalMsg = window.I18N && typeof I18N.tText === "function" ? I18N.tText(nextText) : nextText;
-    sEl.textContent = "";
-    setTimeout(() => {
-      sEl.textContent = finalMsg;
-      if (clearTimers.status) clearTimeout(clearTimers.status);
-      clearTimers.status = setTimeout(() => {
-        if (sEl.textContent === finalMsg) sEl.textContent = "";
-      }, 350);
+    const isIOS =
+      typeof navigator !== "undefined" &&
+      (/iPad|iPhone|iPod/i.test(navigator.userAgent || "") ||
+        (navigator.platform === "MacIntel" && (navigator.maxTouchPoints || 0) > 1));
+    const socialClearMs = isIOS ? 400 : 1400;
+    const writeMsg = () => {
+      targetEl.textContent = finalMsg;
+      if (clearTimers[timerKey]) clearTimeout(clearTimers[timerKey]);
+      clearTimers[timerKey] = setTimeout(() => {
+        if (targetEl.textContent === finalMsg) targetEl.textContent = "";
+      }, socialClearMs);
       socialBusy = false;
       if (socialQueue.length) {
-        socialTimer = setTimeout(processSocialQueue, 650);
+        socialTimer = setTimeout(processSocialQueue, 900);
       }
-    }, 30);
+    };
+    if (targetEl.textContent === finalMsg) {
+      targetEl.textContent = "";
+      setTimeout(writeMsg, 60);
+    } else {
+      writeMsg();
+    }
   }
 
   function announceSocial(text, delayMs = 0) {
