@@ -895,6 +895,18 @@ window.Shrine = (function () {
     }, 150);
 
     rafId = requestAnimationFrame(drawScene);
+
+    if (options.fromTravel) {
+      revealTimer = setTimeout(() => {
+        if (!active || isShaking || isRevealing) return;
+        speakShrine(
+          txt(
+            "ถึงศาลเจ้าคุ้งน้ำแล้ว ขอพรได้เลย",
+            "Arrived at Riverbend Shrine! You may make a wish now."
+          )
+        );
+      }, 350);
+    }
   }
 
   function mountTravel(bodyEl, onArrive) {

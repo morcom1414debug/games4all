@@ -3291,30 +3291,22 @@ window.UI = (function () {
     openModal(
       "กำลังเดินทางไปศาลเจ้าคุ้งน้ำ...",
       (body) => {
-        const announceArrival = () => {
-          const isEn = window.I18n && typeof I18n.getLang === "function" && I18n.getLang() === "en";
-          ScreenReader.announceStatus(
-            isEn
-              ? "Arrived at Riverbend Shrine! You may make a wish now."
-              : "ถึงศาลเจ้าคุ้งน้ำแล้ว ขอพรได้เลย"
-          );
-          openShrineSpot();
-        };
         if (window.Shrine && typeof Shrine.mountTravel === "function") {
-          Shrine.mountTravel(body, announceArrival);
+          Shrine.mountTravel(body, () => openShrineSpot({ fromTravel: true }));
         } else {
-          announceArrival();
+          openShrineSpot({ fromTravel: true });
         }
       },
       { focusHeading: true }
     );
   }
 
-  function openShrineSpot() {
+  function openShrineSpot(options = {}) {
     setNextModalRefresher(() => openShrineSpot());
     openModal("⛩️ ศาลเจ้าคุ้งน้ำ", (body) => {
       if (window.Shrine && typeof Shrine.mount === "function") {
         Shrine.mount(body, {
+          fromTravel: Boolean(options && options.fromTravel),
           onCoinsChanged: () => render()
         });
       }
