@@ -15,6 +15,9 @@ window.Shrine = (function () {
   let lastMotionAt = 0;
   let motionTriggeredShake = false;
   let lastDropDoneAt = 0;
+  let mountedAt = 0;
+  let motionPeakCount = 0;
+  let motionPeakWindowStart = 0;
 
   // "in_cylinder" | "shaking" | "dropped_one" | "dropped_multi"
   let stickState = "in_cylinder";
@@ -354,6 +357,10 @@ window.Shrine = (function () {
 
   function onDeviceMotion(e) {
     if (!active || !GameState.profile.settings.motionEnabled) return;
+    const now = Date.now();
+    // ป้องกันการขยับมือตอนเพิ่งกดเข้าศาลเจ้าทำให้เริ่มเขย่าเองโดยไม่ได้ตั้งใจ
+    if (now - mountedAt < 900) return;
+
     const acc = e.acceleration;
     const hasLinear = !!(acc && (acc.x !== null || acc.y !== null || acc.z !== null));
     const src = hasLinear ? acc : e.accelerationIncludingGravity;
@@ -363,13 +370,21 @@ window.Shrine = (function () {
     const y = src.y || 0;
     const z = src.z || 0;
     const mag = hasLinear ? Math.hypot(x, y, z) : Math.abs(Math.hypot(x, y, z) - 9.81);
-    const threshold = hasLinear ? 4.2 : 5.0;
+    const threshold = hasLinear ? 7.2 : 8.5;
 
     if (mag > threshold) {
-      const now = Date.now();
       lastMotionAt = now;
       if (!isShaking && now - lastDropDoneAt > 1200) {
-        startShake(true);
+        if (now - motionPeakWindowStart > 550) {
+          motionPeakWindowStart = now;
+          motionPeakCount = 1;
+        } else {
+          motionPeakCount += 1;
+        }
+        if (motionPeakCount >= 2) {
+          motionPeakCount = 0;
+          startShake(true);
+        }
       }
     }
   }
@@ -647,6 +662,9 @@ window.Shrine = (function () {
   function mount(bodyEl, options = {}) {
     cleanup();
     active = true;
+    mountedAt = Date.now();
+    motionPeakCount = 0;
+    motionPeakWindowStart = 0;
     stickState = "in_cylinder";
     droppedSticks = [];
     onCoinsChangedCb = typeof options.onCoinsChanged === "function" ? options.onCoinsChanged : null;
@@ -658,8 +676,8 @@ window.Shrine = (function () {
     const desc = document.createElement("p");
     desc.className = "intro-text shrine-intro-text";
     desc.textContent = txt(
-      "กลิ่นธูปหอมกรุ่นริมคุ้งน้ำ ตั้งจิตอธิษฐานให้มั่น แล้วกดปุ่มหรือเขย่ามือถือเพื่อเสี่ยงทายเซียมซี",
-      "Incense drifts gently by the riverbend. Clear your mind, then press the button or shake your phone to draw a fortune stick."
+      "กลิ่นธูปหอมกรุ่นริมคุ้งน้ำ ตั้งจิตอธิษฐานให้มั่น แล้วเขย่าเซียมซี",
+      "Incense drifts by the riverbend. Clear your mind and shake the fortune sticks."
     );
     bodyEl.appendChild(desc);
 
@@ -697,6 +715,11 @@ window.Shrine = (function () {
 
     uiRefs = { quotaEl, canvas, shakeBtn, resultBox };
     updateControlsUI();
+    setTimeout(() => {
+      if (active && shakeBtn && !shakeBtn.disabled) {
+        shakeBtn.focus();
+      }
+    }, 70);
 
     window.addEventListener("devicemotion", onDeviceMotion);
     motionWatchTimer = setInterval(() => {

@@ -412,6 +412,8 @@ window.I18N = (function () {
     "✨ มุมลับและสถานที่พิเศษริมบึง": "✨ Hidden Corners & Special Spots",
     "แวะพักจากสายเบ็ด มาสัมผัสสถานที่ศักดิ์สิทธิ์และกิจกรรมพิเศษประจำหมู่บ้าน": "Take a break from casting to explore sacred spots and special village activities.",
     "✨ สถานที่ศักดิ์สิทธิ์": "✨ Sacred Spot",
+    "ศาลเจ้าคุ้งน้ำ": "Riverbend Shrine",
+    "⛩️ ศาลเจ้าคุ้งน้ำ": "⛩️ Riverbend Shrine",
     "ศาลเจ้าพ่อคุ้งน้ำ": "Riverbend Shrine",
     "⛩️ ศาลเจ้าพ่อคุ้งน้ำ": "⛩️ Riverbend Shrine",
     "แวะขอพรและเขย่าเซียมซีเสี่ยงทายโชคลาภประจำวันริมคุ้งน้ำ": "Visit to pray and shake fortune sticks for your daily luck by the riverbend.",

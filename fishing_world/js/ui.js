@@ -3270,50 +3270,22 @@ window.UI = (function () {
   function openSpecialSpot() {
     setNextModalRefresher(() => openSpecialSpot());
     openModal("ที่พิเศษ", (body) => {
-      const banner = document.createElement("div");
-      banner.className = "special-spot-banner";
-      banner.innerHTML = `<p class="special-spot-banner-title">✨ มุมลับและสถานที่พิเศษริมบึง</p>
-        <p class="special-spot-banner-desc">แวะพักจากสายเบ็ด มาสัมผัสสถานที่ศักดิ์สิทธิ์และกิจกรรมพิเศษประจำหมู่บ้าน</p>`;
-      body.appendChild(banner);
-
-      const places = [
-        {
-          id: "shrine",
-          icon: "⛩️",
-          badge: "✨ สถานที่ศักดิ์สิทธิ์",
-          name: "ศาลเจ้าพ่อคุ้งน้ำ",
-          desc: "แวะขอพรและเขย่าเซียมซีเสี่ยงทายโชคลาภประจำวันริมคุ้งน้ำ",
-          btnLabel: "🎋 เข้าสู่ศาลเจ้า",
-          onOpen: () => {
-            AudioEngine.play("system/select.mp3", "ui", { volume: 0.7 });
-            openShrineSpot();
-          }
-        }
-      ];
-
-      places.forEach((place) => {
-        const card = document.createElement("div");
-        card.className = "modal-card special-spot-card";
-        card.innerHTML = `<div class="modal-card-info">
-          <span class="special-spot-badge">${escapeHtml(place.badge)}</span>
-          <h3 class="special-spot-title"><span class="special-spot-icon" aria-hidden="true">${escapeHtml(place.icon)}</span> ${escapeHtml(place.name)}</h3>
-          <p>${escapeHtml(place.desc)}</p>
-        </div>`;
-
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "btn btn-primary";
-        btn.textContent = place.btnLabel;
-        btn.addEventListener("click", place.onOpen);
-        card.appendChild(btn);
-        body.appendChild(card);
+      const shrineBtn = document.createElement("button");
+      shrineBtn.type = "button";
+      shrineBtn.className = "btn btn-primary btn-large special-spot-card";
+      shrineBtn.style.width = "100%";
+      shrineBtn.textContent = "⛩️ ศาลเจ้าคุ้งน้ำ";
+      shrineBtn.addEventListener("click", () => {
+        AudioEngine.play("system/select.mp3", "ui", { volume: 0.7 });
+        openShrineSpot();
       });
+      body.appendChild(shrineBtn);
     });
   }
 
   function openShrineSpot() {
     setNextModalRefresher(() => openShrineSpot());
-    openModal("⛩️ ศาลเจ้าพ่อคุ้งน้ำ", (body) => {
+    openModal("⛩️ ศาลเจ้าคุ้งน้ำ", (body) => {
       if (window.Shrine && typeof Shrine.mount === "function") {
         Shrine.mount(body, {
           onCoinsChanged: () => render()

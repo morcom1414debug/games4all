@@ -94,7 +94,7 @@ window.AudioEngine = (function () {
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
-  const AUDIO_VERSION = "20261203bj";
+  const AUDIO_VERSION = "20261205q";
 
   function audioUrl(relPath) {
     return "audio/" + relPath + "?v=" + AUDIO_VERSION;
@@ -243,7 +243,18 @@ window.AudioEngine = (function () {
 
   function setBgmOverride(relPath) {
     bgmOverrideTrack = relPath || null;
-    return setBgmForContext();
+    if (bgmOverrideTrack && !initialized) {
+      init();
+    }
+    if (buses.environment && ctx) {
+      const targetEnv = bgmOverrideTrack ? 0 : BUS_DEFAULT_GAINS.environment;
+      buses.environment.gain.setTargetAtTime(targetEnv, ctx.currentTime, 0.08);
+    }
+    const res = setBgmForContext();
+    if (!bgmOverrideTrack && initialized) {
+      updateEnvironmentByTime();
+    }
+    return res;
   }
 
   async function setBgmForContext() {
@@ -282,7 +293,7 @@ window.AudioEngine = (function () {
   }
 
   async function updateEnvironmentByTime() {
-    if (!initialized) return;
+    if (!initialized || bgmOverrideTrack) return;
     const timeObj = FishingDB.TIMES_OF_DAY[GameState.round.timeIndex] || FishingDB.TIMES_OF_DAY[0];
     const weatherId = GameState.round.weatherId || "clear";
     const spotId = GameState.profile.spotId || "dock";
