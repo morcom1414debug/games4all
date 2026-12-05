@@ -1,13 +1,16 @@
 window.Shrine = (function () {
-  const MAX_DAILY_SHAKES = 5;
+  const MAX_DAILY_SHAKES = 8;
   const MULTI_STICK_CHANCE = 0.35;
   const GREAT_BONUS_COINS = 100;
 
   let active = false;
   let isShaking = false;
+  let isRevealing = false;
   let shakeSource = null;
   let vibrateTimer = null;
   let revealTimer = null;
+  let speechSafetyTimer = null;
+  let travelTimer = null;
   let motionWatchTimer = null;
   let rafId = 0;
 
@@ -63,14 +66,33 @@ window.Shrine = (function () {
   }
 
   function cancelSpeech() {
+    if (speechSafetyTimer) {
+      clearTimeout(speechSafetyTimer);
+      speechSafetyTimer = null;
+    }
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     try {
       window.speechSynthesis.cancel();
     } catch (e) {}
   }
 
-  function speakShrine(text) {
-    if (typeof window === "undefined" || !("speechSynthesis" in window) || !text) return;
+  function speakShrine(text, onDone) {
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      if (speechSafetyTimer) {
+        clearTimeout(speechSafetyTimer);
+        speechSafetyTimer = null;
+      }
+      if (typeof onDone === "function") onDone();
+    };
+
+    if (typeof window === "undefined" || !("speechSynthesis" in window) || !text) {
+      finish();
+      return;
+    }
+
     try {
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
@@ -83,8 +105,15 @@ window.Shrine = (function () {
       utterance.lang = isEn() ? "en-US" : "th-TH";
       utterance.rate = 1.0;
       utterance.volume = 1.0;
+      utterance.onend = finish;
+      utterance.onerror = finish;
+      // กันค้างกรณีเบราว์เซอร์บางตัวไม่ส่ง event onend
+      const maxWaitMs = Math.min(16000, Math.max(4500, text.length * 95));
+      speechSafetyTimer = setTimeout(finish, maxWaitMs);
       window.speechSynthesis.speak(utterance);
-    } catch (e) {}
+    } catch (e) {
+      finish();
+    }
   }
 
   function getQuotaState() {
@@ -94,19 +123,23 @@ window.Shrine = (function () {
         dateKey: todayKey,
         count: 0,
         remaining: 999,
+        greatClaimed: false,
         unlimited: true
       };
     }
     const p = GameState.profile;
     if (!p.shrineDaily || typeof p.shrineDaily !== "object" || p.shrineDaily.dateKey !== todayKey) {
-      p.shrineDaily = { dateKey: todayKey, count: 0 };
+      p.shrineDaily = { dateKey: todayKey, count: 0, greatClaimed: false };
     }
     const count = Math.max(0, Math.min(MAX_DAILY_SHAKES, Number(p.shrineDaily.count) || 0));
+    const greatClaimed = Boolean(p.shrineDaily.greatClaimed);
     p.shrineDaily.count = count;
+    p.shrineDaily.greatClaimed = greatClaimed;
     return {
       dateKey: todayKey,
       count,
       remaining: Math.max(0, MAX_DAILY_SHAKES - count),
+      greatClaimed,
       unlimited: false
     };
   }
@@ -137,15 +170,20 @@ window.Shrine = (function () {
     }
   }
 
-  function cleanup() {
+  function cleanup(keepBgm = false) {
     active = false;
     isShaking = false;
+    isRevealing = false;
     motionTriggeredShake = false;
     cancelSpeech();
     stopShakeAudioAndVibe();
     if (revealTimer) {
       clearTimeout(revealTimer);
       revealTimer = null;
+    }
+    if (travelTimer) {
+      clearTimeout(travelTimer);
+      travelTimer = null;
     }
     if (motionWatchTimer) {
       clearInterval(motionWatchTimer);
@@ -158,7 +196,7 @@ window.Shrine = (function () {
     window.removeEventListener("devicemotion", onDeviceMotion);
     uiRefs = null;
     onCoinsChangedCb = null;
-    if (window.AudioEngine && typeof AudioEngine.setBgmOverride === "function") {
+    if (!keepBgm && window.AudioEngine && typeof AudioEngine.setBgmOverride === "function") {
       AudioEngine.setBgmOverride(null);
     }
   }
@@ -174,6 +212,11 @@ window.Shrine = (function () {
           "โหมดทดสอบ (long1414): เขย่าเซียมซีได้ไม่จำกัด",
           "Test Mode (long1414): Unlimited shrine shakes"
         );
+      } else if (quota.greatClaimed) {
+        quotaEl.textContent = txt(
+          `🎉 ได้รับพรดีมาก (+${GREAT_BONUS_COINS} Coins) แล้ว — ครบสิทธิ์วันนี้ (เปิดใหม่พรุ่งนี้ 06:00 น.)`,
+          `🎉 Great Blessing (+${GREAT_BONUS_COINS} Coins) claimed — Today's quota complete (Opens 06:00 tomorrow)`
+        );
       } else {
         quotaEl.textContent =
           quota.remaining > 0
@@ -182,8 +225,8 @@ window.Shrine = (function () {
                 `Daily Shakes Left: ${quota.remaining} / ${MAX_DAILY_SHAKES} (Resets 06:00)`
               )
             : txt(
-                "สิทธิ์เขย่าวันนี้ครบแล้ว (เปิดใหม่พรุ่งนี้เวลา 06:00 น.)",
-                "Today's shrine quota is complete (Reopens tomorrow at 06:00)."
+                `สิทธิ์เขย่าวันนี้ครบ ${MAX_DAILY_SHAKES}/${MAX_DAILY_SHAKES} ครั้งแล้ว (เปิดใหม่พรุ่งนี้เวลา 06:00 น.)`,
+                `Today's ${MAX_DAILY_SHAKES}/${MAX_DAILY_SHAKES} shrine shakes are complete (Reopens tomorrow at 06:00).`
               );
       }
     }
@@ -193,10 +236,18 @@ window.Shrine = (function () {
         shakeBtn.disabled = false;
         shakeBtn.className = "btn btn-danger btn-large shrine-shake-btn";
         shakeBtn.textContent = txt("✋ หยุดเขย่า", "✋ Stop Shaking");
+      } else if (isRevealing) {
+        shakeBtn.disabled = true;
+        shakeBtn.className = "btn btn-secondary btn-large shrine-shake-btn";
+        shakeBtn.textContent = txt("🔊 กำลังอ่านคำทำนาย...", "🔊 Reading fortune...");
+      } else if (quota.greatClaimed) {
+        shakeBtn.disabled = true;
+        shakeBtn.className = "btn btn-secondary btn-large shrine-shake-btn";
+        shakeBtn.textContent = txt("⛩️ ได้รับพรดีมากแล้ว (เปิด 06:00 น.)", "⛩️ Great Blessing Claimed (Opens 06:00)");
       } else if (quota.remaining <= 0) {
         shakeBtn.disabled = true;
         shakeBtn.className = "btn btn-secondary btn-large shrine-shake-btn";
-        shakeBtn.textContent = txt("⛩️ ครบสิทธิ์วันนี้แล้ว (เปิด 06:00 น.)", "⛩️ Daily Limit Reached (Opens 06:00)");
+        shakeBtn.textContent = txt(`⛩️ ครบ ${MAX_DAILY_SHAKES}/${MAX_DAILY_SHAKES} ครั้งแล้ว (เปิด 06:00 น.)`, `⛩️ ${MAX_DAILY_SHAKES}/${MAX_DAILY_SHAKES} Limit Reached (Opens 06:00)`);
       } else {
         shakeBtn.disabled = false;
         shakeBtn.className = "btn btn-primary btn-large shrine-shake-btn";
@@ -262,15 +313,20 @@ window.Shrine = (function () {
   }
 
   async function startShake(viaMotion = false) {
-    if (!active || isShaking) return;
+    if (!active || isShaking || isRevealing) return;
     const quota = getQuotaState();
     if (quota.remaining <= 0) {
       updateControlsUI();
       speakShrine(
-        txt(
-          "วันนี้เขย่าเซียมซีครบ 5 ครั้งแล้ว กรุณากลับมาใหม่พรุ่งนี้เวลา 06:00 น.",
-          "Today's 5 shrine shakes are complete. Please return tomorrow at 06:00."
-        )
+        quota.greatClaimed
+          ? txt(
+              `วันนี้ท่านได้รับพรระดับดีมากและรับ ${GREAT_BONUS_COINS} Coins ไปแล้ว กรุณากลับมาใหม่พรุ่งนี้เวลา 06:00 น.`,
+              `You already claimed today's Great Blessing (${GREAT_BONUS_COINS} Coins). Please return tomorrow at 06:00.`
+            )
+          : txt(
+              `วันนี้เขย่าเซียมซีครบ ${MAX_DAILY_SHAKES} ครั้งแล้ว กรุณากลับมาใหม่พรุ่งนี้เวลา 06:00 น.`,
+              `Today's ${MAX_DAILY_SHAKES} shrine shakes are complete. Please return tomorrow at 06:00.`
+            )
       );
       return;
     }
@@ -319,15 +375,24 @@ window.Shrine = (function () {
   function stopShake() {
     if (!active || !isShaking) return;
     isShaking = false;
+    isRevealing = true;
     motionTriggeredShake = false;
     lastDropDoneAt = Date.now();
     stopShakeAudioAndVibe();
+
+    const finishReveal = () => {
+      if (!active) return;
+      isRevealing = false;
+      lastDropDoneAt = Date.now();
+      updateControlsUI();
+    };
 
     const quota = getQuotaState();
     if (!quota.unlimited) {
       GameState.profile.shrineDaily = {
         dateKey: quota.dateKey,
-        count: Math.min(MAX_DAILY_SHAKES, quota.count + 1)
+        count: Math.min(MAX_DAILY_SHAKES, quota.count + 1),
+        greatClaimed: quota.greatClaimed
       };
       GameState.save();
     }
@@ -360,13 +425,14 @@ window.Shrine = (function () {
               )
             : nextQuota.remaining <= 0
               ? txt(
-                  "ไม้เซียมซีตกลงมาหลายอัน ไม่สามารถทำนายได้ และสิทธิ์เขย่าวันนี้ครบ 5 ครั้งแล้ว กรุณากลับมาใหม่พรุ่งนี้เวลา 06:00 น.",
-                  "Multiple sticks fell! Cannot read fortune, and today's 5 shakes are complete. Please return tomorrow at 06:00."
+                  `ไม้เซียมซีตกลงมาหลายอัน ไม่สามารถทำนายได้ และสิทธิ์เขย่าวันนี้ครบ ${MAX_DAILY_SHAKES} ครั้งแล้ว กรุณากลับมาใหม่พรุ่งนี้เวลา 06:00 น.`,
+                  `Multiple sticks fell! Cannot read fortune, and today's ${MAX_DAILY_SHAKES} shakes are complete. Please return tomorrow at 06:00.`
                 )
               : txt(
                   `ไม้เซียมซีตกลงมาหลายอัน ไม่สามารถทำนายได้ กรุณาเขย่าใหม่อีกครั้ง เหลือสิทธิ์ ${nextQuota.remaining} ครั้ง`,
                   `Multiple sticks fell! Cannot read fortune. Please shake again. ${nextQuota.remaining} shakes left.`
-                )
+                ),
+          finishReveal
         );
       }, 850);
       return;
@@ -386,10 +452,11 @@ window.Shrine = (function () {
       gotBonus = true;
       GameState.profile.coins = (Number(GameState.profile.coins) || 0) + GREAT_BONUS_COINS;
       if (!quota.unlimited) {
-        // ได้ระดับดีมาก: ถือว่าครบ 5 ครั้งทันทีในวันนี้
+        // ได้ระดับดีมาก: ถือว่าครบสิทธิ์ 8 ครั้งทันทีในวันนี้
         GameState.profile.shrineDaily = {
           dateKey: quota.dateKey,
-          count: MAX_DAILY_SHAKES
+          count: MAX_DAILY_SHAKES,
+          greatClaimed: true
         };
       }
       GameState.save();
@@ -401,7 +468,10 @@ window.Shrine = (function () {
     updateControlsUI();
 
     revealTimer = setTimeout(() => {
-      if (!active || !fortune) return;
+      if (!active || !fortune) {
+        finishReveal();
+        return;
+      }
       if (gotBonus && window.AudioEngine) {
         AudioEngine.play("supplies/coin_pay.mp3", "alerts", { duck: true, volume: 1.0 });
       }
@@ -412,19 +482,19 @@ window.Shrine = (function () {
       const meaning = isEn() ? fortune.meaningEn : fortune.meaningTh;
       const bonusNote = gotBonus
         ? txt(
-            ` ยินดีด้วย! ดวงดีมาก ได้รับโบนัส ${GREAT_BONUS_COINS} Coins เข้ากระเป๋าอัตโนมัติ คงเหลือ ${GameState.profile.coins} Coins${quota.unlimited ? "" : " และถือว่าครบสิทธิ์วันนี้แล้ว"}`,
-            ` Congratulations! Great Blessing bonus: ${GREAT_BONUS_COINS} Coins added automatically. Total ${GameState.profile.coins} Coins.${quota.unlimited ? "" : " Today's shrine quota is now complete."}`
+            ` ยินดีด้วย! ท่านได้รับระดับดีมาก รับโบนัส ${GREAT_BONUS_COINS} Coins เข้ากระเป๋าอัตโนมัติ คงเหลือ ${GameState.profile.coins} Coins${quota.unlimited ? "" : ` และถือว่าครบสิทธิ์ ${MAX_DAILY_SHAKES} ครั้งของวันนี้แล้ว กลับมาใหม่พรุ่งนี้เวลา 06:00 น.`}`,
+            ` Congratulations! Great Blessing: ${GREAT_BONUS_COINS} Coins added automatically. Total ${GameState.profile.coins} Coins.${quota.unlimited ? "" : ` Today's ${MAX_DAILY_SHAKES} shrine shakes are now complete. Please return tomorrow at 06:00.`}`
           )
         : "";
       const speech = isEn()
         ? `Fortune No. ${fortune.id}, ${tierLabel}. ${poemPlain}. Meaning: ${meaning}.${bonusNote}`
         : `ท่านได้ใบที่ ${fortune.id} ระดับ${tierLabel}.. ${poemPlain}.. คำทำนาย: ${meaning}.${bonusNote}`;
-      speakShrine(speech);
+      speakShrine(speech, finishReveal);
     }, 650);
   }
 
   function onDeviceMotion(e) {
-    if (!active || !GameState.profile.settings.motionEnabled) return;
+    if (!active || isRevealing || !GameState.profile.settings.motionEnabled) return;
     const now = Date.now();
     // ป้องกันการขยับมือตอนเพิ่งกดเข้าศาลเจ้าทำให้เริ่มเขย่าเองโดยไม่ได้ตั้งใจ
     if (now - mountedAt < 900) return;
@@ -812,8 +882,228 @@ window.Shrine = (function () {
     rafId = requestAnimationFrame(drawScene);
   }
 
+  function mountTravel(bodyEl, onArrive) {
+    cleanup();
+    active = true;
+
+    if (window.AudioEngine && typeof AudioEngine.setBgmOverride === "function") {
+      AudioEngine.setBgmOverride("environment/bgm_shrine.mp3");
+    }
+
+    const spotObj =
+      window.FishingDB && typeof FishingDB.getSpot === "function"
+        ? FishingDB.getSpot(GameState.profile.spotId || "dock")
+        : { id: "dock", name: "ท่าเรือไม้" };
+    const spotName =
+      isEn() && window.I18n && typeof I18n.tEntity === "function"
+        ? I18n.tEntity(spotObj.name)
+        : spotObj.name;
+
+    const travelMsg = txt(
+      `กำลังเดินทางจาก${spotName} ไปยังศาลเจ้าคุ้งน้ำ...`,
+      `Travelling from ${spotName} to Riverbend Shrine...`
+    );
+
+    if (window.ScreenReader && typeof ScreenReader.announceStatus === "function") {
+      ScreenReader.announceStatus(travelMsg);
+    }
+
+    const statusEl = document.createElement("p");
+    statusEl.className = "intro-text shrine-intro-text";
+    statusEl.textContent = travelMsg;
+    bodyEl.appendChild(statusEl);
+
+    const canvasWrap = document.createElement("div");
+    canvasWrap.className = "shrine-canvas-wrap";
+    canvasWrap.setAttribute("aria-hidden", "true");
+    const canvas = document.createElement("canvas");
+    canvas.id = "shrine-travel-canvas";
+    canvas.width = 560;
+    canvas.height = 240;
+    canvasWrap.appendChild(canvas);
+    bodyEl.appendChild(canvasWrap);
+
+    const av = GameState.profile.avatar || {
+      gender: "male",
+      shirtColor: "white",
+      pantsColor: "white",
+      shoeColor: "black"
+    };
+    const shirtHex = getColorHex(av.shirtColor, "#f1f5f9");
+    const pantsHex = getColorHex(av.pantsColor, "#1e293b");
+    const shoeHex = getColorHex(av.shoeColor, "#334155");
+
+    const startTime = performance.now();
+    const durationMs = 3000;
+    const signLabel = txt("⛩️ ศาลเจ้าคุ้งน้ำ →", "⛩️ Riverbend Shrine →");
+
+    function drawTravelFrame(now) {
+      if (!active) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      const w = canvas.width;
+      const h = canvas.height;
+      const elapsed = now - startTime;
+      const p = Math.min(1, elapsed / durationMs);
+
+      // ท้องฟ้าและบรรยากาศริมบึงยามเย็นสู่ศาลเจ้า
+      const sky = ctx.createLinearGradient(0, 0, w, h);
+      sky.addColorStop(0, "#0f2738");
+      sky.addColorStop(0.55, "#1f2937");
+      sky.addColorStop(1, "#3a1316");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, h);
+
+      // ผืนน้ำฝั่งซ้าย (จุดตกปลาเดิม)
+      ctx.fillStyle = "#164e63";
+      ctx.fillRect(0, h - 78, 220, 78);
+      ctx.fillStyle = "rgba(125, 211, 252, 0.28)";
+      ctx.fillRect(14, h - 62, 70, 3);
+      ctx.fillRect(42, h - 46, 84, 3);
+
+      // สะพานไม้และทางเดินสู่ศาลเจ้า
+      ctx.fillStyle = "#5c3a21";
+      ctx.fillRect(0, h - 54, w, 54);
+      ctx.fillStyle = "#784c2a";
+      ctx.fillRect(0, h - 54, w, 8);
+
+      // ป้ายชื่อจุดตกปลาฝั่งซ้าย
+      ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+      ctx.beginPath();
+      ctx.roundRect(12, 16, 172, 32, 8);
+      ctx.fill();
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = "#e0f2fe";
+      ctx.font = "bold 13px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`🎣 ${spotName}`, 22, 36);
+
+      // ป้ายบอกทางไปศาลเจ้าคุ้งน้ำ (ตรงกลาง-ขวา)
+      const signX = 278;
+      ctx.fillStyle = "#78350f";
+      ctx.fillRect(signX - 3, h - 122, 6, 68);
+      ctx.fillStyle = "#b45309";
+      ctx.beginPath();
+      ctx.roundRect(signX - 78, h - 144, 156, 30, 6);
+      ctx.fill();
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.fillStyle = "#fef3c7";
+      ctx.font = "bold 13px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(signLabel, signX, h - 124);
+
+      // ซุ้มประตูศาลเจ้าฝั่งขวา
+      ctx.fillStyle = "#991b1b";
+      ctx.fillRect(w - 92, h - 154, 14, 100);
+      ctx.fillRect(w - 30, h - 154, 14, 100);
+      ctx.fillStyle = "#b91c1c";
+      ctx.fillRect(w - 104, h - 166, 98, 16);
+      ctx.fillStyle = "#fbbf24";
+      ctx.fillRect(w - 104, h - 152, 98, 4);
+
+      // โคมไฟหน้าศาลเจ้า
+      ctx.fillStyle = "#dc2626";
+      ctx.beginPath();
+      ctx.arc(w - 54, h - 134, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // ตัวละครผู้เล่นเดินจากซ้ายไปขวา
+      const px = 66 + (w - 140) * p;
+      const py = h - 54;
+      const walkCycle = Math.sin(elapsed * 0.016);
+      const bob = Math.abs(walkCycle) * -3;
+
+      ctx.save();
+      ctx.translate(px, py + bob);
+
+      // เงา
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath();
+      ctx.ellipse(0, 3, 20, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // ขาและรองเท้าขยับก้าวเดิน
+      ctx.save();
+      ctx.translate(-4, -22);
+      ctx.rotate(walkCycle * 0.35);
+      ctx.fillStyle = pantsHex;
+      ctx.fillRect(-4, 0, 8, 22);
+      ctx.fillStyle = shoeHex;
+      ctx.fillRect(-4, 19, 11, 5);
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(4, -22);
+      ctx.rotate(-walkCycle * 0.35);
+      ctx.fillStyle = pantsHex;
+      ctx.fillRect(-4, 0, 8, 22);
+      ctx.fillStyle = shoeHex;
+      ctx.fillRect(-4, 19, 11, 5);
+      ctx.restore();
+
+      // เสื้อ
+      ctx.fillStyle = shirtHex;
+      ctx.beginPath();
+      ctx.roundRect(-13, -54, 26, 34, 5);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(0,0,0,0.25)";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      // แขนแกว่ง
+      ctx.save();
+      ctx.translate(0, -48);
+      ctx.rotate(-walkCycle * 0.3);
+      ctx.fillStyle = shirtHex;
+      ctx.fillRect(-4, 0, 8, 18);
+      ctx.fillStyle = "#f5d0a9";
+      ctx.beginPath();
+      ctx.arc(0, 20, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // ศีรษะและผม
+      ctx.fillStyle = "#f5d0a9";
+      ctx.beginPath();
+      ctx.arc(0, -68, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.arc(0, -72, 13, Math.PI, Math.PI * 2);
+      ctx.fill();
+      if (av.gender === "female") {
+        ctx.fillRect(-13, -72, 4, 14);
+        ctx.fillRect(9, -72, 4, 14);
+      }
+
+      ctx.restore();
+
+      if (p < 1) {
+        rafId = requestAnimationFrame(drawTravelFrame);
+      }
+    }
+
+    rafId = requestAnimationFrame(drawTravelFrame);
+    travelTimer = setTimeout(() => {
+      if (!active) return;
+      cleanup(true);
+      if (typeof onArrive === "function") {
+        onArrive();
+      }
+    }, durationMs);
+  }
+
   return {
     mount,
+    mountTravel,
     cleanup,
     getQuotaState,
     getShrineDayKey

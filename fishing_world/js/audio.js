@@ -268,7 +268,7 @@ window.AudioEngine = (function () {
       try { bgmSource.src.stop(); } catch (e) {}
       bgmSource = null;
     }
-    const nextSource = await play(track, "music", { loop: true, volume: bgmOverrideTrack ? 0.95 : 0.75 });
+    const nextSource = await play(track, "music", { loop: true, volume: bgmOverrideTrack ? 1.05 : 0.75 });
     if (!nextSource) return;
     if (reqId !== bgmRequestId || !GameState.profile.settings.bgmEnabled) {
       if (nextSource.src) {

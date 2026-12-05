@@ -414,6 +414,7 @@ window.I18N = (function () {
     "✨ สถานที่ศักดิ์สิทธิ์": "✨ Sacred Spot",
     "ศาลเจ้าคุ้งน้ำ": "Riverbend Shrine",
     "⛩️ ศาลเจ้าคุ้งน้ำ": "⛩️ Riverbend Shrine",
+    "กำลังเดินทางไปศาลเจ้าคุ้งน้ำ...": "Travelling to Riverbend Shrine...",
     "ศาลเจ้าพ่อคุ้งน้ำ": "Riverbend Shrine",
     "⛩️ ศาลเจ้าพ่อคุ้งน้ำ": "⛩️ Riverbend Shrine",
     "แวะขอพรและเขย่าเซียมซีเสี่ยงทายโชคลาภประจำวันริมคุ้งน้ำ": "Visit to pray and shake fortune sticks for your daily luck by the riverbend.",

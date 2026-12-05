@@ -57,7 +57,7 @@ window.GameState = (function () {
     equippedBagId: "bag_1",
     ownedBags: ["bag_1"],
     trashBag: {},
-    shrineDaily: { dateKey: "", count: 0 },
+    shrineDaily: { dateKey: "", count: 0, greatClaimed: false },
     coinGiftLog: {},
     giftsSentCount: 0,
     equippedTitleId: "rookie",
@@ -232,9 +232,10 @@ window.GameState = (function () {
       parsed.shrineDaily && typeof parsed.shrineDaily === "object"
         ? {
             dateKey: String(parsed.shrineDaily.dateKey || ""),
-            count: Math.max(0, Math.min(5, Number(parsed.shrineDaily.count) || 0))
+            count: Math.max(0, Math.min(8, Number(parsed.shrineDaily.count) || 0)),
+            greatClaimed: Boolean(parsed.shrineDaily.greatClaimed)
           }
-        : { dateKey: "", count: 0 };
+        : { dateKey: "", count: 0, greatClaimed: false };
     next.rodLevel = FishingDB.getRod(next.equippedRodId).level;
     next.lineLevel = FishingDB.getLine(next.equippedLineId).level;
     return next;

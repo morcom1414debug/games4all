@@ -3277,10 +3277,25 @@ window.UI = (function () {
       shrineBtn.textContent = "⛩️ ศาลเจ้าคุ้งน้ำ";
       shrineBtn.addEventListener("click", () => {
         AudioEngine.play("system/select.mp3", "ui", { volume: 0.7 });
-        openShrineSpot();
+        openShrineTravel();
       });
       body.appendChild(shrineBtn);
     });
+  }
+
+  function openShrineTravel() {
+    setNextModalRefresher(() => openShrineSpot());
+    openModal(
+      "กำลังเดินทางไปศาลเจ้าคุ้งน้ำ...",
+      (body) => {
+        if (window.Shrine && typeof Shrine.mountTravel === "function") {
+          Shrine.mountTravel(body, () => openShrineSpot());
+        } else {
+          openShrineSpot();
+        }
+      },
+      { focusHeading: true }
+    );
   }
 
   function openShrineSpot() {
