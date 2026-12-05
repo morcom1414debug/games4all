@@ -10,6 +10,7 @@ window.Shrine = (function () {
   let vibrateTimer = null;
   let revealTimer = null;
   let speechSafetyTimer = null;
+  let liveClearTimer = null;
   let travelTimer = null;
   let motionWatchTimer = null;
   let rafId = 0;
@@ -194,6 +195,12 @@ window.Shrine = (function () {
       clearTimeout(travelTimer);
       travelTimer = null;
     }
+    if (liveClearTimer) {
+      clearTimeout(liveClearTimer);
+      liveClearTimer = null;
+    }
+    const modalLive = document.getElementById("modal-live");
+    if (modalLive) modalLive.textContent = "";
     if (motionWatchTimer) {
       clearInterval(motionWatchTimer);
       motionWatchTimer = null;
@@ -899,12 +906,28 @@ window.Shrine = (function () {
     if (options.fromTravel) {
       revealTimer = setTimeout(() => {
         if (!active || isShaking || isRevealing) return;
-        speakShrine(
-          txt(
-            "ถึงศาลเจ้าคุ้งน้ำแล้ว ขอพรได้เลย",
-            "Arrived at Riverbend Shrine! You may make a wish now."
-          )
+        const arrivalMsg = txt(
+          "ถึงศาลเจ้าคุ้งน้ำแล้ว ขอพรได้เลย",
+          "Arrived at Riverbend Shrine! You may make a wish now."
         );
+        const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent || "");
+        if (isIOS) {
+          const modalLive = document.getElementById("modal-live");
+          if (modalLive) {
+            modalLive.textContent = "";
+            setTimeout(() => {
+              if (!active) return;
+              modalLive.textContent = arrivalMsg;
+              if (liveClearTimer) clearTimeout(liveClearTimer);
+              liveClearTimer = setTimeout(() => {
+                liveClearTimer = null;
+                modalLive.textContent = "";
+              }, 400);
+            }, 30);
+          }
+        } else {
+          speakShrine(arrivalMsg);
+        }
       }, 350);
     }
   }
