@@ -54,6 +54,26 @@
   margin-top: 0.85rem;
 }
 
+#screen-lobby .screen-nav-actions {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+#screen-lobby .screen-nav-actions > #btn-go-fishing {
+  grid-column: span 6;
+}
+
+#screen-lobby .screen-nav-actions > .btn:not(#btn-go-fishing):not(.lobby-btn-third) {
+  grid-column: span 3;
+}
+
+#screen-lobby .screen-nav-actions > .lobby-btn-third {
+  grid-column: span 2;
+  padding-left: 0.55rem;
+  padding-right: 0.55rem;
+}
+
 #screen-lobby h2 {
   font-size: 1.5rem;
   color: #ffd166;
@@ -571,6 +591,20 @@ body.reduce-motion .mission-celebration-card {
     margin-top: 0.65rem;
   }
 
+  #screen-lobby .screen-nav-actions {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+
+  #screen-lobby .screen-nav-actions > .lobby-btn-third {
+    padding: 0.45rem 0.35rem;
+    font-size: 0.86rem;
+    line-height: 1.2;
+    white-space: normal;
+    text-align: center;
+  }
+
   .screen-nav-actions > .btn {
     flex: 1 1 calc(50% - 0.3rem);
   }
@@ -999,4 +1033,157 @@ body:not(.high-contrast) .rarity-card[data-tier="4"] {
   margin: 0 auto 0.65rem auto;
   border-radius: 14px;
   border: 1.5px solid rgba(56, 189, 248, 0.45);
+}
+
+/* หน้าต่าง "ที่พิเศษ" (Special Spot) */
+.special-spot-banner {
+  padding: 0.85rem 1rem;
+  margin-bottom: 0.85rem;
+  border-radius: 14px;
+  border: 1.5px solid rgba(250, 204, 21, 0.5);
+  background: linear-gradient(135deg, rgba(120, 53, 15, 0.45), rgba(30, 58, 95, 0.72));
+  box-shadow: 0 4px 16px rgba(250, 204, 21, 0.14);
+}
+
+.special-spot-banner-title {
+  margin: 0 0 0.25rem 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #fde68a;
+}
+
+.special-spot-banner-desc {
+  margin: 0;
+  font-size: 0.92rem;
+  color: #e2e8f0;
+}
+
+.special-spot-card {
+  border: 1.5px solid rgba(251, 191, 36, 0.55);
+  background: linear-gradient(135deg, rgba(69, 26, 3, 0.55), rgba(15, 38, 62, 0.88));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28), inset 0 0 18px rgba(251, 191, 36, 0.12);
+}
+
+.special-spot-badge {
+  display: inline-block;
+  margin-bottom: 0.35rem;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #451a03;
+  background: linear-gradient(90deg, #fde68a, #f59e0b);
+}
+
+.special-spot-title {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: #fef08a;
+}
+
+.special-spot-icon {
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+body:not(.reduce-motion) .special-spot-card {
+  transition: transform 0.14s ease, box-shadow 0.18s ease;
+}
+
+body:not(.reduce-motion) .special-spot-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(251, 191, 36, 0.2), inset 0 0 22px rgba(251, 191, 36, 0.18);
+}
+
+/* ศาลเจ้าพ่อคุ้งน้ำ (Shrine Fortune Sticks) */
+.shrine-intro-text {
+  margin-bottom: 0.35rem;
+}
+
+.shrine-quota-text {
+  margin: 0 0 0.65rem 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #fde68a;
+}
+
+.shrine-canvas-wrap {
+  width: 100%;
+  margin-bottom: 0.75rem;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1.5px solid rgba(251, 191, 36, 0.55);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  background: #1c0b0e;
+}
+
+#shrine-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.shrine-shake-btn {
+  width: 100%;
+  min-height: 52px;
+  font-size: 1.08rem;
+  margin-bottom: 0.75rem;
+}
+
+.shrine-result-box {
+  margin-top: 0.25rem;
+}
+
+.shrine-paper-scroll {
+  padding: 0.95rem 1rem;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fffbeb, #fef3c7);
+  color: #451a03;
+  border: 2px solid #dc2626;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+}
+
+.shrine-paper-head {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #991b1b;
+  border-bottom: 1.5px dashed rgba(185, 28, 28, 0.35);
+  padding-bottom: 0.4rem;
+  margin-bottom: 0.55rem;
+}
+
+.shrine-paper-poem {
+  margin: 0 0 0.6rem 0;
+  font-size: 0.98rem;
+  line-height: 1.55;
+  font-weight: 600;
+  color: #7c2d12;
+}
+
+.shrine-paper-meaning {
+  margin: 0;
+  font-size: 0.93rem;
+  line-height: 1.45;
+  color: #292524;
+}
+
+.shrine-bonus-banner {
+  margin-top: 0.7rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #fef08a, #fde047);
+  color: #451a03;
+  font-weight: 700;
+  font-size: 0.92rem;
+  border: 1px solid #d97706;
+}
+
+.shrine-multi-notice {
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  background: rgba(127, 29, 29, 0.55);
+  border: 1.5px solid rgba(248, 113, 113, 0.65);
+  color: #fee2e2;
+  font-weight: 600;
 }

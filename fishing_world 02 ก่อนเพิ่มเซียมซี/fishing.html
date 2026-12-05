@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>Fishing World – โลกแห่งการตกปลา</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0f2738">
+  <link rel="stylesheet" href="css/main.css?v=20261205j">
+  <link rel="stylesheet" href="css/game.css?v=20261205j">
+  <link rel="stylesheet" href="css/controls.css?v=20261205j">
+  <link rel="stylesheet" href="css/accessibility.css?v=20261205j">
+</head>
+<body>
+  <div id="app-header" class="app-header">
+    <div class="header-left">
+      <button type="button" id="btn-community-home" class="btn btn-secondary btn-community-home" aria-label="กลับสู่ชุมชน">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+          <path d="M12 3.172 2.293 12.293a1 1 0 0 0 .707 1.707H5v6a1 1 0 0 0 1 1h4v-5h4v5h4a1 1 0 0 0 1-1v-6h2a1 1 0 0 0 .707-1.707L12 3.172z"/>
+        </svg>
+      </button>
+      <div class="header-brand">
+        <h1>Fishing World – โลกแห่งการตกปลา</h1>
+        <p class="subtitle">สัมผัสประสบการณ์ตกปลาเสมือนจริงด้วยระบบเสียง 3 มิติ</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button type="button" id="btn-audio-start" class="btn btn-primary" aria-label="เปิดเสียงเกม" aria-pressed="false"><span aria-hidden="true">🔊</span></button>
+      <button type="button" id="btn-open-mailbox" class="btn btn-secondary" aria-label="กล่องข้อความ"><span aria-hidden="true">✉️</span></button>
+      <button type="button" id="btn-open-settings" class="btn btn-secondary" aria-label="ตั้งค่า"><span aria-hidden="true">⚙️</span></button>
+    </div>
+  </div>
+
+  <div id="main-content" class="game-layout">
+    <!-- ==================== หน้า 1: หน้าแรก & เตรียมอุปกรณ์ ==================== -->
+    <div id="screen-lobby" class="panel screen-panel">
+      <h2 id="heading-lobby">หน้าแรก: เตรียมตัวก่อนตกปลา</h2>
+
+      <div class="summary-strip">
+        <p id="lobby-summary" class="sr-status-overlay">Coins: 250 | Rare Tokens: 0 | จับปลาได้แล้ว: 0 ตัว | สมุดปลา: 0/12</p>
+        <div id="lobby-hud" class="hud-chips" aria-hidden="true"></div>
+      </div>
+
+      <div class="screen-nav-actions">
+        <button type="button" id="btn-go-fishing" class="btn btn-primary btn-large"><span aria-hidden="true">🎣</span> ลงไปตกปลา</button>
+        <button type="button" id="btn-open-shop" class="btn btn-secondary"><span aria-hidden="true">🛒</span> ร้านค้า</button>
+        <button type="button" id="btn-open-rest" class="btn btn-secondary"><span aria-hidden="true">🛌</span> พักผ่อน &amp; อาหาร</button>
+        <button type="button" id="btn-open-dex" class="btn btn-secondary"><span aria-hidden="true">📖</span> สมุดสะสมปลา</button>
+        <button type="button" id="btn-open-missions" class="btn btn-secondary"><span aria-hidden="true">🎯</span> ภารกิจ</button>
+        <button type="button" id="btn-open-friends" class="btn btn-secondary"><span aria-hidden="true">👥</span> เพื่อน</button>
+        <button type="button" id="btn-open-leaderboard" class="btn btn-secondary"><span aria-hidden="true">🏆</span> อันดับ</button>
+      </div>
+    </div>
+
+    <!-- ==================== หน้า 2: หน้าตกปลา (Fishing Stage) ==================== -->
+    <div id="screen-fishing" class="screen-panel" hidden>
+      <h2 id="heading-fishing" class="sr-only">หน้าจอตกปลา</h2>
+
+      <!-- สถานะแบบรวมอยู่ด้านบนสุด: HUD ไอคอนสำหรับสายตา + ข้อความสรุปสำหรับ Screen Reader -->
+      <div class="panel status-compact-panel">
+        <div id="status-group-overview" class="status-group-box">
+          <strong id="ui-status-overview" class="sr-status-overlay">ท่าเรือไม้ ช่วงเช้า | คันเบ็ด 0° ด้านหน้าตรง | เหยื่อไส้เดือน (15) | ระยะกลาง | พร้อมเหวี่ยงเบ็ด</strong>
+          <div id="fishing-hud" class="hud-chips" aria-hidden="true"></div>
+        </div>
+
+        <div id="status-group-combat" class="status-group-box combat-group" hidden>
+          <strong id="ui-status-combat" class="sr-status-overlay">ความตึง 0% (ปลอดภัย) | เก็บสาย 0% | ระยะปลา - | พลังปลา -</strong>
+          <div id="combat-hud" class="hud-chips" aria-hidden="true"></div>
+          <div class="combat-meters-inline" aria-hidden="true">
+            <progress id="tension-bar" class="meter-bar" max="100" value="0"></progress>
+            <progress id="reel-bar" class="meter-bar" max="100" value="0"></progress>
+            <progress id="stamina-bar" class="meter-bar stamina-bar" max="100" value="100"></progress>
+          </div>
+        </div>
+
+        <p id="ui-last-message" class="last-message" aria-hidden="true">กดปุ่ม "เหวี่ยงเบ็ด" หรือ Space เพื่อเริ่มตกปลา</p>
+      </div>
+
+      <!-- ภาพ 2.5D สำหรับผู้เล่นทั่วไป (ซ่อนจาก Screen Reader) -->
+      <div class="visual-stage" aria-hidden="true">
+        <canvas id="lake-canvas" width="960" height="380"></canvas>
+        <div class="visual-overlay-badges">
+          <span id="vis-spot-badge" class="badge">ท่าเรือไม้</span>
+          <span id="vis-time-badge" class="badge">ช่วงเช้า</span>
+          <span id="vis-state-badge" class="badge">พร้อมตกปลา</span>
+        </div>
+      </div>
+
+      <!-- แผงควบคุมการตกปลา: ใช้ Focus Mode (role="application") เมื่อกำลังเล่นบน PC -->
+      <div class="panel controls-panel">
+        <div id="game-pad" class="action-pad" role="application" tabindex="-1">
+          <button type="button" id="btn-turn-left" class="btn btn-control" aria-label="หมุนซ้าย"><span aria-hidden="true">◀</span></button>
+          <button type="button" id="btn-turn-right" class="btn btn-control" aria-label="หมุนขวา"><span aria-hidden="true">▶</span></button>
+          <button type="button" id="btn-cast-hook" class="btn btn-control btn-action-cast"><span aria-hidden="true">🎣</span> <span class="btn-label-text">เหวี่ยงเบ็ด (Space)</span></button>
+          <button type="button" id="btn-reel" class="btn btn-control btn-action-reel"><span aria-hidden="true">➰</span> <span class="btn-label-text">เก็บสาย (R)</span></button>
+          <button type="button" id="btn-tension-up" class="btn btn-control"><span aria-hidden="true">▲</span> <span class="btn-label-text">เพิ่มแรงดึง (↑)</span></button>
+          <button type="button" id="btn-tension-down" class="btn btn-control"><span aria-hidden="true">▼</span> <span class="btn-label-text">ลดแรงดึง (↓)</span></button>
+          <button type="button" id="btn-check-status" class="btn btn-control btn-action-check"><span aria-hidden="true">📡</span> <span class="btn-label-text">เช็กสถานะปลา (S)</span></button>
+        </div>
+
+        <div class="fishing-footer-actions">
+          <button type="button" id="btn-recenter-motion" class="btn btn-secondary" hidden>ตั้งศูนย์กลาง Motion</button>
+          <button type="button" id="btn-fishing-shop" class="btn btn-secondary"><span aria-hidden="true">🛒</span> ร้านค้า</button>
+          <button type="button" id="btn-fishing-rest" class="btn btn-secondary"><span aria-hidden="true">🛌</span> พักผ่อน &amp; อาหาร</button>
+          <button type="button" id="btn-fishing-spot" class="btn btn-secondary"><span aria-hidden="true">📍</span> จุดตกปลา / เหยื่อ</button>
+          <button type="button" id="btn-fishing-missions" class="btn btn-secondary"><span aria-hidden="true">🎯</span> ภารกิจ</button>
+          <button type="button" id="btn-back-prep" class="btn btn-secondary" aria-label="กลับหน้าแรก"><span aria-hidden="true">🏠</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== หน้า 3: มินิเกมปะทะตัวร้ายระหว่างเดินทาง ==================== -->
+    <div id="screen-minigame" class="screen-panel" hidden>
+      <h2 id="heading-minigame" class="sr-only">มินิเกมป้องกันเสบียงระหว่างเดินทาง</h2>
+
+      <div class="panel status-compact-panel">
+        <div class="status-group-box">
+          <strong id="minigame-summary" class="sr-status-overlay">ด่าน 1 | พลังกาย 100% | ศัตรูที่เหลือ 1 ตัว</strong>
+          <div id="minigame-hud" class="hud-chips" aria-hidden="true"></div>
+        </div>
+      </div>
+
+      <div class="minigame-stage-shell">
+        <div class="visual-stage" aria-hidden="true">
+          <canvas id="minigame-canvas" width="960" height="380"></canvas>
+          <div id="minigame-swipe" class="minigame-swipe-area"></div>
+          <div id="minigame-banner-overlay" class="minigame-banner-overlay" hidden>
+            <div id="minigame-banner-card" class="minigame-banner-card" data-state="intro">
+              <div id="minigame-banner-icon" class="minigame-banner-icon">⚡</div>
+              <div id="minigame-banner-title" class="minigame-banner-title">มินิเกม: พิทักษ์เสบียง</div>
+              <p id="minigame-banner-text" class="minigame-banner-text"></p>
+              <div class="minigame-banner-progress">
+                <div id="minigame-banner-progress-fill" class="minigame-banner-progress-fill"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="minigame-pad" class="minigame-controls" role="application" tabindex="-1">
+          <button type="button" id="btn-mg-left" class="mg-btn-side mg-btn-left" aria-label="หมุนซ้าย">&#8592;</button>
+          <button type="button" id="btn-mg-right" class="mg-btn-side mg-btn-right" aria-label="หมุนขวา">&#8594;</button>
+          <button type="button" id="btn-mg-shoot" class="mg-btn-shoot" aria-label="ยิงเวทมนตร์">ยิงเวทมนตร์ ✨</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dialog / Modal สำหรับ ร้านค้า, สมุดปลา, ภารกิจ, ตั้งค่า -->
+  <div id="modal-backdrop" class="modal-backdrop" hidden>
+    <div id="game-modal" class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-header">
+        <button type="button" id="btn-modal-community-home" class="btn btn-secondary btn-community-home" aria-label="กลับสู่ชุมชน" hidden>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+            <path d="M12 3.172 2.293 12.293a1 1 0 0 0 .707 1.707H5v6a1 1 0 0 0 1 1h4v-5h4v5h4a1 1 0 0 0 1-1v-6h2a1 1 0 0 0 .707-1.707L12 3.172z"/>
+          </svg>
+        </button>
+        <h2 id="modal-title" tabindex="-1">เมนู</h2>
+        <button type="button" id="btn-modal-lang" class="btn btn-secondary btn-modal-lang" aria-label="เลือกภาษา" hidden><span aria-hidden="true">🌐</span> เลือกภาษา</button>
+        <button type="button" id="btn-close-modal" class="btn btn-secondary" aria-label="ปิดหน้าต่าง"><span aria-hidden="true">✕</span></button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+      <div id="modal-live" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+    </div>
+  </div>
+
+  <!-- Live Regions สำหรับ Screen Reader (วางท้ายเอกสารและล้างอัตโนมัติหลังอ่านจบ) -->
+  <div id="status-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <div id="alert-live" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+  <div id="result-live" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+
+  <script src="js/i18n.js?v=20261205j"></script>
+  <script src="js/fish-database.js?v=20261205j"></script>
+  <script src="js/fish-art.js?v=20261205j"></script>
+  <script src="js/item-art.js?v=20261205j"></script>
+  <script src="js/game-state.js?v=20261205j"></script>
+  <script src="js/screen-reader.js?v=20261205j"></script>
+  <script src="js/audio.js?v=20261205j"></script>
+  <script src="js/spatial-audio.js?v=20261205j"></script>
+  <script src="js/fish-ai.js?v=20261205j"></script>
+  <script src="js/combat.js?v=20261205j"></script>
+  <script src="js/fishing.js?v=20261205j"></script>
+  <script src="js/missions.js?v=20261205j"></script>
+  <script src="js/motion.js?v=20261205j"></script>
+  <script src="js/ui.js?v=20261205j"></script>
+  <script src="js/controls.js?v=20261205j"></script>
+  <script type="module" src="js/cloud-auth.js?v=20261205j"></script>
+  <script src="js/minigame.js?v=20261205j"></script>
+  <script src="js/game.js?v=20261205j"></script>
+</body>
+</html>

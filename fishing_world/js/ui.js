@@ -1927,6 +1927,7 @@ window.UI = (function () {
     document.getElementById("btn-fishing-rest").addEventListener("click", () => openRestAndFood());
     document.getElementById("btn-fishing-spot").addEventListener("click", () => openSpotPicker());
     document.getElementById("btn-open-dex").addEventListener("click", () => openDex());
+    document.getElementById("btn-open-special")?.addEventListener("click", () => openSpecialSpot());
     document.getElementById("btn-open-missions").addEventListener("click", () => openMissions());
     document.getElementById("btn-open-friends")?.addEventListener("click", () => openFriends());
     document.getElementById("btn-open-leaderboard")?.addEventListener("click", () => openLeaderboard("rare"));
@@ -2533,6 +2534,9 @@ window.UI = (function () {
   }
 
   function closeModal(restoreFocus = true) {
+    if (window.Shrine && typeof Shrine.cleanup === "function") {
+      Shrine.cleanup();
+    }
     stopChatListener();
     if (duelInviteTimer) {
       clearInterval(duelInviteTimer);
@@ -3263,6 +3267,61 @@ window.UI = (function () {
     body.appendChild(card);
   }
 
+  function openSpecialSpot() {
+    setNextModalRefresher(() => openSpecialSpot());
+    openModal("ที่พิเศษ", (body) => {
+      const banner = document.createElement("div");
+      banner.className = "special-spot-banner";
+      banner.innerHTML = `<p class="special-spot-banner-title">✨ มุมลับและสถานที่พิเศษริมบึง</p>
+        <p class="special-spot-banner-desc">แวะพักจากสายเบ็ด มาสัมผัสสถานที่ศักดิ์สิทธิ์และกิจกรรมพิเศษประจำหมู่บ้าน</p>`;
+      body.appendChild(banner);
+
+      const places = [
+        {
+          id: "shrine",
+          icon: "⛩️",
+          badge: "✨ สถานที่ศักดิ์สิทธิ์",
+          name: "ศาลเจ้าพ่อคุ้งน้ำ",
+          desc: "แวะขอพรและเขย่าเซียมซีเสี่ยงทายโชคลาภประจำวันริมคุ้งน้ำ",
+          btnLabel: "🎋 เข้าสู่ศาลเจ้า",
+          onOpen: () => {
+            AudioEngine.play("system/select.mp3", "ui", { volume: 0.7 });
+            openShrineSpot();
+          }
+        }
+      ];
+
+      places.forEach((place) => {
+        const card = document.createElement("div");
+        card.className = "modal-card special-spot-card";
+        card.innerHTML = `<div class="modal-card-info">
+          <span class="special-spot-badge">${escapeHtml(place.badge)}</span>
+          <h3 class="special-spot-title"><span class="special-spot-icon" aria-hidden="true">${escapeHtml(place.icon)}</span> ${escapeHtml(place.name)}</h3>
+          <p>${escapeHtml(place.desc)}</p>
+        </div>`;
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn btn-primary";
+        btn.textContent = place.btnLabel;
+        btn.addEventListener("click", place.onOpen);
+        card.appendChild(btn);
+        body.appendChild(card);
+      });
+    });
+  }
+
+  function openShrineSpot() {
+    setNextModalRefresher(() => openShrineSpot());
+    openModal("⛩️ ศาลเจ้าพ่อคุ้งน้ำ", (body) => {
+      if (window.Shrine && typeof Shrine.mount === "function") {
+        Shrine.mount(body, {
+          onCoinsChanged: () => render()
+        });
+      }
+    });
+  }
+
   function openMissions() {
     setNextModalRefresher(() => openMissions());
     openModal("ภารกิจและรางวัล", (body) => {
@@ -3344,7 +3403,7 @@ window.UI = (function () {
 
     const heading = document.createElement("h3");
     heading.textContent = "📢 ประกาศจากผู้ดูแล";
-    heading.style.marginTop = "0.75rem";
+    heading.style.marginTop = "0.15rem";
     heading.style.marginBottom = "0.4rem";
     container.appendChild(heading);
 
@@ -3374,8 +3433,19 @@ window.UI = (function () {
     const activeDaily = list.filter((item) => item && !item.claimed);
 
     openModal(
-      "ภารกิจประจำวัน",
+      "ประกาศและภารกิจประจำวัน",
       (body) => {
+        const broadcastBox = document.createElement("div");
+        broadcastBox.id = "daily-gate-broadcasts";
+        body.appendChild(broadcastBox);
+        renderDailyGateBroadcasts();
+
+        const dailyHeading = document.createElement("h3");
+        dailyHeading.textContent = "ภารกิจประจำวัน";
+        dailyHeading.style.marginTop = "0.5rem";
+        dailyHeading.style.marginBottom = "0.35rem";
+        body.appendChild(dailyHeading);
+
         if (dailyInfo.remainingText) {
           const timerEl = document.createElement("p");
           timerEl.className = "intro-text";
@@ -3407,11 +3477,6 @@ window.UI = (function () {
             body.appendChild(card);
           });
         }
-
-        const broadcastBox = document.createElement("div");
-        broadcastBox.id = "daily-gate-broadcasts";
-        body.appendChild(broadcastBox);
-        renderDailyGateBroadcasts();
 
         const okBtn = document.createElement("button");
         okBtn.type = "button";

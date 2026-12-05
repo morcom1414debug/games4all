@@ -231,11 +231,19 @@ window.AudioEngine = (function () {
     updateEnvironmentByTime();
   }
 
+  let bgmOverrideTrack = null;
+
   function getTargetBgmTrack() {
+    if (bgmOverrideTrack) return bgmOverrideTrack;
     const screen = window.UI && UI.getCurrentScreen ? UI.getCurrentScreen() : "lobby";
     if (screen !== "fishing") return "environment/bgm.mp3";
     const spotId = GameState.profile.spotId || "dock";
     return `environment/bgm_${spotId}.mp3`;
+  }
+
+  function setBgmOverride(relPath) {
+    bgmOverrideTrack = relPath || null;
+    return setBgmForContext();
   }
 
   async function setBgmForContext() {
@@ -249,7 +257,7 @@ window.AudioEngine = (function () {
       try { bgmSource.src.stop(); } catch (e) {}
       bgmSource = null;
     }
-    const nextSource = await play(track, "music", { loop: true, volume: 0.75 });
+    const nextSource = await play(track, "music", { loop: true, volume: bgmOverrideTrack ? 0.95 : 0.75 });
     if (!nextSource) return;
     if (reqId !== bgmRequestId || !GameState.profile.settings.bgmEnabled) {
       if (nextSource.src) {
@@ -386,7 +394,13 @@ window.AudioEngine = (function () {
       "supplies/drink.mp3",
       "supplies/eat.mp3",
       "supplies/snore.mp3",
+      "supplies/trash_collect.mp3",
       "supplies/trash_drop.mp3",
+      "supplies/supply_get.mp3",
+      "special/shrine_shake.mp3",
+      "special/shrine_stick_one.mp3",
+      "special/shrine_stick_multi.mp3",
+      "environment/bgm_shrine.mp3",
       "equipment/sell.mp3",
       "supplies/cook_fry.mp3",
       "supplies/cook_boil.mp3",
@@ -669,6 +683,7 @@ window.AudioEngine = (function () {
     setSoundEnabled,
     toggleBgm,
     setBgmForContext,
+    setBgmOverride,
     updateEnvironmentByTime,
     preloadCore,
     isInitialized: () => initialized

@@ -1,0 +1,719 @@
+window.Shrine = (function () {
+  const MAX_DAILY_SHAKES = 5;
+  const MULTI_STICK_CHANCE = 0.35;
+  const GREAT_BONUS_COINS = 100;
+
+  let active = false;
+  let isShaking = false;
+  let shakeSource = null;
+  let vibrateTimer = null;
+  let revealTimer = null;
+  let motionWatchTimer = null;
+  let rafId = 0;
+
+  let shakeStartedAt = 0;
+  let lastMotionAt = 0;
+  let motionTriggeredShake = false;
+  let lastDropDoneAt = 0;
+
+  // "in_cylinder" | "shaking" | "dropped_one" | "dropped_multi"
+  let stickState = "in_cylinder";
+  let dropAnimStart = 0;
+  let droppedSticks = [];
+
+  let uiRefs = null;
+  let onCoinsChangedCb = null;
+
+  function isEn() {
+    return window.I18n && typeof I18n.getLang === "function" && I18n.getLang() === "en";
+  }
+
+  function txt(th, en) {
+    return isEn() ? en : th;
+  }
+
+  function getShrineDayKey(now = new Date()) {
+    // รีเซ็ตสิทธิ์ใหม่เวลา 06:00 น. ตามเวลาท้องถิ่น
+    const shifted = new Date(now.getTime() - 6 * 3600 * 1000);
+    const y = shifted.getFullYear();
+    const m = String(shifted.getMonth() + 1).padStart(2, "0");
+    const d = String(shifted.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  function getQuotaState() {
+    const p = GameState.profile;
+    const todayKey = getShrineDayKey();
+    if (!p.shrineDaily || typeof p.shrineDaily !== "object" || p.shrineDaily.dateKey !== todayKey) {
+      p.shrineDaily = { dateKey: todayKey, count: 0 };
+    }
+    const count = Math.max(0, Math.min(MAX_DAILY_SHAKES, Number(p.shrineDaily.count) || 0));
+    p.shrineDaily.count = count;
+    return {
+      dateKey: todayKey,
+      count,
+      remaining: Math.max(0, MAX_DAILY_SHAKES - count)
+    };
+  }
+
+  function getColorHex(colorId, fallback) {
+    if (window.FishingDB && Array.isArray(FishingDB.AVATAR_COLORS)) {
+      const found = FishingDB.AVATAR_COLORS.find((c) => c.id === colorId);
+      if (found && found.hex) return found.hex;
+    }
+    return fallback;
+  }
+
+  function stopShakeAudioAndVibe() {
+    if (shakeSource && shakeSource.src) {
+      try {
+        shakeSource.src.stop();
+      } catch (e) {}
+    }
+    shakeSource = null;
+    if (vibrateTimer) {
+      clearInterval(vibrateTimer);
+      vibrateTimer = null;
+    }
+    if (navigator.vibrate) {
+      try {
+        navigator.vibrate(0);
+      } catch (e) {}
+    }
+  }
+
+  function cleanup() {
+    active = false;
+    isShaking = false;
+    motionTriggeredShake = false;
+    stopShakeAudioAndVibe();
+    if (revealTimer) {
+      clearTimeout(revealTimer);
+      revealTimer = null;
+    }
+    if (motionWatchTimer) {
+      clearInterval(motionWatchTimer);
+      motionWatchTimer = null;
+    }
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    window.removeEventListener("devicemotion", onDeviceMotion);
+    uiRefs = null;
+    onCoinsChangedCb = null;
+    if (window.AudioEngine && typeof AudioEngine.setBgmOverride === "function") {
+      AudioEngine.setBgmOverride(null);
+    }
+  }
+
+  function updateControlsUI() {
+    if (!uiRefs) return;
+    const quota = getQuotaState();
+    const { quotaEl, shakeBtn } = uiRefs;
+
+    if (quotaEl) {
+      quotaEl.textContent =
+        quota.remaining > 0
+          ? txt(
+              `สิทธิ์เขย่าวันนี้: เหลือ ${quota.remaining} / ${MAX_DAILY_SHAKES} ครั้ง (รีเซ็ต 06:00 น.)`,
+              `Daily Shakes Left: ${quota.remaining} / ${MAX_DAILY_SHAKES} (Resets 06:00)`
+            )
+          : txt(
+              "สิทธิ์เขย่าวันนี้ครบแล้ว (เปิดใหม่พรุ่งนี้เวลา 06:00 น.)",
+              "Today's shrine quota is complete (Reopens tomorrow at 06:00)."
+            );
+    }
+
+    if (shakeBtn) {
+      if (isShaking) {
+        shakeBtn.disabled = false;
+        shakeBtn.className = "btn btn-danger btn-large shrine-shake-btn";
+        shakeBtn.textContent = txt("✋ หยุดเขย่า", "✋ Stop Shaking");
+      } else if (quota.remaining <= 0) {
+        shakeBtn.disabled = true;
+        shakeBtn.className = "btn btn-secondary btn-large shrine-shake-btn";
+        shakeBtn.textContent = txt("⛩️ ครบสิทธิ์วันนี้แล้ว (เปิด 06:00 น.)", "⛩️ Daily Limit Reached (Opens 06:00)");
+      } else {
+        shakeBtn.disabled = false;
+        shakeBtn.className = "btn btn-primary btn-large shrine-shake-btn";
+        shakeBtn.textContent = txt("🎋 เขย่าเซียมซี", "🎋 Shake Fortune Sticks");
+      }
+    }
+  }
+
+  function showFortunePaper(fortune, gotBonus) {
+    if (!uiRefs || !uiRefs.resultBox) return;
+    const box = uiRefs.resultBox;
+    const tierLabel = isEn() ? fortune.tierEn : fortune.tierTh;
+    const poem = (isEn() ? fortune.poemEn : fortune.poemTh).replace(/\n/g, "<br>");
+    const meaning = isEn() ? fortune.meaningEn : fortune.meaningTh;
+    const headerTitle = isEn()
+      ? `Fortune No. ${fortune.id} — ${tierLabel}`
+      : `เซียมซีใบที่ ${fortune.id} — ระดับ${tierLabel}`;
+
+    const bonusHtml = gotBonus
+      ? `<div class="shrine-bonus-banner">${
+          isEn()
+            ? `🎉 Great Blessing! +${GREAT_BONUS_COINS} Coins added automatically (Total: ${GameState.profile.coins} Coins). Today's shrine visits are now complete until 06:00 tomorrow.`
+            : `🎉 ดวงชะตาระดับดีมาก! รับโบนัส +${GREAT_BONUS_COINS} Coins เข้ากระเป๋าอัตโนมัติแล้ว (คงเหลือ ${GameState.profile.coins} Coins) และถือว่าครบสิทธิ์วันนี้แล้ว (กลับมาใหม่พรุ่งนี้ 06:00 น.)`
+        }</div>`
+      : "";
+
+    box.hidden = false;
+    box.innerHTML = `<div class="shrine-paper-scroll" data-tier="${fortune.tier}">
+      <div class="shrine-paper-head">${escapeHtml(headerTitle)}</div>
+      <p class="shrine-paper-poem">${poem}</p>
+      <p class="shrine-paper-meaning"><strong>${isEn() ? "Meaning:" : "คำทำนาย:"}</strong> ${escapeHtml(meaning)}</p>
+      ${bonusHtml}
+    </div>`;
+  }
+
+  function showMultiDropNotice(remaining) {
+    if (!uiRefs || !uiRefs.resultBox) return;
+    const box = uiRefs.resultBox;
+    const msg =
+      remaining <= 0
+        ? txt(
+            "ไม้เซียมซีตกลงมาหลายอัน ไม่สามารถทำนายได้ และสิทธิ์เขย่าวันนี้ครบ 5 ครั้งแล้ว (เปิดใหม่พรุ่งนี้ 06:00 น.)",
+            "Multiple sticks fell! Cannot read fortune, and today's 5 shakes are used up (Reopens tomorrow at 06:00)."
+          )
+        : txt(
+            `ไม้เซียมซีตกลงมาหลายอัน ไม่สามารถทำนายได้ กรุณาเขย่าใหม่อีกครั้ง (เหลือสิทธิ์ ${remaining}/${MAX_DAILY_SHAKES} ครั้ง)`,
+            `Multiple sticks fell! Cannot read fortune. Please shake again (${remaining}/${MAX_DAILY_SHAKES} left).`
+          );
+    box.hidden = false;
+    box.innerHTML = `<div class="shrine-multi-notice">${escapeHtml(msg)}</div>`;
+  }
+
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  async function startShake(viaMotion = false) {
+    if (!active || isShaking) return;
+    const quota = getQuotaState();
+    if (quota.remaining <= 0) {
+      updateControlsUI();
+      if (window.ScreenReader) {
+        ScreenReader.announceAlert(
+          txt(
+            "วันนี้เขย่าเซียมซีครบ 5 ครั้งแล้ว กรุณากลับมาใหม่พรุ่งนี้เวลา 06:00 น.",
+            "Today's 5 shrine shakes are complete. Please return tomorrow at 06:00."
+          )
+        );
+      }
+      return;
+    }
+
+    if (revealTimer) {
+      clearTimeout(revealTimer);
+      revealTimer = null;
+    }
+
+    isShaking = true;
+    motionTriggeredShake = viaMotion;
+    shakeStartedAt = Date.now();
+    lastMotionAt = Date.now();
+    stickState = "shaking";
+    droppedSticks = [];
+
+    if (uiRefs && uiRefs.resultBox) {
+      uiRefs.resultBox.hidden = true;
+      uiRefs.resultBox.innerHTML = "";
+    }
+    updateControlsUI();
+
+    if (window.AudioEngine && GameState.profile.settings.soundEnabled) {
+      shakeSource = await AudioEngine.play("special/shrine_shake.mp3", "alerts", {
+        loop: true,
+        volume: 0.9
+      });
+      if (!isShaking && shakeSource && shakeSource.src) {
+        try {
+          shakeSource.src.stop();
+        } catch (e) {}
+        shakeSource = null;
+      }
+    }
+
+    if (navigator.vibrate) {
+      vibrateTimer = setInterval(() => {
+        try {
+          navigator.vibrate(45);
+        } catch (e) {}
+      }, 160);
+    }
+  }
+
+  function stopShake() {
+    if (!active || !isShaking) return;
+    isShaking = false;
+    motionTriggeredShake = false;
+    lastDropDoneAt = Date.now();
+    stopShakeAudioAndVibe();
+
+    const quota = getQuotaState();
+    GameState.profile.shrineDaily = {
+      dateKey: quota.dateKey,
+      count: Math.min(MAX_DAILY_SHAKES, quota.count + 1)
+    };
+    GameState.save();
+
+    const isMulti = Math.random() < MULTI_STICK_CHANCE;
+    dropAnimStart = performance.now();
+
+    if (isMulti) {
+      stickState = "dropped_multi";
+      droppedSticks = [
+        { xOff: -46, yOff: 8, angle: -0.35, delay: 0 },
+        { xOff: -12, yOff: 14, angle: 0.22, delay: 60 },
+        { xOff: 22, yOff: 10, angle: -0.18, delay: 110 },
+        { xOff: 52, yOff: 16, angle: 0.42, delay: 160 }
+      ];
+      if (window.AudioEngine) {
+        AudioEngine.play("special/shrine_stick_multi.mp3", "alerts", { duck: true, volume: 1.2 });
+      }
+      const nextQuota = getQuotaState();
+      updateControlsUI();
+
+      revealTimer = setTimeout(() => {
+        if (!active) return;
+        showMultiDropNotice(nextQuota.remaining);
+        if (window.ScreenReader) {
+          ScreenReader.announceAlert(
+            nextQuota.remaining <= 0
+              ? txt(
+                  "ไม้เซียมซีตกลงมาหลายอัน ไม่สามารถทำนายได้ และสิทธิ์เขย่าวันนี้ครบ 5 ครั้งแล้ว กรุณากลับมาใหม่พรุ่งนี้เวลา 06:00 น.",
+                  "Multiple sticks fell! Cannot read fortune, and today's 5 shakes are complete. Please return tomorrow at 06:00."
+                )
+              : txt(
+                  `ไม้เซียมซีตกลงมาหลายอัน ไม่สามารถทำนายได้ กรุณาเขย่าใหม่อีกครั้ง เหลือสิทธิ์ ${nextQuota.remaining} ครั้ง`,
+                  `Multiple sticks fell! Cannot read fortune. Please shake again. ${nextQuota.remaining} shakes left.`
+                )
+          );
+        }
+      }, 1050);
+      return;
+    }
+
+    // ตก 1 อัน: อ่านคำทำนาย
+    const fortune = window.ShrineFortunes ? ShrineFortunes.pickRandom() : null;
+    stickState = "dropped_one";
+    droppedSticks = [{ xOff: 8, yOff: 12, angle: 0.14, delay: 0, num: fortune ? fortune.id : 1 }];
+
+    if (window.AudioEngine) {
+      AudioEngine.play("special/shrine_stick_one.mp3", "alerts", { duck: true, volume: 1.25 });
+    }
+
+    let gotBonus = false;
+    if (fortune && fortune.tier === "great") {
+      gotBonus = true;
+      GameState.profile.coins = (Number(GameState.profile.coins) || 0) + GREAT_BONUS_COINS;
+      // ได้ระดับดีมาก: ถือว่าครบ 5 ครั้งทันทีในวันนี้
+      GameState.profile.shrineDaily = {
+        dateKey: quota.dateKey,
+        count: MAX_DAILY_SHAKES
+      };
+      GameState.save();
+      if (typeof onCoinsChangedCb === "function") {
+        onCoinsChangedCb();
+      }
+    }
+
+    updateControlsUI();
+
+    revealTimer = setTimeout(() => {
+      if (!active || !fortune) return;
+      if (gotBonus && window.AudioEngine) {
+        AudioEngine.play("supplies/coin_pay.mp3", "alerts", { duck: true, volume: 1.0 });
+      }
+      showFortunePaper(fortune, gotBonus);
+
+      if (window.ScreenReader) {
+        const tierLabel = isEn() ? fortune.tierEn : fortune.tierTh;
+        const poemPlain = (isEn() ? fortune.poemEn : fortune.poemTh).replace(/\n/g, " ");
+        const meaning = isEn() ? fortune.meaningEn : fortune.meaningTh;
+        const bonusNote = gotBonus
+          ? txt(
+              ` ยินดีด้วย! ดวงดีมาก ได้รับโบนัส ${GREAT_BONUS_COINS} Coins เข้ากระเป๋าอัตโนมัติ คงเหลือ ${GameState.profile.coins} Coins และถือว่าครบสิทธิ์วันนี้แล้ว`,
+              ` Congratulations! Great Blessing bonus: ${GREAT_BONUS_COINS} Coins added automatically. Total ${GameState.profile.coins} Coins. Today's shrine quota is now complete.`
+            )
+          : "";
+        const speech = isEn()
+          ? `Fortune No. ${fortune.id}, ${tierLabel}. ${poemPlain}. Meaning: ${meaning}.${bonusNote}`
+          : `เซียมซีใบที่ ${fortune.id} ระดับ${tierLabel}.. ${poemPlain}.. คำทำนาย: ${meaning}.${bonusNote}`;
+        ScreenReader.announceResult(speech);
+      }
+    }, 1000);
+  }
+
+  function onDeviceMotion(e) {
+    if (!active || !GameState.profile.settings.motionEnabled) return;
+    const acc = e.acceleration;
+    const hasLinear = !!(acc && (acc.x !== null || acc.y !== null || acc.z !== null));
+    const src = hasLinear ? acc : e.accelerationIncludingGravity;
+    if (!src) return;
+
+    const x = src.x || 0;
+    const y = src.y || 0;
+    const z = src.z || 0;
+    const mag = hasLinear ? Math.hypot(x, y, z) : Math.abs(Math.hypot(x, y, z) - 9.81);
+    const threshold = hasLinear ? 4.2 : 5.0;
+
+    if (mag > threshold) {
+      const now = Date.now();
+      lastMotionAt = now;
+      if (!isShaking && now - lastDropDoneAt > 1200) {
+        startShake(true);
+      }
+    }
+  }
+
+  function drawScene(now) {
+    if (!active || !uiRefs || !uiRefs.canvas) return;
+    const canvas = uiRefs.canvas;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const w = canvas.width;
+    const h = canvas.height;
+    const t = now * 0.001;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // 1. พื้นหลังศาลเจ้า (บรรยากาศยามเย็น-ค่ำ อบอุ่นขลัง)
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
+    skyGrad.addColorStop(0, "#1c0b0e");
+    skyGrad.addColorStop(0.55, "#3a1316");
+    skyGrad.addColorStop(1, "#1e1210");
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    // หลังคาวัดจีนด้านบน
+    ctx.fillStyle = "#5c1717";
+    ctx.fillRect(0, 0, w, 26);
+    ctx.fillStyle = "#eab308";
+    ctx.fillRect(0, 26, w, 4);
+
+    // เสาแดงซ้าย-ขวา
+    ctx.fillStyle = "#881313";
+    ctx.fillRect(18, 30, 26, h - 75);
+    ctx.fillRect(w - 44, 30, 26, h - 75);
+    ctx.fillStyle = "#fbbf24";
+    ctx.fillRect(16, 44, 30, 5);
+    ctx.fillRect(w - 46, 44, 30, 5);
+
+    // โคมไฟจีนซ้าย-ขวาแกว่งเบาๆ
+    const lanternPositions = [78, w - 78];
+    lanternPositions.forEach((lx, idx) => {
+      const sway = Math.sin(t * 1.6 + idx) * 2.5;
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(lx, 30);
+      ctx.lineTo(lx + sway, 52);
+      ctx.stroke();
+
+      const glow = ctx.createRadialGradient(lx + sway, 68, 4, lx + sway, 68, 34);
+      glow.addColorStop(0, "rgba(251, 191, 36, 0.45)");
+      glow.addColorStop(1, "rgba(251, 191, 36, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(lx + sway, 68, 34, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#dc2626";
+      ctx.beginPath();
+      ctx.ellipse(lx + sway, 68, 13, 17, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    });
+
+    // พื้นศาลา
+    const floorGrad = ctx.createLinearGradient(0, h - 72, 0, h);
+    floorGrad.addColorStop(0, "#4a2c18");
+    floorGrad.addColorStop(1, "#2a170c");
+    ctx.fillStyle = floorGrad;
+    ctx.fillRect(0, h - 72, w, 72);
+
+    // 2. แท่นบูชาและองค์เจ้าพ่อคุ้งน้ำด้านหลัง
+    const cx = w / 2;
+    const halo = ctx.createRadialGradient(cx, 96, 8, cx, 96, 72);
+    halo.addColorStop(0, "rgba(250, 204, 21, 0.35)");
+    halo.addColorStop(1, "rgba(250, 204, 21, 0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(cx, 96, 72, 0, Math.PI * 2);
+    ctx.fill();
+
+    // ซุ้มแท่นบูชา
+    ctx.fillStyle = "#451a03";
+    ctx.fillRect(cx - 88, 128, 176, 86);
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(cx - 88, 128, 176, 86);
+
+    // องค์เจ้าพ่อคุ้งน้ำ (ประทับบนแท่น)
+    ctx.fillStyle = "#b45309"; // ฐานประทับ
+    ctx.fillRect(cx - 32, 114, 64, 16);
+    ctx.fillStyle = "#d97706"; // ฉลองพระองค์ทอง
+    ctx.beginPath();
+    ctx.moveTo(cx - 24, 114);
+    ctx.lineTo(cx - 16, 78);
+    ctx.lineTo(cx + 16, 78);
+    ctx.lineTo(cx + 24, 114);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#fcd34d"; // พระพักตร์และพระเศียร
+    ctx.beginPath();
+    ctx.arc(cx, 66, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ef4444"; // หมวกขุนนาง/มงกุฎทองแดง
+    ctx.fillRect(cx - 14, 50, 28, 8);
+    ctx.fillStyle = "#fbbf24";
+    ctx.fillRect(cx - 18, 48, 36, 3);
+
+    // กระถางธูป + เทียน + เครื่องบูชาบนโต๊ะบูชา
+    // เทียนแดง 2 เล่ม
+    [-58, 58].forEach((ox) => {
+      ctx.fillStyle = "#dc2626";
+      ctx.fillRect(cx + ox - 4, 110, 8, 18);
+      const flameY = 106 + Math.sin(t * 7 + ox) * 1.2;
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath();
+      ctx.ellipse(cx + ox, flameY, 3, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // กระถางธูปทอง
+    ctx.fillStyle = "#f59e0b";
+    ctx.beginPath();
+    ctx.arc(cx, 125, 13, 0, Math.PI);
+    ctx.fill();
+    ctx.fillRect(cx - 14, 118, 28, 7);
+    // ธูป 3 ดอก + ควันลอย
+    [-6, 0, 6].forEach((ix, idx) => {
+      ctx.strokeStyle = "#fca5a5";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx + ix, 118);
+      ctx.lineTo(cx + ix, 102);
+      ctx.stroke();
+
+      ctx.fillStyle = "#ef4444";
+      ctx.fillRect(cx + ix - 1, 101, 2, 2);
+
+      const smokeX = cx + ix + Math.sin(t * 2 + idx) * 4;
+      ctx.fillStyle = "rgba(226, 232, 240, 0.25)";
+      ctx.beginPath();
+      ctx.arc(smokeX, 93 - ((t * 14 + idx * 8) % 18), 3, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // ถาดผลไม้/ส้มมงคล
+    ctx.fillStyle = "#fbbf24";
+    ctx.fillRect(cx - 42, 124, 18, 4);
+    ctx.fillRect(cx + 24, 124, 18, 4);
+    ctx.fillStyle = "#f97316";
+    ctx.beginPath();
+    ctx.arc(cx - 33, 121, 4, 0, Math.PI * 2);
+    ctx.arc(cx + 33, 121, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3. วาดตัวละครผู้เล่นตามชุดและสีจริง
+    const av = GameState.profile.avatar || { gender: "male", shirtColor: "white", pantsColor: "white", shoeColor: "black" };
+    const shirtHex = getColorHex(av.shirtColor, "#f1f5f9");
+    const pantsHex = getColorHex(av.pantsColor, "#1e293b");
+    const shoeHex = getColorHex(av.shoeColor, "#334155");
+
+    const px = cx;
+    const py = h - 76;
+    const shakeWave = isShaking ? Math.sin(t * 28) : Math.sin(t * 2) * 0.12;
+    const shakeBob = isShaking ? Math.abs(Math.sin(t * 28)) * -4 : 0;
+
+    ctx.save();
+    ctx.translate(px, py + shakeBob);
+
+    // เงาตัวละคร
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    ctx.beginPath();
+    ctx.ellipse(0, 6, 26, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // ขาและรองเท้า
+    ctx.fillStyle = pantsHex;
+    ctx.fillRect(-12, -24, 9, 24);
+    ctx.fillRect(3, -24, 9, 24);
+    ctx.fillStyle = shoeHex;
+    ctx.fillRect(-14, -3, 12, 6);
+    ctx.fillRect(2, -3, 12, 6);
+
+    // ลำตัว (เสื้อ)
+    ctx.fillStyle = shirtHex;
+    ctx.beginPath();
+    ctx.roundRect(-16, -62, 32, 40, 6);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(0,0,0,0.25)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // ศีรษะและผม
+    ctx.fillStyle = "#f5d0a9";
+    ctx.beginPath();
+    ctx.arc(0, -78, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#1e293b";
+    ctx.beginPath();
+    ctx.arc(0, -82, 15, Math.PI, Math.PI * 2);
+    ctx.fill();
+    if (av.gender === "female") {
+      ctx.fillRect(-15, -82, 5, 16);
+      ctx.fillRect(10, -82, 5, 16);
+    }
+
+    // แขน + กระบอกเซียมซี
+    const cylAngle = isShaking ? shakeWave * 0.35 + 0.15 : 0.1;
+    const cylY = isShaking ? -44 + Math.sin(t * 28) * 6 : -42;
+
+    ctx.save();
+    ctx.translate(0, cylY);
+    ctx.rotate(cylAngle);
+
+    // กระบอกเซียมซีไม้ไผ่ (ทรงกระบอกสีน้ำตาลแดง ขอบทอง)
+    ctx.fillStyle = "#92400e";
+    ctx.fillRect(-11, -18, 22, 36);
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-11, -18, 22, 36);
+    // คาดสีแดงมงคล
+    ctx.fillStyle = "#b91c1c";
+    ctx.fillRect(-10, -6, 20, 12);
+
+    // ซี่ไม้เซียมซีปลายแดงโผล่พ้นปากกระบอก
+    const stickOffsets = [-7, -3, 1, 5, 8];
+    stickOffsets.forEach((sx, i) => {
+      const bob = isShaking ? Math.sin(t * 32 + i) * 4 : 0;
+      ctx.fillStyle = "#fde68a";
+      ctx.fillRect(sx - 1.2, -31 + bob, 2.4, 14 - bob);
+      ctx.fillStyle = "#dc2626";
+      ctx.fillRect(sx - 1.2, -33 + bob, 2.4, 4);
+    });
+
+    // มือจับกระบอก
+    ctx.fillStyle = "#f5d0a9";
+    ctx.beginPath();
+    ctx.arc(-12, 2, 5, 0, Math.PI * 2);
+    ctx.arc(12, 2, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+    ctx.restore();
+
+    // 4. ไม้เซียมซีที่ตกลงพื้น (1 อัน หรือ หลายอัน)
+    if (stickState === "dropped_one" || stickState === "dropped_multi") {
+      const elapsed = now - dropAnimStart;
+      droppedSticks.forEach((st) => {
+        const localMs = Math.max(0, elapsed - (st.delay || 0));
+        const prog = Math.min(1, localMs / 360);
+        const startY = py - 24;
+        const endY = h - 46 + st.yOff;
+        const curY = startY + (endY - startY) * prog;
+        const curX = cx + st.xOff * prog;
+
+        ctx.save();
+        ctx.translate(curX, curY);
+        ctx.rotate(st.angle * prog);
+        ctx.fillStyle = "#fef3c7";
+        ctx.fillRect(-16, -2.5, 32, 5);
+        ctx.fillStyle = "#dc2626";
+        ctx.fillRect(11, -2.5, 5, 5);
+        ctx.strokeStyle = "#78350f";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(-16, -2.5, 32, 5);
+        ctx.restore();
+      });
+    }
+
+    rafId = requestAnimationFrame(drawScene);
+  }
+
+  function mount(bodyEl, options = {}) {
+    cleanup();
+    active = true;
+    stickState = "in_cylinder";
+    droppedSticks = [];
+    onCoinsChangedCb = typeof options.onCoinsChanged === "function" ? options.onCoinsChanged : null;
+
+    if (window.AudioEngine && typeof AudioEngine.setBgmOverride === "function") {
+      AudioEngine.setBgmOverride("environment/bgm_shrine.mp3");
+    }
+
+    const desc = document.createElement("p");
+    desc.className = "intro-text shrine-intro-text";
+    desc.textContent = txt(
+      "กลิ่นธูปหอมกรุ่นริมคุ้งน้ำ ตั้งจิตอธิษฐานให้มั่น แล้วกดปุ่มหรือเขย่ามือถือเพื่อเสี่ยงทายเซียมซี",
+      "Incense drifts gently by the riverbend. Clear your mind, then press the button or shake your phone to draw a fortune stick."
+    );
+    bodyEl.appendChild(desc);
+
+    const quotaEl = document.createElement("p");
+    quotaEl.className = "shrine-quota-text";
+    bodyEl.appendChild(quotaEl);
+
+    const canvasWrap = document.createElement("div");
+    canvasWrap.className = "shrine-canvas-wrap";
+    canvasWrap.setAttribute("aria-hidden", "true");
+    const canvas = document.createElement("canvas");
+    canvas.id = "shrine-canvas";
+    canvas.width = 560;
+    canvas.height = 290;
+    canvasWrap.appendChild(canvas);
+    bodyEl.appendChild(canvasWrap);
+
+    const shakeBtn = document.createElement("button");
+    shakeBtn.type = "button";
+    shakeBtn.id = "btn-shrine-shake";
+    shakeBtn.addEventListener("click", () => {
+      if (isShaking) {
+        stopShake();
+      } else {
+        startShake(false);
+      }
+    });
+    bodyEl.appendChild(shakeBtn);
+
+    const resultBox = document.createElement("div");
+    resultBox.className = "shrine-result-box";
+    resultBox.setAttribute("aria-live", "polite");
+    resultBox.hidden = true;
+    bodyEl.appendChild(resultBox);
+
+    uiRefs = { quotaEl, canvas, shakeBtn, resultBox };
+    updateControlsUI();
+
+    window.addEventListener("devicemotion", onDeviceMotion);
+    motionWatchTimer = setInterval(() => {
+      if (!active || !isShaking) return;
+      const now = Date.now();
+      if (motionTriggeredShake && now - shakeStartedAt >= 420 && now - lastMotionAt >= 700) {
+        stopShake();
+      }
+    }, 150);
+
+    rafId = requestAnimationFrame(drawScene);
+  }
+
+  return {
+    mount,
+    cleanup,
+    getQuotaState,
+    getShrineDayKey
+  };
+})();
