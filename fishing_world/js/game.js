@@ -1376,7 +1376,9 @@ window.GameMain = (function () {
       r.weatherId = nextW.id;
       AudioEngine.updateEnvironmentByTime();
       FishAI.populateSpot();
-      ScreenReader.announceStatus(`สภาพอากาศเปลี่ยนเป็น${nextW.name} ${nextW.desc}`);
+      if (!(window.Shrine && typeof Shrine.isActive === "function" && Shrine.isActive())) {
+        ScreenReader.announceStatus(`สภาพอากาศเปลี่ยนเป็น${nextW.name} ${nextW.desc}`);
+      }
     }
 
     // เสียงฟ้าร้องและแสงฟ้าแลบเป็นระยะตอนพายุ
@@ -1394,7 +1396,9 @@ window.GameMain = (function () {
       r.timeIndex = (r.timeIndex + 1) % FishingDB.TIMES_OF_DAY.length;
       AudioEngine.updateEnvironmentByTime();
       const tObj = FishingDB.TIMES_OF_DAY[r.timeIndex];
-      ScreenReader.announceStatus(`บรรยากาศเปลี่ยนเป็น${tObj.name}`);
+      if (!(window.Shrine && typeof Shrine.isActive === "function" && Shrine.isActive())) {
+        ScreenReader.announceStatus(`บรรยากาศเปลี่ยนเป็น${tObj.name}`);
+      }
     }
 
     // ลดพลังกาย (HP) ตามระยะเวลาที่ออกตกปลาต่อเนื่อง (ทุก 45 วินาที: ปกติ -2, กลางคืน -3)

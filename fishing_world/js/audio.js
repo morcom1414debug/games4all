@@ -246,9 +246,15 @@ window.AudioEngine = (function () {
     if (bgmOverrideTrack && !initialized) {
       init();
     }
-    if (buses.environment && ctx) {
-      const targetEnv = bgmOverrideTrack ? 0 : BUS_DEFAULT_GAINS.environment;
-      buses.environment.gain.setTargetAtTime(targetEnv, ctx.currentTime, 0.08);
+    if (ctx) {
+      const now = ctx.currentTime;
+      ["environment", "fish", "fishing", "combat"].forEach((busKey) => {
+        const bus = buses[busKey];
+        if (!bus) return;
+        const target = bgmOverrideTrack ? 0 : BUS_DEFAULT_GAINS[busKey];
+        bus.gain.cancelScheduledValues(now);
+        bus.gain.setValueAtTime(target, now);
+      });
     }
     const res = setBgmForContext();
     if (!bgmOverrideTrack && initialized) {

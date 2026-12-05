@@ -1155,6 +1155,7 @@ window.Shrine = (function () {
     mount,
     mountTravel,
     cleanup,
+    isActive: () => active,
     warmSpeech: warmSpeechSynthesis,
     getQuotaState,
     getShrineDayKey
