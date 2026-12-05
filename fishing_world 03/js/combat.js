@@ -456,11 +456,11 @@ window.Combat = (function () {
       const currentTotal = Object.values(p.trashBag).reduce((s, n) => s + (Number(n) || 0), 0);
       if (currentTotal < bag.capacity) {
         p.trashBag[tr.id] = (p.trashBag[tr.id] || 0) + 1;
-        AudioEngine.play("equipment/equip.mp3", "alerts", { duck: true });
+        AudioEngine.play("supplies/trash_collect.mp3", "alerts", { duck: true, volume: 1.35 });
         msg = `ดึงขยะรีไซเคิล: ${tr.name} ขึ้นมาได้! เก็บไว้ในกระเป๋าแล้ว (${currentTotal + 1}/${bag.capacity} ชิ้น)`;
       } else {
         bagFull = true;
-        AudioEngine.play("supplies/trash_drop.mp3", "alerts", { duck: true });
+        AudioEngine.play("supplies/trash_drop.mp3", "alerts", { duck: true, volume: 1.35 });
         msg = `ดึง${tr.name}ขึ้นมาได้ แต่กระเป๋ารีไซเคิลเต็มแล้ว (${currentTotal}/${bag.capacity} ชิ้น)! ทิ้งลงพื้นไปแล้ว แนะนำให้ไปขายที่ร้านค้าทันที`;
       }
     } else if (tr.kind === "supplies") {
@@ -469,14 +469,14 @@ window.Combat = (function () {
       const pick = pool[Math.floor(Math.random() * pool.length)];
       const qty = Math.random() < 0.45 ? 2 : 1;
       p.supplies[pick.id] = (p.supplies[pick.id] || 0) + qty;
-      AudioEngine.play("system/success.mp3", "alerts", { duck: true });
+      AudioEngine.play("supplies/supply_get.mp3", "alerts", { duck: true, volume: 1.35 });
       msg = `พบ${tr.name}! ได้รับ ${pick.name} ${qty} ชิ้นเข้ากระเป๋า`;
     } else if (tr.kind === "baits") {
       const baitId = Math.random() < 0.5 ? "minnow" : "lure";
       const qty = baitId === "minnow" ? 3 : 2;
       p.baits[baitId] = (p.baits[baitId] || 0) + qty;
       const bObj = FishingDB.getBait(baitId);
-      AudioEngine.play("system/success.mp3", "alerts", { duck: true });
+      AudioEngine.play("supplies/supply_get.mp3", "alerts", { duck: true, volume: 1.35 });
       msg = `พบ${tr.name}! ได้รับเหยื่อ${bObj.name} ${qty} ชิ้น`;
     } else if (tr.kind === "chest") {
       const coins = 50 + Math.floor(Math.random() * 61);
@@ -485,7 +485,7 @@ window.Combat = (function () {
       p.coins += coins;
       p.tokens += tokens;
       if (gotGold) p.baits.golden_bait = (p.baits.golden_bait || 0) + 1;
-      AudioEngine.play("system/treasure_open.mp3", "alerts", { duck: true });
+      AudioEngine.play("system/treasure_open.mp3", "alerts", { duck: true, volume: 1.35 });
       msg = `เปิด${tr.name}! ได้รับ ${coins} Coins และ ${tokens} Rare Tokens${gotGold ? " พร้อมเหยื่อทองคำ 1 ชิ้น" : ""}`;
     }
 
@@ -493,7 +493,7 @@ window.Combat = (function () {
       Fishing.changePlayerHp(-3);
     }
     GameState.save();
-    ScreenReader.announceResult(msg);
+    setTimeout(() => ScreenReader.announceResult(msg), 180);
     r.lastTreasureResult = { treasure: tr, bagFull, ts: Date.now() };
     r.phase = "idle";
     r.isTreasure = false;

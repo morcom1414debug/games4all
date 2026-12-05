@@ -932,7 +932,7 @@ window.Shrine = (function () {
     }
   }
 
-  function mountTravel(bodyEl, onArrive) {
+  function mountTravel(bodyEl, onArrive, options = {}) {
     cleanup();
     active = true;
 
@@ -940,12 +940,14 @@ window.Shrine = (function () {
       AudioEngine.setBgmOverride("environment/bgm_shrine.mp3");
     }
 
+    const fromTemple = options && options.fromSpecialSpot === "temple";
     const spotObj =
       window.FishingDB && typeof FishingDB.getSpot === "function"
         ? FishingDB.getSpot(GameState.profile.spotId || "dock")
         : { id: "dock", name: "ท่าเรือไม้" };
-    const spotName =
-      isEn() && window.I18N && typeof I18N.tText === "function"
+    const spotName = fromTemple
+      ? txt("วัดบ้านคุ้งน้ำ", "Wat Ban Khung Nam")
+      : isEn() && window.I18N && typeof I18N.tText === "function"
         ? I18N.tText(spotObj.name)
         : spotObj.name;
 

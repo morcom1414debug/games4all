@@ -2537,6 +2537,9 @@ window.UI = (function () {
     if (window.Shrine && typeof Shrine.cleanup === "function") {
       Shrine.cleanup();
     }
+    if (window.Temple && typeof Temple.cleanup === "function") {
+      Temple.cleanup();
+    }
     stopChatListener();
     if (duelInviteTimer) {
       clearInterval(duelInviteTimer);
@@ -3151,6 +3154,7 @@ window.UI = (function () {
   }
 
   function travelToSpot(spot) {
+    lastSpecialSpot = null;
     const r = GameState.round;
     r.travelFromSpotId = GameState.profile.spotId || "dock";
     r.travelToSpotId = spot.id;
@@ -3267,6 +3271,8 @@ window.UI = (function () {
     body.appendChild(card);
   }
 
+  let lastSpecialSpot = null;
+
   function openSpecialSpot() {
     setNextModalRefresher(() => openSpecialSpot());
     openModal("ที่พิเศษ", (body) => {
@@ -3274,6 +3280,7 @@ window.UI = (function () {
       shrineBtn.type = "button";
       shrineBtn.className = "btn btn-primary btn-large special-spot-card";
       shrineBtn.style.width = "100%";
+      shrineBtn.style.marginBottom = "0.75rem";
       shrineBtn.textContent = "⛩️ ศาลเจ้าคุ้งน้ำ";
       shrineBtn.addEventListener("click", () => {
         if (window.Shrine && typeof Shrine.warmSpeech === "function") {
@@ -3283,16 +3290,31 @@ window.UI = (function () {
         openShrineTravel();
       });
       body.appendChild(shrineBtn);
+
+      const templeBtn = document.createElement("button");
+      templeBtn.type = "button";
+      templeBtn.className = "btn btn-primary btn-large special-spot-card";
+      templeBtn.style.width = "100%";
+      templeBtn.textContent = "🪷 วัดบ้านคุ้งน้ำ";
+      templeBtn.addEventListener("click", () => {
+        if (window.Temple && typeof Temple.warmSpeech === "function") {
+          Temple.warmSpeech();
+        }
+        AudioEngine.play("system/select.mp3", "ui", { volume: 0.7 });
+        openTempleTravel();
+      });
+      body.appendChild(templeBtn);
     });
   }
 
   function openShrineTravel() {
     setNextModalRefresher(() => openShrineSpot());
+    const fromSpot = lastSpecialSpot === "temple" ? "temple" : null;
     openModal(
       "กำลังเดินทางไปศาลเจ้าคุ้งน้ำ...",
       (body) => {
         if (window.Shrine && typeof Shrine.mountTravel === "function") {
-          Shrine.mountTravel(body, () => openShrineSpot({ fromTravel: true }));
+          Shrine.mountTravel(body, () => openShrineSpot({ fromTravel: true }), { fromSpecialSpot: fromSpot });
         } else {
           openShrineSpot({ fromTravel: true });
         }
@@ -3302,10 +3324,40 @@ window.UI = (function () {
   }
 
   function openShrineSpot(options = {}) {
+    lastSpecialSpot = "shrine";
     setNextModalRefresher(() => openShrineSpot());
     openModal("⛩️ ศาลเจ้าคุ้งน้ำ", (body) => {
       if (window.Shrine && typeof Shrine.mount === "function") {
         Shrine.mount(body, {
+          fromTravel: Boolean(options && options.fromTravel),
+          onCoinsChanged: () => render()
+        });
+      }
+    });
+  }
+
+  function openTempleTravel() {
+    setNextModalRefresher(() => openTempleSpot());
+    const fromSpot = lastSpecialSpot === "shrine" ? "shrine" : null;
+    openModal(
+      "กำลังเดินทางไปวัดบ้านคุ้งน้ำ...",
+      (body) => {
+        if (window.Temple && typeof Temple.mountTravel === "function") {
+          Temple.mountTravel(body, () => openTempleSpot({ fromTravel: true }), { fromSpecialSpot: fromSpot });
+        } else {
+          openTempleSpot({ fromTravel: true });
+        }
+      },
+      { focusHeading: true }
+    );
+  }
+
+  function openTempleSpot(options = {}) {
+    lastSpecialSpot = "temple";
+    setNextModalRefresher(() => openTempleSpot());
+    openModal("🪷 วัดบ้านคุ้งน้ำ", (body) => {
+      if (window.Temple && typeof Temple.mount === "function") {
+        Temple.mount(body, {
           fromTravel: Boolean(options && options.fromTravel),
           onCoinsChanged: () => render()
         });

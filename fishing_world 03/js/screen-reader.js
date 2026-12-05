@@ -199,10 +199,71 @@ window.ScreenReader = (function () {
     return `${angleDeg}° (ขวาสุด)`;
   }
 
+  const socialQueue = [];
+  let socialTimer = null;
+  let socialBusy = false;
+
+  function processSocialQueue() {
+    if (socialBusy || !socialQueue.length) return;
+    const phase = window.GameState && GameState.round ? GameState.round.phase : "idle";
+    if (phase === "biting" || phase === "fighting") {
+      if (socialTimer) clearTimeout(socialTimer);
+      socialTimer = setTimeout(processSocialQueue, 500);
+      return;
+    }
+    const nextText = socialQueue.shift();
+    const useModal = isModalOpen() && elModalLive();
+    const targetEl = useModal ? elModalLive() : elStatus();
+    const timerKey = useModal ? "modal" : "status";
+    if (!targetEl || !nextText) {
+      if (socialQueue.length) {
+        socialTimer = setTimeout(processSocialQueue, 200);
+      }
+      return;
+    }
+    socialBusy = true;
+    const finalMsg = window.I18N && typeof I18N.tText === "function" ? I18N.tText(nextText) : nextText;
+    const isIOS =
+      typeof navigator !== "undefined" &&
+      (/iPad|iPhone|iPod/i.test(navigator.userAgent || "") ||
+        (navigator.platform === "MacIntel" && (navigator.maxTouchPoints || 0) > 1));
+    const socialClearMs = isIOS ? 400 : 1400;
+    const writeMsg = () => {
+      targetEl.textContent = finalMsg;
+      if (clearTimers[timerKey]) clearTimeout(clearTimers[timerKey]);
+      clearTimers[timerKey] = setTimeout(() => {
+        if (targetEl.textContent === finalMsg) targetEl.textContent = "";
+      }, socialClearMs);
+      socialBusy = false;
+      if (socialQueue.length) {
+        socialTimer = setTimeout(processSocialQueue, 900);
+      }
+    };
+    if (targetEl.textContent === finalMsg) {
+      targetEl.textContent = "";
+      setTimeout(writeMsg, 60);
+    } else {
+      writeMsg();
+    }
+  }
+
+  function announceSocial(text, delayMs = 0) {
+    if (!text || typeof text !== "string") return;
+    const clean = text.trim();
+    if (!clean) return;
+    if (socialQueue.length >= 6) socialQueue.shift();
+    socialQueue.push(clean);
+    if (!socialBusy) {
+      if (socialTimer) clearTimeout(socialTimer);
+      socialTimer = setTimeout(processSocialQueue, Math.max(30, Number(delayMs) || 0));
+    }
+  }
+
   return {
     announceStatus,
     announceAlert,
     announceResult,
+    announceSocial,
     notifyKeyInput,
     clearAll,
     describeDirection,

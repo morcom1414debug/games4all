@@ -44,7 +44,7 @@ window.Controls = (function () {
         AudioEngine.init();
         GameState.profile.spotId = spotSelect.value;
         GameState.save();
-        if (window.CloudAuth && CloudAuth.getCurrentUsername()) {
+        if (window.CloudAuth && CloudAuth.getCurrentUsername() && UI.getCurrentScreen() === "fishing") {
           CloudAuth.setPresence(spotSelect.value);
         }
         FishAI.populateSpot();
@@ -231,7 +231,7 @@ window.Controls = (function () {
       if (spaceCastCharge) return;
       AudioEngine.init();
       AudioEngine.play("fishing/charge_1.mp3", "ui", { volume: 0.72 });
-      spaceCastCharge = { startAt: Date.now(), lastTier: 1 };
+      spaceCastCharge = { startAt: Date.now(), lastTier: 1, announcedNear: false };
       GameState.round.castCharge = { active: true, level: 1, progress: 0 };
       spaceChargeInterval = setInterval(() => {
         const modalEl = document.getElementById("modal-backdrop");
@@ -253,9 +253,15 @@ window.Controls = (function () {
           level: lv,
           progress: Math.min(1, held / 2000)
         };
+        if (lv === 1 && held >= 200 && !spaceCastCharge.announcedNear) {
+          spaceCastCharge.announcedNear = true;
+          ScreenReader.announceStatus("ใกล้", 120);
+        }
         if (lv > spaceCastCharge.lastTier) {
           spaceCastCharge.lastTier = lv;
+          spaceCastCharge.announcedNear = true;
           AudioEngine.play(lv === 2 ? "fishing/charge_2.mp3" : "fishing/charge_3.mp3", "ui", { volume: 0.78 });
+          ScreenReader.announceStatus(lv === 2 ? "กลาง" : "ไกล", 120);
         }
       }, 50);
     }

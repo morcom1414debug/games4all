@@ -94,7 +94,7 @@ window.AudioEngine = (function () {
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
-  const AUDIO_VERSION = "20261203bj";
+  const AUDIO_VERSION = "20261205q";
 
   function audioUrl(relPath) {
     return "audio/" + relPath + "?v=" + AUDIO_VERSION;
@@ -231,11 +231,36 @@ window.AudioEngine = (function () {
     updateEnvironmentByTime();
   }
 
+  let bgmOverrideTrack = null;
+
   function getTargetBgmTrack() {
+    if (bgmOverrideTrack) return bgmOverrideTrack;
     const screen = window.UI && UI.getCurrentScreen ? UI.getCurrentScreen() : "lobby";
     if (screen !== "fishing") return "environment/bgm.mp3";
     const spotId = GameState.profile.spotId || "dock";
     return `environment/bgm_${spotId}.mp3`;
+  }
+
+  function setBgmOverride(relPath) {
+    bgmOverrideTrack = relPath || null;
+    if (bgmOverrideTrack && !initialized) {
+      init();
+    }
+    if (ctx) {
+      const now = ctx.currentTime;
+      ["environment", "fish", "fishing", "combat"].forEach((busKey) => {
+        const bus = buses[busKey];
+        if (!bus) return;
+        const target = bgmOverrideTrack ? 0 : BUS_DEFAULT_GAINS[busKey];
+        bus.gain.cancelScheduledValues(now);
+        bus.gain.setValueAtTime(target, now);
+      });
+    }
+    const res = setBgmForContext();
+    if (!bgmOverrideTrack && initialized) {
+      updateEnvironmentByTime();
+    }
+    return res;
   }
 
   async function setBgmForContext() {
@@ -249,7 +274,7 @@ window.AudioEngine = (function () {
       try { bgmSource.src.stop(); } catch (e) {}
       bgmSource = null;
     }
-    const nextSource = await play(track, "music", { loop: true, volume: 0.75 });
+    const nextSource = await play(track, "music", { loop: true, volume: bgmOverrideTrack ? 1.05 : 0.75 });
     if (!nextSource) return;
     if (reqId !== bgmRequestId || !GameState.profile.settings.bgmEnabled) {
       if (nextSource.src) {
@@ -274,7 +299,7 @@ window.AudioEngine = (function () {
   }
 
   async function updateEnvironmentByTime() {
-    if (!initialized) return;
+    if (!initialized || bgmOverrideTrack) return;
     const timeObj = FishingDB.TIMES_OF_DAY[GameState.round.timeIndex] || FishingDB.TIMES_OF_DAY[0];
     const weatherId = GameState.round.weatherId || "clear";
     const spotId = GameState.profile.spotId || "dock";
@@ -386,7 +411,13 @@ window.AudioEngine = (function () {
       "supplies/drink.mp3",
       "supplies/eat.mp3",
       "supplies/snore.mp3",
+      "supplies/trash_collect.mp3",
       "supplies/trash_drop.mp3",
+      "supplies/supply_get.mp3",
+      "special/shrine_shake.mp3",
+      "special/shrine_stick_one.mp3",
+      "special/shrine_stick_multi.mp3",
+      "environment/bgm_shrine.mp3",
       "equipment/sell.mp3",
       "supplies/cook_fry.mp3",
       "supplies/cook_boil.mp3",
@@ -669,6 +700,7 @@ window.AudioEngine = (function () {
     setSoundEnabled,
     toggleBgm,
     setBgmForContext,
+    setBgmOverride,
     updateEnvironmentByTime,
     preloadCore,
     isInitialized: () => initialized

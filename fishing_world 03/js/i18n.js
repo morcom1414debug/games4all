@@ -232,6 +232,8 @@ window.I18N = (function () {
     // Cloud Auth Errors & Messages
     "ไม่สามารถกู้คืนเซสชัน FishingWorld ได้:": "Unable to restore FishingWorld session:",
     "กรุณาตั้งชื่อผู้เล่นอย่างน้อย 2 ตัวอักษร": "Please choose a username of at least 2 characters.",
+    "กรุณาตั้งชื่อผู้เล่นไม่เกิน 16 ตัวอักษร": "Username must be 16 characters or fewer.",
+    "ไม่สามารถใช้ชื่อผู้ใช้นี้ได้ กรุณาตั้งใหม่": "This username cannot be used. Please choose another.",
     "กรุณาตั้งรหัสผ่านเป็นตัวเลข 0–9 จำนวน 4 หลักเท่านั้น": "Please set a 4-digit numeric PIN (0–9 only).",
     "ชื่อผู้เล่นนี้ถูกระงับการใช้งาน": "This username has been suspended.",
     "ชื่อผู้เล่นนี้มีอยู่ในระบบแล้ว กรุณาเลือกชื่ออื่น หรือเข้าสู่ระบบ": "This username is already taken. Please pick another or log in.",
@@ -315,26 +317,49 @@ window.I18N = (function () {
     "1. ขั้นตอนการตกปลา (5 ขั้นตอน)": "1. How to Fish (5 Easy Steps)",
     "เลือกสถานที่ตกปลา เหยื่อ และระยะเหวี่ยง แล้วกด 'ลงไปตกปลา'": "Choose your spot, bait, and cast distance, then press 'Go Fishing'.",
     "หมุนคันเบ็ดซ้าย/ขวา (◀ / ▶) เพื่อหันไปยังทิศทางที่มีเสียงน้ำกระเพื่อม": "Turn your rod Left/Right (◀ / ▶) toward the splashing water sound.",
-    "กด 'เหวี่ยงเบ็ด' (Space) แล้วรอฟังเสียงทุ่นจมหรือแรงสั่น": "Press 'Cast' (Space) and listen for the float splash or vibration.",
-    "เมื่อปลากินเบ็ด กด 'เกี่ยวปลา' (Space) ทันที": "When a fish bites, press 'Hook' (Space) immediately!",
+    "กด 'เหวี่ยงเบ็ด' (Space) เพื่อเริ่มตกปลา หากต้องการเปลี่ยนใจเก็บสายกลับขณะรอปลา ให้กด Space หรือสะบัดเบ็ดอีกครั้ง":
+      "Press 'Cast' (Space) to start fishing. While waiting for a bite, press Space or flick again to retrieve your line.",
+    "เมื่อปลากินเบ็ดหรือมีวัตถุลอยน้ำ (ขยะรีไซเคิล ห่อเสบียง กล่องเหยื่อ หีบสมบัติ) มาเกี่ยวสาย ให้กด 'เกี่ยวปลา' (Space) ทันที":
+      "When a fish bites—or a floating item (recyclables, supply pack, bait box, treasure chest) snags—press 'Hook' (Space) immediately!",
     "กด 'เก็บสาย' (R) สลับกับคุม 'แรงดึง' (▲ / ▼) อย่าให้ตึงเกิน 100% จนสายขาด หรือหย่อนเกินไปจนปลาหลุด":
       "Alternate 'Reel' (R) and 'Tension' (▲ / ▼) — keep tension under 100% so it doesn't snap, and not too slack!",
     "2. แป้นพิมพ์ลัด (PC / คีย์บอร์ด)": "2. Keyboard Shortcuts (PC)",
-    "Space : เหวี่ยงเบ็ด / เกี่ยวปลาเมื่อปลากินเบ็ด": "Space : Cast line / Hook fish on bite",
-    "ลูกศรซ้าย / ขวา (← / →) : หมุนคันเบ็ดซ้าย / ขวา": "Left / Right Arrows (← / →) : Turn rod left / right",
-    "ลูกศรขึ้น / ลง (↑ / ↓) : เพิ่ม / ลดแรงดึงสายเบ็ด": "Up / Down Arrows (↑ / ↓) : Increase / decrease line tension",
+    "Space (กดแล้วปล่อยทันที) : เหวี่ยงตามระยะที่ตั้งไว้ / เกี่ยวปลาเมื่อปลากิน / เก็บสายกลับขณะรอ / ยิงเวทมนตร์ในมินิเกม":
+      "Space (Quick Tap) : Cast at your preset range / Hook fish on bite / Retrieve line while waiting / Fire magic in the mini-game",
+    "Space (กดค้าง 1–2 วินาที) : ชาร์จแรงเหวี่ยงเบ็ด 3 ระดับ (ใกล้ / กลาง / ไกล)":
+      "Space (Hold 1–2s) : Charge cast power across 3 levels (Near / Mid / Far)",
+    "ลูกศรซ้าย / ขวา (← / →) : หมุนคันเบ็ดซ้าย / ขวา (หรือเล็งทิศทางในมินิเกม)":
+      "Left / Right Arrows (← / →) : Turn rod left / right (or aim in the mini-game)",
+    "ลูกศรขึ้น / ลง (↑ / ↓) : เพิ่ม / ลดแรงดึงสายเบ็ด (1–5 ระดับ)":
+      "Up / Down Arrows (↑ / ↓) : Increase / decrease line tension (Levels 1–5)",
     "R : หมุนเก็บสาย": "R : Reel in line",
-    "S : ฟังสถานะปลาและแรงตึงล่าสุด": "S : Announce fish status & line tension",
-    "Esc : ออกจากโหมดควบคุม (Focus Mode) หรือปิดหน้าต่าง": "Esc : Exit Focus Mode or close dialog",
+    "S : ฟังสถานะปลา ระยะทาง และแรงตึงล่าสุด": "S : Announce fish status, distance & line tension",
+    "Esc : สลับระหว่าง Focus Mode (ควบคุมเกม) กับ Browse Mode (เลื่อนอ่านเมนู) หรือปิดหน้าต่าง":
+      "Esc : Toggle Focus Mode (game controls) / Browse Mode (menus) or close dialog",
     "3. การเล่นบนมือถือ & Motion Mode": "3. Mobile & Motion Mode",
     "แตะปุ่มบนหน้าจอเพื่อหมุนคันเบ็ด เหวี่ยงเบ็ด เก็บสาย และปรับแรงดึง": "Tap on-screen buttons to turn rod, cast, reel, and adjust tension.",
-    "หากเปิด Motion Mode ในตั้งค่า สามารถเอียงเครื่องหันคันเบ็ด สะบัดเพื่อเหวี่ยง/เกี่ยวเบ็ด และดึงเข้าหาตัวเพื่อเก็บสายได้":
-      "With Motion Mode enabled in Settings, tilt to aim, flick to cast/hook, and pull toward you to reel in!",
+    "สะบัดเบา / กลาง / แรง (ก่อนเหวี่ยงเบ็ด) : วัดแรงสะบัดเพื่อเหวี่ยงเบ็ด 3 ระดับอัตโนมัติ (ใกล้ / กลาง / ไกล)":
+      "Light / Medium / Hard Flick (before casting) : Measures flick strength to cast Near / Mid / Far automatically!",
+    "สะบัดอีกครั้ง : เก็บสายกลับขณะรอปลา หรือเกี่ยวปลาทันทีเมื่อปลากินเบ็ด":
+      "Flick Again : Retrieve line while waiting, or hook immediately when a fish bites.",
+    "หันเครื่องซ้าย–ขวา : หมุนทิศทางคันเบ็ด (กด 'ตั้งศูนย์กลาง Motion' หากต้องการรีเซ็ตมุม)":
+      "Turn Device Left/Right : Aim the rod (tap 'Recenter Motion' anytime to reset angle).",
+    "ก้ม–เงยเครื่อง (ขณะสู้กับปลา) : ปรับระดับแรงดึงสาย 1–5 อัตโนมัติ และดึงเข้าหาตัว/ตวัดเบาๆ เป็นจังหวะเพื่อเก็บสาย":
+      "Tilt Up/Down (while fighting) : Auto-adjust tension Levels 1–5, and pull/flick gently in rhythm to reel in.",
+    "ระบบ Hold อัตโนมัติ : เมื่อเปิดหน้าต่างร้านค้า พักผ่อน ภารกิจ หรือเลือกสถานที่ ระบบจะพัก Motion ชั่วคราวเพื่อไม่ให้เผลอเหวี่ยงเบ็ด":
+      "Auto-Hold in Menus : Opening Shop, Rest, Missions, or Spot Picker pauses Motion temporarily so you don't accidentally cast.",
     "4. พลังงาน อุปกรณ์ และเมนูเสริม": "4. Energy, Gear & Extra Menus",
-    "การตกปลาใช้พลังงานและความหิว หากใกล้หมดให้เข้าเมนู 'พักผ่อน & อาหาร' เพื่อฟื้นฟู":
-      "Fishing consumes HP. When running low, visit 'Rest & Food' to recover!",
-    "ซื้อเหยื่อและอัปเกรดคันเบ็ด รอก สายเอ็น ได้ที่เมนู 'ร้านค้า'": "Buy bait and upgrade rods, lines, and floats in the 'Shop'.",
-    "ทำภารกิจรายวันและภารกิจหลัก เพื่อปลดล็อกสถานที่ใหม่และรับฉายา": "Complete daily & main missions to unlock new spots and earn titles!",
+    "การตกปลาใช้พลังงาน (HP) หากเหลือน้อยให้เข้าเมนู 'พักผ่อน & อาหาร' เพื่อดื่มน้ำ ทานอาหาร งีบพัก หรือปรุงอาหารจากเนื้อปลาที่จับได้":
+      "Fishing uses Stamina (HP). When low, open 'Rest & Food' to drink, eat, nap, or cook meals from caught fish!",
+    "ซื้อเหยื่อ เสบียง อัปเกรดคันเบ็ด สายเบ็ด ทุ่นลอย กระเป๋ารีไซเคิล แลกของ Rare Tokens และขายขยะรีไซเคิลได้ที่เมนู 'ร้านค้า'":
+      "Visit 'Shop' to buy bait & supplies, upgrade rods/lines/floats/recycle bags, redeem Rare Tokens, and sell recyclables.",
+    "ทำภารกิจรายวันและภารกิจหลักเพื่อรับ Coins, Rare Tokens, เสบียง, ปลดล็อกสถานที่ใหม่ และรับฉายา":
+      "Complete Daily & Main Missions to earn Coins, Rare Tokens, supplies, unlock new spots, and collect titles!",
+    "5. มินิเกมเดินทาง & ระบบออนไลน์": "5. Travel Mini-Game & Online Features",
+    "มินิเกมพิทักษ์เสบียงระหว่างเดินทาง : ใช้ปุ่ม ← / → และ Space (หรือปัดซ้าย–ขวา / แตะยิงบนมือถือ) ปราบตัวป่วนให้หมดก่อนถึงจุดหมาย":
+      "Supply Defense Travel Mini-Game : Use ← / → and Space (or swipe & tap on mobile) to clear critters before arriving!",
+    "ระบบเพื่อน & ท้าดวล : เพิ่มเพื่อน ส่งข้อความแชท ส่งน้ำ/อาหาร/Coins ท้าดวลตกปลา 2.30 นาที และแข่งอันดับ Top 20 Leaderboard":
+      "Friends & Duels : Add friends, chat, send drinks/food/Coins, challenge to 2:30 Fishing Duels, and climb the Top 20 Leaderboard!",
 
     // Shop, Rest, Cook, Missions, Leaderboard, Friends, Admin
     "ซื้อ": "Buy",
@@ -381,6 +406,24 @@ window.I18N = (function () {
     "ยาก": "Hard",
     "ภารกิจสำเร็จ": "Mission Complete",
     "ภารกิจสำเร็จ!": "Mission Complete!",
+    "ประกาศและภารกิจประจำวัน": "Announcements & Daily Missions",
+    "ที่พิเศษ": "Special Spot",
+    "🗺️ ที่พิเศษ": "🗺️ Special Spot",
+    "✨ มุมลับและสถานที่พิเศษริมบึง": "✨ Hidden Corners & Special Spots",
+    "แวะพักจากสายเบ็ด มาสัมผัสสถานที่ศักดิ์สิทธิ์และกิจกรรมพิเศษประจำหมู่บ้าน": "Take a break from casting to explore sacred spots and special village activities.",
+    "✨ สถานที่ศักดิ์สิทธิ์": "✨ Sacred Spot",
+    "ศาลเจ้าคุ้งน้ำ": "Riverbend Shrine",
+    "⛩️ ศาลเจ้าคุ้งน้ำ": "⛩️ Riverbend Shrine",
+    "กำลังเดินทางไปศาลเจ้าคุ้งน้ำ...": "Travelling to Riverbend Shrine...",
+    "ศาลเจ้าพ่อคุ้งน้ำ": "Riverbend Shrine",
+    "⛩️ ศาลเจ้าพ่อคุ้งน้ำ": "⛩️ Riverbend Shrine",
+    "แวะขอพรและเขย่าเซียมซีเสี่ยงทายโชคลาภประจำวันริมคุ้งน้ำ": "Visit to pray and shake fortune sticks for your daily luck by the riverbend.",
+    "🎋 เข้าสู่ศาลเจ้า": "🎋 Enter Shrine",
+    "⛩️ ศาลเจ้าพ่อคุ้งน้ำ — ลานเสี่ยงทายเซียมซี": "⛩️ Riverbend Shrine — Fortune Stick Courtyard",
+    "จุดขอพรและเขย่าเซียมซีประจำบึงตกปลา เตรียมพร้อมเชื่อมต่อระบบเขย่าเซียมซี": "A lakeside shrine for prayers and fortune sticks — ready to connect the fortune-shaking system.",
+    "🎋 กระบอกเซียมซีศักดิ์สิทธิ์": "🎋 Sacred Fortune Stick Cylinder",
+    "กำลังเตรียมเปิดให้เขย่าเซียมซีเสี่ยงทายเร็วๆ นี้": "Fortune stick shaking will be available soon.",
+    "⬅ กลับไปหน้า ที่พิเศษ": "⬅ Back to Special Spot",
     "ภารกิจประจำวัน": "Daily Missions",
     "ภารกิจหลัก (ทำครั้งเดียว)": "Main Story Missions (One-time)",
     "รอภารกิจชุดใหม่ในรอบถัดไป": "Waiting for the next mission rotation",
@@ -688,7 +731,32 @@ window.I18N = (function () {
     "กินแล้ว!": "Biting!",
     "ชั้นดี": "Quality",
     "ชั้นเลิศ": "Prime",
-    "สายเบ็ดขาด! ปลาหลุดไปแล้ว (กด Space ตกต่อ หรือ Esc ออก)": "Line snapped! The fish got away. (Space to cast, Esc to exit)"
+    "สายเบ็ดขาด! ปลาหลุดไปแล้ว (กด Space ตกต่อ หรือ Esc ออก)": "Line snapped! The fish got away. (Space to cast, Esc to exit)",
+    "ระบบจะปิดปรับปรุงในอีก 1 นาที กรุณาจบการตกปลาหรือดวล": "Server maintenance starts in 1 minute. Please finish fishing or your duel!",
+    "เตือนล่วงหน้าก่อนปิดปรับปรุง:": "Maintenance Countdown:",
+    "เตือนล่วงหน้า 3 นาที (แนะนำ)": "3-Minute Warning (Recommended)",
+    "ล็อกทันที (0 นาที)": "Lock Immediately (0 min)",
+    "เตือนล่วงหน้า 5 นาที": "5-Minute Warning",
+    "แบนชั่วคราว (Temp Ban)": "Temporary Ban (Temp Ban)",
+    "แบน 1 ชม.": "Ban 1h",
+    "แบน 24 ชม.": "Ban 24h",
+    "แบน 7 วัน": "Ban 7d",
+    "ปลดแบนชั่วคราว": "Lift Temp Ban",
+    "ระงับแชท (Mute)": "Mute Chat",
+    "ปิดแชท 1 ชม.": "Mute 1h",
+    "ปิดแชท 24 ชม.": "Mute 24h",
+    "ปิดแชทถาวร": "Mute Permanently",
+    "เปิดแชท": "Unmute",
+    "บัญชีนี้ถูกระงับชั่วคราว": "This account is temporarily suspended.",
+    "⛔ ถูกแบนชั่วคราว": "⛔ Temp Banned",
+    "🔇 ถูกระงับแชท": "🔇 Chat Muted",
+    "ดำเนินการไม่สำเร็จ": "Action failed",
+    "🪙 แจก Coins ฟรีตามเวลา (2 ชม.)": "🪙 Timed Free Coins Event (2h)",
+    "เวลาเริ่มแจก (เปิดรับ 2 ชั่วโมง):": "Start Time (2-hour window):",
+    "จำนวน Coins ฟรี:": "Free Coins Amount:",
+    "รูปแบบกิจกรรม:": "Event Schedule:",
+    "ครั้งเดียว (หมดอายุเมื่อจบ 2 ชม.)": "One-time (expires after 2h)",
+    "ทุกวัน (วนซ้ำเวลาเดิมทุกวัน)": "Daily (repeats at the same time every day)"
   };
 
   const TERM_MAP = {
@@ -1107,6 +1175,16 @@ window.I18N = (function () {
     [/^คำขอเป็นเพื่อน \((\d+)\)$/, (_, n) => `Friend Requests (${n})`],
     [/^เพื่อนใน Fishing World \((\d+)\)$/, (_, n) => `Fishing World Friends (${n})`],
     [/^เพื่อน: (.+)$/, (_, u) => `Friend: ${u}`],
+    [/^สวัสดี (.+) พร้อมลุยหรือยัง\?$/, (_, u) => `Hi ${u}, ready to cast?`],
+    [/^สวัสดี (.+) วันนี้ขอปลาใหญ่เลยนะ!$/, (_, u) => `Hi ${u}, let's land a big one!`],
+    [/^สวัสดี (.+) เหยื่อพร้อม คันเบ็ดพร้อม!$/, (_, u) => `Hi ${u}, bait and rod ready!`],
+    [/^สวัสดี (.+) น้ำกำลังนิ่ง น่าตกสุดๆ$/, (_, u) => `Hi ${u}, calm waters await!`],
+    [/^สวัสดี (.+) ขอให้ได้ปลาหายากนะ!$/, (_, u) => `Hi ${u}, good luck finding rare fish!`],
+    [/^สวัสดี (.+) ลองเปลี่ยนจุดตกปลาดูไหม\?$/, (_, u) => `Hi ${u}, try a new spot today?`],
+    [/^สวัสดี (.+) อย่าลืมเช็คภารกิจนะ$/, (_, u) => `Hi ${u}, don't forget your missions!`],
+    [/^สวัสดี (.+) เสบียงเต็มกระเป๋าหรือยัง\?$/, (_, u) => `Hi ${u}, stocked up on supplies?`],
+    [/^สวัสดี (.+) ปลากำลังรออยู่ริมฝั่ง!$/, (_, u) => `Hi ${u}, the fish are biting!`],
+    [/^สวัสดี (.+) ขอให้โชคดีทุกไม้เหวี่ยง!$/, (_, u) => `Hi ${u}, tight lines and good luck!`],
     [/^(.+?) \[(ออนไลน์|ออฟไลน์)\](.*)$/, (_, name, st, extra) => `${name} [${tEntity(st)}]${extra ? translateText(extra) : ""}`],
     [/^(.+?) \[(.+?)\] \((ออนไลน์|ออฟไลน์)\)$/, (_, u, title, st) => `${u} [${tEntity(title)}] (${translateText(st)})`],
     [/^(ออนไลน์ • .+|ออฟไลน์) \| จับปลาแล้ว (\d+) ตัว(.*)$/, (_, st, c, rest) => `${translateText(st)} | Caught: ${c} fish${rest ? " " + translateText(rest.trim()) : ""}`],
@@ -1375,12 +1453,39 @@ window.I18N = (function () {
     [/^(.+?) \(บัญชีผู้ดูแล\)$/, (_, u) => `${u} (Admin Account)`],
     [/^ไม่พบชื่อที่ตรงกับ "(.+?)"$/, (_, q) => `No player matching "${q}"`],
     [/^เพื่อน: (.+)$/, (_, u) => `Friend: ${u}`],
+    [/^สวัสดี (.+) พร้อมลุยหรือยัง\?$/, (_, u) => `Hi ${u}, ready to cast?`],
+    [/^สวัสดี (.+) วันนี้ขอปลาใหญ่เลยนะ!$/, (_, u) => `Hi ${u}, let's land a big one!`],
+    [/^สวัสดี (.+) เหยื่อพร้อม คันเบ็ดพร้อม!$/, (_, u) => `Hi ${u}, bait and rod ready!`],
+    [/^สวัสดี (.+) น้ำกำลังนิ่ง น่าตกสุดๆ$/, (_, u) => `Hi ${u}, calm waters await!`],
+    [/^สวัสดี (.+) ขอให้ได้ปลาหายากนะ!$/, (_, u) => `Hi ${u}, good luck finding rare fish!`],
+    [/^สวัสดี (.+) ลองเปลี่ยนจุดตกปลาดูไหม\?$/, (_, u) => `Hi ${u}, try a new spot today?`],
+    [/^สวัสดี (.+) อย่าลืมเช็คภารกิจนะ$/, (_, u) => `Hi ${u}, don't forget your missions!`],
+    [/^สวัสดี (.+) เสบียงเต็มกระเป๋าหรือยัง\?$/, (_, u) => `Hi ${u}, stocked up on supplies?`],
+    [/^สวัสดี (.+) ปลากำลังรออยู่ริมฝั่ง!$/, (_, u) => `Hi ${u}, the fish are biting!`],
+    [/^สวัสดี (.+) ขอให้โชคดีทุกไม้เหวี่ยง!$/, (_, u) => `Hi ${u}, tight lines and good luck!`],
     [/^ส่งเหยื่อ อาหาร หรืออุปกรณ์ในกระเป๋าให้ (.+)$/, (_, u) => `Send bait, food, or supplies from your bag to ${u}`],
     [/^ส่ง 50 หรือ 100 Coins ให้ (.+?) \(วันละ 1 ครั้ง\)$/, (_, u) => `Send 50 or 100 Coins to ${u} (once per day)`],
     [/^เงินของคุณ: ([\d,]+) Coins$/, (_, c) => `Your Balance: ${c} Coins`],
     [/^ส่ง (.+?) ให้ (.+?) เรียบร้อยแล้ว$/, (_, item, u) => `Sent ${tEntity(item)} to ${u}!`],
     [/^เพื่อนชื่อ (.+?) ส่ง (\d+) Coins ให้คุณในกระเป๋าแล้ว$/, (_, u, c) => `${u} sent you ${c} Coins!`],
-    [/^เพื่อนชื่อ (.+?) ส่ง (.+?) ให้คุณในกระเป๋าแล้ว$/, (_, u, item) => `${u} sent you ${tEntity(item)}!`]
+    [/^เพื่อนชื่อ (.+?) ส่ง (.+?) ให้คุณในกระเป๋าแล้ว$/, (_, u, item) => `${u} sent you ${tEntity(item)}!`],
+    [/^ระบบจะปิดปรับปรุงชั่วคราวในอีก (\d+) นาที(?:: (.+))?$/, (_, m, msg) => `Server maintenance starts in ${m} min${msg ? `: ${msg}` : "."}`],
+    [/^⏳ กำลังนับถอยหลังปิดปรับปรุงระบบ \(อีก (\d+) นาที\)$/, (_, m) => `⏳ Maintenance countdown (${m} min left)`],
+    [/^บัญชีนี้ถูกระงับชั่วคราว \((.+)\)$/, (_, rem) => `This account is temporarily suspended (${translateText(rem)}).`],
+    [/^คุณถูกระงับการส่งข้อความแชท \((.+)\)$/, (_, rem) => `You are muted from sending chat messages (${translateText(rem)}).`],
+    [/^อีก (\d+) ชม\. (\d+) นาที$/, (_, h, m) => `${h}h ${m}m left`],
+    [/^อีก (\d+) ชม\.$/, (_, h) => `${h}h left`],
+    [/^อีก (\d+) นาที$/, (_, m) => `${m}m left`],
+    [/^ระงับการเข้าเล่นชั่วคราวโดยไม่ลบข้อมูลบัญชีของ (.+)$/, (_, u) => `Temporarily suspend ${u} without deleting their game data.`],
+    [/^ปิดการส่งข้อความแชทของ (.+?) ชั่วคราวหรือถาวร \(ยังตกปลาได้ปกติ\)$/, (_, u) => `Mute ${u}'s chat temporarily or permanently (they can still fish normally).`],
+    [/^แบนชั่วคราว (.+?) เรียบร้อยแล้ว$/, (_, u) => `Temporarily banned ${u}!`],
+    [/^ปลดแบนชั่วคราว (.+?) เรียบร้อยแล้ว$/, (_, u) => `Lifted temporary ban for ${u}!`],
+    [/^ระงับแชท (.+?) เรียบร้อยแล้ว$/, (_, u) => `Muted ${u}'s chat!`],
+    [/^เปิดแชทให้ (.+?) เรียบร้อยแล้ว$/, (_, u) => `Unmuted ${u}'s chat!`],
+    [/^ได้รับ \+(\d+) Coins พิเศษจากกิจกรรม Admin!(?: \((.+)\))?$/, (_, amt, msg) => `Received +${amt} bonus Coins from the Admin Special Event!${msg ? ` (${msg})` : ""}`],
+    [/^🪙 กิจกรรมแจกฟรี (\d+) Coins กำลังเปิดรับ! \(([^)]+)\)(.*)$/, (_, amt, range, claimed) => `🪙 Free ${amt} Coins Event LIVE NOW! (${range})${claimed && claimed.includes("รับแล้ว") ? " [Claimed]" : ""}`],
+    [/^⏳ กิจกรรมแจกฟรี (\d+) Coins เวลา ([^\s(]+(?: – [^\s(]+)?)(.*)$/, (_, amt, range, rep) => `⏳ Free ${amt} Coins Event at ${range}${rep && rep.includes("ทุกวัน") ? " (Daily)" : ""}`],
+    [/^🪙 แจกฟรี (\d+) Coins \(([^)]+)\)$/, (_, amt, range) => `🪙 Free ${amt} Coins (${range})`]
   ];
 
   function hasThai(str) {

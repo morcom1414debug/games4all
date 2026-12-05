@@ -1376,7 +1376,7 @@ window.GameMain = (function () {
       r.weatherId = nextW.id;
       AudioEngine.updateEnvironmentByTime();
       FishAI.populateSpot();
-      if (!(window.Shrine && typeof Shrine.isActive === "function" && Shrine.isActive())) {
+      if (!((window.Shrine && typeof Shrine.isActive === "function" && Shrine.isActive()) || (window.Temple && typeof Temple.isActive === "function" && Temple.isActive()))) {
         ScreenReader.announceStatus(`สภาพอากาศเปลี่ยนเป็น${nextW.name} ${nextW.desc}`);
       }
     }
@@ -1396,7 +1396,7 @@ window.GameMain = (function () {
       r.timeIndex = (r.timeIndex + 1) % FishingDB.TIMES_OF_DAY.length;
       AudioEngine.updateEnvironmentByTime();
       const tObj = FishingDB.TIMES_OF_DAY[r.timeIndex];
-      if (!(window.Shrine && typeof Shrine.isActive === "function" && Shrine.isActive())) {
+      if (!((window.Shrine && typeof Shrine.isActive === "function" && Shrine.isActive()) || (window.Temple && typeof Temple.isActive === "function" && Temple.isActive()))) {
         ScreenReader.announceStatus(`บรรยากาศเปลี่ยนเป็น${tObj.name}`);
       }
     }

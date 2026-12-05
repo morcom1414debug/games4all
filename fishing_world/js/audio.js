@@ -94,7 +94,7 @@ window.AudioEngine = (function () {
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
-  const AUDIO_VERSION = "20261205q";
+  const AUDIO_VERSION = "20261206a";
 
   function audioUrl(relPath) {
     return "audio/" + relPath + "?v=" + AUDIO_VERSION;
@@ -417,6 +417,11 @@ window.AudioEngine = (function () {
       "special/shrine_shake.mp3",
       "special/shrine_stick_one.mp3",
       "special/shrine_stick_multi.mp3",
+      "special/temple_welcome_bell.mp3",
+      "special/temple_bell_hit1.mp3",
+      "special/temple_bell_hit2.mp3",
+      "special/temple_bell_hit3.mp3",
+      "special/temple_bell_miss.mp3",
       "environment/bgm_shrine.mp3",
       "equipment/sell.mp3",
       "supplies/cook_fry.mp3",

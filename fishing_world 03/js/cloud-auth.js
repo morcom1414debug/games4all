@@ -140,11 +140,73 @@ async function restoreSession() {
   return null;
 }
 
+const FORBIDDEN_SUBSTRINGS = [
+  // English profanity & sexual
+  "fuck", "fuk", "shit", "bitch", "cunt", "pussy", "porn", "hentai", "vagina", "penis",
+  "asshole", "bastard", "nigger", "nigga", "faggot", "blowjob", "handjob", "masturbat",
+  "orgasm", "dildo", "cumshot", "boobs", "tits", "slut", "whore",
+  // English religion & royal
+  "allah", "buddha", "jesus", "christ", "muhammad", "mohammad", "monarch", "royalty",
+  // Thai profanity & sexual
+  "ควย", "เย็ด", "เหี้ย", "สัส", "เชี่ย", "อีดอก", "อีสัตว์", "ไอ้สัตว์", "หน้าหี", "เลียหี",
+  "หีใหญ่", "อีหี", "ส้นตีน", "ระยำ", "จัญไร", "สถุน", "กระหรี่", "กะหรี่", "โสเภณี",
+  "เงี่ยน", "ชักว่าว", "ดูดควย", "แตกใน", "หนังโป๊", "ลามก", "อนาจาร", "เซ็กส์", "ข่มขืน",
+  "แม่ง", "พ่อง", "ไอ้เหี้ย", "อีเหี้ย", "ชาติชั่ว",
+  // Thai royal & religion
+  "ในหลวง", "พระมหากษัตริย์", "กษัตริย์", "พระเจ้าอยู่หัว", "พระราชินี", "ราชินี",
+  "เจ้าฟ้า", "ภูมิพล", "วชิราลงกรณ", "ราชวงศ์", "พระพุทธเจ้า", "พระเยซู",
+  "อัลลอฮ์", "อัลเลาะห์", "มูฮัมหมัด", "พระสงฆ์", "พระภิกษุ", "สามเณร", "บาทหลวง"
+];
+
+const FORBIDDEN_EXACT_TOKENS = new Set([
+  "sex", "xxx", "dick", "cock", "cum", "rape", "nude", "milf", "ass", "god",
+  "king", "queen", "royal", "monk", "rama", "หี", "กู", "มึง", "หำ", "แตด", "โป๊",
+  "ร9", "ร10", "นบี", "พราหมณ์", "ฮินดู", "อิสลาม", "คริสต์"
+]);
+
+function isForbiddenUsername(username) {
+  const raw = String(username || "").toLowerCase().trim();
+  if (!raw) return false;
+  const tokens = raw.split(/[\s._\-*`~'"!?@#$%^&()+=|\\/:;,<>[\]{}]+/).filter(Boolean);
+  const compact = tokens.join("");
+  const deleet = compact
+    .replace(/0/g, "o")
+    .replace(/1/g, "i")
+    .replace(/3/g, "e")
+    .replace(/4/g, "a")
+    .replace(/5/g, "s")
+    .replace(/7/g, "t");
+
+  for (let i = 0; i < FORBIDDEN_SUBSTRINGS.length; i++) {
+    const bad = FORBIDDEN_SUBSTRINGS[i];
+    if (compact.includes(bad) || deleet.includes(bad)) return true;
+  }
+  if (FORBIDDEN_EXACT_TOKENS.has(compact) || FORBIDDEN_EXACT_TOKENS.has(deleet)) return true;
+  for (let i = 0; i < tokens.length; i++) {
+    const tk = tokens[i];
+    const tkDeleet = tk
+      .replace(/0/g, "o")
+      .replace(/1/g, "i")
+      .replace(/3/g, "e")
+      .replace(/4/g, "a")
+      .replace(/5/g, "s")
+      .replace(/7/g, "t");
+    if (FORBIDDEN_EXACT_TOKENS.has(tk) || FORBIDDEN_EXACT_TOKENS.has(tkDeleet)) return true;
+  }
+  return false;
+}
+
 async function register(username, password, initialProfile) {
   const cleanName = String(username || "").replace(/[<>]/g, "").trim().slice(0, 40);
   const cleanPass = String(password || "");
   if (cleanName.length < 2) {
     throw new Error("กรุณาตั้งชื่อผู้เล่นอย่างน้อย 2 ตัวอักษร");
+  }
+  if (cleanName.length > 16) {
+    throw new Error("กรุณาตั้งชื่อผู้เล่นไม่เกิน 16 ตัวอักษร");
+  }
+  if (isForbiddenUsername(cleanName)) {
+    throw new Error("ไม่สามารถใช้ชื่อผู้ใช้นี้ได้ กรุณาตั้งใหม่");
   }
   if (!/^\d{4}$/.test(cleanPass)) {
     throw new Error("กรุณาตั้งรหัสผ่านเป็นตัวเลข 0–9 จำนวน 4 หลักเท่านั้น");
@@ -196,6 +258,18 @@ async function syncLeaderboardEntry(key, username, profile) {
   } catch (e) {}
 }
 
+function formatModerationRemaining(untilTs) {
+  const ts = Number(untilTs) || 0;
+  if (ts === -1) return "ถาวร";
+  const leftMs = Math.max(0, ts - getServerNow());
+  if (leftMs <= 0) return "หมดอายุแล้ว";
+  const mins = Math.ceil(leftMs / 60000);
+  if (mins < 60) return `อีก ${mins} นาที`;
+  const hrs = Math.floor(mins / 60);
+  const remM = mins % 60;
+  return remM > 0 ? `อีก ${hrs} ชม. ${remM} นาที` : `อีก ${hrs} ชม.`;
+}
+
 async function login(username, password) {
   const cleanName = String(username || "").trim();
   const cleanPass = String(password || "");
@@ -223,6 +297,9 @@ async function login(username, password) {
   const passHash = await hashPassword(cleanPass);
   if (user.passwordHash !== passHash && user.password !== cleanPass) {
     throw new Error("รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง");
+  }
+  if (user.tempBanUntil && getServerNow() < Number(user.tempBanUntil)) {
+    throw new Error(`บัญชีนี้ถูกระงับชั่วคราว (${formatModerationRemaining(user.tempBanUntil)})`);
   }
 
   currentUser = user;
@@ -361,6 +438,28 @@ function subscribeSocial(handlers) {
   attach(`${GAME_ID}/players/${myKey}/sentRequests`, handlers.onSent);
   attach(`${GAME_ID}/gifts/${myKey}`, handlers.onGifts);
   attach(`${GAME_ID}/chatInbox/${myKey}`, handlers.onChatInbox);
+  if (typeof handlers.onModeration === "function") {
+    let modState = {
+      tempBanUntil: Number(currentUser && currentUser.tempBanUntil) || 0,
+      mutedUntil: Number(currentUser && currentUser.mutedUntil) || 0
+    };
+    const emitMod = () => {
+      if (currentUser) {
+        currentUser.tempBanUntil = modState.tempBanUntil;
+        currentUser.mutedUntil = modState.mutedUntil;
+      }
+      handlers.onModeration(Object.assign({}, modState));
+    };
+    const unsubBan = onValue(ref(database, `${GAME_ID}/players/${myKey}/tempBanUntil`), (snap) => {
+      modState.tempBanUntil = snap.exists() ? Number(snap.val()) || 0 : 0;
+      emitMod();
+    });
+    const unsubMute = onValue(ref(database, `${GAME_ID}/players/${myKey}/mutedUntil`), (snap) => {
+      modState.mutedUntil = snap.exists() ? Number(snap.val()) || 0 : 0;
+      emitMod();
+    });
+    activeSocialUnsubs.push(unsubBan, unsubMute);
+  }
   if (typeof handlers.onAdminBroadcasts === "function") {
     const bQuery = query(ref(database, `${GAME_ID}/adminBroadcasts`), limitToLast(20));
     const unsubB = onValue(bQuery, (snap) => {
@@ -541,6 +640,10 @@ function subscribeChat(friendKey, onMessages) {
 async function sendChatMessage(friendKey, text) {
   const myKey = getCurrentUserKey();
   if (!myKey || !currentUser) throw new Error("กรุณาเข้าสู่ระบบก่อน");
+  const mutedUntil = Number(currentUser.mutedUntil) || 0;
+  if (mutedUntil === -1 || (mutedUntil > 0 && getServerNow() < mutedUntil)) {
+    throw new Error(`คุณถูกระงับการส่งข้อความแชท (${mutedUntil === -1 ? "ถาวร" : formatModerationRemaining(mutedUntil)})`);
+  }
   const clean = String(text || "").replace(/[<>]/g, "").trim();
   if (!clean) return;
   const pairKey = getChatPairKey(myKey, friendKey);
@@ -1036,13 +1139,54 @@ async function adminDeleteUser(targetKey) {
   await remove(ref(database, `${GAME_ID}/duelActive/${targetKey}`));
 }
 
-async function sendAdminBroadcast({ category, icon, label, text, durationHours, eventEffect, eventLabel, maintenanceMode }) {
+async function sendAdminBroadcast({
+  category,
+  icon,
+  label,
+  text,
+  durationHours,
+  eventEffect,
+  eventLabel,
+  maintenanceMode,
+  maintenanceDelayMinutes,
+  freeCoinsAmount,
+  freeCoinsStartHour,
+  freeCoinsRepeat
+}) {
   if (!isAdminAccount()) throw new Error("ไม่มีสิทธิ์ดำเนินการ");
   const cleanText = String(text || "").replace(/[<>]/g, "").trim();
   if (!cleanText) throw new Error("กรุณากรอกข้อความประกาศ");
   const now = getServerNow();
   const hrs = Number(durationHours) || 0;
-  const expiresAt = hrs > 0 ? now + hrs * 3600 * 1000 : 0;
+  const delayMins = maintenanceMode ? Math.max(0, Number(maintenanceDelayMinutes) || 0) : 0;
+  const maintenanceStartsAt = delayMins > 0 ? now + delayMins * 60000 : 0;
+
+  let expiresAt = hrs > 0 ? (maintenanceStartsAt || now) + hrs * 3600 * 1000 : 0;
+  let coinsAmt = 0;
+  let startHour = 0;
+  let repeatMode = "once";
+  let claimStartAt = 0;
+  let claimEndAt = 0;
+
+  if (eventEffect === "free_coins" && Number(freeCoinsAmount) > 0) {
+    coinsAmt = Math.floor(Number(freeCoinsAmount) || 0);
+    startHour = Math.max(0, Math.min(23, Math.floor(Number(freeCoinsStartHour) || 0)));
+    repeatMode = freeCoinsRepeat === "daily" ? "daily" : "once";
+    if (repeatMode === "daily") {
+      expiresAt = 0;
+    } else {
+      const d = new Date(now);
+      d.setHours(startHour, 0, 0, 0);
+      let st = d.getTime();
+      if (now >= st + 2 * 3600 * 1000) {
+        st += 24 * 3600 * 1000;
+      }
+      claimStartAt = st;
+      claimEndAt = st + 2 * 3600 * 1000;
+      expiresAt = claimEndAt;
+    }
+  }
+
   const bRef = push(ref(database, `${GAME_ID}/adminBroadcasts`));
   await set(bRef, {
     id: bRef.key,
@@ -1053,6 +1197,12 @@ async function sendAdminBroadcast({ category, icon, label, text, durationHours, 
     eventEffect: String(eventEffect || "none"),
     eventLabel: String(eventLabel || ""),
     maintenanceMode: !!maintenanceMode,
+    maintenanceStartsAt,
+    freeCoinsAmount: coinsAmt,
+    freeCoinsStartHour: startHour,
+    freeCoinsRepeat: repeatMode,
+    claimStartAt,
+    claimEndAt,
     fromUsername: currentUser.username,
     createdAt: now,
     expiresAt
@@ -1111,7 +1261,30 @@ async function adminGetPlayerSummary(targetKey) {
     rodLevel: sanitizeNumber(prof.rodLevel, 1),
     lineLevel: sanitizeNumber(prof.lineLevel, 1),
     floatLevel: sanitizeNumber(prof.floatLevel, 1),
-    hasActiveDuel: !!(dSnap.exists() && dSnap.val())
+    hasActiveDuel: !!(dSnap.exists() && dSnap.val()),
+    tempBanUntil: Number(data.tempBanUntil) || 0,
+    mutedUntil: Number(data.mutedUntil) || 0
+  };
+}
+
+async function adminSetModeration(targetKey, { tempBanHours, muteHours }) {
+  if (!isAdminAccount()) throw new Error("ไม่มีสิทธิ์ดำเนินการ");
+  if (!targetKey) return;
+  const updates = {};
+  const now = getServerNow();
+  if (tempBanHours !== undefined) {
+    updates.tempBanUntil = tempBanHours > 0 ? now + Number(tempBanHours) * 3600 * 1000 : 0;
+  }
+  if (muteHours !== undefined) {
+    updates.mutedUntil = muteHours === -1 ? -1 : muteHours > 0 ? now + Number(muteHours) * 3600 * 1000 : 0;
+  }
+  await update(ref(database, `${GAME_ID}/players/${targetKey}`), updates);
+}
+
+function getMyModeration() {
+  return {
+    tempBanUntil: Number(currentUser && currentUser.tempBanUntil) || 0,
+    mutedUntil: Number(currentUser && currentUser.mutedUntil) || 0
   };
 }
 
@@ -1156,6 +1329,8 @@ window.CloudAuth = {
   adminUnbanUser,
   adminGetPlayerSummary,
   adminClearPlayerDuel,
+  adminSetModeration,
+  getMyModeration,
   sendAdminBroadcast,
   deleteAdminBroadcast,
   restoreSession,
