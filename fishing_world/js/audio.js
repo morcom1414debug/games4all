@@ -94,7 +94,7 @@ window.AudioEngine = (function () {
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
-  const AUDIO_VERSION = "20261206a";
+  const AUDIO_VERSION = "20261206b";
 
   function audioUrl(relPath) {
     return "audio/" + relPath + "?v=" + AUDIO_VERSION;
@@ -274,7 +274,8 @@ window.AudioEngine = (function () {
       try { bgmSource.src.stop(); } catch (e) {}
       bgmSource = null;
     }
-    const nextSource = await play(track, "music", { loop: true, volume: bgmOverrideTrack ? 1.05 : 0.75 });
+    const vol = bgmOverrideTrack === "environment/bgm_shrine.mp3" ? 1.05 : bgmOverrideTrack ? 0.85 : 0.75;
+    const nextSource = await play(track, "music", { loop: true, volume: vol });
     if (!nextSource) return;
     if (reqId !== bgmRequestId || !GameState.profile.settings.bgmEnabled) {
       if (nextSource.src) {
@@ -418,11 +419,9 @@ window.AudioEngine = (function () {
       "special/shrine_stick_one.mp3",
       "special/shrine_stick_multi.mp3",
       "special/temple_welcome_bell.mp3",
-      "special/temple_bell_hit1.mp3",
-      "special/temple_bell_hit2.mp3",
-      "special/temple_bell_hit3.mp3",
       "special/temple_bell_miss.mp3",
       "environment/bgm_shrine.mp3",
+      "environment/bgm_temple.mp3",
       "equipment/sell.mp3",
       "supplies/cook_fry.mp3",
       "supplies/cook_boil.mp3",

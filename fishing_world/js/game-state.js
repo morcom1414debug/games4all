@@ -241,7 +241,7 @@ window.GameState = (function () {
       parsed.templeDaily && typeof parsed.templeDaily === "object"
         ? {
             dateKey: String(parsed.templeDaily.dateKey || ""),
-            count: Math.max(0, Math.min(2, Number(parsed.templeDaily.count) || 0)),
+            count: Math.max(0, Math.min(5, Number(parsed.templeDaily.count) || 0)),
             wonToday: Boolean(parsed.templeDaily.wonToday)
           }
         : { dateKey: "", count: 0, wonToday: false };

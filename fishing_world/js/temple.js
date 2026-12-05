@@ -1,7 +1,7 @@
 window.Temple = (function () {
-  const MAX_DAILY_ROUNDS = 2;
+  const MAX_DAILY_ROUNDS = 5;
   const TOTAL_SWINGS = 15;
-  const WIN_THRESHOLD = 10;
+  const WIN_THRESHOLD = 14;
   const WIN_BONUS_COINS = 100;
 
   // คาบเวลาแกว่ง 1 รอบ (มิลลิวินาที): ช้า -> กลาง -> เร็วขึ้นเล็กน้อย (ไม่เร็วเกินไป)
@@ -10,11 +10,7 @@ window.Temple = (function () {
     2100, 2050, 2000, 1950, 1900,
     1850, 1900, 1950, 1800, 1750
   ];
-  const HIT_BELL_SOUNDS = [
-    "special/temple_bell_hit1.mp3",
-    "special/temple_bell_hit2.mp3",
-    "special/temple_bell_hit3.mp3"
-  ];
+  const HIT_BELL_SOUND = "special/temple_welcome_bell.mp3";
 
   let active = false;
   let playing = false;
@@ -349,9 +345,8 @@ window.Temple = (function () {
       feedbackText = txt("โดน! ✨", "Hit! ✨");
       feedbackColor = "#fde047";
       feedbackUntil = now + 650;
-      const snd = HIT_BELL_SOUNDS[hits % HIT_BELL_SOUNDS.length];
       if (window.AudioEngine) {
-        AudioEngine.play(snd, "alerts", { duck: true, volume: 1.2 });
+        AudioEngine.play(HIT_BELL_SOUND, "alerts", { duck: true, volume: 1.2 });
       }
       if (navigator.vibrate) {
         try { navigator.vibrate(40); } catch (e) {}
@@ -737,7 +732,7 @@ window.Temple = (function () {
     active = true;
 
     if (window.AudioEngine && typeof AudioEngine.setBgmOverride === "function") {
-      AudioEngine.setBgmOverride("environment/bgm_shrine.mp3");
+      AudioEngine.setBgmOverride("environment/bgm_temple.mp3");
     }
 
     const fromShrine = options && options.fromSpecialSpot === "shrine";
@@ -945,7 +940,7 @@ window.Temple = (function () {
     onCoinsChangedCb = typeof options.onCoinsChanged === "function" ? options.onCoinsChanged : null;
 
     if (window.AudioEngine && typeof AudioEngine.setBgmOverride === "function") {
-      AudioEngine.setBgmOverride("environment/bgm_shrine.mp3");
+      AudioEngine.setBgmOverride("environment/bgm_temple.mp3");
     }
 
     const desc = document.createElement("p");
