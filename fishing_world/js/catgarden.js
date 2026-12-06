@@ -8,6 +8,7 @@ window.CatGarden = (function () {
 
   let active = false;
   let playing = false;
+  let inFocusMode = false;
   let rafId = 0;
   let travelTimer = null;
   let spawnTimer = null;
@@ -18,6 +19,7 @@ window.CatGarden = (function () {
   let lastMotionFeedAt = 0;
   let motionPeakCount = 0;
   let motionPeakWindowStart = 0;
+  let lastAlpha = null;
 
   let aimAngle = 0;
   let currentCat = null; // { data, xAngle, targetAngle, speedDeg, spawnedAt, state: "entering"|"waiting"|"happy_exit"|"angry_exit", exitStart, meowAt, cuePlayed }
@@ -181,6 +183,7 @@ window.CatGarden = (function () {
   function cleanup(keepBgm = false) {
     active = false;
     playing = false;
+    inFocusMode = false;
     swipeActive = false;
     currentCat = null;
     cancelSpeech();
@@ -201,7 +204,9 @@ window.CatGarden = (function () {
       rafId = 0;
     }
     window.removeEventListener("devicemotion", onDeviceMotion);
+    window.removeEventListener("deviceorientation", onDeviceOrientation);
     window.removeEventListener("keydown", onKeyDown, true);
+    lastAlpha = null;
     const modalLive = document.getElementById("modal-live");
     if (modalLive) modalLive.textContent = "";
     uiRefs = null;
@@ -306,16 +311,20 @@ window.CatGarden = (function () {
 
     cancelSpeech();
     playing = true;
+    inFocusMode = true;
     aimAngle = 0;
+    lastAlpha = null;
     feedbackText = "";
     if (window.AudioEngine) {
       AudioEngine.play("system/start.mp3", "alerts", { duck: true, volume: 1.0 });
     }
     updateControlsUI();
     spawnNextCat();
-    if (uiRefs && uiRefs.feedBtn) {
+    if (uiRefs && uiRefs.playControls) {
       setTimeout(() => {
-        if (active && playing && uiRefs && uiRefs.feedBtn) uiRefs.feedBtn.focus();
+        if (active && playing && uiRefs && uiRefs.playControls) {
+          uiRefs.playControls.focus({ preventScroll: true });
+        }
       }, 60);
     }
   }
@@ -432,17 +441,68 @@ window.CatGarden = (function () {
 
   function onKeyDown(e) {
     if (!active || !playing) return;
+    if (e.code === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      inFocusMode = !inFocusMode;
+      if (inFocusMode) {
+        if (uiRefs && uiRefs.playControls) {
+          uiRefs.playControls.focus({ preventScroll: true });
+        }
+        announceModalLive(
+          txt(
+            "สลับเข้าสู่ Focus Mode แล้ว กดลูกศรซ้ายขวาหมุนตัว กด Space หรือ Enter เพื่อให้อาหารน้องแมว กด Escape เพื่อสลับกลับ Browse Mode",
+            "Switched to Focus Mode. Use Left or Right arrows to turn, Space or Enter to feed, Escape to switch back to Browse Mode."
+          ),
+          500
+        );
+      } else {
+        const titleEl = document.getElementById("modal-title");
+        if (titleEl) titleEl.focus();
+        announceModalLive(
+          txt(
+            "กลับมาเป็น Browse Mode แล้ว สามารถเลื่อนอ่านหรือกดปิดหน้าต่างได้ กด Escape อีกครั้งเพื่อกลับเข้า Focus Mode",
+            "Switched to Browse Mode. You can navigate or close the window. Press Escape again to return to Focus Mode."
+          ),
+          500
+        );
+      }
+      return;
+    }
+
+    if (!inFocusMode) return;
+
     if (e.code === "ArrowLeft") {
       e.preventDefault();
+      e.stopPropagation();
       turnAim(-8);
     } else if (e.code === "ArrowRight") {
       e.preventDefault();
+      e.stopPropagation();
       turnAim(8);
     } else if (e.code === "Space" || e.code === "Enter") {
       const ae = document.activeElement;
       if (ae && (ae.id === "btn-cat-left" || ae.id === "btn-cat-right" || ae.id === "btn-close-modal")) return;
       e.preventDefault();
+      e.stopPropagation();
       feedCat();
+    }
+  }
+
+  function onDeviceOrientation(e) {
+    if (!active || !playing || !GameState.profile.settings.motionEnabled) return;
+    const currentAlpha = e.alpha;
+    if (typeof currentAlpha !== "number") return;
+    if (lastAlpha !== null) {
+      let delta = currentAlpha - lastAlpha;
+      if (delta > 180) delta -= 360;
+      if (delta < -180) delta += 360;
+      if (Math.abs(delta) > 0.8) {
+        lastAlpha = currentAlpha;
+        turnAim(-delta);
+      }
+    } else {
+      lastAlpha = currentAlpha;
     }
   }
 
@@ -939,21 +999,21 @@ window.CatGarden = (function () {
 
     const canvasWrap = document.createElement("div");
     canvasWrap.className = "shrine-canvas-wrap";
-    canvasWrap.setAttribute("aria-hidden", "true");
     canvasWrap.style.touchAction = "pan-y";
     const canvas = document.createElement("canvas");
     canvas.id = "cat-garden-canvas";
     canvas.width = 560;
     canvas.height = 300;
+    canvas.setAttribute("aria-hidden", "true");
     canvasWrap.appendChild(canvas);
 
     // พื้นที่ Swipe ซ้าย/ขวาตรงกลางหน้าจอสำหรับคนตาดี
-    canvasWrap.addEventListener("pointerdown", (e) => {
+    canvas.addEventListener("pointerdown", (e) => {
       if (!playing) return;
       swipeActive = true;
       swipeLastX = e.clientX;
     });
-    canvasWrap.addEventListener("pointermove", (e) => {
+    canvas.addEventListener("pointermove", (e) => {
       if (!playing || !swipeActive) return;
       const dx = e.clientX - swipeLastX;
       if (Math.abs(dx) >= 6) {
@@ -964,8 +1024,44 @@ window.CatGarden = (function () {
     const endSwipe = () => {
       swipeActive = false;
     };
-    canvasWrap.addEventListener("pointerup", endSwipe);
-    canvasWrap.addEventListener("pointercancel", endSwipe);
+    canvas.addEventListener("pointerup", endSwipe);
+    canvas.addEventListener("pointercancel", endSwipe);
+
+    const playControls = document.createElement("div");
+    playControls.id = "cat-pad";
+    playControls.className = "minigame-controls";
+    playControls.setAttribute("role", "application");
+    playControls.tabIndex = -1;
+    playControls.hidden = true;
+
+    const leftBtn = document.createElement("button");
+    leftBtn.type = "button";
+    leftBtn.id = "btn-cat-left";
+    leftBtn.className = "mg-btn-side mg-btn-left";
+    leftBtn.setAttribute("aria-label", txt("หมุนซ้าย", "Turn Left"));
+    leftBtn.innerHTML = "&#8592;";
+    leftBtn.addEventListener("click", () => turnAim(-8));
+
+    const rightBtn = document.createElement("button");
+    rightBtn.type = "button";
+    rightBtn.id = "btn-cat-right";
+    rightBtn.className = "mg-btn-side mg-btn-right";
+    rightBtn.setAttribute("aria-label", txt("หมุนขวา", "Turn Right"));
+    rightBtn.innerHTML = "&#8594;";
+    rightBtn.addEventListener("click", () => turnAim(8));
+
+    const feedBtn = document.createElement("button");
+    feedBtn.type = "button";
+    feedBtn.id = "btn-cat-feed";
+    feedBtn.className = "mg-btn-shoot";
+    feedBtn.setAttribute("aria-label", txt("ให้อาหาร", "Feed"));
+    feedBtn.textContent = txt("🐟 ให้อาหาร", "🐟 Feed");
+    feedBtn.addEventListener("click", () => feedCat());
+
+    playControls.appendChild(leftBtn);
+    playControls.appendChild(rightBtn);
+    playControls.appendChild(feedBtn);
+    canvasWrap.appendChild(playControls);
     bodyEl.appendChild(canvasWrap);
 
     const startBtn = document.createElement("button");
@@ -978,37 +1074,6 @@ window.CatGarden = (function () {
     });
     bodyEl.appendChild(startBtn);
 
-    const playControls = document.createElement("div");
-    playControls.className = "screen-nav-actions";
-    playControls.style.marginTop = "0";
-    playControls.hidden = true;
-
-    const leftBtn = document.createElement("button");
-    leftBtn.type = "button";
-    leftBtn.id = "btn-cat-left";
-    leftBtn.className = "btn btn-secondary";
-    leftBtn.textContent = txt("◀ ซ้าย", "◀ Left");
-    leftBtn.addEventListener("click", () => turnAim(-8));
-
-    const feedBtn = document.createElement("button");
-    feedBtn.type = "button";
-    feedBtn.id = "btn-cat-feed";
-    feedBtn.className = "btn btn-primary";
-    feedBtn.textContent = txt("🐟 ให้อาหาร", "🐟 Feed");
-    feedBtn.addEventListener("click", () => feedCat());
-
-    const rightBtn = document.createElement("button");
-    rightBtn.type = "button";
-    rightBtn.id = "btn-cat-right";
-    rightBtn.className = "btn btn-secondary";
-    rightBtn.textContent = txt("ขวา ▶", "Right ▶");
-    rightBtn.addEventListener("click", () => turnAim(8));
-
-    playControls.appendChild(leftBtn);
-    playControls.appendChild(feedBtn);
-    playControls.appendChild(rightBtn);
-    bodyEl.appendChild(playControls);
-
     uiRefs = { statusEl, canvas, startBtn, playControls, feedBtn };
     updateControlsUI();
 
@@ -1017,6 +1082,7 @@ window.CatGarden = (function () {
     }, 70);
 
     window.addEventListener("devicemotion", onDeviceMotion);
+    window.addEventListener("deviceorientation", onDeviceOrientation);
     window.addEventListener("keydown", onKeyDown, true);
     rafId = requestAnimationFrame(drawScene);
   }
