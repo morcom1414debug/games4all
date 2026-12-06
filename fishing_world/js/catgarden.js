@@ -351,17 +351,6 @@ window.CatGarden = (function () {
         currentCat.cuePlayed = false;
       }
     }
-    const now = Date.now();
-    if (now - lastDirAnnounceAt > 350) {
-      lastDirAnnounceAt = now;
-      const dirLabel =
-        Math.abs(aimAngle) <= 3
-          ? txt("ตรงกลาง", "Center")
-          : aimAngle < 0
-          ? txt(`ซ้าย ${Math.abs(Math.round(aimAngle))} องศา`, `Left ${Math.abs(Math.round(aimAngle))} degrees`)
-          : txt(`ขวา ${Math.round(aimAngle)} องศา`, `Right ${Math.round(aimAngle)} degrees`);
-      announceModalLive(dirLabel, 350);
-    }
   }
 
   function feedCat() {
@@ -672,7 +661,7 @@ window.CatGarden = (function () {
           } else if (!inAim) {
             currentCat.cuePlayed = false;
           }
-          if (now - currentCat.meowAt > 3100) {
+          if (now - currentCat.meowAt > 1600) {
             currentCat.meowAt = now;
             const breed = CatData.getBreed(currentCat.data.breedId);
             if (window.SpatialAudio && typeof SpatialAudio.playEventAt === "function") {
