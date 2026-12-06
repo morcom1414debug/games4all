@@ -94,7 +94,7 @@ window.AudioEngine = (function () {
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
-  const AUDIO_VERSION = "20261207e";
+  const AUDIO_VERSION = "20261207l";
 
   function audioUrl(relPath) {
     return "audio/" + relPath + "?v=" + AUDIO_VERSION;
@@ -435,6 +435,7 @@ window.AudioEngine = (function () {
       "special/cat_meow_6.mp3",
       "special/cat_happy.mp3",
       "special/cat_hiss.mp3",
+      "special/cat_ready.mp3",
       "environment/bgm_shrine.mp3",
       "environment/bgm_temple.mp3",
       "environment/bgm_catgarden.mp3",

@@ -739,6 +739,9 @@ window.Temple = (function () {
     if (window.AudioEngine && typeof AudioEngine.setBgmOverride === "function") {
       AudioEngine.setBgmOverride("environment/bgm_temple.mp3");
     }
+    if (window.AudioEngine && typeof AudioEngine.play === "function") {
+      AudioEngine.play("environment/walk.mp3", "ui", { volume: 1.0, duck: true });
+    }
 
     const fromKey = options && options.fromSpecialSpot;
     const spotObj =

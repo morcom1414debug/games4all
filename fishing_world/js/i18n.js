@@ -355,6 +355,8 @@ window.I18N = (function () {
       "Visit 'Shop' to buy bait & supplies, upgrade rods/lines/floats/recycle bags, redeem Rare Tokens, and sell recyclables.",
     "ทำภารกิจรายวันและภารกิจหลักเพื่อรับ Coins, Rare Tokens, เสบียง, ปลดล็อกสถานที่ใหม่ และรับฉายา":
       "Complete Daily & Main Missions to earn Coins, Rare Tokens, supplies, unlock new spots, and collect titles!",
+    "แวะเมนู 'ที่พิเศษ' เพื่อเขย่าเซียมซีที่ศาลเจ้าคุ้งน้ำ, ตีระฆังที่วัดบ้านคุ้งน้ำ และให้อาหารน้องแมวที่สวนแมวบ้านสีชมพู (ครบ 7 วันต่อเนื่อง วันละ 5 ตัว รับน้องแมวคู่หู)":
+      "Visit 'Special Spot' to shake fortune sticks at Riverbend Shrine, ring the temple bell at Wat Ban Khung Nam, and feed cats at Pink House Cat Garden (feed 5+ cats/day for 7 consecutive days to adopt a cat partner).",
     "5. มินิเกมเดินทาง & ระบบออนไลน์": "5. Travel Mini-Game & Online Features",
     "มินิเกมพิทักษ์เสบียงระหว่างเดินทาง : ใช้ปุ่ม ← / → และ Space (หรือปัดซ้าย–ขวา / แตะยิงบนมือถือ) ปราบตัวป่วนให้หมดก่อนถึงจุดหมาย":
       "Supply Defense Travel Mini-Game : Use ← / → and Space (or swipe & tap on mobile) to clear critters before arriving!",

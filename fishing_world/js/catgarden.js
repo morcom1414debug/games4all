@@ -5,9 +5,13 @@ window.CatGarden = (function () {
   const CAT_STAY_MS = 15000;
   const DAILY_TARGET_CATS = 5;
   const STREAK_TARGET_DAYS = 7;
+  const PREPARE_MS = 3000;
 
   let active = false;
   let playing = false;
+  let preparing = false;
+  let prepareStartAt = 0;
+  let prepareTimer = null;
   let inFocusMode = false;
   let rafId = 0;
   let travelTimer = null;
@@ -183,6 +187,8 @@ window.CatGarden = (function () {
   function cleanup(keepBgm = false) {
     active = false;
     playing = false;
+    preparing = false;
+    prepareStartAt = 0;
     inFocusMode = false;
     swipeActive = false;
     currentCat = null;
@@ -190,6 +196,10 @@ window.CatGarden = (function () {
     if (travelTimer) {
       clearTimeout(travelTimer);
       travelTimer = null;
+    }
+    if (prepareTimer) {
+      clearTimeout(prepareTimer);
+      prepareTimer = null;
     }
     if (spawnTimer) {
       clearTimeout(spawnTimer);
@@ -206,6 +216,11 @@ window.CatGarden = (function () {
     window.removeEventListener("devicemotion", onDeviceMotion);
     window.removeEventListener("deviceorientation", onDeviceOrientation);
     window.removeEventListener("keydown", onKeyDown, true);
+    window.removeEventListener("resize", syncStageLayout);
+    if (uiRefs && uiRefs.canvasWrap && uiRefs.canvasWrap.parentNode) {
+      uiRefs.canvasWrap.classList.remove("cat-fullscreen-stage");
+      uiRefs.canvasWrap.parentNode.removeChild(uiRefs.canvasWrap);
+    }
     lastAlpha = null;
     const modalLive = document.getElementById("modal-live");
     if (modalLive) modalLive.textContent = "";
@@ -217,11 +232,44 @@ window.CatGarden = (function () {
     }
   }
 
+  function syncStageLayout() {
+    if (!uiRefs || !uiRefs.canvasWrap || !uiRefs.canvas) return;
+    const isFullscreen = active && (preparing || playing);
+    const { canvasWrap, canvas, stageAnchor, fsExitBtn } = uiRefs;
+
+    if (isFullscreen) {
+      if (!canvasWrap.classList.contains("cat-fullscreen-stage")) {
+        canvasWrap.classList.add("cat-fullscreen-stage");
+        const host = document.getElementById("modal-backdrop") || document.body;
+        if (host && canvasWrap.parentNode !== host) {
+          host.appendChild(canvasWrap);
+        }
+      }
+      const nextW = Math.max(360, window.innerWidth || 560);
+      const nextH = Math.max(300, window.innerHeight || 600);
+      if (canvas.width !== nextW) canvas.width = nextW;
+      if (canvas.height !== nextH) canvas.height = nextH;
+      if (fsExitBtn) fsExitBtn.hidden = !playing;
+    } else {
+      if (canvasWrap.classList.contains("cat-fullscreen-stage")) {
+        canvasWrap.classList.remove("cat-fullscreen-stage");
+        if (stageAnchor && stageAnchor.parentNode && canvasWrap.parentNode !== stageAnchor.parentNode) {
+          stageAnchor.parentNode.insertBefore(canvasWrap, stageAnchor);
+        }
+      }
+      if (canvas.width !== 560) canvas.width = 560;
+      if (canvas.height !== 300) canvas.height = 300;
+      if (fsExitBtn) fsExitBtn.hidden = true;
+    }
+  }
+
   function updateControlsUI() {
     if (!uiRefs) return;
     const cp = ensureCatPetState();
     const meatCount = getTotalFishMeat();
     const { statusEl, startBtn, playControls } = uiRefs;
+
+    syncStageLayout();
 
     if (statusEl) {
       const questText = cp.petCat
@@ -237,11 +285,11 @@ window.CatGarden = (function () {
     }
 
     if (startBtn) {
-      startBtn.hidden = playing;
+      startBtn.hidden = playing || preparing;
       startBtn.textContent = txt("🐱 ให้อาหารน้องแมว", "🐱 Feed the Cats");
     }
     if (playControls) {
-      playControls.hidden = !playing;
+      playControls.hidden = !playing || preparing;
     }
   }
 
@@ -294,7 +342,7 @@ window.CatGarden = (function () {
   }
 
   function startMinigame() {
-    if (!active || playing) return;
+    if (!active || playing || preparing) return;
     if (getTotalFishMeat() <= 0) {
       const noFoodMsg = txt(
         "ให้อาหารน้องไม่ได้ คุณไม่มีอาหารให้น้อง วัตถุดิบปลาหมด เสียดายจังกลับมาใหม่นะ",
@@ -310,23 +358,47 @@ window.CatGarden = (function () {
     }
 
     cancelSpeech();
-    playing = true;
-    inFocusMode = true;
+    preparing = true;
+    prepareStartAt = performance.now();
+    inFocusMode = false;
     aimAngle = 0;
     lastAlpha = null;
+    swipeActive = false;
+    motionPeakCount = 0;
     feedbackText = "";
     if (window.AudioEngine) {
-      AudioEngine.play("system/start.mp3", "alerts", { duck: true, volume: 1.0 });
+      AudioEngine.play("special/cat_ready.mp3", "alerts", { duck: true, volume: 1.0 });
     }
+    announceModalLive(
+      txt(
+        "เตรียมพร้อม น้องแมวกำลังจะออกมาแล้ว...",
+        "Get ready! The cats are coming out..."
+      ),
+      400
+    );
     updateControlsUI();
-    spawnNextCat();
-    if (uiRefs && uiRefs.playControls) {
-      setTimeout(() => {
-        if (active && playing && uiRefs && uiRefs.playControls) {
-          uiRefs.playControls.focus({ preventScroll: true });
-        }
-      }, 60);
-    }
+
+    if (prepareTimer) clearTimeout(prepareTimer);
+    prepareTimer = setTimeout(() => {
+      prepareTimer = null;
+      if (!active) return;
+      preparing = false;
+      playing = true;
+      inFocusMode = true;
+      aimAngle = 0;
+      lastAlpha = null;
+      swipeActive = false;
+      motionPeakCount = 0;
+      updateControlsUI();
+      spawnNextCat();
+      if (uiRefs && uiRefs.playControls) {
+        setTimeout(() => {
+          if (active && playing && uiRefs && uiRefs.playControls) {
+            uiRefs.playControls.focus({ preventScroll: true });
+          }
+        }, 60);
+      }
+    }, PREPARE_MS);
   }
 
   function turnAim(deltaDeg) {
@@ -367,7 +439,14 @@ window.CatGarden = (function () {
       currentCat.exitStart = now;
       feedbackText = txt("น้องดีใจ! 🐟✨", "Happy Cat! 🐟✨");
       feedbackColor = "#fde047";
-      feedbackUntil = now + 900;
+      feedbackUntil = now + 2000;
+      announceModalLive(
+        txt(
+          `น้อง${currentCat.data.nameTh}ดีใจ คาบปลาวิ่งเข้าบ้านแล้ว!`,
+          `${currentCat.data.nameEn} is happy and ran inside with the fish!`
+        ),
+        500
+      );
 
       if (window.AudioEngine) {
         AudioEngine.play("special/cat_happy.mp3", "alerts", { duck: true, volume: 1.15 });
@@ -410,7 +489,7 @@ window.CatGarden = (function () {
 
       spawnTimer = setTimeout(() => {
         if (active && playing) spawnNextCat();
-      }, 1150);
+      }, 3000);
     } else {
       // กดไม่ตรงตัว: เสียวัตถุดิบปลาฟรี 1 ชิ้น
       GameState.save();
@@ -418,7 +497,8 @@ window.CatGarden = (function () {
       updateControlsUI();
       feedbackText = txt("พลาด! เสียปลาไป 1 ชิ้น ❌", "Missed! Lost 1 fish ❌");
       feedbackColor = "#f87171";
-      feedbackUntil = now + 850;
+      feedbackUntil = now + 1200;
+      announceModalLive(txt("พลาด เสียปลา 1 ชิ้น", "Missed! Lost 1 fish"), 400);
       if (window.AudioEngine) {
         AudioEngine.play("special/temple_bell_miss.mp3", "alerts", { duck: true, volume: 1.2 });
       }
@@ -429,7 +509,14 @@ window.CatGarden = (function () {
   }
 
   function onKeyDown(e) {
-    if (!active || !playing) return;
+    if (!active) return;
+    if (preparing) {
+      if (e.code === "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    if (!playing) return;
     if (e.code === "Escape") {
       e.preventDefault();
       e.stopPropagation();
@@ -446,8 +533,12 @@ window.CatGarden = (function () {
           500
         );
       } else {
-        const titleEl = document.getElementById("modal-title");
-        if (titleEl) titleEl.focus();
+        if (uiRefs && uiRefs.fsExitBtn && !uiRefs.fsExitBtn.hidden) {
+          uiRefs.fsExitBtn.focus();
+        } else {
+          const titleEl = document.getElementById("modal-title");
+          if (titleEl) titleEl.focus();
+        }
         announceModalLive(
           txt(
             "กลับมาเป็น Browse Mode แล้ว สามารถเลื่อนอ่านหรือกดปิดหน้าต่างได้ กด Escape อีกครั้งเพื่อกลับเข้า Focus Mode",
@@ -496,7 +587,7 @@ window.CatGarden = (function () {
   }
 
   function onDeviceMotion(e) {
-    if (!active || !GameState.profile.settings.motionEnabled) return;
+    if (!active || preparing || !GameState.profile.settings.motionEnabled) return;
     const now = Date.now();
     if (now - mountedAt < 900) return;
 
@@ -639,13 +730,20 @@ window.CatGarden = (function () {
           currentCat.exitStart = now;
           feedbackText = txt("น้องงอนแล้ว! 😾", "Cat hissed & left! 😾");
           feedbackColor = "#f87171";
-          feedbackUntil = now + 900;
+          feedbackUntil = now + 2000;
+          announceModalLive(
+            txt(
+              `ไม่ทัน น้อง${currentCat.data.nameTh}งอนวิ่งเข้าบ้านไปแล้ว`,
+              `Too slow! ${currentCat.data.nameEn} got grumpy and ran inside.`
+            ),
+            500
+          );
           if (window.AudioEngine) {
             AudioEngine.play("special/cat_hiss.mp3", "alerts", { duck: true, volume: 1.15 });
           }
           spawnTimer = setTimeout(() => {
             if (active && playing) spawnNextCat();
-          }, 1100);
+          }, 3000);
         } else {
           // เดินช้าๆ ไปยังเป้าหมายภายใน -35..+35
           const dx = currentCat.targetAngle - currentCat.xAngle;
@@ -676,7 +774,7 @@ window.CatGarden = (function () {
       // วาดตัวแมวในสวน
       const catProg =
         currentCat.state === "happy_exit" || currentCat.state === "angry_exit"
-          ? Math.min(1, (now - currentCat.exitStart) / 900)
+          ? Math.min(1, (now - currentCat.exitStart) / 1800)
           : 0;
       const curAngle = currentCat.xAngle * (1 - catProg);
       const catX = w / 2 + (curAngle / MAX_ANGLE) * (w * 0.36);
@@ -781,6 +879,52 @@ window.CatGarden = (function () {
       ctx.fillText(feedbackText, w / 2, h - 108);
     }
 
+    if (preparing) {
+      const elapsed = Math.max(0, now - prepareStartAt);
+      const p = Math.min(1, elapsed / PREPARE_MS);
+      let bannerX = w / 2;
+      if (p < 0.2) {
+        const u = p / 0.2;
+        const ease = 1 - Math.pow(1 - u, 3);
+        bannerX = -w * 0.55 + (w / 2 + w * 0.55) * ease;
+      } else if (p > 0.8) {
+        const u = (p - 0.8) / 0.2;
+        const ease = Math.pow(u, 3);
+        bannerX = w / 2 + (w * 1.05) * ease;
+      }
+      const bobY = Math.sin(t * 7) * 3;
+      const boxW = Math.min(w - 36, 400);
+      const boxH = 88;
+      const boxY = h * 0.42 - boxH / 2 + bobY;
+      const secLeft = Math.max(1, Math.ceil((PREPARE_MS - elapsed) / 1000));
+
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.28)";
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.translate(bannerX, boxY);
+      ctx.fillStyle = "rgba(253, 242, 248, 0.96)";
+      ctx.strokeStyle = "#f472b6";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(-boxW / 2, 0, boxW, boxH, 18);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#be185d";
+      ctx.font = "bold 18px sans-serif";
+      ctx.fillText(
+        txt("🐱 เตรียมพร้อม! น้องแมวจะออกมาแล้ว", "🐱 Get ready! Cats are coming out"),
+        0,
+        36
+      );
+      ctx.fillStyle = "#db2777";
+      ctx.font = "bold 20px sans-serif";
+      ctx.fillText(`🐾 ${secLeft}...`, 0, 68);
+      ctx.restore();
+    }
+
     rafId = requestAnimationFrame(drawScene);
   }
 
@@ -790,6 +934,9 @@ window.CatGarden = (function () {
 
     if (window.AudioEngine && typeof AudioEngine.setBgmOverride === "function") {
       AudioEngine.setBgmOverride("environment/bgm_catgarden.mp3");
+    }
+    if (window.AudioEngine && typeof AudioEngine.play === "function") {
+      AudioEngine.play("environment/walk.mp3", "ui", { volume: 1.0, duck: true });
     }
 
     const fromKey = options && options.fromSpecialSpot;
@@ -1051,7 +1198,33 @@ window.CatGarden = (function () {
     playControls.appendChild(rightBtn);
     playControls.appendChild(feedBtn);
     canvasWrap.appendChild(playControls);
+
+    const fsExitBtn = document.createElement("button");
+    fsExitBtn.type = "button";
+    fsExitBtn.id = "btn-cat-fs-exit";
+    fsExitBtn.className = "cat-fs-exit-btn";
+    fsExitBtn.textContent = txt("✕ ออก", "✕ Exit");
+    fsExitBtn.setAttribute("aria-label", txt("ออกจากให้อาหารน้องแมว", "Exit Cat Feeding"));
+    fsExitBtn.hidden = true;
+    fsExitBtn.addEventListener("click", () => {
+      if (!active) return;
+      playing = false;
+      preparing = false;
+      inFocusMode = false;
+      currentCat = null;
+      if (spawnTimer) {
+        clearTimeout(spawnTimer);
+        spawnTimer = null;
+      }
+      updateControlsUI();
+      if (uiRefs && uiRefs.startBtn) uiRefs.startBtn.focus();
+    });
+    canvasWrap.appendChild(fsExitBtn);
+
     bodyEl.appendChild(canvasWrap);
+
+    const stageAnchor = document.createComment("cat-stage-anchor");
+    bodyEl.appendChild(stageAnchor);
 
     const startBtn = document.createElement("button");
     startBtn.type = "button";
@@ -1063,7 +1236,7 @@ window.CatGarden = (function () {
     });
     bodyEl.appendChild(startBtn);
 
-    uiRefs = { statusEl, canvas, startBtn, playControls, feedBtn };
+    uiRefs = { statusEl, canvas, canvasWrap, stageAnchor, fsExitBtn, startBtn, playControls, feedBtn };
     updateControlsUI();
 
     setTimeout(() => {
@@ -1073,6 +1246,7 @@ window.CatGarden = (function () {
     window.addEventListener("devicemotion", onDeviceMotion);
     window.addEventListener("deviceorientation", onDeviceOrientation);
     window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("resize", syncStageLayout);
     rafId = requestAnimationFrame(drawScene);
   }
 

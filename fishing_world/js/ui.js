@@ -3307,6 +3307,14 @@ window.UI = (function () {
   function openSpecialSpot() {
     setNextModalRefresher(() => openSpecialSpot());
     openModal("ที่พิเศษ", (body) => {
+      const isEnLang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+      const introEl = document.createElement("p");
+      introEl.className = "intro-text shrine-intro-text";
+      introEl.textContent = isEnLang
+        ? "Choose a special riverside spot to visit."
+        : "เลือกสถานที่พิเศษริมคุ้งน้ำที่ต้องการเดินไปเยี่ยมชม";
+      body.appendChild(introEl);
+
       const shrineBtn = document.createElement("button");
       shrineBtn.type = "button";
       shrineBtn.className = "btn btn-primary btn-large special-spot-card";
@@ -3341,7 +3349,13 @@ window.UI = (function () {
       catBtn.type = "button";
       catBtn.className = "btn btn-primary btn-large special-spot-card";
       catBtn.style.width = "100%";
-      catBtn.textContent = "🐱 สวนแมวบ้านสีชมพู";
+      const cp = window.CatGarden && typeof CatGarden.ensureCatPetState === "function" ? CatGarden.ensureCatPetState() : null;
+      catBtn.textContent =
+        cp && !cp.petCat
+          ? isEnLang
+            ? `🐱 Pink House Cat Garden (Partner Quest ${cp.streakDays}/7 days)`
+            : `🐱 สวนแมวบ้านสีชมพู (ภารกิจคู่หู ${cp.streakDays}/7 วัน)`
+          : "🐱 สวนแมวบ้านสีชมพู";
       catBtn.addEventListener("click", () => {
         if (window.CatGarden && typeof CatGarden.warmSpeech === "function") {
           CatGarden.warmSpeech();
@@ -3556,6 +3570,35 @@ window.UI = (function () {
           const prog = p.missions[m.id] || 0;
           renderMissionCard(body, m, prog, prog >= m.goal, "");
         });
+      }
+
+      // 3) ภารกิจพิเศษ: รับสัตว์เลี้ยงคู่หู (สวนแมวบ้านสีชมพู)
+      const cp = window.CatGarden && typeof CatGarden.ensureCatPetState === "function" ? CatGarden.ensureCatPetState() : null;
+      if (cp) {
+        const isEnLang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+        const petHeader = document.createElement("h3");
+        petHeader.textContent = isEnLang ? "🐾 Special Quest: Cat Partner" : "🐾 ภารกิจพิเศษ: รับน้องแมวคู่หู";
+        body.appendChild(petHeader);
+
+        const petCard = document.createElement("div");
+        petCard.className = "modal-card special-spot-card";
+        if (cp.petCat && window.CatData) {
+          const breed = CatData.getBreed(cp.petCat.breedId);
+          petCard.innerHTML = `<div class="modal-card-info">
+            <h3>${escapeHtml(isEnLang ? `Completed! Partner: ${cp.petCat.nameEn} (${breed.nameEn})` : `สำเร็จแล้ว! คู่หู: น้อง${cp.petCat.nameTh} (${breed.nameTh})`)}</h3>
+            <p>${escapeHtml(isEnLang ? "Your cat partner follows you everywhere while fishing and visiting special spots." : "น้องแมวคู่หูจะเดินติดตามไปกับท่านทุกที่ทั้งหน้าแรก ตกปลา และสถานที่พิเศษ")}</p>
+          </div>`;
+        } else {
+          petCard.innerHTML = `<div class="modal-card-info">
+            <h3>${escapeHtml(isEnLang ? `Feed Cats 7 Days in a Row (${cp.streakDays}/7 days)` : `ให้อาหารน้องแมวต่อเนื่อง 7 วัน (${cp.streakDays}/7 วัน)`)}</h3>
+            <p>${escapeHtml(
+              isEnLang
+                ? `Visit Special Spot > Pink House Cat Garden and feed at least 5 cats per day for 7 consecutive days (Today: ${Math.min(5, cp.todayFedCount)}/5).`
+                : `เข้า "ที่พิเศษ > สวนแมวบ้านสีชมพู" ให้อาหารน้องแมววันละอย่างน้อย 5 ตัว ต่อเนื่อง 7 วัน เพื่อรับน้องแมวคู่หู (วันนี้: ${Math.min(5, cp.todayFedCount)}/5 ตัว)`
+            )}</p>
+          </div>`;
+        }
+        body.appendChild(petCard);
       }
     });
   }
@@ -3850,7 +3893,8 @@ window.UI = (function () {
           items: [
             "การตกปลาใช้พลังงาน (HP) หากเหลือน้อยให้เข้าเมนู 'พักผ่อน & อาหาร' เพื่อดื่มน้ำ ทานอาหาร งีบพัก หรือปรุงอาหารจากเนื้อปลาที่จับได้",
             "ซื้อเหยื่อ เสบียง อัปเกรดคันเบ็ด สายเบ็ด ทุ่นลอย กระเป๋ารีไซเคิล แลกของ Rare Tokens และขายขยะรีไซเคิลได้ที่เมนู 'ร้านค้า'",
-            "ทำภารกิจรายวันและภารกิจหลักเพื่อรับ Coins, Rare Tokens, เสบียง, ปลดล็อกสถานที่ใหม่ และรับฉายา"
+            "ทำภารกิจรายวันและภารกิจหลักเพื่อรับ Coins, Rare Tokens, เสบียง, ปลดล็อกสถานที่ใหม่ และรับฉายา",
+            "แวะเมนู 'ที่พิเศษ' เพื่อเขย่าเซียมซีที่ศาลเจ้าคุ้งน้ำ, ตีระฆังที่วัดบ้านคุ้งน้ำ และให้อาหารน้องแมวที่สวนแมวบ้านสีชมพู (ครบ 7 วันต่อเนื่อง วันละ 5 ตัว รับน้องแมวคู่หู)"
           ]
         },
         {
