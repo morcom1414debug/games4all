@@ -2206,14 +2206,21 @@ window.UI = (function () {
     const dexCount = Object.keys(p.dex).length;
     const cloudUser = window.CloudAuth && CloudAuth.getCurrentUsername();
     const myTitle = FishingDB.getTitle(p.equippedTitleId || "rookie");
-    const userPrefix = cloudUser ? `ผู้เล่น: ${cloudUser} [${myTitle.name}] | ` : "";
+    const petCat = p.catPet && p.catPet.petCat ? p.catPet.petCat : null;
+    const isEnLang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const petLabel = petCat
+      ? isEnLang
+        ? ` (Partner: ${petCat.nameEn})`
+        : ` (คู่หู: น้อง${petCat.nameTh})`
+      : "";
+    const userPrefix = cloudUser ? `ผู้เล่น: ${cloudUser} [${myTitle.name}]${petLabel} | ` : petLabel ? `${petLabel.trim()} | ` : "";
     setTextIfChanged("heading-lobby", getLobbyGreetingText(cloudUser));
     setTextIfChanged(
       "lobby-summary",
       `${userPrefix}สถานที่: ${spot.name} | HP: ${hp}% | Coins: ${p.coins.toLocaleString()} | Rare Tokens: ${p.tokens.toLocaleString()} | จับได้: ${p.caughtTotal} ตัว | สมุดปลา: ${dexCount}/${FishingDB.FISH.length} | ${rod.name}`
     );
 
-    renderHudChips("lobby-hud", [
+    const lobbyChips = [
       { icon: "📍", val: spot.name, title: "สถานที่ปัจจุบัน" },
       { icon: "❤️", val: `${hp}%`, title: "พลังกาย (HP)", cls: hp <= 25 ? "danger" : hp <= 50 ? "warn" : "" },
       { icon: "🪙", val: p.coins.toLocaleString(), title: "Coins" },
@@ -2222,18 +2229,39 @@ window.UI = (function () {
       { icon: "📖", val: `${dexCount}/${FishingDB.FISH.length}`, title: "สมุดสะสมปลา" },
       { icon: "🎣", val: `Lv.${rod.level}`, title: rod.name },
       { icon: "🧵", val: `Lv.${line.level}`, title: line.name }
-    ]);
+    ];
+    if (petCat) {
+      lobbyChips.push({
+        icon: "🐱",
+        val: isEnLang ? petCat.nameEn : `น้อง${petCat.nameTh}`,
+        title: isEnLang ? "Partner" : "คู่หู"
+      });
+    }
+    renderHudChips("lobby-hud", lobbyChips);
     const lobbyHud = document.getElementById("lobby-hud");
     if (lobbyHud && window.ItemArt && typeof ItemArt.createAvatarCanvas === "function") {
-      const avSig = JSON.stringify(p.avatar || {});
+      const avSig = JSON.stringify({ av: p.avatar || {}, pet: petCat ? petCat.id : "" });
       const existingAv = lobbyHud.querySelector(".lobby-avatar-slot");
       if (!existingAv || existingAv.dataset.avatarSig !== avSig) {
         if (existingAv) existingAv.remove();
+        const existingPet = lobbyHud.querySelector(".lobby-pet-slot");
+        if (existingPet) existingPet.remove();
         const avCanvas = ItemArt.createAvatarCanvas(p.avatar, 42, 42);
         avCanvas.className = "lobby-avatar-slot";
         avCanvas.dataset.avatarSig = avSig;
         avCanvas.style.marginRight = "0.25rem";
         lobbyHud.prepend(avCanvas);
+        if (petCat && window.CatData && typeof CatData.drawCat === "function") {
+          const petCanvas = document.createElement("canvas");
+          petCanvas.width = 44;
+          petCanvas.height = 42;
+          petCanvas.className = "lobby-pet-slot";
+          petCanvas.setAttribute("aria-hidden", "true");
+          petCanvas.style.marginRight = "0.25rem";
+          const pctx = petCanvas.getContext("2d");
+          if (pctx) CatData.drawCat(pctx, 20, 38, petCat, { scale: 0.72, mood: "happy" });
+          avCanvas.insertAdjacentElement("afterend", petCanvas);
+        }
       }
     }
 
@@ -2539,6 +2567,9 @@ window.UI = (function () {
     }
     if (window.Temple && typeof Temple.cleanup === "function") {
       Temple.cleanup();
+    }
+    if (window.CatGarden && typeof CatGarden.cleanup === "function") {
+      CatGarden.cleanup();
     }
     stopChatListener();
     if (duelInviteTimer) {
@@ -3295,6 +3326,7 @@ window.UI = (function () {
       templeBtn.type = "button";
       templeBtn.className = "btn btn-primary btn-large special-spot-card";
       templeBtn.style.width = "100%";
+      templeBtn.style.marginBottom = "0.75rem";
       templeBtn.textContent = "🪷 วัดบ้านคุ้งน้ำ";
       templeBtn.addEventListener("click", () => {
         if (window.Temple && typeof Temple.warmSpeech === "function") {
@@ -3304,12 +3336,26 @@ window.UI = (function () {
         openTempleTravel();
       });
       body.appendChild(templeBtn);
+
+      const catBtn = document.createElement("button");
+      catBtn.type = "button";
+      catBtn.className = "btn btn-primary btn-large special-spot-card";
+      catBtn.style.width = "100%";
+      catBtn.textContent = "🐱 สวนแมวบ้านสีชมพู";
+      catBtn.addEventListener("click", () => {
+        if (window.CatGarden && typeof CatGarden.warmSpeech === "function") {
+          CatGarden.warmSpeech();
+        }
+        AudioEngine.play("system/select.mp3", "ui", { volume: 0.7 });
+        openCatTravel();
+      });
+      body.appendChild(catBtn);
     });
   }
 
   function openShrineTravel() {
     setNextModalRefresher(() => openShrineSpot());
-    const fromSpot = lastSpecialSpot === "temple" ? "temple" : null;
+    const fromSpot = lastSpecialSpot === "temple" ? "temple" : lastSpecialSpot === "catgarden" ? "catgarden" : null;
     openModal(
       "กำลังเดินทางไปศาลเจ้าคุ้งน้ำ...",
       (body) => {
@@ -3338,7 +3384,7 @@ window.UI = (function () {
 
   function openTempleTravel() {
     setNextModalRefresher(() => openTempleSpot());
-    const fromSpot = lastSpecialSpot === "shrine" ? "shrine" : null;
+    const fromSpot = lastSpecialSpot === "shrine" ? "shrine" : lastSpecialSpot === "catgarden" ? "catgarden" : null;
     openModal(
       "กำลังเดินทางไปวัดบ้านคุ้งน้ำ...",
       (body) => {
@@ -3363,6 +3409,86 @@ window.UI = (function () {
         });
       }
     });
+  }
+
+  function openCatTravel() {
+    setNextModalRefresher(() => openCatSpot());
+    const fromSpot = lastSpecialSpot === "shrine" ? "shrine" : lastSpecialSpot === "temple" ? "temple" : null;
+    openModal(
+      "กำลังเดินทางไปสวนแมวบ้านสีชมพู...",
+      (body) => {
+        if (window.CatGarden && typeof CatGarden.mountTravel === "function") {
+          CatGarden.mountTravel(body, () => openCatSpot({ fromTravel: true }), { fromSpecialSpot: fromSpot });
+        } else {
+          openCatSpot({ fromTravel: true });
+        }
+      },
+      { focusHeading: true }
+    );
+  }
+
+  function openCatSpot(options = {}) {
+    lastSpecialSpot = "catgarden";
+    setNextModalRefresher(() => openCatSpot());
+    openModal("🐱 สวนแมวบ้านสีชมพู", (body) => {
+      if (window.CatGarden && typeof CatGarden.mount === "function") {
+        CatGarden.mount(body, {
+          fromTravel: Boolean(options && options.fromTravel),
+          onStateChanged: () => render(),
+          onPetUnlocked: (petCat) => openCatPetUnlockedModal(petCat)
+        });
+      }
+    });
+  }
+
+  function openCatPetUnlockedModal(petCat) {
+    if (!petCat || !window.CatData) return;
+    const isEnLang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const breed = CatData.getBreed(petCat.breedId);
+    const col = CatData.getColor(petCat.breedId, petCat.colorId);
+    openModal(
+      "🎉 ภารกิจสวนแมวสำเร็จ!",
+      (body) => {
+        const card = document.createElement("div");
+        card.className = "modal-card special-spot-card";
+        card.innerHTML = `<div class="modal-card-info">
+          <h3>${escapeHtml(isEnLang ? `Meet ${petCat.nameEn}!` : `พบคู่หูใหม่: น้อง${petCat.nameTh}`)}</h3>
+          <p>${escapeHtml(
+            isEnLang
+              ? `You fed the cats for 7 consecutive days! ${petCat.nameEn} (${breed.nameEn}, ${col.nameEn}) has joined you and will follow you everywhere.`
+              : `ท่านมาให้อาหารน้องแมวต่อเนื่องครบ 7 วันแล้ว! น้อง${petCat.nameTh} (${breed.nameTh} • ${col.nameTh}) ขอติดตามเป็นคู่หูเดินเคียงข้างท่านไปทุกที่`
+          )}</p>
+        </div>`;
+        body.appendChild(card);
+
+        const cWrap = document.createElement("div");
+        cWrap.style.display = "flex";
+        cWrap.style.justifyContent = "center";
+        cWrap.style.margin = "0.5rem 0";
+        cWrap.setAttribute("aria-hidden", "true");
+        const c = document.createElement("canvas");
+        c.width = 140;
+        c.height = 96;
+        const ctx = c.getContext("2d");
+        if (ctx) CatData.drawCat(ctx, 64, 82, petCat, { scale: 1.5, mood: "happy" });
+        cWrap.appendChild(c);
+        body.appendChild(cWrap);
+
+        const acceptBtn = document.createElement("button");
+        acceptBtn.type = "button";
+        acceptBtn.className = "btn btn-primary btn-large";
+        acceptBtn.style.width = "100%";
+        acceptBtn.textContent = "🐾 รับน้องแมวเป็นคู่หู";
+        acceptBtn.addEventListener("click", () => {
+          AudioEngine.play("system/success.mp3", "ui", { volume: 0.9 });
+          closeModal(false);
+          render();
+          openCatSpot();
+        });
+        body.appendChild(acceptBtn);
+      },
+      { hideClose: true, focusHeading: true }
+    );
   }
 
   function openMissions() {

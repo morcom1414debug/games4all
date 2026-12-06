@@ -94,7 +94,7 @@ window.AudioEngine = (function () {
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
-  const AUDIO_VERSION = "20261206b";
+  const AUDIO_VERSION = "20261207a";
 
   function audioUrl(relPath) {
     return "audio/" + relPath + "?v=" + AUDIO_VERSION;
@@ -274,7 +274,14 @@ window.AudioEngine = (function () {
       try { bgmSource.src.stop(); } catch (e) {}
       bgmSource = null;
     }
-    const vol = bgmOverrideTrack === "environment/bgm_shrine.mp3" ? 1.05 : bgmOverrideTrack ? 0.85 : 0.75;
+    const vol =
+      bgmOverrideTrack === "environment/bgm_shrine.mp3"
+        ? 1.05
+        : bgmOverrideTrack === "environment/bgm_catgarden.mp3"
+        ? 0.65
+        : bgmOverrideTrack
+        ? 0.85
+        : 0.75;
     const nextSource = await play(track, "music", { loop: true, volume: vol });
     if (!nextSource) return;
     if (reqId !== bgmRequestId || !GameState.profile.settings.bgmEnabled) {
@@ -420,8 +427,17 @@ window.AudioEngine = (function () {
       "special/shrine_stick_multi.mp3",
       "special/temple_welcome_bell.mp3",
       "special/temple_bell_miss.mp3",
+      "special/cat_meow_1.mp3",
+      "special/cat_meow_2.mp3",
+      "special/cat_meow_3.mp3",
+      "special/cat_meow_4.mp3",
+      "special/cat_meow_5.mp3",
+      "special/cat_meow_6.mp3",
+      "special/cat_happy.mp3",
+      "special/cat_hiss.mp3",
       "environment/bgm_shrine.mp3",
       "environment/bgm_temple.mp3",
+      "environment/bgm_catgarden.mp3",
       "equipment/sell.mp3",
       "supplies/cook_fry.mp3",
       "supplies/cook_boil.mp3",

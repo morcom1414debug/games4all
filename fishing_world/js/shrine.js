@@ -798,6 +798,11 @@ window.Shrine = (function () {
     ctx.restore();
     ctx.restore();
 
+    const petCat = GameState.profile.catPet && GameState.profile.catPet.petCat;
+    if (petCat && window.CatData && typeof CatData.drawCat === "function") {
+      CatData.drawCat(ctx, px + 46, h - 72, petCat, { scale: 0.72, time: t, mood: "happy" });
+    }
+
     // 4. ไม้เซียมซีที่ตกลงพื้น (1 อัน หรือ หลายอัน)
     if (stickState === "dropped_one" || stickState === "dropped_multi") {
       const elapsed = now - dropAnimStart;
@@ -940,14 +945,17 @@ window.Shrine = (function () {
       AudioEngine.setBgmOverride("environment/bgm_shrine.mp3");
     }
 
-    const fromTemple = options && options.fromSpecialSpot === "temple";
+    const fromKey = options && options.fromSpecialSpot;
     const spotObj =
       window.FishingDB && typeof FishingDB.getSpot === "function"
         ? FishingDB.getSpot(GameState.profile.spotId || "dock")
         : { id: "dock", name: "ท่าเรือไม้" };
-    const spotName = fromTemple
-      ? txt("วัดบ้านคุ้งน้ำ", "Wat Ban Khung Nam")
-      : isEn() && window.I18N && typeof I18N.tText === "function"
+    const spotName =
+      fromKey === "temple"
+        ? txt("วัดบ้านคุ้งน้ำ", "Wat Ban Khung Nam")
+        : fromKey === "catgarden"
+        ? txt("สวนแมวบ้านสีชมพู", "Pink House Cat Garden")
+        : isEn() && window.I18N && typeof I18N.tText === "function"
         ? I18N.tText(spotObj.name)
         : spotObj.name;
 

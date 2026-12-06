@@ -1,0 +1,1032 @@
+window.CatGarden = (function () {
+  const MIN_ANGLE = -35;
+  const MAX_ANGLE = 35;
+  const HIT_TOLERANCE_DEG = 14;
+  const CAT_STAY_MS = 15000;
+  const DAILY_TARGET_CATS = 5;
+  const STREAK_TARGET_DAYS = 7;
+
+  let active = false;
+  let playing = false;
+  let rafId = 0;
+  let travelTimer = null;
+  let spawnTimer = null;
+  let speechSafetyTimer = null;
+  let liveClearTimer = null;
+
+  let mountedAt = 0;
+  let lastMotionFeedAt = 0;
+  let motionPeakCount = 0;
+  let motionPeakWindowStart = 0;
+
+  let aimAngle = 0;
+  let currentCat = null; // { data, xAngle, targetAngle, speedDeg, spawnedAt, state: "entering"|"waiting"|"happy_exit"|"angry_exit", exitStart, meowAt, cuePlayed }
+  let swipeActive = false;
+  let swipeLastX = 0;
+  let feedbackText = "";
+  let feedbackColor = "#fde047";
+  let feedbackUntil = 0;
+  let lastDirAnnounceAt = 0;
+
+  let uiRefs = null;
+  let onStateChangedCb = null;
+  let onPetUnlockedCb = null;
+
+  function isEn() {
+    return window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+  }
+
+  function txt(th, en) {
+    return isEn() ? en : th;
+  }
+
+  function getCatDayKey(now = new Date()) {
+    const shifted = new Date(now.getTime() - 6 * 3600 * 1000);
+    const y = shifted.getFullYear();
+    const m = String(shifted.getMonth() + 1).padStart(2, "0");
+    const d = String(shifted.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  function getYesterdayKey(now = new Date()) {
+    return getCatDayKey(new Date(now.getTime() - 24 * 3600 * 1000));
+  }
+
+  function ensureCatPetState() {
+    const p = GameState.profile;
+    if (!p.catPet || typeof p.catPet !== "object") {
+      p.catPet = {
+        streakDays: 0,
+        todayKey: "",
+        todayFedCount: 0,
+        lastCompletedDayKey: "",
+        pool: null,
+        petCat: null
+      };
+    }
+    if (!Array.isArray(p.catPet.pool) || p.catPet.pool.length < 30) {
+      if (window.CatData && typeof CatData.createInitialPool === "function") {
+        p.catPet.pool = CatData.createInitialPool();
+      } else {
+        p.catPet.pool = [];
+      }
+    }
+    const todayKey = getCatDayKey();
+    const yestKey = getYesterdayKey();
+    if (p.catPet.todayKey !== todayKey) {
+      // ถ้าเมื่อวานไม่ได้ทำครบ 5 ตัว และยังไม่ได้รับสัตว์เลี้ยง ให้รีเซ็ต streak
+      if (!p.catPet.petCat && p.catPet.lastCompletedDayKey && p.catPet.lastCompletedDayKey !== yestKey && p.catPet.lastCompletedDayKey !== todayKey) {
+        p.catPet.streakDays = 0;
+      }
+      p.catPet.todayKey = todayKey;
+      p.catPet.todayFedCount = 0;
+    }
+    return p.catPet;
+  }
+
+  function getTotalFishMeat() {
+    const m = GameState.profile.fishMeat || {};
+    return (Number(m.common) || 0) + (Number(m.uncommon) || 0) + (Number(m.rare) || 0);
+  }
+
+  function consumeOneFishMeat() {
+    if (!GameState.profile.fishMeat) {
+      GameState.profile.fishMeat = { common: 0, uncommon: 0, rare: 0 };
+    }
+    const m = GameState.profile.fishMeat;
+    if ((Number(m.common) || 0) > 0) {
+      m.common -= 1;
+      return true;
+    }
+    if ((Number(m.uncommon) || 0) > 0) {
+      m.uncommon -= 1;
+      return true;
+    }
+    if ((Number(m.rare) || 0) > 0) {
+      m.rare -= 1;
+      return true;
+    }
+    return false;
+  }
+
+  function getColorHex(colorId, fallback) {
+    if (window.FishingDB && Array.isArray(FishingDB.AVATAR_COLORS)) {
+      const found = FishingDB.AVATAR_COLORS.find((c) => c.id === colorId);
+      if (found && found.hex) return found.hex;
+    }
+    return fallback;
+  }
+
+  function warmSpeechSynthesis() {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    try {
+      window.speechSynthesis.getVoices();
+      const u = new SpeechSynthesisUtterance(" ");
+      u.volume = 0;
+      u.rate = 2.0;
+      u.lang = isEn() ? "en-US" : "th-TH";
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  function cancelSpeech() {
+    if (speechSafetyTimer) {
+      clearTimeout(speechSafetyTimer);
+      speechSafetyTimer = null;
+    }
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    try {
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel();
+      }
+    } catch (e) {}
+  }
+
+  function speakCat(text) {
+    if (typeof window === "undefined" || !("speechSynthesis" in window) || !text) return;
+    try {
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel();
+      }
+      const utterance = new SpeechSynthesisUtterance(text);
+      const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent || "");
+      if (!isIOS) {
+        const voices = window.speechSynthesis.getVoices() || [];
+        const targetLang = isEn() ? "en" : "th";
+        const matchedVoice = voices.find((v) => v && v.lang && v.lang.toLowerCase().includes(targetLang));
+        if (matchedVoice) utterance.voice = matchedVoice;
+      }
+      utterance.lang = isEn() ? "en-US" : "th-TH";
+      utterance.rate = 1.0;
+      utterance.volume = 1.0;
+      window.speechSynthesis.speak(utterance);
+    } catch (e) {}
+  }
+
+  function announceModalLive(text, clearMs = 400) {
+    const modalLive = document.getElementById("modal-live");
+    if (!modalLive || !text) return;
+    modalLive.textContent = "";
+    setTimeout(() => {
+      if (!active) return;
+      modalLive.textContent = text;
+      if (liveClearTimer) clearTimeout(liveClearTimer);
+      liveClearTimer = setTimeout(() => {
+        liveClearTimer = null;
+        modalLive.textContent = "";
+      }, clearMs);
+    }, 25);
+  }
+
+  function cleanup(keepBgm = false) {
+    active = false;
+    playing = false;
+    swipeActive = false;
+    currentCat = null;
+    cancelSpeech();
+    if (travelTimer) {
+      clearTimeout(travelTimer);
+      travelTimer = null;
+    }
+    if (spawnTimer) {
+      clearTimeout(spawnTimer);
+      spawnTimer = null;
+    }
+    if (liveClearTimer) {
+      clearTimeout(liveClearTimer);
+      liveClearTimer = null;
+    }
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    window.removeEventListener("devicemotion", onDeviceMotion);
+    window.removeEventListener("keydown", onKeyDown, true);
+    const modalLive = document.getElementById("modal-live");
+    if (modalLive) modalLive.textContent = "";
+    uiRefs = null;
+    onStateChangedCb = null;
+    onPetUnlockedCb = null;
+    if (!keepBgm && window.AudioEngine && typeof AudioEngine.setBgmOverride === "function") {
+      AudioEngine.setBgmOverride(null);
+    }
+  }
+
+  function updateControlsUI() {
+    if (!uiRefs) return;
+    const cp = ensureCatPetState();
+    const meatCount = getTotalFishMeat();
+    const { statusEl, startBtn, playControls } = uiRefs;
+
+    if (statusEl) {
+      const questText = cp.petCat
+        ? txt(
+            `🐾 คู่หู: ${cp.petCat.nameTh} (${CatData.getBreed(cp.petCat.breedId).nameTh}) • วัตถุดิบปลา: ${meatCount} ชิ้น`,
+            `🐾 Partner: ${cp.petCat.nameEn} (${CatData.getBreed(cp.petCat.breedId).nameEn}) • Fish Meat: ${meatCount}`
+          )
+        : txt(
+            `วัตถุดิบปลา: ${meatCount} ชิ้น • ภารกิจ 7 วัน: ${cp.streakDays}/${STREAK_TARGET_DAYS} วัน (วันนี้ ${Math.min(DAILY_TARGET_CATS, cp.todayFedCount)}/${DAILY_TARGET_CATS} ตัว)`,
+            `Fish Meat: ${meatCount} • 7-Day Quest: ${cp.streakDays}/${STREAK_TARGET_DAYS} days (Today ${Math.min(DAILY_TARGET_CATS, cp.todayFedCount)}/${DAILY_TARGET_CATS})`
+          );
+      statusEl.textContent = questText;
+    }
+
+    if (startBtn) {
+      startBtn.hidden = playing;
+      startBtn.textContent = txt("🐱 ให้อาหารน้องแมว", "🐱 Feed the Cats");
+    }
+    if (playControls) {
+      playControls.hidden = !playing;
+    }
+  }
+
+  function spawnNextCat() {
+    if (!active || !playing) return;
+    if (getTotalFishMeat() <= 0) {
+      playing = false;
+      currentCat = null;
+      updateControlsUI();
+      const emptyMsg = txt(
+        "วัตถุดิบปลาหมดแล้ว ไปตกปลามาเพิ่มแล้วค่อยกลับมาหาน้องๆ นะ",
+        "You are out of fish meat! Catch more fish and come back to feed the cats."
+      );
+      speakCat(emptyMsg);
+      if (uiRefs && uiRefs.startBtn) uiRefs.startBtn.focus();
+      return;
+    }
+
+    const cp = ensureCatPetState();
+    const pool = cp.pool;
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    const startAngle = (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 14);
+    const targetAngle = -startAngle * (0.4 + Math.random() * 0.5);
+
+    currentCat = {
+      data: picked,
+      xAngle: startAngle,
+      targetAngle,
+      speedDeg: (Math.abs(targetAngle - startAngle) / 11) * (targetAngle > startAngle ? 1 : -1),
+      spawnedAt: performance.now(),
+      state: "waiting",
+      exitStart: 0,
+      meowAt: 0,
+      cuePlayed: false
+    };
+
+    const breed = CatData.getBreed(picked.breedId);
+    const col = CatData.getColor(picked.breedId, picked.colorId);
+    const dirText =
+      startAngle < -6
+        ? txt("ทางซ้าย", "on your left")
+        : startAngle > 6
+        ? txt("ทางขวา", "on your right")
+        : txt("ตรงหน้า", "right in front");
+
+    const catAnnounce = isEn()
+      ? `${picked.nameEn}, ${breed.nameEn}, ${col.nameEn}, ${dirText}`
+      : `น้อง${picked.nameTh} พันธุ์${breed.nameTh} สี${col.nameTh} อยู่${dirText}`;
+    announceModalLive(catAnnounce, 400);
+  }
+
+  function startMinigame() {
+    if (!active || playing) return;
+    if (getTotalFishMeat() <= 0) {
+      const noFoodMsg = txt(
+        "ให้อาหารน้องไม่ได้ คุณไม่มีอาหารให้น้อง วัตถุดิบปลาหมด เสียดายจังกลับมาใหม่นะ",
+        "Cannot feed the cats! You have no food for them. Your fish meat is empty—what a pity, please come back again!"
+      );
+      const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent || "");
+      if (isIOS) {
+        announceModalLive(noFoodMsg, 400);
+      } else {
+        speakCat(noFoodMsg);
+      }
+      return;
+    }
+
+    cancelSpeech();
+    playing = true;
+    aimAngle = 0;
+    feedbackText = "";
+    if (window.AudioEngine) {
+      AudioEngine.play("system/start.mp3", "alerts", { duck: true, volume: 1.0 });
+    }
+    updateControlsUI();
+    spawnNextCat();
+    if (uiRefs && uiRefs.feedBtn) {
+      setTimeout(() => {
+        if (active && playing && uiRefs && uiRefs.feedBtn) uiRefs.feedBtn.focus();
+      }, 60);
+    }
+  }
+
+  function turnAim(deltaDeg) {
+    if (!active || !playing) return;
+    const prev = aimAngle;
+    aimAngle = Math.max(MIN_ANGLE, Math.min(MAX_ANGLE, aimAngle + deltaDeg));
+    if (aimAngle === MIN_ANGLE || aimAngle === MAX_ANGLE) {
+      if (prev !== aimAngle && window.AudioEngine) {
+        AudioEngine.play("system/90.mp3", "ui", { pan: aimAngle < 0 ? -1 : 1, volume: 0.85 });
+      }
+    } else if (window.AudioEngine && typeof AudioEngine.playOrientationTick === "function") {
+      AudioEngine.playOrientationTick(Math.abs(aimAngle) <= 4);
+    }
+    if (currentCat && currentCat.state === "waiting") {
+      const inAim = Math.abs(currentCat.xAngle - aimAngle) <= HIT_TOLERANCE_DEG;
+      if (inAim && !currentCat.cuePlayed) {
+        currentCat.cuePlayed = true;
+        if (window.AudioEngine) {
+          AudioEngine.play("minigame/true1.mp3", "alerts", { volume: 0.9 });
+        }
+      } else if (!inAim) {
+        currentCat.cuePlayed = false;
+      }
+    }
+    const now = Date.now();
+    if (now - lastDirAnnounceAt > 350) {
+      lastDirAnnounceAt = now;
+      const dirLabel =
+        Math.abs(aimAngle) <= 3
+          ? txt("ตรงกลาง", "Center")
+          : aimAngle < 0
+          ? txt(`ซ้าย ${Math.abs(Math.round(aimAngle))} องศา`, `Left ${Math.abs(Math.round(aimAngle))} degrees`)
+          : txt(`ขวา ${Math.round(aimAngle)} องศา`, `Right ${Math.round(aimAngle)} degrees`);
+      announceModalLive(dirLabel, 350);
+    }
+  }
+
+  function feedCat() {
+    if (!active || !playing || !currentCat || currentCat.state !== "waiting") return;
+    if (!consumeOneFishMeat()) {
+      spawnNextCat();
+      return;
+    }
+
+    const now = performance.now();
+    const diff = Math.abs(currentCat.xAngle - aimAngle);
+    if (diff <= HIT_TOLERANCE_DEG) {
+      currentCat.state = "happy_exit";
+      currentCat.exitStart = now;
+      feedbackText = txt("น้องดีใจ! 🐟✨", "Happy Cat! 🐟✨");
+      feedbackColor = "#fde047";
+      feedbackUntil = now + 900;
+
+      if (window.AudioEngine) {
+        AudioEngine.play("special/cat_happy.mp3", "alerts", { duck: true, volume: 1.15 });
+        setTimeout(() => {
+          if (active && window.AudioEngine) AudioEngine.play("system/success.mp3", "alerts", { volume: 0.85 });
+        }, 220);
+      }
+
+      const cp = ensureCatPetState();
+      const todayKey = getCatDayKey();
+      cp.todayFedCount += 1;
+      let unlockedPet = null;
+      if (!cp.petCat && cp.todayFedCount >= DAILY_TARGET_CATS && cp.lastCompletedDayKey !== todayKey) {
+        cp.lastCompletedDayKey = todayKey;
+        cp.streakDays += 1;
+        if (cp.streakDays >= STREAK_TARGET_DAYS) {
+          const idx = Math.floor(Math.random() * cp.pool.length);
+          unlockedPet = cp.pool[idx];
+          cp.petCat = unlockedPet;
+          cp.pool[idx] = CatData.createReplacementCat(cp.pool);
+        }
+      }
+      GameState.save();
+      if (typeof onStateChangedCb === "function") onStateChangedCb();
+      updateControlsUI();
+
+      if (unlockedPet) {
+        playing = false;
+        if (window.AudioEngine) {
+          AudioEngine.play("system/rare.mp3", "alerts", { duck: true, volume: 1.1 });
+        }
+        spawnTimer = setTimeout(() => {
+          if (!active) return;
+          if (typeof onPetUnlockedCb === "function") {
+            onPetUnlockedCb(unlockedPet);
+          }
+        }, 1100);
+        return;
+      }
+
+      spawnTimer = setTimeout(() => {
+        if (active && playing) spawnNextCat();
+      }, 1150);
+    } else {
+      // กดไม่ตรงตัว: เสียวัตถุดิบปลาฟรี 1 ชิ้น
+      GameState.save();
+      if (typeof onStateChangedCb === "function") onStateChangedCb();
+      updateControlsUI();
+      feedbackText = txt("พลาด! เสียปลาไป 1 ชิ้น ❌", "Missed! Lost 1 fish ❌");
+      feedbackColor = "#f87171";
+      feedbackUntil = now + 850;
+      if (window.AudioEngine) {
+        AudioEngine.play("special/temple_bell_miss.mp3", "alerts", { duck: true, volume: 1.2 });
+      }
+      if (getTotalFishMeat() <= 0) {
+        spawnNextCat();
+      }
+    }
+  }
+
+  function onKeyDown(e) {
+    if (!active || !playing) return;
+    if (e.code === "ArrowLeft") {
+      e.preventDefault();
+      turnAim(-8);
+    } else if (e.code === "ArrowRight") {
+      e.preventDefault();
+      turnAim(8);
+    } else if (e.code === "Space" || e.code === "Enter") {
+      const ae = document.activeElement;
+      if (ae && (ae.id === "btn-cat-left" || ae.id === "btn-cat-right" || ae.id === "btn-close-modal")) return;
+      e.preventDefault();
+      feedCat();
+    }
+  }
+
+  function onDeviceMotion(e) {
+    if (!active || !GameState.profile.settings.motionEnabled) return;
+    const now = Date.now();
+    if (now - mountedAt < 900) return;
+
+    const acc = e.acceleration;
+    const hasLinear = !!(acc && (acc.x !== null || acc.y !== null || acc.z !== null));
+    const src = hasLinear ? acc : e.accelerationIncludingGravity;
+    if (!src) return;
+
+    const mag = Math.hypot(src.x || 0, src.y || 0, src.z || 0);
+    const threshold = hasLinear ? 20.0 : 28.0;
+    if (mag > threshold) {
+      if (playing) {
+        if (now - lastMotionFeedAt > 500) {
+          lastMotionFeedAt = now;
+          feedCat();
+        }
+        return;
+      }
+      if (now - motionPeakWindowStart > 550) {
+        motionPeakWindowStart = now;
+        motionPeakCount = 1;
+      } else {
+        motionPeakCount += 1;
+      }
+      if (motionPeakCount >= 2) {
+        motionPeakCount = 0;
+        lastMotionFeedAt = now;
+        startMinigame();
+      }
+    }
+  }
+
+  function drawPinkHouseGarden(ctx, w, h, t) {
+    // ท้องฟ้าสดใส
+    const sky = ctx.createLinearGradient(0, 0, 0, h * 0.65);
+    sky.addColorStop(0, "#7dd3fc");
+    sky.addColorStop(1, "#bae6fd");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, h * 0.65);
+
+    // สนามหญ้าสีเขียวสด
+    const grass = ctx.createLinearGradient(0, h * 0.62, 0, h);
+    grass.addColorStop(0, "#4ade80");
+    grass.addColorStop(1, "#16a34a");
+    ctx.fillStyle = grass;
+    ctx.fillRect(0, h * 0.62, w, h * 0.38);
+
+    // ดอกไม้เล็กๆ ในสวน
+    const flowerColors = ["#f472b6", "#fde047", "#fb7185", "#ffffff"];
+    for (let i = 0; i < 12; i++) {
+      const fx = 24 + i * 46 + Math.sin(i * 3) * 10;
+      const fy = h * 0.68 + (i % 3) * 22;
+      ctx.fillStyle = flowerColors[i % flowerColors.length];
+      ctx.beginPath();
+      ctx.arc(fx, fy, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // บ้านหลังสีชมพูสดใส
+    const hx = w / 2 - 125;
+    const hy = 58;
+    const hw = 250;
+    const hh = 132;
+
+    // ตัวบ้านสีชมพู
+    ctx.fillStyle = "#f472b6";
+    ctx.fillRect(hx, hy, hw, hh);
+    ctx.strokeStyle = "#db2777";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(hx, hy, hw, hh);
+
+    // หลังคาสีชมพูเข้ม
+    ctx.fillStyle = "#be185d";
+    ctx.beginPath();
+    ctx.moveTo(hx - 18, hy + 4);
+    ctx.lineTo(w / 2, hy - 44);
+    ctx.lineTo(hx + hw + 18, hy + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#fbcfe8";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // หน้าต่าง 2 บาน
+    [hx + 22, hx + hw - 66].forEach((wx) => {
+      ctx.fillStyle = "#fef08a";
+      ctx.fillRect(wx, hy + 34, 44, 36);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(wx, hy + 34, 44, 36);
+      ctx.beginPath();
+      ctx.moveTo(wx + 22, hy + 34);
+      ctx.lineTo(wx + 22, hy + 70);
+      ctx.moveTo(wx, hy + 52);
+      ctx.lineTo(wx + 44, hy + 52);
+      ctx.stroke();
+    });
+
+    // ประตูบ้านเปิดเห็นภายในบ้านทึมๆ ลางๆ
+    const dx = w / 2 - 28;
+    const dy = hy + 52;
+    const dw = 56;
+    const dh = 80;
+    ctx.fillStyle = "#311022"; // ภายในบ้านทึมๆ
+    ctx.fillRect(dx, dy, dw, dh);
+    // เงาเฟอร์นิเจอร์/โคมไฟลางๆ ในบ้าน
+    ctx.fillStyle = "rgba(251, 191, 36, 0.25)";
+    ctx.beginPath();
+    ctx.arc(dx + 28, dy + 22, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(244, 114, 182, 0.22)";
+    ctx.fillRect(dx + 8, dy + 48, 22, 26);
+    // บานประตูเปิดแง้มด้านข้าง
+    ctx.fillStyle = "#ec4899";
+    ctx.fillRect(dx - 16, dy + 2, 16, dh - 2);
+    ctx.strokeStyle = "#fdf2f8";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(dx, dy, dw, dh);
+  }
+
+  function drawScene(now) {
+    if (!active || !uiRefs || !uiRefs.canvas) return;
+    const canvas = uiRefs.canvas;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const w = canvas.width;
+    const h = canvas.height;
+    const t = now * 0.001;
+
+    ctx.clearRect(0, 0, w, h);
+    drawPinkHouseGarden(ctx, w, h, t);
+
+    // อัปเดตแมวที่กำลังเดินอยู่ในสวน
+    if (playing && currentCat) {
+      if (currentCat.state === "waiting") {
+        const elapsed = now - currentCat.spawnedAt;
+        if (elapsed >= CAT_STAY_MS) {
+          currentCat.state = "angry_exit";
+          currentCat.exitStart = now;
+          feedbackText = txt("น้องงอนแล้ว! 😾", "Cat hissed & left! 😾");
+          feedbackColor = "#f87171";
+          feedbackUntil = now + 900;
+          if (window.AudioEngine) {
+            AudioEngine.play("special/cat_hiss.mp3", "alerts", { duck: true, volume: 1.15 });
+          }
+          spawnTimer = setTimeout(() => {
+            if (active && playing) spawnNextCat();
+          }, 1100);
+        } else {
+          // เดินช้าๆ ไปยังเป้าหมายภายใน -35..+35
+          const dx = currentCat.targetAngle - currentCat.xAngle;
+          if (Math.abs(dx) > 0.5) {
+            currentCat.xAngle += Math.sign(dx) * 0.055;
+          }
+          const inAim = Math.abs(currentCat.xAngle - aimAngle) <= HIT_TOLERANCE_DEG;
+          if (inAim && !currentCat.cuePlayed) {
+            currentCat.cuePlayed = true;
+            if (window.AudioEngine) {
+              AudioEngine.play("minigame/true1.mp3", "alerts", { volume: 0.9 });
+            }
+          } else if (!inAim) {
+            currentCat.cuePlayed = false;
+          }
+          if (now - currentCat.meowAt > 3100) {
+            currentCat.meowAt = now;
+            const breed = CatData.getBreed(currentCat.data.breedId);
+            if (window.SpatialAudio && typeof SpatialAudio.playEventAt === "function") {
+              SpatialAudio.playEventAt(breed.meowSound, "alerts", currentCat.xAngle - aimAngle, 35, { volume: 1.1 });
+            } else if (window.AudioEngine) {
+              AudioEngine.play(breed.meowSound, "alerts", { volume: 1.1 });
+            }
+          }
+        }
+      }
+
+      // วาดตัวแมวในสวน
+      const catProg =
+        currentCat.state === "happy_exit" || currentCat.state === "angry_exit"
+          ? Math.min(1, (now - currentCat.exitStart) / 900)
+          : 0;
+      const curAngle = currentCat.xAngle * (1 - catProg);
+      const catX = w / 2 + (curAngle / MAX_ANGLE) * (w * 0.36);
+      const catY = currentCat.state === "waiting" ? h - 54 : h - 54 - catProg * 56;
+      const catScale = currentCat.state === "waiting" ? 1.15 : 1.15 - catProg * 0.45;
+      const mood = currentCat.state === "happy_exit" ? "happy" : currentCat.state === "angry_exit" ? "angry" : "normal";
+
+      // วงแหวนสีทองเมื่อเล็งตรงตัวแมว
+      if (currentCat.state === "waiting" && Math.abs(currentCat.xAngle - aimAngle) <= HIT_TOLERANCE_DEG) {
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(catX, catY - 18, 32 + Math.sin(t * 10) * 3, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      if (window.CatData) {
+        CatData.drawCat(ctx, catX, catY, currentCat.data, {
+          scale: catScale,
+          walkCycle: t * 8,
+          time: t,
+          mood,
+          hasFish: currentCat.state === "happy_exit",
+          flip: currentCat.targetAngle < currentCat.xAngle
+        });
+      }
+
+      // Banner ชื่อน้องแมว + สายพันธุ์ ด้านบนสำหรับผู้เล่นตาดี (ไม่บังตัวแมว)
+      if (currentCat.state === "waiting" && window.CatData) {
+        const breed = CatData.getBreed(currentCat.data.breedId);
+        const label = isEn()
+          ? `🐱 ${currentCat.data.nameEn} (${breed.nameEn})`
+          : `🐱 น้อง${currentCat.data.nameTh} (${breed.nameTh})`;
+        ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+        ctx.beginPath();
+        ctx.roundRect(w / 2 - 140, 10, 280, 28, 14);
+        ctx.fill();
+        ctx.strokeStyle = "#f472b6";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = "#fdf2f8";
+        ctx.font = "bold 13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(label, w / 2, 29);
+      }
+    }
+
+    // เส้นเล็งทิศทางของผู้เล่น (ด้านล่าง)
+    if (playing) {
+      const aimX = w / 2 + (aimAngle / MAX_ANGLE) * (w * 0.36);
+      ctx.strokeStyle = "rgba(253, 224, 71, 0.85)";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(w / 2, h - 18);
+      ctx.lineTo(aimX, h - 52);
+      ctx.stroke();
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath();
+      ctx.arc(aimX, h - 52, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // วาดตัวละครผู้เล่น + แมวคู่ใจ (ถ้ามีแล้ว) ยืนอยู่หน้าบ้านสีชมพูด้านล่างซ้าย
+    const av = GameState.profile.avatar || { gender: "male", shirtColor: "white", pantsColor: "white", shoeColor: "black" };
+    const shirtHex = getColorHex(av.shirtColor, "#f1f5f9");
+    const pantsHex = getColorHex(av.pantsColor, "#1e293b");
+    const shoeHex = getColorHex(av.shoeColor, "#334155");
+    const px = 72;
+    const py = h - 22;
+
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.fillStyle = pantsHex;
+    ctx.fillRect(-8, -18, 6, 18);
+    ctx.fillRect(2, -18, 6, 18);
+    ctx.fillStyle = shoeHex;
+    ctx.fillRect(-10, -2, 8, 4);
+    ctx.fillRect(2, -2, 8, 4);
+    ctx.fillStyle = shirtHex;
+    ctx.beginPath();
+    ctx.roundRect(-11, -46, 22, 30, 5);
+    ctx.fill();
+    ctx.fillStyle = "#f5d0a9";
+    ctx.beginPath();
+    ctx.arc(0, -58, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#1e293b";
+    ctx.beginPath();
+    ctx.arc(0, -61, 11, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    const cp = ensureCatPetState();
+    if (cp.petCat && window.CatData) {
+      CatData.drawCat(ctx, px + 34, py, cp.petCat, { scale: 0.72, time: t, mood: "happy" });
+    }
+
+    if (now < feedbackUntil && feedbackText) {
+      ctx.font = "bold 20px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = feedbackColor;
+      ctx.fillText(feedbackText, w / 2, h - 108);
+    }
+
+    rafId = requestAnimationFrame(drawScene);
+  }
+
+  function mountTravel(bodyEl, onArrive, options = {}) {
+    cleanup();
+    active = true;
+
+    if (window.AudioEngine && typeof AudioEngine.setBgmOverride === "function") {
+      AudioEngine.setBgmOverride("environment/bgm_catgarden.mp3");
+    }
+
+    const fromKey = options && options.fromSpecialSpot;
+    const spotObj =
+      window.FishingDB && typeof FishingDB.getSpot === "function"
+        ? FishingDB.getSpot(GameState.profile.spotId || "dock")
+        : { id: "dock", name: "ท่าเรือไม้" };
+    const originName =
+      fromKey === "shrine"
+        ? txt("ศาลเจ้าคุ้งน้ำ", "Riverbend Shrine")
+        : fromKey === "temple"
+        ? txt("วัดบ้านคุ้งน้ำ", "Wat Ban Khung Nam")
+        : isEn() && window.I18N && typeof I18N.tText === "function"
+        ? I18N.tText(spotObj.name)
+        : spotObj.name;
+
+    const travelMsg = txt(
+      `กำลังเดินทางจาก${originName} ไปยังสวนแมวบ้านสีชมพู...`,
+      `Travelling from ${originName} to Pink House Cat Garden...`
+    );
+
+    if (window.ScreenReader && typeof ScreenReader.announceStatus === "function") {
+      ScreenReader.announceStatus(travelMsg);
+    }
+
+    const statusEl = document.createElement("p");
+    statusEl.className = "intro-text shrine-intro-text";
+    statusEl.textContent = travelMsg;
+    bodyEl.appendChild(statusEl);
+
+    const canvasWrap = document.createElement("div");
+    canvasWrap.className = "shrine-canvas-wrap";
+    canvasWrap.setAttribute("aria-hidden", "true");
+    const canvas = document.createElement("canvas");
+    canvas.id = "cat-travel-canvas";
+    canvas.width = 560;
+    canvas.height = 240;
+    canvasWrap.appendChild(canvas);
+    bodyEl.appendChild(canvasWrap);
+
+    const av = GameState.profile.avatar || { gender: "male", shirtColor: "white", pantsColor: "white", shoeColor: "black" };
+    const shirtHex = getColorHex(av.shirtColor, "#f1f5f9");
+    const pantsHex = getColorHex(av.pantsColor, "#1e293b");
+    const shoeHex = getColorHex(av.shoeColor, "#334155");
+    const cp = ensureCatPetState();
+
+    const startTime = performance.now();
+    const durationMs = 3000;
+    const signLabel = txt("🐱 สวนแมวบ้านสีชมพู →", "🐱 Pink Cat Garden →");
+
+    function drawTravelFrame(now) {
+      if (!active) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      const w = canvas.width;
+      const h = canvas.height;
+      const elapsed = now - startTime;
+      const p = Math.min(1, elapsed / durationMs);
+
+      const sky = ctx.createLinearGradient(0, 0, w, h);
+      sky.addColorStop(0, "#0f2738");
+      sky.addColorStop(0.55, "#7dd3fc");
+      sky.addColorStop(1, "#fbcfe8");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.fillStyle = "#4ade80";
+      ctx.fillRect(0, h - 54, w, 54);
+      ctx.fillStyle = "#f9a8d4";
+      ctx.fillRect(0, h - 54, w, 8);
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+      ctx.beginPath();
+      ctx.roundRect(12, 16, 182, 32, 8);
+      ctx.fill();
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = "#e0f2fe";
+      ctx.font = "bold 13px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`${fromKey === "shrine" ? "⛩️" : fromKey === "temple" ? "🪷" : "🎣"} ${originName}`, 22, 36);
+
+      const signX = 278;
+      ctx.fillStyle = "#78350f";
+      ctx.fillRect(signX - 3, h - 122, 6, 68);
+      ctx.fillStyle = "#db2777";
+      ctx.beginPath();
+      ctx.roundRect(signX - 90, h - 144, 180, 30, 6);
+      ctx.fill();
+      ctx.strokeStyle = "#fbcfe8";
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 13px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(signLabel, signX, h - 124);
+
+      // บ้านสีชมพูฝั่งขวา
+      ctx.fillStyle = "#f472b6";
+      ctx.fillRect(w - 102, h - 134, 86, 80);
+      ctx.fillStyle = "#be185d";
+      ctx.beginPath();
+      ctx.moveTo(w - 112, h - 134);
+      ctx.lineTo(w - 59, h - 168);
+      ctx.lineTo(w - 6, h - 134);
+      ctx.closePath();
+      ctx.fill();
+
+      const px = 66 + (w - 140) * p;
+      const py = h - 54;
+      const walkCycle = Math.sin(elapsed * 0.016);
+      const bob = Math.abs(walkCycle) * -3;
+
+      ctx.save();
+      ctx.translate(px, py + bob);
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.beginPath();
+      ctx.ellipse(0, 3, 20, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(-4, -22);
+      ctx.rotate(walkCycle * 0.35);
+      ctx.fillStyle = pantsHex;
+      ctx.fillRect(-4, 0, 8, 22);
+      ctx.fillStyle = shoeHex;
+      ctx.fillRect(-4, 19, 11, 5);
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(4, -22);
+      ctx.rotate(-walkCycle * 0.35);
+      ctx.fillStyle = pantsHex;
+      ctx.fillRect(-4, 0, 8, 22);
+      ctx.fillStyle = shoeHex;
+      ctx.fillRect(-4, 19, 11, 5);
+      ctx.restore();
+
+      ctx.fillStyle = shirtHex;
+      ctx.beginPath();
+      ctx.roundRect(-13, -54, 26, 34, 5);
+      ctx.fill();
+
+      ctx.fillStyle = "#f5d0a9";
+      ctx.beginPath();
+      ctx.arc(0, -68, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#1e293b";
+      ctx.beginPath();
+      ctx.arc(0, -72, 13, Math.PI, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      if (cp.petCat && window.CatData) {
+        CatData.drawCat(ctx, px - 34, py, cp.petCat, { scale: 0.72, walkCycle: elapsed * 0.02, time: elapsed * 0.001 });
+      }
+
+      if (p < 1) rafId = requestAnimationFrame(drawTravelFrame);
+    }
+
+    rafId = requestAnimationFrame(drawTravelFrame);
+    travelTimer = setTimeout(() => {
+      if (!active) return;
+      cleanup(true);
+      if (typeof onArrive === "function") onArrive();
+    }, durationMs);
+  }
+
+  function mount(bodyEl, options = {}) {
+    cleanup();
+    active = true;
+    mountedAt = Date.now();
+    playing = false;
+    motionPeakCount = 0;
+    motionPeakWindowStart = 0;
+    onStateChangedCb = typeof options.onStateChanged === "function" ? options.onStateChanged : null;
+    onPetUnlockedCb = typeof options.onPetUnlocked === "function" ? options.onPetUnlocked : null;
+
+    if (window.AudioEngine && typeof AudioEngine.setBgmOverride === "function") {
+      AudioEngine.setBgmOverride("environment/bgm_catgarden.mp3");
+    }
+
+    const desc = document.createElement("p");
+    desc.className = "intro-text shrine-intro-text";
+    desc.textContent = txt(
+      "แวะสวนดอกไม้หน้าบ้านสีชมพู หันซ้าย-ขวา (-35° ถึง +35°) แล้วส่งปลาให้น้องแมวให้ตรงจังหวะ",
+      "Visit the pink house garden! Aim left or right (-35° to +35°) and feed fish to the cats in time."
+    );
+    bodyEl.appendChild(desc);
+
+    const statusEl = document.createElement("p");
+    statusEl.className = "shrine-quota-text";
+    bodyEl.appendChild(statusEl);
+
+    const canvasWrap = document.createElement("div");
+    canvasWrap.className = "shrine-canvas-wrap";
+    canvasWrap.setAttribute("aria-hidden", "true");
+    canvasWrap.style.touchAction = "pan-y";
+    const canvas = document.createElement("canvas");
+    canvas.id = "cat-garden-canvas";
+    canvas.width = 560;
+    canvas.height = 300;
+    canvasWrap.appendChild(canvas);
+
+    // พื้นที่ Swipe ซ้าย/ขวาตรงกลางหน้าจอสำหรับคนตาดี
+    canvasWrap.addEventListener("pointerdown", (e) => {
+      if (!playing) return;
+      swipeActive = true;
+      swipeLastX = e.clientX;
+    });
+    canvasWrap.addEventListener("pointermove", (e) => {
+      if (!playing || !swipeActive) return;
+      const dx = e.clientX - swipeLastX;
+      if (Math.abs(dx) >= 6) {
+        swipeLastX = e.clientX;
+        turnAim(dx * 0.25);
+      }
+    });
+    const endSwipe = () => {
+      swipeActive = false;
+    };
+    canvasWrap.addEventListener("pointerup", endSwipe);
+    canvasWrap.addEventListener("pointercancel", endSwipe);
+    bodyEl.appendChild(canvasWrap);
+
+    const startBtn = document.createElement("button");
+    startBtn.type = "button";
+    startBtn.id = "btn-cat-start";
+    startBtn.className = "btn btn-primary btn-large shrine-shake-btn";
+    startBtn.addEventListener("click", () => {
+      warmSpeechSynthesis();
+      startMinigame();
+    });
+    bodyEl.appendChild(startBtn);
+
+    const playControls = document.createElement("div");
+    playControls.className = "screen-nav-actions";
+    playControls.style.marginTop = "0";
+    playControls.hidden = true;
+
+    const leftBtn = document.createElement("button");
+    leftBtn.type = "button";
+    leftBtn.id = "btn-cat-left";
+    leftBtn.className = "btn btn-secondary";
+    leftBtn.textContent = txt("◀ ซ้าย", "◀ Left");
+    leftBtn.addEventListener("click", () => turnAim(-8));
+
+    const feedBtn = document.createElement("button");
+    feedBtn.type = "button";
+    feedBtn.id = "btn-cat-feed";
+    feedBtn.className = "btn btn-primary";
+    feedBtn.textContent = txt("🐟 ให้อาหาร", "🐟 Feed");
+    feedBtn.addEventListener("click", () => feedCat());
+
+    const rightBtn = document.createElement("button");
+    rightBtn.type = "button";
+    rightBtn.id = "btn-cat-right";
+    rightBtn.className = "btn btn-secondary";
+    rightBtn.textContent = txt("ขวา ▶", "Right ▶");
+    rightBtn.addEventListener("click", () => turnAim(8));
+
+    playControls.appendChild(leftBtn);
+    playControls.appendChild(feedBtn);
+    playControls.appendChild(rightBtn);
+    bodyEl.appendChild(playControls);
+
+    uiRefs = { statusEl, canvas, startBtn, playControls, feedBtn };
+    updateControlsUI();
+
+    setTimeout(() => {
+      if (active && startBtn && !startBtn.hidden) startBtn.focus();
+    }, 70);
+
+    window.addEventListener("devicemotion", onDeviceMotion);
+    window.addEventListener("keydown", onKeyDown, true);
+    rafId = requestAnimationFrame(drawScene);
+  }
+
+  return {
+    mount,
+    mountTravel,
+    cleanup,
+    isActive: () => active,
+    warmSpeech: warmSpeechSynthesis,
+    ensureCatPetState
+  };
+})();

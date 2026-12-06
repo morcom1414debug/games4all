@@ -716,6 +716,11 @@ window.Temple = (function () {
 
     ctx.restore();
 
+    const petCat = GameState.profile.catPet && GameState.profile.catPet.petCat;
+    if (petCat && window.CatData && typeof CatData.drawCat === "function") {
+      CatData.drawCat(ctx, px + 38, py, petCat, { scale: 0.72, time: t, mood: "happy" });
+    }
+
     // ข้อความ Feedback สั้นๆ บน Canvas
     if (now < feedbackUntil && feedbackText) {
       ctx.font = "bold 22px sans-serif";
@@ -735,14 +740,17 @@ window.Temple = (function () {
       AudioEngine.setBgmOverride("environment/bgm_temple.mp3");
     }
 
-    const fromShrine = options && options.fromSpecialSpot === "shrine";
+    const fromKey = options && options.fromSpecialSpot;
     const spotObj =
       window.FishingDB && typeof FishingDB.getSpot === "function"
         ? FishingDB.getSpot(GameState.profile.spotId || "dock")
         : { id: "dock", name: "ท่าเรือไม้" };
-    const originName = fromShrine
-      ? txt("ศาลเจ้าคุ้งน้ำ", "Riverbend Shrine")
-      : isEn() && window.I18N && typeof I18N.tText === "function"
+    const originName =
+      fromKey === "shrine"
+        ? txt("ศาลเจ้าคุ้งน้ำ", "Riverbend Shrine")
+        : fromKey === "catgarden"
+        ? txt("สวนแมวบ้านสีชมพู", "Pink House Cat Garden")
+        : isEn() && window.I18N && typeof I18N.tText === "function"
         ? I18N.tText(spotObj.name)
         : spotObj.name;
 

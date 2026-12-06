@@ -59,6 +59,7 @@ window.GameState = (function () {
     trashBag: {},
     shrineDaily: { dateKey: "", count: 0, greatClaimed: false },
     templeDaily: { dateKey: "", count: 0, wonToday: false },
+    catPet: { streakDays: 0, todayKey: "", todayFedCount: 0, lastCompletedDayKey: "", pool: null, petCat: null },
     coinGiftLog: {},
     giftsSentCount: 0,
     equippedTitleId: "rookie",
@@ -245,6 +246,15 @@ window.GameState = (function () {
             wonToday: Boolean(parsed.templeDaily.wonToday)
           }
         : { dateKey: "", count: 0, wonToday: false };
+    const cp = parsed.catPet && typeof parsed.catPet === "object" ? parsed.catPet : {};
+    next.catPet = {
+      streakDays: Math.max(0, Number(cp.streakDays) || 0),
+      todayKey: String(cp.todayKey || ""),
+      todayFedCount: Math.max(0, Number(cp.todayFedCount) || 0),
+      lastCompletedDayKey: String(cp.lastCompletedDayKey || ""),
+      pool: Array.isArray(cp.pool) ? cp.pool : null,
+      petCat: cp.petCat && typeof cp.petCat === "object" ? cp.petCat : null
+    };
     next.rodLevel = FishingDB.getRod(next.equippedRodId).level;
     next.lineLevel = FishingDB.getLine(next.equippedLineId).level;
     return next;

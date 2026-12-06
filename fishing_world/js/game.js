@@ -1026,10 +1026,30 @@ window.GameMain = (function () {
     if (isTraveling) {
       const avatar = GameState.profile.avatar || { gender: "male", shirtColor: "blue", pantsColor: "black", shoeColor: "brown" };
       drawWalkingCharacter(ctx, w, h, travelProg, avatar, reduceMotion, travelDir);
+      const petCat = GameState.profile.catPet && GameState.profile.catPet.petCat;
+      if (petCat && window.CatData && typeof CatData.drawCat === "function") {
+        const startX = travelDir >= 0 ? w * 0.14 : w * 0.86;
+        const endX = travelDir >= 0 ? w * 0.86 : w * 0.14;
+        const cx = startX + (endX - startX) * travelProg - (travelDir >= 0 ? 38 : -38);
+        CatData.drawCat(ctx, cx, h * 0.78, petCat, {
+          scale: 0.78,
+          walkCycle: reduceMotion ? 0 : travelProg * 28,
+          time: performance.now() * 0.001,
+          flip: travelDir < 0
+        });
+      }
     } else {
       drawBambooBasket(ctx, basketX, basketY);
       if (window.ItemArt && typeof ItemArt.drawRecycleBag === "function") {
         ItemArt.drawRecycleBag(ctx, GameState.profile.equippedBagId || "bag_1", bagX, bagY, 0.92);
+      }
+      const petCat = GameState.profile.catPet && GameState.profile.catPet.petCat;
+      if (petCat && window.CatData && typeof CatData.drawCat === "function") {
+        CatData.drawCat(ctx, bagX + 44, bagY + 4, petCat, {
+          scale: 0.76,
+          time: performance.now() * 0.001,
+          mood: "happy"
+        });
       }
       // คันเบ็ดมุมมองบุคคลที่หนึ่ง (สี ลวดลาย และด้ามจับตามรุ่นที่สวมใส่)
       const rodStyle = window.FishArt
@@ -1376,7 +1396,7 @@ window.GameMain = (function () {
       r.weatherId = nextW.id;
       AudioEngine.updateEnvironmentByTime();
       FishAI.populateSpot();
-      if (!((window.Shrine && typeof Shrine.isActive === "function" && Shrine.isActive()) || (window.Temple && typeof Temple.isActive === "function" && Temple.isActive()))) {
+      if (!((window.Shrine && typeof Shrine.isActive === "function" && Shrine.isActive()) || (window.Temple && typeof Temple.isActive === "function" && Temple.isActive()) || (window.CatGarden && typeof CatGarden.isActive === "function" && CatGarden.isActive()))) {
         ScreenReader.announceStatus(`สภาพอากาศเปลี่ยนเป็น${nextW.name} ${nextW.desc}`);
       }
     }
@@ -1396,7 +1416,7 @@ window.GameMain = (function () {
       r.timeIndex = (r.timeIndex + 1) % FishingDB.TIMES_OF_DAY.length;
       AudioEngine.updateEnvironmentByTime();
       const tObj = FishingDB.TIMES_OF_DAY[r.timeIndex];
-      if (!((window.Shrine && typeof Shrine.isActive === "function" && Shrine.isActive()) || (window.Temple && typeof Temple.isActive === "function" && Temple.isActive()))) {
+      if (!((window.Shrine && typeof Shrine.isActive === "function" && Shrine.isActive()) || (window.Temple && typeof Temple.isActive === "function" && Temple.isActive()) || (window.CatGarden && typeof CatGarden.isActive === "function" && CatGarden.isActive()))) {
         ScreenReader.announceStatus(`บรรยากาศเปลี่ยนเป็น${tObj.name}`);
       }
     }
