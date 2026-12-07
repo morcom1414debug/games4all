@@ -1937,7 +1937,7 @@ window.UI = (function () {
     const goCommunityHome = () => {
       try { sessionStorage.removeItem("fw_sheet_logged"); } catch (e) {}
       AudioEngine.play("system/select.mp3", "ui", { volume: 0.7 });
-      window.location.href = "../index.html";
+      window.location.href = "https://tabgroup.tab.or.th/games4all/";
     };
     document.getElementById("btn-community-home")?.addEventListener("click", goCommunityHome);
     document.getElementById("btn-modal-community-home")?.addEventListener("click", goCommunityHome);

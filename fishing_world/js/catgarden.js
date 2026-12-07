@@ -12,6 +12,7 @@ window.CatGarden = (function () {
   let preparing = false;
   let prepareStartAt = 0;
   let prepareTimer = null;
+  let controlLockUntil = 0;
   let inFocusMode = false;
   let rafId = 0;
   let travelTimer = null;
@@ -189,6 +190,7 @@ window.CatGarden = (function () {
     playing = false;
     preparing = false;
     prepareStartAt = 0;
+    controlLockUntil = 0;
     inFocusMode = false;
     swipeActive = false;
     currentCat = null;
@@ -309,6 +311,8 @@ window.CatGarden = (function () {
     }
 
     const cp = ensureCatPetState();
+    controlLockUntil = performance.now() + 900;
+    lastAlpha = null;
     const pool = cp.pool;
     const picked = pool[Math.floor(Math.random() * pool.length)];
     const startAngle = (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 14);
@@ -401,8 +405,14 @@ window.CatGarden = (function () {
     }, PREPARE_MS);
   }
 
+  function isControlsLocked() {
+    if (preparing) return true;
+    if (currentCat && currentCat.state !== "waiting") return true;
+    return performance.now() < controlLockUntil;
+  }
+
   function turnAim(deltaDeg) {
-    if (!active || !playing) return;
+    if (!active || !playing || isControlsLocked()) return;
     const prev = aimAngle;
     aimAngle = Math.max(MIN_ANGLE, Math.min(MAX_ANGLE, aimAngle + deltaDeg));
     if (aimAngle === MIN_ANGLE || aimAngle === MAX_ANGLE) {
@@ -426,7 +436,7 @@ window.CatGarden = (function () {
   }
 
   function feedCat() {
-    if (!active || !playing || !currentCat || currentCat.state !== "waiting") return;
+    if (!active || !playing || isControlsLocked() || !currentCat || currentCat.state !== "waiting") return;
     if (!consumeOneFishMeat()) {
       spawnNextCat();
       return;
@@ -498,6 +508,7 @@ window.CatGarden = (function () {
       feedbackText = txt("พลาด! เสียปลาไป 1 ชิ้น ❌", "Missed! Lost 1 fish ❌");
       feedbackColor = "#f87171";
       feedbackUntil = now + 1200;
+      controlLockUntil = now + 900;
       announceModalLive(txt("พลาด เสียปลา 1 ชิ้น", "Missed! Lost 1 fish"), 400);
       if (window.AudioEngine) {
         AudioEngine.play("special/temple_bell_miss.mp3", "alerts", { duck: true, volume: 1.2 });
@@ -551,6 +562,11 @@ window.CatGarden = (function () {
     }
 
     if (!inFocusMode) return;
+    if (isControlsLocked()) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
 
     if (e.code === "ArrowLeft") {
       e.preventDefault();
@@ -573,6 +589,10 @@ window.CatGarden = (function () {
     if (!active || !playing || !GameState.profile.settings.motionEnabled) return;
     const currentAlpha = e.alpha;
     if (typeof currentAlpha !== "number") return;
+    if (isControlsLocked()) {
+      lastAlpha = currentAlpha;
+      return;
+    }
     if (lastAlpha !== null) {
       let delta = currentAlpha - lastAlpha;
       if (delta > 180) delta -= 360;
@@ -600,7 +620,7 @@ window.CatGarden = (function () {
     const threshold = hasLinear ? 20.0 : 28.0;
     if (mag > threshold) {
       if (playing) {
-        if (now - lastMotionFeedAt > 500) {
+        if (!isControlsLocked() && now - lastMotionFeedAt > 500) {
           lastMotionFeedAt = now;
           feedCat();
         }
@@ -1242,6 +1262,18 @@ window.CatGarden = (function () {
     setTimeout(() => {
       if (active && startBtn && !startBtn.hidden) startBtn.focus();
     }, 70);
+
+    setTimeout(() => {
+      if (active && !playing && !preparing) {
+        announceModalLive(
+          txt(
+            "มาถึงบ้านน้องแมวสีชมพูแล้ว น้องๆ กำลังรออยู่",
+            "Arrived at the Pink Cat House. The cats are waiting for you."
+          ),
+          500
+        );
+      }
+    }, 450);
 
     window.addEventListener("devicemotion", onDeviceMotion);
     window.addEventListener("deviceorientation", onDeviceOrientation);
