@@ -1224,3 +1224,43 @@ body:not(.reduce-motion) .special-spot-card:hover {
   color: #fee2e2;
   font-weight: 600;
 }
+
+.special-transition-card {
+  text-align: center;
+  padding: 1.4rem 1.15rem;
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(30, 41, 59, 0.92), rgba(88, 28, 135, 0.72));
+  border: 2px solid rgba(251, 207, 232, 0.7);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.55);
+  animation: specialCardIn 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.special-transition-icon {
+  font-size: 2.6rem;
+  margin-bottom: 0.55rem;
+}
+
+.special-transition-title {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #fbcfe8;
+  margin-bottom: 0.45rem;
+}
+
+.special-transition-text {
+  font-size: 1rem;
+  color: #f8fafc;
+  margin: 0;
+  line-height: 1.45;
+}
+
+@keyframes specialCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}

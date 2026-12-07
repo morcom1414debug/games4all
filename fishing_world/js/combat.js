@@ -21,8 +21,23 @@ window.Combat = (function () {
 
     raidCooldownRounds = FISHING_RAID_COOLDOWN_ROUNDS;
     r.isUnlockPaused = true;
-    r.lockoutUntil = Date.now() + delayMs + 500;
+    r.lockoutUntil = Date.now() + delayMs + 1800;
     const spotId = GameState.profile.spotId || "dock";
+    const warnAt = Math.max(1400, delayMs - 300);
+    setTimeout(() => {
+      if (GameState.round.duel) return;
+      if (window.AudioEngine && typeof AudioEngine.play === "function") {
+        AudioEngine.play("combat/warning.mp3", "alerts", { duck: true, volume: 0.95 });
+      }
+      if (window.ScreenReader && typeof ScreenReader.announceAlert === "function") {
+        const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+        ScreenReader.announceAlert(
+          isEn
+            ? "Wait! Something is sneaking up to steal your fish!"
+            : "เดี๋ยวก่อน! มีตัวป่วนกำลังแอบเข้ามาขโมยปลา!"
+        );
+      }
+    }, warnAt);
     setTimeout(() => {
       if (GameState.round.duel) {
         GameState.round.isUnlockPaused = false;
@@ -32,7 +47,7 @@ window.Combat = (function () {
         if (typeof UI.closeModal === "function") UI.closeModal(true);
       }
       MiniGame.start(spotId, spotId, { raidSingle: true });
-    }, delayMs);
+    }, warnAt + 1400);
   }
 
   const CAST_DIFFICULTY = {

@@ -3251,24 +3251,70 @@ window.UI = (function () {
         if (encounter) {
           const isEnLang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
           const title = isEnLang ? encounter.titleEn : encounter.titleTh;
+          const destName = isEnLang && window.I18N && typeof I18N.tText === "function" ? I18N.tText(spot.name) : spot.name;
+          const renderTransitionCard = (bodyEl, icon, heading, msg) => {
+            const card = document.createElement("div");
+            card.className = "special-transition-card";
+            const iconEl = document.createElement("div");
+            iconEl.className = "special-transition-icon";
+            iconEl.setAttribute("aria-hidden", "true");
+            iconEl.textContent = icon;
+            const headEl = document.createElement("div");
+            headEl.className = "special-transition-title";
+            headEl.textContent = heading;
+            const msgEl = document.createElement("p");
+            msgEl.className = "special-transition-text";
+            msgEl.textContent = msg;
+            card.appendChild(iconEl);
+            card.appendChild(headEl);
+            card.appendChild(msgEl);
+            bodyEl.appendChild(card);
+          };
+
+          const introMsg = isEnLang
+            ? `Passing by ${title} on the way—stopping by for a quick visit!`
+            : `ระหว่างทางเดินผ่าน${title} เลยแวะเข้ามาทำกิจกรรมสักหน่อย!`;
           openModal(
             title,
-            (body) => {
-              encounter.mountEncounter(body, {
-                onCoinsChanged: () => render(),
-                onStateChanged: () => render(),
-                onPetUnlocked: (petCat) => {
-                  finishSpotArrival();
-                  openCatPetUnlockedModal(petCat);
-                },
-                onComplete: () => {
-                  closeModal(true);
-                  finishSpotArrival();
-                },
-              });
-            },
-            { hideClose: true, hideBottomClose: true }
+            (body) => renderTransitionCard(body, "✨", title, introMsg),
+            { hideClose: true, showBottomClose: false, focusHeading: true }
           );
+          AudioEngine.play("system/start.mp3", "alerts", { duck: true, volume: 0.95 });
+          setTimeout(() => ScreenReader.announceAlert(introMsg), 120);
+
+          setTimeout(() => {
+            openModal(
+              title,
+              (body) => {
+                encounter.mountEncounter(body, {
+                  onCoinsChanged: () => render(),
+                  onStateChanged: () => render(),
+                  onPetUnlocked: (petCat) => {
+                    finishSpotArrival();
+                    openCatPetUnlockedModal(petCat);
+                  },
+                  onComplete: () => {
+                    const outroTitle = isEnLang ? "Heading Onward" : "กำลังเดินทางต่อ";
+                    const outroMsg = isEnLang
+                      ? `All done! Walking onward to ${destName}...`
+                      : `เรียบร้อย! กำลังเดินต่อไปยัง${destName}...`;
+                    openModal(
+                      outroTitle,
+                      (bodyOut) => renderTransitionCard(bodyOut, "🚶", outroTitle, outroMsg),
+                      { hideClose: true, showBottomClose: false, focusHeading: true }
+                    );
+                    AudioEngine.play("environment/walk.mp3", "ui", { volume: 1.0, duck: true });
+                    setTimeout(() => ScreenReader.announceAlert(outroMsg), 120);
+                    setTimeout(() => {
+                      closeModal(true);
+                      finishSpotArrival();
+                    }, 3150);
+                  },
+                });
+              },
+              { hideClose: true, showBottomClose: false }
+            );
+          }, 3000);
           return;
         }
       }
