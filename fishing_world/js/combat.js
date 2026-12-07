@@ -2,6 +2,8 @@ window.Combat = (function () {
   const FISHING_RAID_CHANCE = 0.15;
   const FISHING_RAID_COOLDOWN_ROUNDS = 3;
   let raidCooldownRounds = 0;
+  let raidDryRounds = 0;
+  let raidNextPityTarget = 6 + Math.floor(Math.random() * 4);
 
   function hasAnyFishMeat() {
     const fm = GameState.profile && GameState.profile.fishMeat;
@@ -9,23 +11,41 @@ window.Combat = (function () {
     return (Number(fm.common) || 0) + (Number(fm.uncommon) || 0) + (Number(fm.rare) || 0) > 0;
   }
 
+  function isRaidBlockedNow() {
+    const r = GameState.round;
+    if (r.duel || r.isUnlockPaused) return true;
+    if (window.UI && typeof UI.isModalOpen === "function" && UI.isModalOpen()) return true;
+    if (window.MiniGame && typeof MiniGame.isActive === "function" && MiniGame.isActive()) return true;
+    return false;
+  }
+
   function maybeTriggerFishingRaid(delayMs) {
     const r = GameState.round;
-    if (r.duel || !window.MiniGame || typeof MiniGame.start !== "function") return;
+    if (!window.MiniGame || typeof MiniGame.start !== "function") return;
+    if (isRaidBlockedNow()) return;
     if (raidCooldownRounds > 0) {
       raidCooldownRounds -= 1;
       return;
     }
     if (!hasAnyFishMeat()) return;
-    if (Math.random() >= FISHING_RAID_CHANCE) return;
 
+    raidDryRounds += 1;
+    const hitChance = Math.random() < FISHING_RAID_CHANCE;
+    const hitPity = raidDryRounds >= raidNextPityTarget;
+    if (!hitChance && !hitPity) return;
+
+    raidDryRounds = 0;
+    raidNextPityTarget = 6 + Math.floor(Math.random() * 4);
     raidCooldownRounds = FISHING_RAID_COOLDOWN_ROUNDS;
     r.isUnlockPaused = true;
     r.lockoutUntil = Date.now() + delayMs + 1800;
     const spotId = GameState.profile.spotId || "dock";
     const warnAt = Math.max(1400, delayMs - 300);
     setTimeout(() => {
-      if (GameState.round.duel) return;
+      if (GameState.round.duel || (window.UI && typeof UI.isModalOpen === "function" && UI.isModalOpen())) {
+        GameState.round.isUnlockPaused = false;
+        return;
+      }
       if (window.AudioEngine && typeof AudioEngine.play === "function") {
         AudioEngine.play("combat/warning.mp3", "alerts", { duck: true, volume: 0.95 });
       }
@@ -39,12 +59,9 @@ window.Combat = (function () {
       }
     }, warnAt);
     setTimeout(() => {
-      if (GameState.round.duel) {
+      if (GameState.round.duel || (window.UI && typeof UI.isModalOpen === "function" && UI.isModalOpen())) {
         GameState.round.isUnlockPaused = false;
         return;
-      }
-      if (window.UI && typeof UI.isModalOpen === "function" && UI.isModalOpen()) {
-        if (typeof UI.closeModal === "function") UI.closeModal(true);
       }
       MiniGame.start(spotId, spotId, { raidSingle: true });
     }, warnAt + 1400);
