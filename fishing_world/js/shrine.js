@@ -27,6 +27,8 @@ window.Shrine = (function () {
   let stickState = "in_cylinder";
   let dropAnimStart = 0;
   let droppedSticks = [];
+  let encounterMode = false;
+  let onEncounterDoneCb = null;
 
   let uiRefs = null;
   let onCoinsChangedCb = null;
@@ -184,6 +186,8 @@ window.Shrine = (function () {
     active = false;
     isShaking = false;
     isRevealing = false;
+    encounterMode = false;
+    onEncounterDoneCb = null;
     motionTriggeredShake = false;
     cancelSpeech();
     stopShakeAudioAndVibe();
@@ -401,6 +405,14 @@ window.Shrine = (function () {
       isRevealing = false;
       lastDropDoneAt = Date.now();
       updateControlsUI();
+      if (encounterMode && typeof onEncounterDoneCb === "function") {
+        const cb = onEncounterDoneCb;
+        onEncounterDoneCb = null;
+        setTimeout(() => {
+          if (active) cb();
+        }, 650);
+        return;
+      }
       if (uiRefs && uiRefs.shakeBtn && !uiRefs.shakeBtn.disabled) {
         uiRefs.shakeBtn.focus();
       } else {
@@ -839,6 +851,8 @@ window.Shrine = (function () {
     motionPeakWindowStart = 0;
     stickState = "in_cylinder";
     droppedSticks = [];
+    encounterMode = !!(options && options.encounter);
+    onEncounterDoneCb = typeof options.onComplete === "function" ? options.onComplete : null;
     onCoinsChangedCb = typeof options.onCoinsChanged === "function" ? options.onCoinsChanged : null;
 
     if (window.AudioEngine && typeof AudioEngine.setBgmOverride === "function") {
@@ -1164,7 +1178,7 @@ window.Shrine = (function () {
     }, durationMs);
   }
 
-  return {
+  const api = {
     mount,
     mountTravel,
     cleanup,
@@ -1173,4 +1187,22 @@ window.Shrine = (function () {
     getQuotaState,
     getShrineDayKey
   };
+
+  if (window.SpecialEncounters && typeof SpecialEncounters.register === "function") {
+    SpecialEncounters.register({
+      id: "shrine",
+      titleTh: "⛩️ ศาลเจ้าคุ้งน้ำ",
+      titleEn: "⛩️ Riverbend Shrine",
+      weight: 1,
+      isEligible: () => {
+        const q = getQuotaState();
+        return !!(q.unlimited || q.remaining > 0);
+      },
+      mountEncounter: (bodyEl, opts) => {
+        mount(bodyEl, { ...(opts || {}), encounter: true });
+      },
+    });
+  }
+
+  return api;
 })();

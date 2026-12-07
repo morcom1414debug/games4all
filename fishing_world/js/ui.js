@@ -2501,6 +2501,9 @@ window.UI = (function () {
     if (theme) modalEl.setAttribute("data-theme", theme);
     else modalEl.removeAttribute("data-theme");
 
+    if (window.Shrine && typeof Shrine.cleanup === "function") Shrine.cleanup();
+    if (window.Temple && typeof Temple.cleanup === "function") Temple.cleanup();
+    if (window.CatGarden && typeof CatGarden.cleanup === "function") CatGarden.cleanup();
     body.innerHTML = "";
     if (theme && !options.skipBackdropCanvas && window.ItemArt && typeof ItemArt.createMenuBackdropCanvas === "function") {
       body.appendChild(ItemArt.createMenuBackdropCanvas(theme));
@@ -3162,26 +3165,33 @@ window.UI = (function () {
     });
   }
 
-  function shouldTriggerMinigame(fromSpotId, toSpotId) {
-    if (!window.MiniGame || !toSpotId || toSpotId === "duel_arena" || fromSpotId === toSpotId) {
-      return false;
+  function pickForwardOrReturnTravelEvent(fromSpotId, toSpotId) {
+    if (!toSpotId || toSpotId === "duel_arena" || fromSpotId === toSpotId) {
+      return null;
     }
     const spots = FishingDB.SPOTS || [];
     const fromIdx = spots.findIndex((s) => s.id === fromSpotId);
     const toIdx = spots.findIndex((s) => s.id === toSpotId);
-    // เดินกลับไปด่านที่ต่ำกว่า (เช่น 8 -> 7...1): ไม่เจอมินิเกม (0%)
+    // เดินกลับไปด่านที่ต่ำกว่า (เช่น 8 -> 7...1): ไม่เจอมินิเกมตัวร้าย (0%) แต่สุ่มเจอ Special Spots (100% ถ้ามีสิทธิ์)
     if (fromIdx >= 0 && toIdx >= 0 && toIdx < fromIdx) {
-      return false;
+      return "special";
     }
     const cleared = Array.isArray(GameState.profile.clearedMinigameSpots)
       ? GameState.profile.clearedMinigameSpots
       : [];
-    // ครั้งแรกที่เดินทางไปสถานที่ใหม่: เจอ 100%
+    // ครั้งแรกที่เดินทางไปสถานที่ใหม่: เจอมินิเกมตัวร้าย 100%
     if (!cleared.includes(toSpotId)) {
-      return true;
+      return window.MiniGame ? "minigame" : null;
     }
-    // เดินทางไปด่านสูงกว่าที่เคยผ่านแล้ว: สุ่มเจอ 40%
-    return Math.random() < 0.4;
+    // ครั้งต่อๆ ไปที่เดินไปข้างหน้า: 40% ตัวร้าย, 40% Special Spots (ถ้ามีสิทธิ์), 20% ไม่เจออะไร
+    const roll = Math.random();
+    if (roll < 0.4) {
+      return window.MiniGame ? "minigame" : null;
+    }
+    if (roll < 0.8) {
+      return "special";
+    }
+    return null;
   }
 
   function travelToSpot(spot) {
@@ -3202,11 +3212,7 @@ window.UI = (function () {
     ScreenReader.announceStatus(`กำลังเดินทางไปยัง${spot.name}...`);
     render();
 
-    setTimeout(() => {
-      if (shouldTriggerMinigame(r.travelFromSpotId, spot.id)) {
-        MiniGame.start(r.travelFromSpotId, spot.id);
-        return;
-      }
+    const finishSpotArrival = () => {
       FishAI.populateSpot();
       if (window.CloudAuth && CloudAuth.getCurrentUsername()) {
         CloudAuth.setPresence(spot.id);
@@ -3228,6 +3234,45 @@ window.UI = (function () {
       );
       queueNearbyCheck(true);
       scheduleGiftFlush(350);
+    };
+
+    setTimeout(() => {
+      const travelEvent = pickForwardOrReturnTravelEvent(r.travelFromSpotId, spot.id);
+      if (travelEvent === "minigame" && window.MiniGame) {
+        MiniGame.start(r.travelFromSpotId, spot.id);
+        return;
+      }
+      if (
+        travelEvent === "special" &&
+        window.SpecialEncounters &&
+        typeof SpecialEncounters.pickRandomEligible === "function"
+      ) {
+        const encounter = SpecialEncounters.pickRandomEligible();
+        if (encounter) {
+          const isEnLang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+          const title = isEnLang ? encounter.titleEn : encounter.titleTh;
+          openModal(
+            title,
+            (body) => {
+              encounter.mountEncounter(body, {
+                onCoinsChanged: () => render(),
+                onStateChanged: () => render(),
+                onPetUnlocked: (petCat) => {
+                  finishSpotArrival();
+                  openCatPetUnlockedModal(petCat);
+                },
+                onComplete: () => {
+                  closeModal(true);
+                  finishSpotArrival();
+                },
+              });
+            },
+            { hideClose: true, hideBottomClose: true }
+          );
+          return;
+        }
+      }
+      finishSpotArrival();
     }, 3150);
   }
 

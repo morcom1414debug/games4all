@@ -64,6 +64,7 @@ window.MiniGame = (function () {
 
   let active = false;
   let ending = false;
+  let raidSingle = false;
   let introActive = false;
   let introTimer = null;
   let introAnnounceTimer = null;
@@ -254,9 +255,24 @@ window.MiniGame = (function () {
     }
   }
 
+  function isEnLang() {
+    return !!(window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en");
+  }
+
+  function spotDisplayName(spot) {
+    if (!spot) return "";
+    if (isEnLang() && window.I18N && typeof I18N.tText === "function") {
+      return I18N.tText(spot.name);
+    }
+    return spot.name;
+  }
+
   function spawnEnemy() {
     const cfgLevel = LEVEL_CONFIGS[level] || LEVEL_CONFIGS[1];
-    const typeKey = cfgLevel.types[Math.floor(Math.random() * cfgLevel.types.length)];
+    const allTypes = ["slime", "worm", "spike"];
+    const typeKey = raidSingle
+      ? allTypes[Math.floor(Math.random() * allTypes.length)]
+      : cfgLevel.types[Math.floor(Math.random() * cfgLevel.types.length)];
     const cfg = MONSTERS[typeKey] || MONSTERS.slime;
     const laneAngle = LANES[Math.floor(Math.random() * LANES.length)] + (Math.random() - 0.5) * 14;
     const clampedAngle = Math.max(-80, Math.min(80, laneAngle));
@@ -379,12 +395,20 @@ window.MiniGame = (function () {
     }
     GameState.save();
 
-    const winText = `🎉 เย้! ปราบตัวป่วนเรียบร้อย! — ได้รับ +${rewardCoins} Coins! เสบียงปลอดภัยแล้ว เดินทางถึง${spot.name}แบบหล่อๆ เลย!`;
-    showBanner("win", "🎉", "ชนะแล้ว! พิทักษ์เสบียงสำเร็จ", winText, 3000);
+    const sName = spotDisplayName(spot);
+    const en = isEnLang();
+    const winText = raidSingle
+      ? en
+        ? `🎉 Yay! Villain defeated! — Earned +${rewardCoins} Coins! Your supplies are safe. Back to fishing at ${sName}!`
+        : `🎉 เย้! ปราบตัวป่วนเรียบร้อย! — ได้รับ +${rewardCoins} Coins! เสบียงปลอดภัยแล้ว กลับมาตกปลาที่${sName}ต่อได้เลย!`
+      : `🎉 เย้! ปราบตัวป่วนเรียบร้อย! — ได้รับ +${rewardCoins} Coins! เสบียงปลอดภัยแล้ว เดินทางถึง${spot.name}แบบหล่อๆ เลย!`;
+    const winTitle = raidSingle && en ? "Victory! Supplies Protected" : "ชนะแล้ว! พิทักษ์เสบียงสำเร็จ";
+    showBanner("win", "🎉", winTitle, winText, 3000);
     ScreenReader.announceResult(winText);
 
     bannerTimer = setTimeout(() => {
       stop();
+      GameState.round.isUnlockPaused = false;
       GameState.profile.spotId = toSpotId;
       GameState.save();
       FishAI.populateSpot();
@@ -395,7 +419,13 @@ window.MiniGame = (function () {
       AudioEngine.setBgmForContext();
       AudioEngine.updateEnvironmentByTime();
       UI.enterFocusMode(false);
-      ScreenReader.announceStatus(`ถึง${spot.name}แล้ว เข้าสู่ Focus Mode พร้อมตกปลาต่อได้ทันที`);
+      ScreenReader.announceStatus(
+        raidSingle && en
+          ? `Back at ${sName}! Entered Focus Mode, ready to fish.`
+          : raidSingle
+          ? `กลับมาที่${sName}แล้ว เข้าสู่ Focus Mode พร้อมตกปลาต่อได้ทันที`
+          : `ถึง${spot.name}แล้ว เข้าสู่ Focus Mode พร้อมตกปลาต่อได้ทันที`
+      );
     }, 3000);
   }
 
@@ -437,12 +467,20 @@ window.MiniGame = (function () {
     if (spotSel) spotSel.value = toSpotId;
 
     const destSpot = FishingDB.getSpot(toSpotId);
-    const loseText = `💫 หมดแรง! ถึง${destSpot.name}แล้ว แต่เสียวัตถุดิบอาหารทั้งหมด และเหลือพลังกาย 35%`;
-    showBanner("lose", "💫", "หมดแรง! แต่เดินทางถึงปลายทางแล้ว", loseText, 3000);
+    const sName = spotDisplayName(destSpot);
+    const en = isEnLang();
+    const loseText = raidSingle
+      ? en
+        ? `💫 Exhausted! The villain stole all your fish supplies, leaving you with 35% HP.`
+        : `💫 หมดแรง! ตัวป่วนขโมยวัตถุดิบอาหารไปหมดเลย และเหลือพลังกาย 35%`
+      : `💫 หมดแรง! ถึง${destSpot.name}แล้ว แต่เสียวัตถุดิบอาหารทั้งหมด และเหลือพลังกาย 35%`;
+    const loseTitle = raidSingle && en ? "Exhausted! Supplies Stolen" : "หมดแรง! แต่เดินทางถึงปลายทางแล้ว";
+    showBanner("lose", "💫", loseTitle, loseText, 3000);
     ScreenReader.announceResult(loseText);
 
     bannerTimer = setTimeout(() => {
       stop();
+      GameState.round.isUnlockPaused = false;
       FishAI.populateSpot();
       if (window.CloudAuth && CloudAuth.getCurrentUsername()) {
         CloudAuth.setPresence(toSpotId);
@@ -451,7 +489,13 @@ window.MiniGame = (function () {
       AudioEngine.setBgmForContext();
       AudioEngine.updateEnvironmentByTime();
       UI.enterFocusMode(false);
-      ScreenReader.announceStatus(`ถึง${destSpot.name}แล้ว (พลังกาย 35%) เข้าสู่ Focus Mode พร้อมตกปลาต่อ`);
+      ScreenReader.announceStatus(
+        raidSingle && en
+          ? `Back at ${sName} (35% HP). Entered Focus Mode, ready to fish.`
+          : raidSingle
+          ? `กลับมาที่${sName}แล้ว (พลังกาย 35%) เข้าสู่ Focus Mode พร้อมตกปลาต่อ`
+          : `ถึง${destSpot.name}แล้ว (พลังกาย 35%) เข้าสู่ Focus Mode พร้อมตกปลาต่อ`
+      );
     }, 3000);
   }
 
@@ -937,14 +981,15 @@ window.MiniGame = (function () {
     }
   }
 
-  function start(prevSpot, destSpot) {
+  function start(prevSpot, destSpot, options = {}) {
     bindControlsOnce();
+    raidSingle = !!(options && options.raidSingle);
     fromSpotId = prevSpot || "dock";
     toSpotId = destSpot || "reeds";
     level = SPOT_TO_LEVEL[toSpotId] || 1;
     const cfg = LEVEL_CONFIGS[level] || LEVEL_CONFIGS[1];
 
-    totalToSpawn = cfg.total;
+    totalToSpawn = raidSingle ? 1 : cfg.total;
     spawnedCount = 0;
     killedCount = 0;
     spawnTimer = 0.7;
@@ -999,8 +1044,15 @@ window.MiniGame = (function () {
     if (pad) pad.focus({ preventScroll: true });
 
     const spot = FishingDB.getSpot(toSpotId);
-    const introText = `⚡ ว้าย! ตัวป่วนดักซุ่ม! — มินิเกม: พิทักษ์เสบียง (ด่าน ${level} มุ่งหน้าสู่${spot.name}) เหล่าตัวป่วน ${totalToSpawn} ตัวกำลังบุก เตรียมคันเบ็ดเวทมนตร์ให้พร้อม!`;
-    showBanner("intro", "⚡", "มินิเกม: พิทักษ์เสบียง!", introText, 5000);
+    const sName = spotDisplayName(spot);
+    const en = isEnLang();
+    const introText = raidSingle
+      ? en
+        ? `⚡ Ambush! A villain is sneaking in to steal your fish at ${sName}! Ready your magic rod!`
+        : `⚡ ว้าย! ตัวป่วนแอบมาขโมยปลา! — มินิเกม: พิทักษ์เสบียง (${sName}) ตัวป่วนกำลังบุก เตรียมคันเบ็ดเวทมนตร์ให้พร้อม!`
+      : `⚡ ว้าย! ตัวป่วนดักซุ่ม! — มินิเกม: พิทักษ์เสบียง (ด่าน ${level} มุ่งหน้าสู่${spot.name}) เหล่าตัวป่วน ${totalToSpawn} ตัวกำลังบุก เตรียมคันเบ็ดเวทมนตร์ให้พร้อม!`;
+    const introTitle = raidSingle && en ? "Mini-Game: Protect Supplies!" : "มินิเกม: พิทักษ์เสบียง!";
+    showBanner("intro", "⚡", introTitle, introText, 5000);
 
     // เว้นจังหวะเล็กน้อยหลังย้ายโฟกัสเข้า #minigame-pad เพื่อไม่ให้เหตุการณ์โฟกัสกลบเสียงประกาศ SC
     introAnnounceTimer = setTimeout(() => {

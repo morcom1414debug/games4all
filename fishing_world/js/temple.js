@@ -33,6 +33,8 @@ window.Temple = (function () {
   let swingResolved = false;
   let hits = 0;
   let misses = 0;
+  let encounterMode = false;
+  let onEncounterDoneCb = null;
 
   // เอฟเฟกต์ภาพ: ตีโดน / พลาด / แกว่งไม้ตี
   let strikerAnimUntil = 0;
@@ -183,6 +185,8 @@ window.Temple = (function () {
     active = false;
     playing = false;
     isRevealing = false;
+    encounterMode = false;
+    onEncounterDoneCb = null;
     cancelSpeech();
     if (travelTimer) {
       clearTimeout(travelTimer);
@@ -423,6 +427,14 @@ window.Temple = (function () {
       if (!active) return;
       isRevealing = false;
       updateControlsUI();
+      if (encounterMode && typeof onEncounterDoneCb === "function") {
+        const cb = onEncounterDoneCb;
+        onEncounterDoneCb = null;
+        setTimeout(() => {
+          if (active) cb();
+        }, 650);
+        return;
+      }
       if (uiRefs && uiRefs.actionBtn && !uiRefs.actionBtn.disabled) {
         uiRefs.actionBtn.focus();
       } else {
@@ -948,6 +960,8 @@ window.Temple = (function () {
     isRevealing = false;
     motionPeakCount = 0;
     motionPeakWindowStart = 0;
+    encounterMode = !!(options && options.encounter);
+    onEncounterDoneCb = typeof options.onComplete === "function" ? options.onComplete : null;
     onCoinsChangedCb = typeof options.onCoinsChanged === "function" ? options.onCoinsChanged : null;
 
     if (window.AudioEngine && typeof AudioEngine.setBgmOverride === "function") {
@@ -1043,7 +1057,7 @@ window.Temple = (function () {
     }
   }
 
-  return {
+  const api = {
     mount,
     mountTravel,
     cleanup,
@@ -1051,4 +1065,22 @@ window.Temple = (function () {
     warmSpeech: warmSpeechSynthesis,
     getQuotaState
   };
+
+  if (window.SpecialEncounters && typeof SpecialEncounters.register === "function") {
+    SpecialEncounters.register({
+      id: "temple",
+      titleTh: "🪷 วัดบ้านคุ้งน้ำ",
+      titleEn: "🪷 Wat Ban Khung Nam",
+      weight: 1,
+      isEligible: () => {
+        const q = getQuotaState();
+        return !!(q.unlimited || q.remaining > 0);
+      },
+      mountEncounter: (bodyEl, opts) => {
+        mount(bodyEl, { ...(opts || {}), encounter: true });
+      },
+    });
+  }
+
+  return api;
 })();

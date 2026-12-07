@@ -1,4 +1,40 @@
 window.Combat = (function () {
+  const FISHING_RAID_CHANCE = 0.15;
+  const FISHING_RAID_COOLDOWN_ROUNDS = 3;
+  let raidCooldownRounds = 0;
+
+  function hasAnyFishMeat() {
+    const fm = GameState.profile && GameState.profile.fishMeat;
+    if (!fm) return false;
+    return (Number(fm.common) || 0) + (Number(fm.uncommon) || 0) + (Number(fm.rare) || 0) > 0;
+  }
+
+  function maybeTriggerFishingRaid(delayMs) {
+    const r = GameState.round;
+    if (r.duel || !window.MiniGame || typeof MiniGame.start !== "function") return;
+    if (raidCooldownRounds > 0) {
+      raidCooldownRounds -= 1;
+      return;
+    }
+    if (!hasAnyFishMeat()) return;
+    if (Math.random() >= FISHING_RAID_CHANCE) return;
+
+    raidCooldownRounds = FISHING_RAID_COOLDOWN_ROUNDS;
+    r.isUnlockPaused = true;
+    r.lockoutUntil = Date.now() + delayMs + 500;
+    const spotId = GameState.profile.spotId || "dock";
+    setTimeout(() => {
+      if (GameState.round.duel) {
+        GameState.round.isUnlockPaused = false;
+        return;
+      }
+      if (window.UI && typeof UI.isModalOpen === "function" && UI.isModalOpen()) {
+        if (typeof UI.closeModal === "function") UI.closeModal(true);
+      }
+      MiniGame.start(spotId, spotId, { raidSingle: true });
+    }, delayMs);
+  }
+
   const CAST_DIFFICULTY = {
     1: {
       reelRate: 1.0,
@@ -313,6 +349,7 @@ window.Combat = (function () {
     const hint = !endHintShown ? " (กด Space ตกต่อ หรือ Esc ออก)" : "";
     endHintShown = true;
     ScreenReader.announceResult(`${reason}${hint}`);
+    maybeTriggerFishingRaid(2900);
   }
 
   function winCatch() {
@@ -440,6 +477,8 @@ window.Combat = (function () {
           showSpotUnlock();
         }
       }, 2600);
+    } else {
+      maybeTriggerFishingRaid(2900);
     }
   }
 
@@ -501,6 +540,7 @@ window.Combat = (function () {
     r.tension = 0;
     r.reelProgress = 0;
     r.lockoutUntil = Date.now() + 2500;
+    maybeTriggerFishingRaid(2500);
   }
 
   return {

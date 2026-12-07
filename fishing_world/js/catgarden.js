@@ -38,6 +38,8 @@ window.CatGarden = (function () {
   let uiRefs = null;
   let onStateChangedCb = null;
   let onPetUnlockedCb = null;
+  let encounterMode = false;
+  let onEncounterDoneCb = null;
 
   function isEn() {
     return window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
@@ -229,6 +231,8 @@ window.CatGarden = (function () {
     uiRefs = null;
     onStateChangedCb = null;
     onPetUnlockedCb = null;
+    encounterMode = false;
+    onEncounterDoneCb = null;
     if (!keepBgm && window.AudioEngine && typeof AudioEngine.setBgmOverride === "function") {
       AudioEngine.setBgmOverride(null);
     }
@@ -251,7 +255,7 @@ window.CatGarden = (function () {
       const nextH = Math.max(300, window.innerHeight || 600);
       if (canvas.width !== nextW) canvas.width = nextW;
       if (canvas.height !== nextH) canvas.height = nextH;
-      if (fsExitBtn) fsExitBtn.hidden = !playing;
+      if (fsExitBtn) fsExitBtn.hidden = !playing || encounterMode;
     } else {
       if (canvasWrap.classList.contains("cat-fullscreen-stage")) {
         canvasWrap.classList.remove("cat-fullscreen-stage");
@@ -435,6 +439,20 @@ window.CatGarden = (function () {
     }
   }
 
+  function finishEncounterRound() {
+    if (!active || !encounterMode) return;
+    playing = false;
+    preparing = false;
+    inFocusMode = false;
+    currentCat = null;
+    updateControlsUI();
+    if (typeof onEncounterDoneCb === "function") {
+      const cb = onEncounterDoneCb;
+      onEncounterDoneCb = null;
+      cb();
+    }
+  }
+
   function feedCat() {
     if (!active || !playing || isControlsLocked() || !currentCat || currentCat.state !== "waiting") return;
     if (!consumeOneFishMeat()) {
@@ -492,13 +510,20 @@ window.CatGarden = (function () {
           if (!active) return;
           if (typeof onPetUnlockedCb === "function") {
             onPetUnlockedCb(unlockedPet);
+          } else if (encounterMode) {
+            finishEncounterRound();
           }
         }, 1100);
         return;
       }
 
       spawnTimer = setTimeout(() => {
-        if (active && playing) spawnNextCat();
+        if (!active) return;
+        if (encounterMode) {
+          finishEncounterRound();
+        } else if (playing) {
+          spawnNextCat();
+        }
       }, 3000);
     } else {
       // กดไม่ตรงตัว: เสียวัตถุดิบปลาฟรี 1 ชิ้น
@@ -514,7 +539,13 @@ window.CatGarden = (function () {
         AudioEngine.play("special/temple_bell_miss.mp3", "alerts", { duck: true, volume: 1.2 });
       }
       if (getTotalFishMeat() <= 0) {
-        spawnNextCat();
+        if (encounterMode) {
+          spawnTimer = setTimeout(() => {
+            if (active) finishEncounterRound();
+          }, 1500);
+        } else {
+          spawnNextCat();
+        }
       }
     }
   }
@@ -531,6 +562,19 @@ window.CatGarden = (function () {
     if (e.code === "Escape") {
       e.preventDefault();
       e.stopPropagation();
+      if (encounterMode) {
+        if (uiRefs && uiRefs.playControls) {
+          uiRefs.playControls.focus({ preventScroll: true });
+        }
+        announceModalLive(
+          txt(
+            "อยู่ในเหตุการณ์ระหว่างทาง กรุณาใช้ลูกศรซ้ายขวาและ Space หรือ Enter เพื่อให้อาหารน้องแมว 1 ตัว",
+            "In travel encounter. Use Left/Right arrows and Space or Enter to feed 1 cat."
+          ),
+          500
+        );
+        return;
+      }
       inFocusMode = !inFocusMode;
       if (inFocusMode) {
         if (uiRefs && uiRefs.playControls) {
@@ -762,7 +806,12 @@ window.CatGarden = (function () {
             AudioEngine.play("special/cat_hiss.mp3", "alerts", { duck: true, volume: 1.15 });
           }
           spawnTimer = setTimeout(() => {
-            if (active && playing) spawnNextCat();
+            if (!active) return;
+            if (encounterMode) {
+              finishEncounterRound();
+            } else if (playing) {
+              spawnNextCat();
+            }
           }, 3000);
         } else {
           // เดินช้าๆ ไปยังเป้าหมายภายใน -35..+35
@@ -1134,6 +1183,8 @@ window.CatGarden = (function () {
     playing = false;
     motionPeakCount = 0;
     motionPeakWindowStart = 0;
+    encounterMode = !!(options && options.encounter);
+    onEncounterDoneCb = typeof options.onComplete === "function" ? options.onComplete : null;
     onStateChangedCb = typeof options.onStateChanged === "function" ? options.onStateChanged : null;
     onPetUnlockedCb = typeof options.onPetUnlocked === "function" ? options.onPetUnlocked : null;
 
@@ -1282,7 +1333,7 @@ window.CatGarden = (function () {
     rafId = requestAnimationFrame(drawScene);
   }
 
-  return {
+  const api = {
     mount,
     mountTravel,
     cleanup,
@@ -1290,4 +1341,19 @@ window.CatGarden = (function () {
     warmSpeech: warmSpeechSynthesis,
     ensureCatPetState
   };
+
+  if (window.SpecialEncounters && typeof SpecialEncounters.register === "function") {
+    SpecialEncounters.register({
+      id: "catgarden",
+      titleTh: "🐱 สวนแมวบ้านสีชมพู",
+      titleEn: "🐱 Pink House Cat Garden",
+      weight: 1,
+      isEligible: () => getTotalFishMeat() > 0,
+      mountEncounter: (bodyEl, opts) => {
+        mount(bodyEl, { ...(opts || {}), encounter: true });
+      },
+    });
+  }
+
+  return api;
 })();
