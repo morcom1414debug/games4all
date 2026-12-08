@@ -190,6 +190,9 @@ window.I18N = (function () {
       "iOS Motion permission isn't granted yet. You can use on-screen buttons instead.",
 
     // Auth & Avatar
+    "ยินดีต้อนรับสู่ Fishing World : Games4all": "Welcome to Fishing World : Games4all",
+    "สมัครสมาชิก Fishing World : Games4all": "Sign Up for Fishing World : Games4all",
+    "เข้าสู่ระบบ Fishing World : Games4all": "Log In to Fishing World : Games4all",
     "ยินดีต้อนรับสู่ Fishing World": "Welcome to Fishing World",
     "สมัครสมาชิก Fishing World": "Sign Up for Fishing World",
     "เข้าสู่ระบบ Fishing World": "Log In to Fishing World",

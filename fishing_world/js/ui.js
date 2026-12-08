@@ -4875,7 +4875,7 @@ window.UI = (function () {
     if (!p.avatar.pantsColor) p.avatar.pantsColor = FishingDB.AVATAR_COLORS[0].id;
 
     openModal(
-      "ยินดีต้อนรับสู่ Fishing World",
+      "ยินดีต้อนรับสู่ Fishing World : Games4all",
       (body) => {
         const intro = document.createElement("p");
         intro.id = "avatar-creator-desc";
@@ -4963,8 +4963,8 @@ window.UI = (function () {
     function renderAuthModal() {
       const isRegister = mode === "register";
       const modalTitle = isRegister
-        ? "สมัครสมาชิก Fishing World"
-        : "เข้าสู่ระบบ Fishing World";
+        ? "สมัครสมาชิก Fishing World : Games4all"
+        : "เข้าสู่ระบบ Fishing World : Games4all";
 
       openModal(
         modalTitle,
