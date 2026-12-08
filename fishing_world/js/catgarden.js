@@ -922,18 +922,19 @@ window.CatGarden = (function () {
     ctx.fillStyle = shoeHex;
     ctx.fillRect(-10, -2, 8, 4);
     ctx.fillRect(2, -2, 8, 4);
+    const isFemale = av.gender === "female";
     ctx.fillStyle = shirtHex;
     ctx.beginPath();
-    ctx.roundRect(-11, -46, 22, 30, 5);
+    ctx.roundRect(isFemale ? -9.5 : -11, -46, isFemale ? 19 : 22, 30, 5);
     ctx.fill();
-    ctx.fillStyle = "#f5d0a9";
-    ctx.beginPath();
-    ctx.arc(0, -58, 11, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#1e293b";
-    ctx.beginPath();
-    ctx.arc(0, -61, 11, Math.PI, Math.PI * 2);
-    ctx.fill();
+    if (window.ItemArt && typeof ItemArt.drawAvatarHead === "function") {
+      ItemArt.drawAvatarHead(ctx, 0, -58, 11, isFemale);
+    } else {
+      ctx.fillStyle = "#f5d0a9";
+      ctx.beginPath();
+      ctx.arc(0, -58, 11, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
 
     const cp = ensureCatPetState();
@@ -1146,19 +1147,20 @@ window.CatGarden = (function () {
       ctx.fillRect(-4, 19, 11, 5);
       ctx.restore();
 
+      const isFemaleWalk = av.gender === "female";
       ctx.fillStyle = shirtHex;
       ctx.beginPath();
-      ctx.roundRect(-13, -54, 26, 34, 5);
+      ctx.roundRect(isFemaleWalk ? -11 : -13, -54, isFemaleWalk ? 22 : 26, 34, 5);
       ctx.fill();
 
-      ctx.fillStyle = "#f5d0a9";
-      ctx.beginPath();
-      ctx.arc(0, -68, 13, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#1e293b";
-      ctx.beginPath();
-      ctx.arc(0, -72, 13, Math.PI, Math.PI * 2);
-      ctx.fill();
+      if (window.ItemArt && typeof ItemArt.drawAvatarHead === "function") {
+        ItemArt.drawAvatarHead(ctx, 0, -68, 13, isFemaleWalk);
+      } else {
+        ctx.fillStyle = "#f5d0a9";
+        ctx.beginPath();
+        ctx.arc(0, -68, 13, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
 
       if (cp.petCat && window.CatData) {

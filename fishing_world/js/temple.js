@@ -693,25 +693,22 @@ window.Temple = (function () {
     ctx.fillRect(-12, -3, 11, 5);
     ctx.fillRect(1, -3, 11, 5);
 
+    const isFemale = av.gender === "female";
     ctx.fillStyle = shirtHex;
     ctx.beginPath();
-    ctx.roundRect(-14, -58, 28, 38, 6);
+    ctx.roundRect(isFemale ? -12 : -14, -58, isFemale ? 24 : 28, 38, 6);
     ctx.fill();
     ctx.strokeStyle = "rgba(0,0,0,0.25)";
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    ctx.fillStyle = "#f5d0a9";
-    ctx.beginPath();
-    ctx.arc(0, -72, 14, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#1e293b";
-    ctx.beginPath();
-    ctx.arc(0, -76, 14, Math.PI, Math.PI * 2);
-    ctx.fill();
-    if (av.gender === "female") {
-      ctx.fillRect(-14, -76, 4, 15);
-      ctx.fillRect(10, -76, 4, 15);
+    if (window.ItemArt && typeof ItemArt.drawAvatarHead === "function") {
+      ItemArt.drawAvatarHead(ctx, 0, -72, 14, isFemale);
+    } else {
+      ctx.fillStyle = "#f5d0a9";
+      ctx.beginPath();
+      ctx.arc(0, -72, 14, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     // แขน + ไม้ตีระฆังเหวี่ยงเข้าหาระฆังตรงกลางเมื่อกดตี
@@ -924,17 +921,13 @@ window.Temple = (function () {
       ctx.fill();
       ctx.restore();
 
-      ctx.fillStyle = "#f5d0a9";
-      ctx.beginPath();
-      ctx.arc(0, -68, 13, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#1e293b";
-      ctx.beginPath();
-      ctx.arc(0, -72, 13, Math.PI, Math.PI * 2);
-      ctx.fill();
-      if (av.gender === "female") {
-        ctx.fillRect(-13, -72, 4, 14);
-        ctx.fillRect(9, -72, 4, 14);
+      if (window.ItemArt && typeof ItemArt.drawAvatarHead === "function") {
+        ItemArt.drawAvatarHead(ctx, 0, -68, 13, av.gender === "female");
+      } else {
+        ctx.fillStyle = "#f5d0a9";
+        ctx.beginPath();
+        ctx.arc(0, -68, 13, 0, Math.PI * 2);
+        ctx.fill();
       }
 
       ctx.restore();

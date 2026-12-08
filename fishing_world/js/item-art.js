@@ -686,6 +686,129 @@ window.ItemArt = (function () {
     activeRaf = requestAnimationFrame(frame);
   }
 
+  function drawAvatarHead(ctx, x, y, r, isFemale, opts = {}) {
+    if (!ctx) return;
+    const facing = opts.facing || "front";
+    ctx.save();
+    ctx.translate(x, y);
+
+    if (facing === "side") {
+      if (isFemale) {
+        ctx.fillStyle = "#2b1e16";
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.95, 0);
+        ctx.quadraticCurveTo(-r * 1.5, r * 1.35, -r * 1.05, r * 2.5);
+        ctx.lineTo(-r * 0.25, r * 2.25);
+        ctx.quadraticCurveTo(-r * 0.45, r * 1.1, -r * 0.3, r * 0.2);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.fillStyle = "#f2c6a0";
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = isFemale ? "#2b1e16" : "#1e1b18";
+      ctx.beginPath();
+      ctx.arc(isFemale ? -r * 0.12 : 0, -r * 0.18, r * 1.04, Math.PI * 0.88, Math.PI * 2.12);
+      ctx.fill();
+
+      if (isFemale) {
+        ctx.fillStyle = "#ec4899";
+        ctx.beginPath();
+        ctx.arc(-r * 0.78, -r * 0.25, Math.max(2.2, r * 0.25), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // แก้มอมชมพู + ดวงตา + รอยยิ้มอ่อนๆ ด้านข้าง
+      ctx.fillStyle = "rgba(244, 114, 182, 0.26)";
+      ctx.beginPath();
+      ctx.ellipse(r * 0.42, r * 0.22, r * 0.22, r * 0.13, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.arc(r * 0.44, -r * 0.08, Math.max(1.2, r * 0.12), 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#7c2d12";
+      ctx.lineWidth = Math.max(1.1, r * 0.09);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(r * 0.26, r * 0.4);
+      ctx.quadraticCurveTo(r * 0.56, r * 0.52, r * 0.76, r * 0.34);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    // ผมยาวด้านหลัง (สำหรับเพศหญิง)
+    if (isFemale) {
+      ctx.fillStyle = "#2b1e16";
+      ctx.beginPath();
+      ctx.roundRect(-r * 1.15, -r * 0.5, r * 2.3, r * 1.85, r * 0.75);
+      ctx.fill();
+    }
+
+    // ใบหน้า
+    ctx.fillStyle = "#f2c6a0";
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // ทรงผมด้านบน
+    ctx.fillStyle = isFemale ? "#2b1e16" : "#1e1b18";
+    ctx.beginPath();
+    ctx.arc(0, -r * 0.16, r * 1.05, Math.PI * 0.9, Math.PI * 2.1);
+    ctx.fill();
+
+    if (isFemale) {
+      // โบว์เล็กๆ
+      ctx.fillStyle = "#ec4899";
+      ctx.beginPath();
+      ctx.arc(-r * 0.8, -r * 0.42, Math.max(2.0, r * 0.25), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // แก้มอมชมพูอ่อนๆ
+    ctx.fillStyle = "rgba(244, 114, 182, 0.25)";
+    ctx.beginPath();
+    ctx.ellipse(-r * 0.5, r * 0.18, r * 0.18, r * 0.11, 0, 0, Math.PI * 2);
+    ctx.ellipse(r * 0.5, r * 0.18, r * 0.18, r * 0.11, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // ดวงตา
+    const eyeR = Math.max(1.1, r * 0.13);
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.arc(-r * 0.34, -r * 0.04, eyeR, 0, Math.PI * 2);
+    ctx.arc(r * 0.34, -r * 0.04, eyeR, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (isFemale) {
+      ctx.strokeStyle = "#1e1b18";
+      ctx.lineWidth = Math.max(0.9, r * 0.07);
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.44, -r * 0.12);
+      ctx.lineTo(-r * 0.54, -r * 0.2);
+      ctx.moveTo(r * 0.44, -r * 0.12);
+      ctx.lineTo(r * 0.54, -r * 0.2);
+      ctx.stroke();
+    }
+
+    // รอยยิ้มอ่อนๆ ยิ้มแย้มกำลังดี (ไม่ถึงขั้นหัวเราะ)
+    ctx.strokeStyle = "#7c2d12";
+    ctx.lineWidth = Math.max(1.1, r * 0.095);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.28, r * 0.32);
+    ctx.quadraticCurveTo(0, r * 0.54, r * 0.28, r * 0.32);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
   function drawAvatarPortrait(ctx, avatar, cx, cy, scale = 1) {
     const av = avatar || { gender: "male", shirtColor: "blue", pantsColor: "black" };
     const shirtHex = (window.FishingDB && FishingDB.getAvatarColor(av.shirtColor).hex) || "#2563eb";
@@ -706,40 +829,8 @@ window.ItemArt = (function () {
     ctx.roundRect(isFemale ? -12 : -14, -4, isFemale ? 24 : 28, 22, 6);
     ctx.fill();
 
-    // ผมยาวด้านหลัง (สำหรับเพศหญิง)
-    if (isFemale) {
-      ctx.fillStyle = "#2b1e16";
-      ctx.beginPath();
-      ctx.roundRect(-14, -22, 28, 24, 10);
-      ctx.fill();
-    }
-
-    // ใบหน้า
-    ctx.fillStyle = "#f2c6a0";
-    ctx.beginPath();
-    ctx.arc(0, -16, 12, 0, Math.PI * 2);
-    ctx.fill();
-
-    // ทรงผมด้านบน
-    ctx.fillStyle = isFemale ? "#2b1e16" : "#1e1b18";
-    ctx.beginPath();
-    ctx.arc(0, -18, 12.5, Math.PI * 0.9, Math.PI * 2.1);
-    ctx.fill();
-
-    if (isFemale) {
-      // โบว์เล็กๆ
-      ctx.fillStyle = "#ec4899";
-      ctx.beginPath();
-      ctx.arc(-10, -21, 3.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // ดวงตา
-    ctx.fillStyle = "#0f172a";
-    ctx.beginPath();
-    ctx.arc(-4, -15, 1.5, 0, Math.PI * 2);
-    ctx.arc(4, -15, 1.5, 0, Math.PI * 2);
-    ctx.fill();
+    // ใบหน้า + ทรงผมตามเพศ (ยิ้มแย้ม)
+    drawAvatarHead(ctx, 0, -16, 12, isFemale);
 
     ctx.restore();
   }
@@ -1079,6 +1170,7 @@ window.ItemArt = (function () {
   return {
     createItemCanvas,
     createAvatarCanvas,
+    drawAvatarHead,
     drawAvatarPortrait,
     createCelebrationCanvas,
     createMenuBackdropCanvas,

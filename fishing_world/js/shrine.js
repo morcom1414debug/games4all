@@ -751,26 +751,23 @@ window.Shrine = (function () {
     ctx.fillRect(2, -3, 12, 6);
 
     // ลำตัว (เสื้อ)
+    const isFemale = av.gender === "female";
     ctx.fillStyle = shirtHex;
     ctx.beginPath();
-    ctx.roundRect(-16, -62, 32, 40, 6);
+    ctx.roundRect(isFemale ? -14 : -16, -62, isFemale ? 28 : 32, 40, 6);
     ctx.fill();
     ctx.strokeStyle = "rgba(0,0,0,0.25)";
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // ศีรษะและผม
-    ctx.fillStyle = "#f5d0a9";
-    ctx.beginPath();
-    ctx.arc(0, -78, 15, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#1e293b";
-    ctx.beginPath();
-    ctx.arc(0, -82, 15, Math.PI, Math.PI * 2);
-    ctx.fill();
-    if (av.gender === "female") {
-      ctx.fillRect(-15, -82, 5, 16);
-      ctx.fillRect(10, -82, 5, 16);
+    // ศีรษะและผม (ยิ้มแย้ม + แยกเพศ)
+    if (window.ItemArt && typeof ItemArt.drawAvatarHead === "function") {
+      ItemArt.drawAvatarHead(ctx, 0, -78, 15, isFemale);
+    } else {
+      ctx.fillStyle = "#f5d0a9";
+      ctx.beginPath();
+      ctx.arc(0, -78, 15, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     // แขน + กระบอกเซียมซี
@@ -1148,18 +1145,14 @@ window.Shrine = (function () {
       ctx.fill();
       ctx.restore();
 
-      // ศีรษะและผม
-      ctx.fillStyle = "#f5d0a9";
-      ctx.beginPath();
-      ctx.arc(0, -68, 13, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#1e293b";
-      ctx.beginPath();
-      ctx.arc(0, -72, 13, Math.PI, Math.PI * 2);
-      ctx.fill();
-      if (av.gender === "female") {
-        ctx.fillRect(-13, -72, 4, 14);
-        ctx.fillRect(9, -72, 4, 14);
+      // ศีรษะและผม (ยิ้มแย้ม + แยกเพศ)
+      if (window.ItemArt && typeof ItemArt.drawAvatarHead === "function") {
+        ItemArt.drawAvatarHead(ctx, 0, -68, 13, av.gender === "female");
+      } else {
+        ctx.fillStyle = "#f5d0a9";
+        ctx.beginPath();
+        ctx.arc(0, -68, 13, 0, Math.PI * 2);
+        ctx.fill();
       }
 
       ctx.restore();

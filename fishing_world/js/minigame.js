@@ -676,20 +676,24 @@ window.MiniGame = (function () {
     ctx.lineTo(7, 0);
     ctx.stroke();
 
+    const isFemale = av.gender === "female";
     ctx.fillStyle = shirtHex;
     ctx.beginPath();
-    ctx.roundRect(-13, -58, 26, 36, 6);
+    ctx.roundRect(isFemale ? -11 : -13, -58, isFemale ? 22 : 26, 36, 6);
     ctx.fill();
 
-    ctx.fillStyle = "#f2c6a0";
-    ctx.beginPath();
-    ctx.arc(0, -68, 11, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = av.gender === "female" ? "#2b1e16" : "#1e1b18";
-    ctx.beginPath();
-    ctx.arc(0, -71, 11.5, Math.PI * 0.9, Math.PI * 2.1);
-    ctx.fill();
+    if (window.ItemArt && typeof ItemArt.drawAvatarHead === "function") {
+      ItemArt.drawAvatarHead(ctx, 0, -68, 11, isFemale);
+    } else {
+      ctx.fillStyle = "#f2c6a0";
+      ctx.beginPath();
+      ctx.arc(0, -68, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = isFemale ? "#2b1e16" : "#1e1b18";
+      ctx.beginPath();
+      ctx.arc(0, -71, 11.5, Math.PI * 0.9, Math.PI * 2.1);
+      ctx.fill();
+    }
 
     // คันเบ็ดสั้นเวทมนตร์ตามรุ่นที่ใส่
     const tipX = 16 + (playerAngle / 90) * 16;

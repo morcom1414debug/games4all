@@ -175,18 +175,21 @@ window.GameMain = (function () {
     // ตัว
     ctx.fillStyle = shirtHex;
     ctx.beginPath();
-    ctx.roundRect(-8, -32, 16, 20, 4);
+    ctx.roundRect(isFemale ? -7 : -8, -32, isFemale ? 14 : 16, 20, 4);
     ctx.fill();
-    // หัว
-    ctx.fillStyle = "#f2c6a0";
-    ctx.beginPath();
-    ctx.arc(0, -39, 7.5, 0, Math.PI * 2);
-    ctx.fill();
-    // ผม
-    ctx.fillStyle = isFemale ? "#2b1e16" : "#1e1b18";
-    ctx.beginPath();
-    ctx.arc(0, -41, 8, Math.PI * 0.9, Math.PI * 2.1);
-    ctx.fill();
+    // หัว + ใบหน้ายิ้มแย้ม + แยกเพศ
+    if (window.ItemArt && typeof ItemArt.drawAvatarHead === "function") {
+      ItemArt.drawAvatarHead(ctx, 0, -39, 7.5, isFemale);
+    } else {
+      ctx.fillStyle = "#f2c6a0";
+      ctx.beginPath();
+      ctx.arc(0, -39, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = isFemale ? "#2b1e16" : "#1e1b18";
+      ctx.beginPath();
+      ctx.arc(0, -41, 8, Math.PI * 0.9, Math.PI * 2.1);
+      ctx.fill();
+    }
     // คันเบ็ดเพื่อน
     ctx.strokeStyle = "#d4a373";
     ctx.lineWidth = 2;
@@ -298,33 +301,15 @@ window.GameMain = (function () {
     ctx.lineTo(6 - stride * 9, -44);
     ctx.stroke();
 
-    // ศีรษะและใบหน้า
-    ctx.fillStyle = "#f2c6a0";
-    ctx.beginPath();
-    ctx.arc(0, -90, 15, 0, Math.PI * 2);
-    ctx.fill();
-
-    // ทรงผมตามเพศ (ชาย=ผมสั้น / หญิง=ผมยาว)
-    if (isFemale) {
-      ctx.fillStyle = "#2b1e16";
-      ctx.beginPath();
-      ctx.arc(-2, -92, 16, Math.PI * 0.85, Math.PI * 2.15);
-      ctx.fill();
-      // ผมยาวด้านหลัง
-      ctx.beginPath();
-      ctx.moveTo(-16, -90);
-      ctx.quadraticCurveTo(-24, -68, -18, -50);
-      ctx.lineTo(-6, -54);
-      ctx.quadraticCurveTo(-8, -72, -6, -86);
-      ctx.closePath();
-      ctx.fill();
-      // โบว์เล็กๆ
-      ctx.fillStyle = "#ec4899";
-      ctx.beginPath();
-      ctx.arc(-13, -93, 4, 0, Math.PI * 2);
-      ctx.fill();
+    // ศีรษะและใบหน้า (ยิ้มแย้ม + แยกเพศ)
+    if (window.ItemArt && typeof ItemArt.drawAvatarHead === "function") {
+      ItemArt.drawAvatarHead(ctx, 0, -90, 15, isFemale, { facing: "side" });
     } else {
-      ctx.fillStyle = "#1e1b18";
+      ctx.fillStyle = "#f2c6a0";
+      ctx.beginPath();
+      ctx.arc(0, -90, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = isFemale ? "#2b1e16" : "#1e1b18";
       ctx.beginPath();
       ctx.arc(0, -94, 15.5, Math.PI * 0.9, Math.PI * 2.15);
       ctx.fill();
