@@ -148,6 +148,89 @@ window.CatData = (function () {
     return b.colors.find((c) => c.id === colorId) || b.colors[0];
   }
 
+  function drawCarriedFish(ctx, x, y, opts = {}) {
+    if (!ctx) return;
+    const scale = opts.scale !== undefined ? opts.scale : 1;
+    const rotation = opts.rotation || 0;
+    const alpha = opts.alpha !== undefined ? opts.alpha : 1;
+    const flipX = opts.flipX ? -1 : 1;
+
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    ctx.translate(x, y);
+    ctx.rotate(rotation);
+    ctx.scale(scale * flipX, scale);
+
+    // ครีบหลัง
+    ctx.fillStyle = "#0284c7";
+    ctx.strokeStyle = "rgba(15, 23, 42, 0.5)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-3.5, -5.4);
+    ctx.quadraticCurveTo(0, -10.5, 4.5, -5.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // ครีบหางแฉก
+    ctx.fillStyle = "#0ea5e9";
+    ctx.beginPath();
+    ctx.moveTo(11.5, 0);
+    ctx.lineTo(21.5, -6.2);
+    ctx.lineTo(18.2, 0);
+    ctx.lineTo(21.5, 6.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // ลำตัวปลา
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 13.5, 6.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // ท้องปลาสีอ่อน
+    ctx.fillStyle = "#e0f2fe";
+    ctx.beginPath();
+    ctx.ellipse(0, 2.1, 10.5, 3.0, 0, 0, Math.PI);
+    ctx.fill();
+
+    // เส้นขอบลำตัว
+    ctx.strokeStyle = "rgba(15, 23, 42, 0.55)";
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 13.5, 6.2, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // เส้นเหงือก + ครีบอก
+    ctx.beginPath();
+    ctx.arc(-6, 0.2, 3.6, -0.75, 0.85);
+    ctx.stroke();
+    ctx.fillStyle = "#0284c7";
+    ctx.beginPath();
+    ctx.moveTo(-4, 1.5);
+    ctx.lineTo(0.5, 4.2);
+    ctx.lineTo(-2.5, 4.8);
+    ctx.closePath();
+    ctx.fill();
+
+    // ตาปลา
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(-8.5, -1.4, 2.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.arc(-8.8, -1.4, 1.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(-9.2, -1.8, 0.45, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   function drawCat(ctx, x, y, cat, opts = {}) {
     if (!ctx || !cat) return;
     const scale = opts.scale || 1;
@@ -456,18 +539,9 @@ window.CatData = (function () {
     ctx.lineTo(hx + 14.5, hy + 5.2);
     ctx.stroke();
 
-    // ปลาในปากเมื่อคาบปลาเข้าบ้าน
+    // ปลาในปากเมื่อคาบปลาเข้าบ้าน (ใช้ตัววาดเดียวกับตอนโยน)
     if (hasFish) {
-      ctx.fillStyle = "#38bdf8";
-      ctx.beginPath();
-      ctx.ellipse(hx + 7, hy + 6, 7, 3.5, 0.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(hx + 13, hy + 7);
-      ctx.lineTo(hx + 18, hy + 4);
-      ctx.lineTo(hx + 17, hy + 10);
-      ctx.closePath();
-      ctx.fill();
+      drawCarriedFish(ctx, hx + 3.5, hy + 8.5, { rotation: 0.16 });
     }
 
     ctx.restore();
@@ -480,6 +554,7 @@ window.CatData = (function () {
     createReplacementCat,
     getBreed,
     getColor,
+    drawCarriedFish,
     drawCat
   };
 })();

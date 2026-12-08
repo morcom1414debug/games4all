@@ -17,6 +17,7 @@ window.CatGarden = (function () {
   let rafId = 0;
   let travelTimer = null;
   let spawnTimer = null;
+  let catchTimer = null;
   let speechSafetyTimer = null;
   let liveClearTimer = null;
 
@@ -27,7 +28,8 @@ window.CatGarden = (function () {
   let lastAlpha = null;
 
   let aimAngle = 0;
-  let currentCat = null; // { data, xAngle, targetAngle, speedDeg, spawnedAt, state: "entering"|"waiting"|"happy_exit"|"angry_exit", exitStart, meowAt, cuePlayed }
+  let currentCat = null; // { data, xAngle, targetAngle, speedDeg, spawnedAt, state: "entering"|"waiting"|"catching"|"happy_exit"|"angry_exit", exitStart, meowAt, cuePlayed }
+  let flyingFish = null; // { kind: "hit"|"miss", startAt, duration, startX, startY, aimAngleSnap }
   let swipeActive = false;
   let swipeLastX = 0;
   let feedbackText = "";
@@ -209,6 +211,11 @@ window.CatGarden = (function () {
       clearTimeout(spawnTimer);
       spawnTimer = null;
     }
+    if (catchTimer) {
+      clearTimeout(catchTimer);
+      catchTimer = null;
+    }
+    flyingFish = null;
     if (liveClearTimer) {
       clearTimeout(liveClearTimer);
       liveClearTimer = null;
@@ -374,6 +381,11 @@ window.CatGarden = (function () {
     swipeActive = false;
     motionPeakCount = 0;
     feedbackText = "";
+    flyingFish = null;
+    if (catchTimer) {
+      clearTimeout(catchTimer);
+      catchTimer = null;
+    }
     if (window.AudioEngine) {
       AudioEngine.play("special/cat_ready.mp3", "alerts", { duck: true, volume: 1.0 });
     }
@@ -463,8 +475,17 @@ window.CatGarden = (function () {
     const now = performance.now();
     const diff = Math.abs(currentCat.xAngle - aimAngle);
     if (diff <= HIT_TOLERANCE_DEG) {
-      currentCat.state = "happy_exit";
-      currentCat.exitStart = now;
+      currentCat.state = "catching";
+      controlLockUntil = now + 300;
+      flyingFish = { kind: "hit", startAt: now, duration: 250, startX: null, startY: null, aimAngleSnap: aimAngle };
+      if (catchTimer) clearTimeout(catchTimer);
+      catchTimer = setTimeout(() => {
+        catchTimer = null;
+        if (!active || !currentCat || currentCat.state !== "catching") return;
+        currentCat.state = "happy_exit";
+        currentCat.exitStart = performance.now();
+        flyingFish = null;
+      }, 250);
       feedbackText = txt("น้องดีใจ! 🐟✨", "Happy Cat! 🐟✨");
       feedbackColor = "#fde047";
       feedbackUntil = now + 2000;
@@ -526,7 +547,8 @@ window.CatGarden = (function () {
         }
       }, 3000);
     } else {
-      // กดไม่ตรงตัว: เสียวัตถุดิบปลาฟรี 1 ชิ้น
+      // กดไม่ตรงตัว: เสียวัตถุดิบปลาฟรี 1 ชิ้น ปลาลอยขึ้นฟ้าหายไป
+      flyingFish = { kind: "miss", startAt: now, duration: 550, startX: null, startY: null, aimAngleSnap: aimAngle };
       GameState.save();
       if (typeof onStateChangedCb === "function") onStateChangedCb();
       updateControlsUI();
@@ -847,8 +869,9 @@ window.CatGarden = (function () {
           : 0;
       const curAngle = currentCat.xAngle * (1 - catProg);
       const catX = w / 2 + (curAngle / MAX_ANGLE) * (w * 0.36);
-      const catY = currentCat.state === "waiting" ? h - 114 : h - 114 - catProg * 52;
-      const catScale = currentCat.state === "waiting" ? 1.15 : 1.15 - catProg * 0.45;
+      const isAtYard = currentCat.state === "waiting" || currentCat.state === "catching";
+      const catY = isAtYard ? h - 114 : h - 114 - catProg * 52;
+      const catScale = isAtYard ? 1.15 : 1.15 - catProg * 0.45;
       const mood = currentCat.state === "happy_exit" ? "happy" : currentCat.state === "angry_exit" ? "angry" : "normal";
 
       // วงแหวนสีทองเมื่อเล็งตรงตัวแมว
@@ -937,6 +960,9 @@ window.CatGarden = (function () {
       const handX = (isFemale ? 13 : 15) + aimShift + (isTossing ? 6 : 0);
       const handY = isTossing ? -48 : -34;
       ItemArt.drawAvatarArm(ctx, isFemale ? 9 : 11, -42, handX, handY, shirtHex, catArmW, "#f5d0a9");
+      if (!flyingFish && getTotalFishMeat() > 0 && window.CatData && typeof CatData.drawCarriedFish === "function") {
+        CatData.drawCarriedFish(ctx, handX + 1, handY - 2, { scale: 0.72, rotation: -0.95 });
+      }
     }
     if (window.ItemArt && typeof ItemArt.drawAvatarHead === "function") {
       ItemArt.drawAvatarHead(ctx, 0, -58, 11, isFemale);
@@ -947,6 +973,37 @@ window.CatGarden = (function () {
       ctx.fill();
     }
     ctx.restore();
+
+    if (flyingFish && window.CatData && typeof CatData.drawCarriedFish === "function") {
+      if (flyingFish.startX === null) {
+        const handX0 = (isFemale ? 13 : 15) + aimShift + 6;
+        flyingFish.startX = px + handX0 + 1;
+        flyingFish.startY = py - 50;
+      }
+      const u = Math.min(1, Math.max(0, (now - flyingFish.startAt) / flyingFish.duration));
+      if (flyingFish.kind === "hit" && currentCat) {
+        const targetFlip = currentCat.targetAngle < currentCat.xAngle;
+        const targetCatX = w / 2 + (currentCat.xAngle / MAX_ANGLE) * (w * 0.36);
+        const targetCatY = h - 114;
+        const endX = targetCatX + (targetFlip ? -1 : 1) * 14.5 * 1.15;
+        const endY = targetCatY - 19.5 * 1.15;
+        const fx = flyingFish.startX + (endX - flyingFish.startX) * u;
+        const fy = flyingFish.startY + (endY - flyingFish.startY) * u - Math.sin(u * Math.PI) * 48;
+        const fScale = 0.72 + (1.15 - 0.72) * u;
+        const fRot = -0.95 * (1 - u) + (targetFlip ? -0.16 : 0.16) * u;
+        CatData.drawCarriedFish(ctx, fx, fy, { scale: fScale, rotation: fRot, flipX: targetFlip });
+      } else {
+        const endX = w / 2 + (flyingFish.aimAngleSnap / MAX_ANGLE) * (w * 0.48);
+        const endY = -42;
+        const easeOut = 1 - Math.pow(1 - u, 2);
+        const fx = flyingFish.startX + (endX - flyingFish.startX) * easeOut;
+        const fy = flyingFish.startY + (endY - flyingFish.startY) * easeOut;
+        const fAlpha = u < 0.6 ? 1 : Math.max(0, 1 - (u - 0.6) / 0.4);
+        const fRot = -0.95 + u * 2.4;
+        CatData.drawCarriedFish(ctx, fx, fy, { scale: 0.76, rotation: fRot, alpha: fAlpha });
+        if (u >= 1) flyingFish = null;
+      }
+    }
 
     const cp = ensureCatPetState();
     if (cp.petCat && window.CatData) {
@@ -1303,6 +1360,11 @@ window.CatGarden = (function () {
       preparing = false;
       inFocusMode = false;
       currentCat = null;
+      flyingFish = null;
+      if (catchTimer) {
+        clearTimeout(catchTimer);
+        catchTimer = null;
+      }
       if (spawnTimer) {
         clearTimeout(spawnTimer);
         spawnTimer = null;
