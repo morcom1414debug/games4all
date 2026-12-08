@@ -298,6 +298,7 @@ window.GameState = (function () {
     Object.keys(checks).forEach((tid) => {
       if (checks[tid] && !profile.unlockedTitles.includes(tid)) {
         profile.unlockedTitles.push(tid);
+        profile.equippedTitleId = tid;
         const tObj = FishingDB.getTitle(tid);
         if (tObj && !newlyUnlockedTitlesQueue.some((x) => x.id === tid)) {
           newlyUnlockedTitlesQueue.push(tObj);

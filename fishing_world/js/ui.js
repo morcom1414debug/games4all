@@ -494,7 +494,7 @@ window.UI = (function () {
           AudioEngine.play("system/select.mp3", "ui", { volume: 0.65 });
           closeModal(true);
           render();
-          ScreenReader.announceStatus(`รับฉายาใหม่เรียบร้อย (เปลี่ยนฉายาได้ที่เมนูตั้งค่า)`);
+          ScreenReader.announceStatus("รับฉายาใหม่และสวมใส่อัตโนมัติแล้ว (เปลี่ยนกลับได้ที่เมนูตั้งค่า)");
         });
         body.appendChild(confirmBtn);
       },
@@ -1933,6 +1933,7 @@ window.UI = (function () {
     document.getElementById("btn-open-leaderboard")?.addEventListener("click", () => openLeaderboard("rare"));
     document.getElementById("btn-fishing-missions").addEventListener("click", () => openMissions());
     document.getElementById("btn-open-mailbox")?.addEventListener("click", () => openMailbox());
+    document.getElementById("btn-open-profile")?.addEventListener("click", () => openMyProfile());
     document.getElementById("btn-open-settings").addEventListener("click", () => openSettings());
     const goCommunityHome = () => {
       try { sessionStorage.removeItem("fw_sheet_logged"); } catch (e) {}
@@ -2513,7 +2514,7 @@ window.UI = (function () {
       options.showBottomClose !== undefined
         ? !!options.showBottomClose
         : modalDismissible &&
-          /ร้านค้า|พักผ่อน|สมุดสะสมปลา|ภารกิจและรางวัล|เปลี่ยนจุด|กล่องข้อความ|ตั้งค่า|คู่มือการเล่น|เพื่อนใน Fishing World|กระดานจัดอันดับ|ส่งน้ำและอาหารให้|จัดการบัญชี/.test(
+          /ร้านค้า|พักผ่อน|สมุดสะสมปลา|ภารกิจและรางวัล|เปลี่ยนจุด|กล่องข้อความ|ตั้งค่า|คู่มือการเล่น|เพื่อนใน Fishing World|กระดานจัดอันดับ|ส่งน้ำและอาหารให้|จัดการบัญชี|โปรไฟล์ของฉัน|My Profile/.test(
             String(title || "")
           );
     if (wantsBottomClose && modalDismissible) {
@@ -5451,6 +5452,135 @@ window.UI = (function () {
         }
       },
       { theme: "friends", focusHeading: true }
+    );
+  }
+
+  function openMyProfile() {
+    const p = GameState.profile;
+    const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const tStr = (s) => (isEn && window.I18N && typeof I18N.tText === "function" ? I18N.tText(s) : s);
+
+    const cloudUser =
+      window.CloudAuth && typeof CloudAuth.getCurrentUsername === "function"
+        ? CloudAuth.getCurrentUsername()
+        : null;
+    const myTitle = FishingDB.getTitle(p.equippedTitleId || "rookie");
+    const spot = FishingDB.getSpot(p.spotId || "dock");
+    const rod = FishingDB.getRod(p.equippedRodId || p.rodLevel);
+    const line = FishingDB.getLine(p.equippedLineId || p.lineLevel);
+    const floatObj = FishingDB.getFloat(p.equippedFloatId);
+    const bagObj = FishingDB.getBag(p.equippedBagId);
+    const dexCount = Object.keys(p.fishDex || {}).length;
+    const totalSpecies = (FishingDB.FISH || []).length;
+    const unlockedSpotsCount = Array.isArray(p.unlockedSpots) ? p.unlockedSpots.length : 1;
+    const totalSpotsCount = (FishingDB.SPOTS || []).length;
+    const hp = Math.round(typeof p.playerHp === "number" ? p.playerHp : 100);
+    const duelTotal = (p.duelStats && p.duelStats.total) || { wins: 0, losses: 0, ties: 0 };
+    const maxWeight = Number(p.maxWeightCaught || 0).toFixed(2);
+    const cp =
+      window.CatGarden && typeof CatGarden.ensureCatPetState === "function"
+        ? CatGarden.ensureCatPetState()
+        : p.catPet || null;
+    const petCat = cp && cp.petCat ? cp.petCat : null;
+
+    openModal(
+      isEn ? "My Profile" : "โปรไฟล์ของฉัน",
+      (body) => {
+        const heroCard = document.createElement("div");
+        heroCard.className = "modal-card";
+        if (window.ItemArt && typeof ItemArt.createProfileSceneCanvas === "function") {
+          heroCard.appendChild(ItemArt.createProfileSceneCanvas(p.avatar, petCat, 220, 96));
+        } else if (window.ItemArt && typeof ItemArt.createAvatarCanvas === "function") {
+          heroCard.appendChild(ItemArt.createAvatarCanvas(p.avatar, 64, 64));
+        }
+
+        const displayName = cloudUser || (isEn ? "Angler (Offline)" : "นักตกปลา (โหมดออฟไลน์)");
+        const genderText =
+          p.avatar && p.avatar.gender === "female"
+            ? isEn
+              ? "Female"
+              : "หญิง"
+            : isEn
+            ? "Male"
+            : "ชาย";
+        const heroInfo = document.createElement("div");
+        heroInfo.className = "modal-card-info";
+        heroInfo.innerHTML = isEn
+          ? `<h3>${escapeHtml(displayName)} [${escapeHtml(tStr(myTitle.name))}]</h3>
+             <p>Gender: ${genderText} | Spot: ${escapeHtml(tStr(spot.name))} | HP: ${hp}%</p>`
+          : `<h3>${escapeHtml(displayName)} [${escapeHtml(myTitle.name)}]</h3>
+             <p>เพศ: ${genderText} | สถานที่: ${escapeHtml(spot.name)} | พลังกาย: ${hp}%</p>`;
+        heroCard.appendChild(heroInfo);
+        body.appendChild(heroCard);
+
+        const catCard = document.createElement("div");
+        catCard.className = "modal-card";
+        const catInfo = document.createElement("div");
+        catInfo.className = "modal-card-info";
+        if (petCat && window.CatData) {
+          const breed = CatData.getBreed(petCat.breedId);
+          const col = CatData.getColor(petCat.breedId, petCat.colorId);
+          catInfo.innerHTML = isEn
+            ? `<h3>🐱 Partner Cat: ${escapeHtml(petCat.nameEn || petCat.nameTh)}</h3>
+               <p>Breed: ${escapeHtml(breed.nameEn)} (${escapeHtml(col.nameEn)})</p>`
+            : `<h3>🐱 น้องแมวคู่หู: น้อง${escapeHtml(petCat.nameTh)}</h3>
+               <p>สายพันธุ์: ${escapeHtml(breed.nameTh)} (${escapeHtml(col.nameTh)})</p>`;
+        } else {
+          const days = cp && typeof cp.streakDays === "number" ? cp.streakDays : 0;
+          catInfo.innerHTML = isEn
+            ? `<h3>🐱 Partner Cat: Not unlocked yet</h3>
+               <p>Pink House Partner Quest: ${days}/7 days (Visit Special Spots)</p>`
+            : `<h3>🐱 น้องแมวคู่หู: ยังไม่ได้รับคู่หู</h3>
+               <p>ความคืบหน้าภารกิจบ้านสีชมพู: ${days}/7 วัน (เข้าได้ทางเมนู ที่พิเศษ)</p>`;
+        }
+        catCard.appendChild(catInfo);
+        body.appendChild(catCard);
+
+        const statsCard = document.createElement("div");
+        statsCard.className = "modal-card";
+        statsCard.innerHTML = isEn
+          ? `<div class="modal-card-info">
+               <h3>📊 Fishing &amp; Duel Stats</h3>
+               <p>Coins: ${Number(p.coins || 0).toLocaleString()} | Rare Tokens: ${Number(p.tokens || 0).toLocaleString()}</p>
+               <p>Fish Caught: ${Number(p.caughtTotal || 0).toLocaleString()} | Fish Dex: ${dexCount}/${totalSpecies} | Heaviest: ${maxWeight} kg</p>
+               <p>Duel Record: ${duelTotal.wins}W - ${duelTotal.losses}L - ${duelTotal.ties}T | Spots Unlocked: ${unlockedSpotsCount}/${totalSpotsCount}</p>
+             </div>`
+          : `<div class="modal-card-info">
+               <h3>📊 สถิติการตกปลาและดวล</h3>
+               <p>Coins: ${Number(p.coins || 0).toLocaleString()} | Rare Tokens: ${Number(p.tokens || 0).toLocaleString()}</p>
+               <p>จับปลาได้ทั้งหมด: ${Number(p.caughtTotal || 0).toLocaleString()} ตัว | สมุดปลา: ${dexCount}/${totalSpecies} ชนิด | หนักสุด: ${maxWeight} กก.</p>
+               <p>สถิติดวลรวม: ชนะ ${duelTotal.wins} แพ้ ${duelTotal.losses} เสมอ ${duelTotal.ties} | ปลดล็อคสถานที่: ${unlockedSpotsCount}/${totalSpotsCount} จุด</p>
+             </div>`;
+        body.appendChild(statsCard);
+
+        const gearCard = document.createElement("div");
+        gearCard.className = "modal-card";
+        gearCard.innerHTML = isEn
+          ? `<div class="modal-card-info">
+               <h3>🎣 Equipped Gear</h3>
+               <p>Rod: ${escapeHtml(tStr(rod.name))}</p>
+               <p>Line: ${escapeHtml(tStr(line.name))} | Float: ${escapeHtml(tStr(floatObj.name))}</p>
+               <p>Recycle Bag: ${escapeHtml(tStr(bagObj.name))}</p>
+             </div>`
+          : `<div class="modal-card-info">
+               <h3>🎣 อุปกรณ์ที่สวมใส่อยู่</h3>
+               <p>คันเบ็ด: ${escapeHtml(rod.name)}</p>
+               <p>สายเบ็ด: ${escapeHtml(line.name)} | ทุ่น: ${escapeHtml(floatObj.name)}</p>
+               <p>กระเป๋ารีไซเคิล: ${escapeHtml(bagObj.name)}</p>
+             </div>`;
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "btn btn-primary";
+        editBtn.textContent = isEn ? "Edit Avatar / Title" : "แต่งตัว / เปลี่ยนฉายา";
+        editBtn.setAttribute(
+          "aria-label",
+          isEn ? "Edit avatar and title in Settings" : "ไปหน้าตั้งค่าเพื่อแต่งตัวและเปลี่ยนฉายา"
+        );
+        editBtn.addEventListener("click", () => openSettings());
+        gearCard.appendChild(editBtn);
+        body.appendChild(gearCard);
+      },
+      { focusHeading: true, theme: "friends" }
     );
   }
 

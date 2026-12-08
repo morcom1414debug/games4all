@@ -855,6 +855,45 @@ window.ItemArt = (function () {
     return canvas;
   }
 
+  function createProfileSceneCanvas(avatar, catPet, width = 220, height = 96) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    canvas.className = "item-thumb-canvas";
+    canvas.setAttribute("aria-hidden", "true");
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return canvas;
+
+    const grad = ctx.createLinearGradient(0, 0, 0, height);
+    grad.addColorStop(0, "#0f2738");
+    grad.addColorStop(0.65, "#164e63");
+    grad.addColorStop(1, "#3f6212");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(0, 0, width, height, 12);
+    ctx.fill();
+
+    // ผิวน้ำและตลิ่งด้านล่าง
+    ctx.fillStyle = "rgba(56, 189, 248, 0.18)";
+    ctx.fillRect(0, height * 0.56, width, height * 0.16);
+    ctx.fillStyle = "#365314";
+    ctx.fillRect(0, height * 0.72, width, height * 0.28);
+
+    const hasCat = !!(catPet && window.CatData && typeof CatData.drawCat === "function");
+    drawAvatarPortrait(ctx, avatar, hasCat ? width * 0.34 : width * 0.5, height * 0.62, 1.38);
+
+    if (hasCat) {
+      CatData.drawCat(ctx, width * 0.68, height * 0.86, catPet, {
+        scale: 1.05,
+        mood: "happy",
+        time: 0.4,
+        flip: true
+      });
+    }
+
+    return canvas;
+  }
+
   function createCelebrationCanvas(kind, data = {}, width = 280, height = 84) {
     const canvas = document.createElement("canvas");
     canvas.width = width;
@@ -1170,6 +1209,7 @@ window.ItemArt = (function () {
   return {
     createItemCanvas,
     createAvatarCanvas,
+    createProfileSceneCanvas,
     drawAvatarHead,
     drawAvatarPortrait,
     createCelebrationCanvas,
