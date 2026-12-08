@@ -166,7 +166,7 @@ window.CatGarden = (function () {
         if (matchedVoice) utterance.voice = matchedVoice;
       }
       utterance.lang = isEn() ? "en-US" : "th-TH";
-      utterance.rate = 1.0;
+      utterance.rate = 1.2;
       utterance.volume = 1.0;
       window.speechSynthesis.speak(utterance);
     } catch (e) {}

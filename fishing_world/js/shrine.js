@@ -115,7 +115,7 @@ window.Shrine = (function () {
         }
       }
       utterance.lang = isEn() ? "en-US" : "th-TH";
-      utterance.rate = 1.0;
+      utterance.rate = 1.2;
       utterance.volume = 1.0;
       utterance.onend = finish;
       utterance.onerror = finish;
