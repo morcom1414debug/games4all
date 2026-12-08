@@ -677,10 +677,24 @@ window.MiniGame = (function () {
     ctx.stroke();
 
     const isFemale = av.gender === "female";
+    const armW = isFemale ? 5 : 5.8;
+    const tipX = 16 + (playerAngle / 90) * 16;
+    const tipY = -92;
+    const handX = 11 + (playerAngle / 90) * 5;
+    const handY = -42;
+
+    if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
+      ItemArt.drawAvatarArm(ctx, isFemale ? -10 : -12, -52, isFemale ? -15 : -17, -34, shirtHex, armW);
+    }
+
     ctx.fillStyle = shirtHex;
     ctx.beginPath();
     ctx.roundRect(isFemale ? -11 : -13, -58, isFemale ? 22 : 26, 36, 6);
     ctx.fill();
+
+    if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
+      ItemArt.drawAvatarArm(ctx, isFemale ? 10 : 12, -52, handX, handY, shirtHex, armW);
+    }
 
     if (window.ItemArt && typeof ItemArt.drawAvatarHead === "function") {
       ItemArt.drawAvatarHead(ctx, 0, -68, 11, isFemale);
@@ -695,14 +709,12 @@ window.MiniGame = (function () {
       ctx.fill();
     }
 
-    // คันเบ็ดสั้นเวทมนตร์ตามรุ่นที่ใส่
-    const tipX = 16 + (playerAngle / 90) * 16;
-    const tipY = -92;
+    // คันเบ็ดสั้นเวทมนตร์ตามรุ่นที่ใส่ (เชื่อมกับมือขวา)
     ctx.strokeStyle = rodStyle.blank;
     ctx.lineWidth = 5;
     ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(10, -40);
+    ctx.moveTo(handX, handY);
     ctx.lineTo(tipX, tipY);
     ctx.stroke();
 

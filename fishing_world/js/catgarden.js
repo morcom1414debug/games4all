@@ -923,10 +923,21 @@ window.CatGarden = (function () {
     ctx.fillRect(-10, -2, 8, 4);
     ctx.fillRect(2, -2, 8, 4);
     const isFemale = av.gender === "female";
+    const catArmW = isFemale ? 4.5 : 5.2;
+    const isTossing = now < feedbackUntil;
+    const aimShift = playing ? (aimAngle / MAX_ANGLE) * 10 : 0;
+    if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
+      ItemArt.drawAvatarArm(ctx, isFemale ? -9 : -11, -42, isFemale ? -14 : -16, -24, shirtHex, catArmW, "#f5d0a9");
+    }
     ctx.fillStyle = shirtHex;
     ctx.beginPath();
     ctx.roundRect(isFemale ? -9.5 : -11, -46, isFemale ? 19 : 22, 30, 5);
     ctx.fill();
+    if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
+      const handX = (isFemale ? 13 : 15) + aimShift + (isTossing ? 6 : 0);
+      const handY = isTossing ? -48 : -34;
+      ItemArt.drawAvatarArm(ctx, isFemale ? 9 : 11, -42, handX, handY, shirtHex, catArmW, "#f5d0a9");
+    }
     if (window.ItemArt && typeof ItemArt.drawAvatarHead === "function") {
       ItemArt.drawAvatarHead(ctx, 0, -58, 11, isFemale);
     } else {
@@ -1148,10 +1159,17 @@ window.CatGarden = (function () {
       ctx.restore();
 
       const isFemaleWalk = av.gender === "female";
+      const walkSwing = Math.sin(walkCycle * 0.35) * 10;
+      if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
+        ItemArt.drawAvatarArm(ctx, 0, -48, walkSwing, -28, shirtHex, 6.5, "#f5d0a9");
+      }
       ctx.fillStyle = shirtHex;
       ctx.beginPath();
       ctx.roundRect(isFemaleWalk ? -11 : -13, -54, isFemaleWalk ? 22 : 26, 34, 5);
       ctx.fill();
+      if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
+        ItemArt.drawAvatarArm(ctx, 0, -48, -walkSwing, -28, shirtHex, 6.5, "#f5d0a9");
+      }
 
       if (window.ItemArt && typeof ItemArt.drawAvatarHead === "function") {
         ItemArt.drawAvatarHead(ctx, 0, -68, 13, isFemaleWalk);

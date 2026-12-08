@@ -711,10 +711,20 @@ window.Temple = (function () {
       ctx.fill();
     }
 
+    // แขนขวาสมดุล + แขนซ้ายถือไม้ตีระฆังเหวี่ยงตามจังหวะกดตี
+    const strikeAng = isStriking ? -0.95 : 0.25;
+    if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
+      const armW = isFemale ? 5.2 : 6;
+      ItemArt.drawAvatarArm(ctx, isFemale ? 12 : 14, -52, isFemale ? 18 : 20, -32, shirtHex, armW, "#f5d0a9");
+      const gripX = -12 - Math.cos(strikeAng) * 8;
+      const gripY = -46 - Math.sin(strikeAng) * 8;
+      ItemArt.drawAvatarArm(ctx, isFemale ? -12 : -14, -52, gripX, gripY, shirtHex, armW, "#f5d0a9");
+    }
+
     // แขน + ไม้ตีระฆังเหวี่ยงเข้าหาระฆังตรงกลางเมื่อกดตี
     ctx.save();
     ctx.translate(-12, -46);
-    ctx.rotate(isStriking ? -0.95 : 0.25);
+    ctx.rotate(strikeAng);
     ctx.fillStyle = "#78350f";
     ctx.fillRect(-48, -3, 48, 6);
     ctx.fillStyle = "#fbbf24";
@@ -902,6 +912,10 @@ window.Temple = (function () {
       ctx.fillRect(-4, 19, 11, 5);
       ctx.restore();
 
+      if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
+        ItemArt.drawAvatarArm(ctx, 0, -48, Math.sin(walkCycle * 0.35) * 10, -28, shirtHex, 6.5, "#f5d0a9");
+      }
+
       ctx.fillStyle = shirtHex;
       ctx.beginPath();
       ctx.roundRect(-13, -54, 26, 34, 5);
@@ -910,16 +924,20 @@ window.Temple = (function () {
       ctx.lineWidth = 1.2;
       ctx.stroke();
 
-      ctx.save();
-      ctx.translate(0, -48);
-      ctx.rotate(-walkCycle * 0.3);
-      ctx.fillStyle = shirtHex;
-      ctx.fillRect(-4, 0, 8, 18);
-      ctx.fillStyle = "#f5d0a9";
-      ctx.beginPath();
-      ctx.arc(0, 20, 4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
+        ItemArt.drawAvatarArm(ctx, 0, -48, -Math.sin(walkCycle * 0.35) * 10, -28, shirtHex, 6.5, "#f5d0a9");
+      } else {
+        ctx.save();
+        ctx.translate(0, -48);
+        ctx.rotate(-walkCycle * 0.3);
+        ctx.fillStyle = shirtHex;
+        ctx.fillRect(-4, 0, 8, 18);
+        ctx.fillStyle = "#f5d0a9";
+        ctx.beginPath();
+        ctx.arc(0, 20, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
 
       if (window.ItemArt && typeof ItemArt.drawAvatarHead === "function") {
         ItemArt.drawAvatarHead(ctx, 0, -68, 13, av.gender === "female");

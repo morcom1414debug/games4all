@@ -173,10 +173,17 @@ window.GameMain = (function () {
     ctx.lineTo(4, 0);
     ctx.stroke();
     // ตัว
+    const armW = isFemale ? 3.8 : 4.4;
+    if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
+      ItemArt.drawAvatarArm(ctx, isFemale ? -7 : -8, -29, isFemale ? -11 : -12, -16, shirtHex, armW);
+    }
     ctx.fillStyle = shirtHex;
     ctx.beginPath();
     ctx.roundRect(isFemale ? -7 : -8, -32, isFemale ? 14 : 16, 20, 4);
     ctx.fill();
+    if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
+      ItemArt.drawAvatarArm(ctx, isFemale ? 6 : 7, -29, 10, -25, shirtHex, armW);
+    }
     // หัว + ใบหน้ายิ้มแย้ม + แยกเพศ
     if (window.ItemArt && typeof ItemArt.drawAvatarHead === "function") {
       ItemArt.drawAvatarHead(ctx, 0, -39, 7.5, isFemale);
@@ -265,6 +272,11 @@ window.GameMain = (function () {
     drawLeg(-legSwing, Math.max(0, -stride * 4));
     drawLeg(legSwing, Math.max(0, stride * 4));
 
+    // แขนหลังแกว่งสลับด้านกับแขนหน้า
+    if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
+      ItemArt.drawAvatarArm(ctx, -2, -68, -6 + stride * 10, -44, shirtHex, isFemale ? 6 : 7);
+    }
+
     // ลำตัว (สีเสื้อที่เลือก)
     ctx.fillStyle = shirtHex;
     ctx.beginPath();
@@ -293,13 +305,17 @@ window.GameMain = (function () {
     ctx.lineTo(38, -104);
     ctx.stroke();
 
-    // แขนแกว่งตามจังหวะเดิน
-    ctx.strokeStyle = "#f2c6a0";
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.moveTo(2, -68);
-    ctx.lineTo(6 - stride * 9, -44);
-    ctx.stroke();
+    // แขนหน้าแกว่งตามจังหวะเดิน (มีแขนเสื้อและมือ)
+    if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
+      ItemArt.drawAvatarArm(ctx, 2, -68, 6 - stride * 10, -44, shirtHex, isFemale ? 6 : 7);
+    } else {
+      ctx.strokeStyle = "#f2c6a0";
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(2, -68);
+      ctx.lineTo(6 - stride * 9, -44);
+      ctx.stroke();
+    }
 
     // ศีรษะและใบหน้า (ยิ้มแย้ม + แยกเพศ)
     if (window.ItemArt && typeof ItemArt.drawAvatarHead === "function") {

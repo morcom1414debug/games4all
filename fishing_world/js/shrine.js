@@ -770,9 +770,14 @@ window.Shrine = (function () {
       ctx.fill();
     }
 
-    // แขน + กระบอกเซียมซี
+    // แขน + กระบอกเซียมซี (แขนซ้าย-ขวาประคองจับกระบอกตามจังหวะเขย่า)
     const cylAngle = isShaking ? shakeWave * 0.35 + 0.15 : 0.1;
     const cylY = isShaking ? -44 + Math.sin(t * 28) * 6 : -42;
+    if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
+      const armW = isFemale ? 5.5 : 6.2;
+      ItemArt.drawAvatarArm(ctx, isFemale ? -14 : -16, -54, -8, cylY + 2, shirtHex, armW, "#f5d0a9");
+      ItemArt.drawAvatarArm(ctx, isFemale ? 14 : 16, -54, 8, cylY - 2, shirtHex, armW, "#f5d0a9");
+    }
 
     ctx.save();
     ctx.translate(0, cylY);
@@ -1124,6 +1129,11 @@ window.Shrine = (function () {
       ctx.fillRect(-4, 19, 11, 5);
       ctx.restore();
 
+      // แขนหลังแกว่งสลับจังหวะก้าวเดิน
+      if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
+        ItemArt.drawAvatarArm(ctx, 0, -48, Math.sin(walkCycle * 0.35) * 10, -28, shirtHex, 6.5, "#f5d0a9");
+      }
+
       // เสื้อ
       ctx.fillStyle = shirtHex;
       ctx.beginPath();
@@ -1133,17 +1143,21 @@ window.Shrine = (function () {
       ctx.lineWidth = 1.2;
       ctx.stroke();
 
-      // แขนแกว่ง
-      ctx.save();
-      ctx.translate(0, -48);
-      ctx.rotate(-walkCycle * 0.3);
-      ctx.fillStyle = shirtHex;
-      ctx.fillRect(-4, 0, 8, 18);
-      ctx.fillStyle = "#f5d0a9";
-      ctx.beginPath();
-      ctx.arc(0, 20, 4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      // แขนหน้าแกว่งตรงข้ามกับแขนหลัง
+      if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
+        ItemArt.drawAvatarArm(ctx, 0, -48, -Math.sin(walkCycle * 0.35) * 10, -28, shirtHex, 6.5, "#f5d0a9");
+      } else {
+        ctx.save();
+        ctx.translate(0, -48);
+        ctx.rotate(-walkCycle * 0.3);
+        ctx.fillStyle = shirtHex;
+        ctx.fillRect(-4, 0, 8, 18);
+        ctx.fillStyle = "#f5d0a9";
+        ctx.beginPath();
+        ctx.arc(0, 20, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
 
       // ศีรษะและผม (ยิ้มแย้ม + แยกเพศ)
       if (window.ItemArt && typeof ItemArt.drawAvatarHead === "function") {

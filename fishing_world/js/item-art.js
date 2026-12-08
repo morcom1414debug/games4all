@@ -809,6 +809,33 @@ window.ItemArt = (function () {
     ctx.restore();
   }
 
+  function drawAvatarArm(ctx, sx, sy, ex, ey, shirtHex, width = 6, skinColor = "#f2c6a0") {
+    if (!ctx) return;
+    const mx = sx + (ex - sx) * 0.62;
+    const my = sy + (ey - sy) * 0.62;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.strokeStyle = shirtHex || "#2563eb";
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(mx, my);
+    ctx.stroke();
+
+    ctx.strokeStyle = skinColor;
+    ctx.lineWidth = Math.max(3, width * 0.72);
+    ctx.beginPath();
+    ctx.moveTo(mx, my);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+
+    ctx.fillStyle = skinColor;
+    ctx.beginPath();
+    ctx.arc(ex, ey, Math.max(2.2, width * 0.45), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function drawAvatarPortrait(ctx, avatar, cx, cy, scale = 1) {
     const av = avatar || { gender: "male", shirtColor: "blue", pantsColor: "black" };
     const shirtHex = (window.FishingDB && FishingDB.getAvatarColor(av.shirtColor).hex) || "#2563eb";
@@ -822,6 +849,11 @@ window.ItemArt = (function () {
     // กางเกงช่วงล่าง
     ctx.fillStyle = pantsHex;
     ctx.fillRect(-10, 14, 20, 8);
+
+    // แขนซ้าย-ขวา + มือ
+    const shoulderX = isFemale ? 12 : 14;
+    drawAvatarArm(ctx, -shoulderX + 1, 0, -shoulderX - 3, 13, shirtHex, isFemale ? 4.8 : 5.5);
+    drawAvatarArm(ctx, shoulderX - 1, 0, shoulderX + 3, 13, shirtHex, isFemale ? 4.8 : 5.5);
 
     // เสื้อ
     ctx.fillStyle = shirtHex;
@@ -1210,6 +1242,7 @@ window.ItemArt = (function () {
     createItemCanvas,
     createAvatarCanvas,
     createProfileSceneCanvas,
+    drawAvatarArm,
     drawAvatarHead,
     drawAvatarPortrait,
     createCelebrationCanvas,
