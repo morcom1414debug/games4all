@@ -770,17 +770,24 @@ window.Shrine = (function () {
       ctx.fill();
     }
 
-    // แขน + กระบอกเซียมซี (แขนซ้าย-ขวาประคองจับกระบอกตามจังหวะเขย่า)
-    const cylAngle = isShaking ? shakeWave * 0.35 + 0.15 : 0.1;
+    // แขน + กระบอกเซียมซี (เอียงกระบอกไปข้างหน้าเล็กน้อย แขนซ้าย-ขวาจับติดกระบอกตามจังหวะเขย่า)
+    const cylAngle = isShaking ? 0.28 + shakeWave * 0.28 : 0.12;
+    const cylX = isShaking ? Math.sin(t * 14) * 2.5 : 0;
     const cylY = isShaking ? -44 + Math.sin(t * 28) * 6 : -42;
+    const cosA = Math.cos(cylAngle);
+    const sinA = Math.sin(cylAngle);
+    const lGripX = cylX + (-11 * cosA - 2 * sinA);
+    const lGripY = cylY + (-11 * sinA + 2 * cosA);
+    const rGripX = cylX + (11 * cosA - 2 * sinA);
+    const rGripY = cylY + (11 * sinA + 2 * cosA);
     if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
       const armW = isFemale ? 5.5 : 6.2;
-      ItemArt.drawAvatarArm(ctx, isFemale ? -14 : -16, -54, -8, cylY + 2, shirtHex, armW, "#f5d0a9");
-      ItemArt.drawAvatarArm(ctx, isFemale ? 14 : 16, -54, 8, cylY - 2, shirtHex, armW, "#f5d0a9");
+      ItemArt.drawAvatarArm(ctx, isFemale ? -14 : -16, -54, lGripX, lGripY, shirtHex, armW, "#f2c6a0");
+      ItemArt.drawAvatarArm(ctx, isFemale ? 14 : 16, -54, rGripX, rGripY, shirtHex, armW, "#f2c6a0");
     }
 
     ctx.save();
-    ctx.translate(0, cylY);
+    ctx.translate(cylX, cylY);
     ctx.rotate(cylAngle);
 
     // กระบอกเซียมซีไม้ไผ่ (ทรงกระบอกสีน้ำตาลแดง ขอบทอง)
@@ -804,7 +811,7 @@ window.Shrine = (function () {
     });
 
     // มือจับกระบอก
-    ctx.fillStyle = "#f5d0a9";
+    ctx.fillStyle = "#f2c6a0";
     ctx.beginPath();
     ctx.arc(-12, 2, 5, 0, Math.PI * 2);
     ctx.arc(12, 2, 5, 0, Math.PI * 2);

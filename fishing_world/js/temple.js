@@ -711,25 +711,28 @@ window.Temple = (function () {
       ctx.fill();
     }
 
-    // แขนขวาสมดุล + แขนซ้ายถือไม้ตีระฆังเหวี่ยงตามจังหวะกดตี
-    const strikeAng = isStriking ? -0.95 : 0.25;
+    // แขนขวาสมดุล + แขนซ้ายถือไม้ตีระฆังเหวี่ยงขึ้นไปตีข้างระฆังตรงกลาง
+    const strikeRem = Math.max(0, strikerAnimUntil - now);
+    const strikeProg = isStriking ? 1 - strikeRem / 260 : 0;
+    const strikePulse = isStriking ? Math.sin(strikeProg * Math.PI) : 0;
+    const strikeAng = -0.35 + strikePulse * 0.78;
+    const gripX = (isFemale ? -15 : -17) - strikePulse * 7;
+    const gripY = -36 - strikePulse * 10;
     if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
       const armW = isFemale ? 5.2 : 6;
-      ItemArt.drawAvatarArm(ctx, isFemale ? 12 : 14, -52, isFemale ? 18 : 20, -32, shirtHex, armW, "#f5d0a9");
-      const gripX = -12 - Math.cos(strikeAng) * 8;
-      const gripY = -46 - Math.sin(strikeAng) * 8;
-      ItemArt.drawAvatarArm(ctx, isFemale ? -12 : -14, -52, gripX, gripY, shirtHex, armW, "#f5d0a9");
+      ItemArt.drawAvatarArm(ctx, isFemale ? 12 : 14, -52, isFemale ? 18 : 20, -32, shirtHex, armW, "#f2c6a0");
+      ItemArt.drawAvatarArm(ctx, isFemale ? -12 : -14, -52, gripX, gripY, shirtHex, armW, "#f2c6a0");
     }
 
-    // แขน + ไม้ตีระฆังเหวี่ยงเข้าหาระฆังตรงกลางเมื่อกดตี
+    // ไม้ตีระฆังจับที่มือซ้าย เหวี่ยงโค้งขึ้นไปกระทบระฆัง
     ctx.save();
-    ctx.translate(-12, -46);
+    ctx.translate(gripX, gripY);
     ctx.rotate(strikeAng);
     ctx.fillStyle = "#78350f";
-    ctx.fillRect(-48, -3, 48, 6);
+    ctx.fillRect(-30, -2.5, 38, 5);
     ctx.fillStyle = "#fbbf24";
     ctx.beginPath();
-    ctx.arc(-50, 0, 7, 0, Math.PI * 2);
+    ctx.arc(-32, 0, 6.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 

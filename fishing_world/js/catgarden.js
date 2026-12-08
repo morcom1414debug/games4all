@@ -950,7 +950,7 @@ window.CatGarden = (function () {
     const isTossing = now < feedbackUntil;
     const aimShift = playing ? (aimAngle / MAX_ANGLE) * 10 : 0;
     if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
-      ItemArt.drawAvatarArm(ctx, isFemale ? -9 : -11, -42, isFemale ? -14 : -16, -24, shirtHex, catArmW, "#f5d0a9");
+      ItemArt.drawAvatarArm(ctx, isFemale ? -9 : -11, -42, isFemale ? -14 : -16, -24, shirtHex, catArmW, "#f2c6a0");
     }
     ctx.fillStyle = shirtHex;
     ctx.beginPath();
@@ -959,7 +959,7 @@ window.CatGarden = (function () {
     if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
       const handX = (isFemale ? 13 : 15) + aimShift + (isTossing ? 6 : 0);
       const handY = isTossing ? -48 : -34;
-      ItemArt.drawAvatarArm(ctx, isFemale ? 9 : 11, -42, handX, handY, shirtHex, catArmW, "#f5d0a9");
+      ItemArt.drawAvatarArm(ctx, isFemale ? 9 : 11, -42, handX, handY, shirtHex, catArmW, "#f2c6a0");
       if (!flyingFish && getTotalFishMeat() > 0 && window.CatData && typeof CatData.drawCarriedFish === "function") {
         CatData.drawCarriedFish(ctx, handX + 1, handY - 2, { scale: 0.72, rotation: -0.95 });
       }
