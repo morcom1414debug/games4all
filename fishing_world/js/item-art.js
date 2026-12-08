@@ -608,7 +608,8 @@ window.ItemArt = (function () {
           ctx.fill();
         }
       } else if (type === "sleep") {
-        // ตัวละครนอนหลับ + Zzz
+        // ตัวละครนอนหลับ + ทรงผมตามเพศ + ตาหลับพริ้ม + Zzz
+        const isFemaleSleep = av.gender === "female";
         ctx.fillStyle = options.vip ? "#7c3aed" : "#1e3a5f";
         ctx.beginPath();
         ctx.roundRect(35, 62, 150, 24, 8);
@@ -617,10 +618,33 @@ window.ItemArt = (function () {
         ctx.beginPath();
         ctx.roundRect(75, 48, 85, 22, 8);
         ctx.fill();
+        drawAvatarArm(ctx, 88, 56, 118, 60, shirtHex, 6);
+        if (isFemaleSleep) {
+          ctx.fillStyle = "#2b1e16";
+          ctx.beginPath();
+          ctx.roundRect(42, 46, 20, 22, 7);
+          ctx.fill();
+        }
         ctx.fillStyle = "#f2c6a0";
         ctx.beginPath();
         ctx.arc(58, 56, 13, 0, Math.PI * 2);
         ctx.fill();
+        ctx.fillStyle = isFemaleSleep ? "#2b1e16" : "#1e1b18";
+        ctx.beginPath();
+        ctx.arc(56, 54, 13.5, Math.PI * 0.75, Math.PI * 1.9);
+        ctx.fill();
+        // ตาหลับพริ้ม + ยิ้มอ่อนๆ
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.arc(62, 54, 3, 0.15, Math.PI - 0.15);
+        ctx.stroke();
+        ctx.strokeStyle = "#7c2d12";
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.arc(62, 60, 2.5, 0.2, Math.PI - 0.2);
+        ctx.stroke();
         ctx.fillStyle = "#fde047";
         ctx.font = "bold 16px sans-serif";
         const zOff = reduceMotion ? 0 : (elapsed * 0.02) % 18;
@@ -652,18 +676,18 @@ window.ItemArt = (function () {
           ctx.fill();
         });
       } else {
-        // eat / drink: ตัวละครถืออาหาร/น้ำ + +HP ลอยขึ้น
+        // eat / drink: ตัวละครมีทรงผม หน้าตา แขนถืออาหาร/น้ำ + +HP ลอยขึ้น
+        const isFemaleAct = av.gender === "female";
+        drawAvatarArm(ctx, isFemaleAct ? 82 : 80, 58, 70, 78, shirtHex, 6.5);
         ctx.fillStyle = shirtHex;
         ctx.beginPath();
-        ctx.roundRect(78, 52, 40, 38, 8);
+        ctx.roundRect(isFemaleAct ? 81 : 78, 52, isFemaleAct ? 34 : 40, 38, 8);
         ctx.fill();
-        ctx.fillStyle = "#f2c6a0";
-        ctx.beginPath();
-        ctx.arc(98, 34 + bob * 0.4, 15, 0, Math.PI * 2);
-        ctx.fill();
+        drawAvatarArm(ctx, isFemaleAct ? 112 : 114, 58, 126, 56 + bob, shirtHex, 6.5);
+        drawAvatarHead(ctx, 98, 34 + bob * 0.4, 15, isFemaleAct);
         ctx.fillStyle = type === "drink" ? "#38bdf8" : "#facc15";
         ctx.beginPath();
-        ctx.roundRect(122, 48 + bob, 16, 20, 4);
+        ctx.roundRect(122, 46 + bob, 16, 20, 4);
         ctx.fill();
         ctx.fillStyle = "#4ade80";
         ctx.font = "bold 15px sans-serif";
@@ -727,9 +751,18 @@ window.ItemArt = (function () {
       ctx.ellipse(r * 0.42, r * 0.22, r * 0.22, r * 0.13, 0, 0, Math.PI * 2);
       ctx.fill();
 
+      const sideEyeR = Math.max(1.8, r * 0.21);
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(r * 0.44, -r * 0.08, sideEyeR, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = "#0f172a";
       ctx.beginPath();
-      ctx.arc(r * 0.44, -r * 0.08, Math.max(1.2, r * 0.12), 0, Math.PI * 2);
+      ctx.arc(r * 0.46, -r * 0.08, sideEyeR * 0.65, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(r * 0.41, -r * 0.13, Math.max(0.6, sideEyeR * 0.25), 0, Math.PI * 2);
       ctx.fill();
 
       ctx.strokeStyle = "#7c2d12";
@@ -778,12 +811,24 @@ window.ItemArt = (function () {
     ctx.ellipse(r * 0.5, r * 0.18, r * 0.18, r * 0.11, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // ดวงตา
-    const eyeR = Math.max(1.1, r * 0.13);
-    ctx.fillStyle = "#0f172a";
+    // ดวงตา (ตาขาว + ตาดำ + ประกายตาให้เห็นชัดทุกขนาด)
+    const eyeR = Math.max(1.8, r * 0.21);
+    ctx.fillStyle = "#ffffff";
     ctx.beginPath();
     ctx.arc(-r * 0.34, -r * 0.04, eyeR, 0, Math.PI * 2);
     ctx.arc(r * 0.34, -r * 0.04, eyeR, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.arc(-r * 0.34, -r * 0.04, eyeR * 0.64, 0, Math.PI * 2);
+    ctx.arc(r * 0.34, -r * 0.04, eyeR * 0.64, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(-r * 0.38, -r * 0.09, Math.max(0.6, eyeR * 0.25), 0, Math.PI * 2);
+    ctx.arc(r * 0.3, -r * 0.09, Math.max(0.6, eyeR * 0.25), 0, Math.PI * 2);
     ctx.fill();
 
     if (isFemale) {
