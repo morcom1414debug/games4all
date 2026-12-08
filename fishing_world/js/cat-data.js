@@ -158,6 +158,11 @@ window.CatData = (function () {
 
     const breed = getBreed(cat.breedId);
     const col = getColor(cat.breedId, cat.colorId);
+    const isPersian = breed.id === "persian";
+    const isSiamese = breed.id === "siamese";
+    const isShorthair = breed.id === "shorthair";
+    const isScottish = breed.id === "scottish";
+    const isTuxedo = col.id === "tuxedo";
 
     ctx.save();
     ctx.translate(x, y);
@@ -166,127 +171,211 @@ window.CatData = (function () {
     // เงาใต้ตัวแมว
     ctx.fillStyle = "rgba(0,0,0,0.28)";
     ctx.beginPath();
-    ctx.ellipse(0, 2, 20, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(-1, 2, 21, 5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // หาง (แกว่งตามจังหวะ)
-    const tailWag = Math.sin((opts.time || 0) * 5 + x * 0.05) * 0.25;
+    // หางโค้งพริ้วรูปตัว S
+    const tailWag = Math.sin((opts.time || 0) * 4.5 + x * 0.05) * 0.22;
     ctx.save();
-    ctx.translate(-14, -14);
-    ctx.rotate(-0.6 + tailWag);
-    ctx.strokeStyle = breed.id === "siamese" ? col.point : col.body;
-    ctx.lineWidth = breed.id === "persian" ? 8 : 5;
+    ctx.translate(-16, -15);
+    ctx.rotate(-0.35 + tailWag);
+    ctx.strokeStyle = isSiamese ? col.point : col.body;
+    ctx.lineWidth = isPersian ? 7.5 : 4.2;
     ctx.lineCap = "round";
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(-12, -8, -8, -22);
+    ctx.bezierCurveTo(-12, -3, -15, -16, -7, -25);
     ctx.stroke();
+    if (isPersian) {
+      ctx.strokeStyle = "rgba(255,255,255,0.28)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-2, -3);
+      ctx.bezierCurveTo(-12, -6, -14, -17, -7, -24);
+      ctx.stroke();
+    }
     ctx.restore();
 
-    // ขา 4 ข้างขยับเดิน
-    const legSwing = Math.sin(walkCycle) * 4;
-    ctx.fillStyle = breed.id === "siamese" || breed.id === "shorthair" ? col.point : col.body;
-    ctx.fillRect(-12 + legSwing * 0.5, -10, 5, 11);
-    ctx.fillRect(-4 - legSwing * 0.5, -10, 5, 11);
-    ctx.fillRect(4 + legSwing * 0.5, -10, 5, 11);
-    ctx.fillRect(10 - legSwing * 0.5, -10, 5, 11);
+    // ฟังก์ชันวาดขาแมวแบบมีข้อพับและอุ้งเท้า
+    const drawCatLeg = (lx, swing, isBack, legColor, pawColor) => {
+      ctx.save();
+      ctx.translate(lx, -13);
+      ctx.rotate(swing * 0.08);
+      ctx.fillStyle = legColor;
+      ctx.beginPath();
+      if (isBack) {
+        ctx.moveTo(-3.5, 0);
+        ctx.quadraticCurveTo(-5, 6, -2.5, 13);
+        ctx.lineTo(2.5, 13);
+        ctx.quadraticCurveTo(3.5, 6, 3, 0);
+      } else {
+        ctx.moveTo(-2.8, 0);
+        ctx.lineTo(-2.2, 13);
+        ctx.lineTo(2.4, 13);
+        ctx.lineTo(2.8, 0);
+      }
+      ctx.closePath();
+      ctx.fill();
+      // อุ้งเท้า
+      ctx.fillStyle = pawColor;
+      ctx.beginPath();
+      ctx.ellipse(1.2, 13.2, 3.3, 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
 
-    // ลำตัวกลมมนการ์ตูน
+    const legSwing = Math.sin(walkCycle) * 3.2;
+    const legCol = isSiamese ? col.point : col.body;
+    const pawCol = isTuxedo ? "#f8fafc" : isSiamese ? col.point : col.body;
+
+    // ขาหลังด้านใน + ขาหน้าด้านใน (สีเข้มกว่านิดเพื่อมิติ)
+    ctx.save();
+    ctx.globalAlpha = 0.85;
+    drawCatLeg(-12, -legSwing, true, legCol, pawCol);
+    drawCatLeg(6, legSwing, false, legCol, pawCol);
+    ctx.restore();
+
+    // ลำตัวทรงแมวธรรมชาติ (หลังโค้ง สะโพก อก และคอ)
     ctx.fillStyle = col.body;
     ctx.beginPath();
-    ctx.ellipse(0, -16, 17, 12, 0, 0, Math.PI * 2);
+    ctx.moveTo(-17, -14);
+    ctx.bezierCurveTo(-19, -23, -10, -27, 0, -25);
+    ctx.bezierCurveTo(6, -24, 11, -24, 13, -21);
+    ctx.bezierCurveTo(16, -16, 14, -9, 9, -8);
+    ctx.bezierCurveTo(2, -7, -8, -8, -14, -9);
+    ctx.bezierCurveTo(-17, -10, -17, -12, -17, -14);
+    ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = "rgba(15, 23, 42, 0.25)";
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = 1.1;
     ctx.stroke();
 
+    // อกขาวสำหรับทักซิโด หรือแผงคอฟูสำหรับเปอร์เซีย
+    if (isTuxedo) {
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath();
+      ctx.ellipse(10, -15, 4.5, 6.5, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (isPersian) {
+      ctx.fillStyle = "#ffffff";
+      ctx.globalAlpha = 0.6;
+      ctx.beginPath();
+      ctx.ellipse(8, -19, 8.5, 7, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
     // ลายตามสายพันธุ์ (ชอร์ตแฮร์ / สามสี)
-    if (breed.id === "shorthair") {
+    if (isShorthair && !isTuxedo) {
       ctx.strokeStyle = col.point;
       ctx.lineWidth = 2;
-      [-7, 0, 7].forEach((sx) => {
+      ctx.lineCap = "round";
+      [-9, -3, 3].forEach((sx) => {
         ctx.beginPath();
-        ctx.moveTo(sx, -27);
-        ctx.lineTo(sx - 1, -19);
+        ctx.moveTo(sx, -24);
+        ctx.quadraticCurveTo(sx - 2, -18, sx - 1, -13);
         ctx.stroke();
       });
     } else if (col.id === "calico") {
       ctx.fillStyle = "#f97316";
       ctx.beginPath();
-      ctx.arc(-6, -18, 5, 0, Math.PI * 2);
+      ctx.ellipse(-7, -19, 5.5, 4, -0.3, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#334155";
       ctx.beginPath();
-      ctx.arc(6, -14, 4, 0, Math.PI * 2);
+      ctx.ellipse(2, -15, 4.5, 3.5, 0.2, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // แผงคอฟูสำหรับเปอร์เซีย
-    if (breed.id === "persian") {
-      ctx.fillStyle = "#ffffff";
-      ctx.globalAlpha = 0.65;
-      ctx.beginPath();
-      ctx.ellipse(6, -22, 12, 9, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-    }
+    // ขาหลังด้านหน้า + ขาหน้าด้านหน้า
+    drawCatLeg(-9, legSwing, true, legCol, pawCol);
+    drawCatLeg(9, -legSwing, false, legCol, pawCol);
 
-    // หัวแมว
-    const hx = 10;
-    const hy = -30;
+    // หัวแมวทรงธรรมชาติ (มีแก้มและคาง ไม่กลมทื่อ)
+    const hx = 11;
+    const hy = -28;
     ctx.fillStyle = col.body;
     ctx.beginPath();
-    ctx.arc(hx, hy, 13, 0, Math.PI * 2);
+    ctx.moveTo(hx - 11, hy - 3);
+    ctx.bezierCurveTo(hx - 11, hy - 12, hx - 5, hy - 13, hx, hy - 12.5);
+    ctx.bezierCurveTo(hx + 6, hy - 13, hx + 12, hy - 11, hx + 12, hy - 3);
+    ctx.bezierCurveTo(hx + 13, hy + 4, hx + 8, hy + 9.5, hx + 1, hy + 9.5);
+    ctx.bezierCurveTo(hx - 7, hy + 9.5, hx - 12, hy + 4, hx - 11, hy - 3);
+    ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = "rgba(15, 23, 42, 0.25)";
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = 1.1;
     ctx.stroke();
 
-    // หูแมว (พับสำหรับสก็อตติชโฟลด์, ตั้งสำหรับพันธุ์อื่น)
-    const earCol = breed.id === "siamese" ? col.point : col.body;
-    if (breed.id === "scottish") {
+    // หูแมว (พับสำหรับสก็อตติชโฟลด์, ตั้งเรียวสำหรับพันธุ์อื่น)
+    const earCol = isSiamese ? col.point : col.body;
+    if (isScottish) {
       ctx.fillStyle = earCol;
       ctx.beginPath();
-      ctx.ellipse(hx - 9, hy - 10, 5, 3.5, -0.4, 0, Math.PI * 2);
-      ctx.ellipse(hx + 9, hy - 10, 5, 3.5, 0.4, 0, Math.PI * 2);
+      ctx.moveTo(hx - 10, hy - 7);
+      ctx.quadraticCurveTo(hx - 13, hy - 13, hx - 5, hy - 11);
+      ctx.quadraticCurveTo(hx - 8, hy - 7, hx - 10, hy - 7);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(hx + 10, hy - 7);
+      ctx.quadraticCurveTo(hx + 13, hy - 13, hx + 5, hy - 11);
+      ctx.quadraticCurveTo(hx + 8, hy - 7, hx + 10, hy - 7);
       ctx.fill();
     } else {
       ctx.fillStyle = earCol;
       ctx.beginPath();
-      ctx.moveTo(hx - 11, hy - 7);
-      ctx.lineTo(hx - 8, hy - 20);
-      ctx.lineTo(hx - 1, hy - 12);
+      ctx.moveTo(hx - 10.5, hy - 6);
+      ctx.quadraticCurveTo(hx - 11, hy - 16, hx - 7.5, hy - 20);
+      ctx.quadraticCurveTo(hx - 3, hy - 15, hx - 1.5, hy - 11);
       ctx.closePath();
       ctx.fill();
 
       ctx.beginPath();
-      ctx.moveTo(hx + 1, hy - 12);
-      ctx.lineTo(hx + 8, hy - 20);
-      ctx.lineTo(hx + 11, hy - 7);
+      ctx.moveTo(hx + 2, hy - 11);
+      ctx.quadraticCurveTo(hx + 4, hy - 16, hx + 8.5, hy - 20);
+      ctx.quadraticCurveTo(hx + 11.5, hy - 14, hx + 11, hy - 6);
       ctx.closePath();
       ctx.fill();
 
       // หูชั้นในสีชมพู
       ctx.fillStyle = "#fda4af";
       ctx.beginPath();
-      ctx.moveTo(hx - 9, hy - 9);
-      ctx.lineTo(hx - 7.5, hy - 16);
-      ctx.lineTo(hx - 3, hy - 11);
+      ctx.moveTo(hx - 8.8, hy - 8);
+      ctx.lineTo(hx - 7.2, hy - 16);
+      ctx.lineTo(hx - 3.2, hy - 10.5);
       ctx.closePath();
       ctx.fill();
       ctx.beginPath();
-      ctx.moveTo(hx + 3, hy - 11);
-      ctx.lineTo(hx + 7.5, hy - 16);
-      ctx.lineTo(hx + 9, hy - 9);
+      ctx.moveTo(hx + 3.5, hy - 10.5);
+      ctx.lineTo(hx + 8, hy - 16);
+      ctx.lineTo(hx + 9.2, hy - 8);
       ctx.closePath();
       ctx.fill();
     }
 
-    // หน้ากากแต้มสีสำหรับวิเชียรมาศ
-    if (breed.id === "siamese") {
+    // หน้ากากแต้มสีสำหรับวิเชียรมาศ หรือลาย M บนหน้าผากสำหรับชอร์ตแฮร์
+    if (isSiamese) {
       ctx.fillStyle = col.point;
       ctx.beginPath();
-      ctx.ellipse(hx + 1, hy + 1, 7.5, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(hx + 1, hy + 1.5, 7.5, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (isShorthair && !isTuxedo) {
+      ctx.strokeStyle = col.point;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(hx - 4, hy - 7);
+      ctx.lineTo(hx - 2, hy - 9.5);
+      ctx.lineTo(hx, hy - 7.5);
+      ctx.lineTo(hx + 2, hy - 9.5);
+      ctx.lineTo(hx + 4, hy - 7);
+      ctx.stroke();
+    }
+
+    // แก้ม/ปากนุ่ม (muzzle)
+    ctx.fillStyle = isTuxedo ? "#f8fafc" : "rgba(255,255,255,0.42)";
+    if (!isSiamese) {
+      ctx.beginPath();
+      ctx.ellipse(hx + 1, hy + 4.2, 5.2, 3.4, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -295,58 +384,76 @@ window.CatData = (function () {
       ctx.strokeStyle = "#1e293b";
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(hx - 4, hy - 2, 3, Math.PI, Math.PI * 2);
+      ctx.arc(hx - 3.8, hy - 1.5, 2.8, Math.PI, Math.PI * 2);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(hx + 5, hy - 2, 3, Math.PI, Math.PI * 2);
+      ctx.arc(hx + 5.2, hy - 1.5, 2.8, Math.PI, Math.PI * 2);
       ctx.stroke();
     } else if (mood === "angry") {
       ctx.fillStyle = "#ef4444";
       ctx.beginPath();
-      ctx.arc(hx - 4, hy - 1, 2.5, 0, Math.PI * 2);
-      ctx.arc(hx + 5, hy - 1, 2.5, 0, Math.PI * 2);
+      ctx.arc(hx - 3.8, hy - 1, 2.4, 0, Math.PI * 2);
+      ctx.arc(hx + 5.2, hy - 1, 2.4, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = "#1e293b";
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(hx - 7, hy - 6);
-      ctx.lineTo(hx - 1, hy - 3);
-      ctx.moveTo(hx + 8, hy - 6);
-      ctx.lineTo(hx + 2, hy - 3);
+      ctx.moveTo(hx - 7, hy - 5.5);
+      ctx.lineTo(hx - 1, hy - 2.8);
+      ctx.moveTo(hx + 8, hy - 5.5);
+      ctx.lineTo(hx + 2, hy - 2.8);
       ctx.stroke();
     } else {
       ctx.fillStyle = col.eye || "#38bdf8";
       ctx.beginPath();
-      ctx.arc(hx - 4, hy - 2, 2.8, 0, Math.PI * 2);
+      ctx.ellipse(hx - 3.8, hy - 1.5, 2.8, 2.4, -0.1, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = col.eye2 || col.eye || "#38bdf8";
       ctx.beginPath();
-      ctx.arc(hx + 5, hy - 2, 2.8, 0, Math.PI * 2);
+      ctx.ellipse(hx + 5.2, hy - 1.5, 2.8, 2.4, 0.1, 0, Math.PI * 2);
       ctx.fill();
+      // รูม่านตาแมว + ประกายตา
       ctx.fillStyle = "#0f172a";
       ctx.beginPath();
-      ctx.arc(hx - 4, hy - 2, 1.3, 0, Math.PI * 2);
-      ctx.arc(hx + 5, hy - 2, 1.3, 0, Math.PI * 2);
+      ctx.ellipse(hx - 3.8, hy - 1.5, 1.1, 2.0, 0, 0, Math.PI * 2);
+      ctx.ellipse(hx + 5.2, hy - 1.5, 1.1, 2.0, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(hx - 4.5, hy - 2.3, 0.8, 0, Math.PI * 2);
+      ctx.arc(hx + 4.5, hy - 2.3, 0.8, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // จมูกชมพู + หนวด
+    // จมูกชมพูรูปสามเหลี่ยม + ปากแมว + หนวด
     ctx.fillStyle = "#fb7185";
     ctx.beginPath();
-    ctx.arc(hx + 0.5, hy + 2, 1.8, 0, Math.PI * 2);
+    ctx.moveTo(hx - 1.2, hy + 1.4);
+    ctx.lineTo(hx + 2.4, hy + 1.4);
+    ctx.lineTo(hx + 0.6, hy + 3.4);
+    ctx.closePath();
     ctx.fill();
+
+    ctx.strokeStyle = "rgba(30, 41, 59, 0.72)";
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(hx + 0.6, hy + 3.4);
+    ctx.quadraticCurveTo(hx - 1.2, hy + 5.4, hx - 3, hy + 4.3);
+    ctx.moveTo(hx + 0.6, hy + 3.4);
+    ctx.quadraticCurveTo(hx + 2.4, hy + 5.4, hx + 4.2, hy + 4.3);
+    ctx.stroke();
 
     ctx.strokeStyle = "rgba(30, 41, 59, 0.55)";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(hx - 6, hy + 2);
-    ctx.lineTo(hx - 13, hy + 1);
-    ctx.moveTo(hx - 6, hy + 4);
-    ctx.lineTo(hx - 13, hy + 5);
+    ctx.moveTo(hx - 5.5, hy + 2);
+    ctx.lineTo(hx - 13, hy + 0.8);
+    ctx.moveTo(hx - 5.5, hy + 4);
+    ctx.lineTo(hx - 13, hy + 5.2);
     ctx.moveTo(hx + 7, hy + 2);
-    ctx.lineTo(hx + 14, hy + 1);
+    ctx.lineTo(hx + 14.5, hy + 0.8);
     ctx.moveTo(hx + 7, hy + 4);
-    ctx.lineTo(hx + 14, hy + 5);
+    ctx.lineTo(hx + 14.5, hy + 5.2);
     ctx.stroke();
 
     // ปลาในปากเมื่อคาบปลาเข้าบ้าน
