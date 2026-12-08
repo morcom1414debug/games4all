@@ -840,7 +840,7 @@ window.Temple = (function () {
       ctx.fillStyle = "#e0f2fe";
       ctx.font = "bold 13px sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText(`${fromShrine ? "⛩️" : "🎣"} ${originName}`, 22, 36);
+      ctx.fillText(`${fromKey === "shrine" ? "⛩️" : fromKey === "catgarden" ? "🐱" : "🎣"} ${originName}`, 22, 36);
 
       // ป้ายบอกทางไปวัดบ้านคุ้งน้ำ
       const signX = 278;

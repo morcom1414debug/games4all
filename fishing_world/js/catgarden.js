@@ -847,7 +847,7 @@ window.CatGarden = (function () {
           : 0;
       const curAngle = currentCat.xAngle * (1 - catProg);
       const catX = w / 2 + (curAngle / MAX_ANGLE) * (w * 0.36);
-      const catY = currentCat.state === "waiting" ? h - 54 : h - 54 - catProg * 56;
+      const catY = currentCat.state === "waiting" ? h - 114 : h - 114 - catProg * 52;
       const catScale = currentCat.state === "waiting" ? 1.15 : 1.15 - catProg * 0.45;
       const mood = currentCat.state === "happy_exit" ? "happy" : currentCat.state === "angry_exit" ? "angry" : "normal";
 
@@ -891,28 +891,28 @@ window.CatGarden = (function () {
       }
     }
 
-    // เส้นเล็งทิศทางของผู้เล่น (ด้านล่าง)
+    // เส้นเล็งทิศทางของผู้เล่น (ยกให้อยู่เหนือปุ่มให้อาหาร)
     if (playing) {
       const aimX = w / 2 + (aimAngle / MAX_ANGLE) * (w * 0.36);
       ctx.strokeStyle = "rgba(253, 224, 71, 0.85)";
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.moveTo(w / 2, h - 18);
-      ctx.lineTo(aimX, h - 52);
+      ctx.moveTo(w / 2, h - 82);
+      ctx.lineTo(aimX, h - 112);
       ctx.stroke();
       ctx.fillStyle = "#fde047";
       ctx.beginPath();
-      ctx.arc(aimX, h - 52, 5, 0, Math.PI * 2);
+      ctx.arc(aimX, h - 112, 5, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // วาดตัวละครผู้เล่น + แมวคู่ใจ (ถ้ามีแล้ว) ยืนอยู่หน้าบ้านสีชมพูด้านล่างซ้าย
+    // วาดตัวละครผู้เล่น + แมวคู่ใจ (ยกให้อยู่เหนือปุ่มให้อาหาร ไม่โดนบัง)
     const av = GameState.profile.avatar || { gender: "male", shirtColor: "white", pantsColor: "white", shoeColor: "black" };
     const shirtHex = getColorHex(av.shirtColor, "#f1f5f9");
     const pantsHex = getColorHex(av.pantsColor, "#1e293b");
     const shoeHex = getColorHex(av.shoeColor, "#334155");
     const px = 72;
-    const py = h - 22;
+    const py = h - 86;
 
     ctx.save();
     ctx.translate(px, py);
@@ -945,7 +945,7 @@ window.CatGarden = (function () {
       ctx.font = "bold 20px sans-serif";
       ctx.textAlign = "center";
       ctx.fillStyle = feedbackColor;
-      ctx.fillText(feedbackText, w / 2, h - 108);
+      ctx.fillText(feedbackText, w / 2, h - 156);
     }
 
     if (preparing) {

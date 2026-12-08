@@ -542,18 +542,19 @@ window.Shrine = (function () {
     const y = src.y || 0;
     const z = src.z || 0;
     const mag = Math.hypot(x, y, z);
-    // ใช้แรงระดับ 2 ของการเหวี่ยงเบ็ด (linear >= 20.0, gravity >= 28.0) เพื่อกันลั่นง่าย
-    const startThreshold = hasLinear ? 20.0 : 28.0;
-    const keepThreshold = hasLinear ? 8.0 : 15.0;
+    const effMag = hasLinear ? mag : Math.abs(mag - 9.81);
+    // ใช้แรงระดับ 2 ของการเหวี่ยงเบ็ด และหักแรงโน้มถ่วงออกเมื่อไม่มี linear acceleration
+    const startThreshold = hasLinear ? 20.0 : 18.0;
+    const keepThreshold = hasLinear ? 13.0 : 12.0;
 
     if (isShaking) {
-      if (mag > keepThreshold) {
+      if (effMag > keepThreshold) {
         lastMotionAt = now;
       }
       return;
     }
 
-    if (mag > startThreshold && now - lastDropDoneAt > 1200) {
+    if (effMag > startThreshold && now - lastDropDoneAt > 1200) {
       if (now - motionPeakWindowStart > 550) {
         motionPeakWindowStart = now;
         motionPeakCount = 1;
@@ -915,7 +916,7 @@ window.Shrine = (function () {
     motionWatchTimer = setInterval(() => {
       if (!active || !isShaking) return;
       const now = Date.now();
-      if (motionTriggeredShake && now - shakeStartedAt >= 420 && now - lastMotionAt >= 700) {
+      if (motionTriggeredShake && now - shakeStartedAt >= 420 && (now - lastMotionAt >= 600 || now - shakeStartedAt >= 7500)) {
         stopShake();
       }
     }, 150);

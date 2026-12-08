@@ -1015,6 +1015,7 @@ window.I18N = (function () {
     [/^💫 หมดแรง! ถึง(.+?)แล้ว แต่เสียวัตถุดิบอาหารทั้งหมด และเหลือพลังกาย (\d+)%$/, (_, spot, hp) => `💫 Exhausted! Made it to ${tEntity(spot)}, but lost all cooking ingredients and down to ${hp}% HP.`],
     [/^ถึง(.+?)แล้ว \(พลังกาย (\d+)%\) เข้าสู่ Focus Mode พร้อมตกปลาต่อ$/, (_, spot, hp) => `Arrived at ${tEntity(spot)} (${hp}% HP). Entered Focus Mode — ready to fish!`],
     [/^ถึง(.+?)แล้ว เข้าสู่ Focus Mode พร้อมตกปลาต่อได้ทันที$/, (_, spot) => `Arrived at ${tEntity(spot)}! Entered Focus Mode — ready to fish!`],
+    [/^ถึง(.+?)แล้ว \(พลังกาย (\d+)%\) เข้าสู่ Focus Mode พร้อมตกปลาต่อ$/, (_, spot, hp) => `Arrived at ${tEntity(spot)} (${hp}% HP)! Entered Focus Mode — ready to fish!`],
     [/^ด่าน (\d+) \((.+?)\) \| พลังกาย (\d+)% \| ศัตรูที่เหลือ (\d+) ตัว$/, (_, lv, spot, hp, rem) => `Stage ${lv} (${tEntity(spot)}) | HP ${hp}% | Enemies left: ${rem}`],
     [/^ด่าน (\d+) พลังกาย (\d+)% เหลือศัตรู (\d+) ตัว(.*)$/, (_, lv, hp, rem, rest) => `Stage ${lv} | HP ${hp}% | ${rem} enemies left.${translateText(rest.trim())}`],
     [/^ศัตรูใกล้สุด(.+?) ระยะ (\d+)$/, (_, dir, dist) => ` Nearest enemy ${tEntity(dir)}, distance ${dist}`],
