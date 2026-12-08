@@ -729,18 +729,18 @@ window.ItemArt = (function () {
         ctx.fill();
       }
 
-      // ใบหน้า
+      // ใบหน้าเรียวสมส่วน (ไม่กลมบาน)
       ctx.fillStyle = "#f2c6a0";
       ctx.beginPath();
-      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, r * 0.85, r * 0.98, 0, 0, Math.PI * 2);
       ctx.fill();
 
       // ทรงผมด้านบน (อยู่เหนือหน้าผาก ไม่บังคิ้วและตา)
       ctx.fillStyle = hairCol;
       ctx.beginPath();
-      ctx.arc(-r * 0.08, -r * 0.42, r * 0.96, Math.PI * 0.95, Math.PI * 2.05);
-      ctx.quadraticCurveTo(r * 0.35, -r * 0.46, -r * 0.1, -r * 0.32);
-      ctx.quadraticCurveTo(-r * 0.65, -r * 0.18, -r * 0.98, -r * 0.12);
+      ctx.ellipse(-r * 0.06, -r * 0.44, r * 0.86, r * 0.56, 0, Math.PI * 0.95, Math.PI * 2.05);
+      ctx.quadraticCurveTo(r * 0.3, -r * 0.46, -r * 0.08, -r * 0.34);
+      ctx.quadraticCurveTo(-r * 0.56, -r * 0.2, -r * 0.86, -r * 0.14);
       ctx.closePath();
       ctx.fill();
 
@@ -793,100 +793,100 @@ window.ItemArt = (function () {
       return;
     }
 
-    // ผมยาวด้านหลัง (สำหรับเพศหญิง)
+    // ผมยาวด้านหลัง (สำหรับเพศหญิง — แนบกรอบหน้า ไม่กางบาน)
     if (isFemale) {
       ctx.fillStyle = hairCol;
       ctx.beginPath();
-      ctx.roundRect(-r * 1.18, -r * 0.55, r * 2.36, r * 1.9, r * 0.75);
+      ctx.roundRect(-r * 0.96, -r * 0.55, r * 1.92, r * 1.75, r * 0.65);
       ctx.fill();
     }
 
-    // ใบหน้า
+    // ใบหน้าเรียวสมส่วน (วงรีธรรมชาติ ไม่กลมบาน)
     ctx.fillStyle = "#f2c6a0";
     ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, r * 0.84, r * 0.98, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // ทรงผมด้านบน (ยกแนวผมขึ้นเหนือหน้าผาก ไม่ทับคิ้วและตา)
     ctx.fillStyle = hairCol;
     ctx.beginPath();
-    ctx.arc(0, -r * 0.38, r * 0.98, Math.PI * 0.94, Math.PI * 2.06);
-    ctx.quadraticCurveTo(r * 0.45, -r * 0.44, 0, -r * 0.3);
-    ctx.quadraticCurveTo(-r * 0.45, -r * 0.44, -r * 0.98, -r * 0.32);
+    ctx.ellipse(0, -r * 0.4, r * 0.85, r * 0.6, 0, Math.PI * 0.94, Math.PI * 2.06);
+    ctx.quadraticCurveTo(r * 0.38, -r * 0.44, 0, -r * 0.32);
+    ctx.quadraticCurveTo(-r * 0.38, -r * 0.44, -r * 0.85, -r * 0.34);
     ctx.closePath();
     ctx.fill();
 
     if (isFemale) {
-      // ปอยผมข้างแก้มเล็กน้อย (อยู่นอกกรอบตา) + โบว์สีชมพู
+      // ปอยผมข้างแก้มเรียวแนบหน้า + โบว์สีชมพู
       ctx.fillStyle = hairCol;
       ctx.beginPath();
-      ctx.ellipse(-r * 0.9, r * 0.04, r * 0.16, r * 0.38, 0.12, 0, Math.PI * 2);
-      ctx.ellipse(r * 0.9, r * 0.04, r * 0.16, r * 0.38, -0.12, 0, Math.PI * 2);
+      ctx.ellipse(-r * 0.78, r * 0.04, r * 0.12, r * 0.35, 0.1, 0, Math.PI * 2);
+      ctx.ellipse(r * 0.78, r * 0.04, r * 0.12, r * 0.35, -0.1, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = "#ec4899";
       ctx.beginPath();
-      ctx.arc(-r * 0.76, -r * 0.58, Math.max(2.0, r * 0.25), 0, Math.PI * 2);
+      ctx.arc(-r * 0.66, -r * 0.56, Math.max(2.0, r * 0.22), 0, Math.PI * 2);
       ctx.fill();
     }
 
     // คิ้วโค้งซ้าย-ขวา (อยู่บนหน้าผากสีเนื้อชัดเจน)
     ctx.strokeStyle = hairCol;
-    ctx.lineWidth = Math.max(1.0, r * (isFemale ? 0.075 : 0.1));
+    ctx.lineWidth = Math.max(1.0, r * (isFemale ? 0.075 : 0.095));
     ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(-r * 0.52, -r * 0.16);
-    ctx.quadraticCurveTo(-r * 0.34, -r * 0.24, -r * 0.16, -r * 0.16);
-    ctx.moveTo(r * 0.16, -r * 0.16);
-    ctx.quadraticCurveTo(r * 0.34, -r * 0.24, r * 0.52, -r * 0.16);
+    ctx.moveTo(-r * 0.44, -r * 0.16);
+    ctx.quadraticCurveTo(-r * 0.29, -r * 0.24, -r * 0.14, -r * 0.16);
+    ctx.moveTo(r * 0.14, -r * 0.16);
+    ctx.quadraticCurveTo(r * 0.29, -r * 0.24, r * 0.44, -r * 0.16);
     ctx.stroke();
 
     // ดวงตาทรงรีธรรมชาติ (อยู่กลางใบหน้าสีเนื้อ ไม่ลอยบนผม)
-    const eyeW = Math.max(1.4, r * 0.145);
-    const eyeH = Math.max(1.6, r * 0.17);
+    const eyeW = Math.max(1.3, r * 0.135);
+    const eyeH = Math.max(1.5, r * 0.16);
     ctx.fillStyle = "#ffffff";
     ctx.beginPath();
-    ctx.ellipse(-r * 0.34, r * 0.04, eyeW, eyeH, 0, 0, Math.PI * 2);
-    ctx.ellipse(r * 0.34, r * 0.04, eyeW, eyeH, 0, 0, Math.PI * 2);
+    ctx.ellipse(-r * 0.29, r * 0.04, eyeW, eyeH, 0, 0, Math.PI * 2);
+    ctx.ellipse(r * 0.29, r * 0.04, eyeW, eyeH, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = "#0f172a";
     ctx.beginPath();
-    ctx.arc(-r * 0.34, r * 0.04, eyeW * 0.72, 0, Math.PI * 2);
-    ctx.arc(r * 0.34, r * 0.04, eyeW * 0.72, 0, Math.PI * 2);
+    ctx.arc(-r * 0.29, r * 0.04, eyeW * 0.72, 0, Math.PI * 2);
+    ctx.arc(r * 0.29, r * 0.04, eyeW * 0.72, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = "#ffffff";
     ctx.beginPath();
-    ctx.arc(-r * 0.38, 0, Math.max(0.5, eyeW * 0.26), 0, Math.PI * 2);
-    ctx.arc(r * 0.3, 0, Math.max(0.5, eyeW * 0.26), 0, Math.PI * 2);
+    ctx.arc(-r * 0.33, 0, Math.max(0.5, eyeW * 0.26), 0, Math.PI * 2);
+    ctx.arc(r * 0.25, 0, Math.max(0.5, eyeW * 0.26), 0, Math.PI * 2);
     ctx.fill();
 
     if (isFemale) {
       ctx.strokeStyle = hairCol;
-      ctx.lineWidth = Math.max(0.9, r * 0.07);
+      ctx.lineWidth = Math.max(0.9, r * 0.065);
       ctx.beginPath();
-      ctx.moveTo(-r * 0.44, -r * 0.04);
-      ctx.lineTo(-r * 0.55, -r * 0.1);
-      ctx.moveTo(r * 0.44, -r * 0.04);
-      ctx.lineTo(r * 0.55, -r * 0.1);
+      ctx.moveTo(-r * 0.38, -r * 0.04);
+      ctx.lineTo(-r * 0.48, -r * 0.1);
+      ctx.moveTo(r * 0.38, -r * 0.04);
+      ctx.lineTo(r * 0.48, -r * 0.1);
       ctx.stroke();
     }
 
     // แก้มอมชมพูอ่อนๆ
-    ctx.fillStyle = "rgba(244, 114, 182, 0.25)";
+    ctx.fillStyle = "rgba(244, 114, 182, 0.24)";
     ctx.beginPath();
-    ctx.ellipse(-r * 0.5, r * 0.25, r * 0.18, r * 0.1, 0, 0, Math.PI * 2);
-    ctx.ellipse(r * 0.5, r * 0.25, r * 0.18, r * 0.1, 0, 0, Math.PI * 2);
+    ctx.ellipse(-r * 0.43, r * 0.25, r * 0.15, r * 0.09, 0, 0, Math.PI * 2);
+    ctx.ellipse(r * 0.43, r * 0.25, r * 0.15, r * 0.09, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // รอยยิ้มอ่อนๆ ยิ้มแย้มกำลังดี (ไม่ถึงขั้นหัวเราะ)
     ctx.strokeStyle = "#7c2d12";
-    ctx.lineWidth = Math.max(1.1, r * 0.095);
+    ctx.lineWidth = Math.max(1.1, r * 0.09);
     ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(-r * 0.28, r * 0.41);
-    ctx.quadraticCurveTo(0, r * 0.61, r * 0.28, r * 0.41);
+    ctx.moveTo(-r * 0.24, r * 0.41);
+    ctx.quadraticCurveTo(0, r * 0.59, r * 0.24, r * 0.41);
     ctx.stroke();
 
     ctx.restore();
@@ -931,21 +931,22 @@ window.ItemArt = (function () {
 
     // กางเกงช่วงล่าง
     ctx.fillStyle = pantsHex;
-    ctx.fillRect(-10, 14, 20, 8);
+    ctx.fillRect(-8, 14, 7, 11);
+    ctx.fillRect(1, 14, 7, 11);
 
     // แขนซ้าย-ขวา + มือ
-    const shoulderX = isFemale ? 12 : 14;
-    drawAvatarArm(ctx, -shoulderX + 1, 0, -shoulderX - 3, 13, shirtHex, isFemale ? 4.8 : 5.5);
-    drawAvatarArm(ctx, shoulderX - 1, 0, shoulderX + 3, 13, shirtHex, isFemale ? 4.8 : 5.5);
+    const shoulderX = isFemale ? 10 : 11.5;
+    drawAvatarArm(ctx, -shoulderX, -3, -shoulderX - 3, 12, shirtHex, isFemale ? 4.4 : 5);
+    drawAvatarArm(ctx, shoulderX, -3, shoulderX + 3, 12, shirtHex, isFemale ? 4.4 : 5);
 
-    // เสื้อ
+    // เสื้อ (ทรงเพรียวสมส่วน)
     ctx.fillStyle = shirtHex;
     ctx.beginPath();
-    ctx.roundRect(isFemale ? -12 : -14, -4, isFemale ? 24 : 28, 22, 6);
+    ctx.roundRect(-shoulderX, -6, shoulderX * 2, 22, 5);
     ctx.fill();
 
-    // ใบหน้า + ทรงผมตามเพศ (ยิ้มแย้ม)
-    drawAvatarHead(ctx, 0, -16, 12, isFemale);
+    // ใบหน้า + ทรงผมตามเพศ (เรียวสมส่วน)
+    drawAvatarHead(ctx, 0, -16, 10.5, isFemale);
 
     ctx.restore();
   }
@@ -970,7 +971,7 @@ window.ItemArt = (function () {
     return canvas;
   }
 
-  function createProfileSceneCanvas(avatar, catPet, width = 220, height = 96) {
+  function createProfileSceneCanvas(avatar, catPet, width = 240, height = 116) {
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
@@ -990,16 +991,59 @@ window.ItemArt = (function () {
 
     // ผิวน้ำและตลิ่งด้านล่าง
     ctx.fillStyle = "rgba(56, 189, 248, 0.18)";
-    ctx.fillRect(0, height * 0.56, width, height * 0.16);
+    ctx.fillRect(0, height * 0.56, width, height * 0.18);
     ctx.fillStyle = "#365314";
-    ctx.fillRect(0, height * 0.72, width, height * 0.28);
+    ctx.fillRect(0, height * 0.74, width, height * 0.26);
 
     const hasCat = !!(catPet && window.CatData && typeof CatData.drawCat === "function");
-    drawAvatarPortrait(ctx, avatar, hasCat ? width * 0.34 : width * 0.5, height * 0.62, 1.38);
+    const av = avatar || { gender: "male", shirtColor: "blue", pantsColor: "black", shoeColor: "black" };
+    const shirtHex = (window.FishingDB && FishingDB.getAvatarColor(av.shirtColor).hex) || "#2563eb";
+    const pantsHex = (window.FishingDB && FishingDB.getAvatarColor(av.pantsColor).hex) || "#1e293b";
+    const shoeHex = (window.FishingDB && FishingDB.getAvatarColor(av.shoeColor).hex) || "#334155";
+    const isFemale = av.gender === "female";
+
+    // วาดตัวละครผู้เล่นยืนเต็มตัวสมส่วนบนตลิ่ง
+    const px = hasCat ? width * 0.34 : width * 0.5;
+    const py = height * 0.91;
+    ctx.save();
+    ctx.translate(px, py);
+
+    // เงาใต้เท้า
+    ctx.fillStyle = "rgba(0, 0, 0, 0.25)";
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 16, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // ขาและรองเท้า
+    ctx.fillStyle = pantsHex;
+    ctx.fillRect(-7.5, -22, 6, 22);
+    ctx.fillRect(1.5, -22, 6, 22);
+    ctx.fillStyle = shoeHex;
+    ctx.fillRect(-9, -2, 8.5, 4);
+    ctx.fillRect(0.5, -2, 8.5, 4);
+
+    // แขนซ้าย-ขวา + มือ
+    const halfTorso = isFemale ? 10 : 11.5;
+    const armW = isFemale ? 4.4 : 5;
+    drawAvatarArm(ctx, -halfTorso, -48, -halfTorso - 4, -27, shirtHex, armW);
+    drawAvatarArm(ctx, halfTorso, -48, halfTorso + 4, -27, shirtHex, armW);
+
+    // ลำตัว (เสื้อ)
+    ctx.fillStyle = shirtHex;
+    ctx.beginPath();
+    ctx.roundRect(-halfTorso, -52, halfTorso * 2, 32, 5);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(0,0,0,0.22)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // หัว + ใบหน้ายิ้มแย้ม + ทรงผมตามเพศ
+    drawAvatarHead(ctx, 0, -64, 11.5, isFemale);
+    ctx.restore();
 
     if (hasCat) {
-      CatData.drawCat(ctx, width * 0.68, height * 0.86, catPet, {
-        scale: 1.05,
+      CatData.drawCat(ctx, width * 0.68, py, catPet, {
+        scale: 0.98,
         mood: "happy",
         time: 0.4,
         flip: true

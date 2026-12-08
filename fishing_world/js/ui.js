@@ -5489,7 +5489,7 @@ window.UI = (function () {
         const heroCard = document.createElement("div");
         heroCard.className = "modal-card";
         if (window.ItemArt && typeof ItemArt.createProfileSceneCanvas === "function") {
-          heroCard.appendChild(ItemArt.createProfileSceneCanvas(p.avatar, petCat, 220, 96));
+          heroCard.appendChild(ItemArt.createProfileSceneCanvas(p.avatar, petCat, 240, 116));
         } else if (window.ItemArt && typeof ItemArt.createAvatarCanvas === "function") {
           heroCard.appendChild(ItemArt.createAvatarCanvas(p.avatar, 64, 64));
         }
