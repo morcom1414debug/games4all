@@ -1866,6 +1866,7 @@ window.UI = (function () {
     });
 
     // การสลับหน้าจอ 2 ขั้น (Lobby/Setup <-> Fishing)
+    let lastWelcomeVoiceIdx = 0;
     document.getElementById("btn-go-fishing").addEventListener("click", async () => {
       AudioEngine.init();
       AudioEngine.preloadCore();
@@ -1886,6 +1887,13 @@ window.UI = (function () {
       }
 
       AudioEngine.play("system/start.mp3", "ui");
+      const lang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en" ? "en" : "th";
+      const candidates = [1, 2, 3].filter((n) => n !== lastWelcomeVoiceIdx);
+      const pick = candidates[Math.floor(Math.random() * candidates.length)];
+      lastWelcomeVoiceIdx = pick;
+      setTimeout(() => {
+        AudioEngine.play(`system/welcome_fishing_${lang}_${pick}.mp3`, "alerts", { duck: true, volume: 0.95 });
+      }, 220);
       showScreen("fishing");
       enterFocusMode(true);
       if (motionDenied) {
