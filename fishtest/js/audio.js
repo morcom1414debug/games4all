@@ -94,7 +94,7 @@ window.AudioEngine = (function () {
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
-  const AUDIO_VERSION = "20261209m";
+  const AUDIO_VERSION = "20261209n";
 
   const EN_SOCIAL_VOICE_MAP = {
     "social/admin_broadcast.mp3": "social/admin_broadcast_en.mp3",
@@ -438,6 +438,12 @@ window.AudioEngine = (function () {
       "system/welcome_shop_en_1.mp3",
       "system/welcome_shop_en_2.mp3",
       "system/welcome_shop_en_3.mp3",
+      "system/welcome_rest_th_1.mp3",
+      "system/welcome_rest_th_2.mp3",
+      "system/welcome_rest_th_3.mp3",
+      "system/welcome_rest_en_1.mp3",
+      "system/welcome_rest_en_2.mp3",
+      "system/welcome_rest_en_3.mp3",
       "system/select.mp3",
       "system/back.mp3",
       "system/success.mp3",
