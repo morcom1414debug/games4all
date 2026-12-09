@@ -1866,14 +1866,16 @@ window.UI = (function () {
     });
 
     // การสลับหน้าจอ 2 ขั้น (Lobby/Setup <-> Fishing)
-    let lastWelcomeVoiceIdx = 0;
-    const playRandomWelcomeVoice = () => {
+    const lastVoiceIdxMap = { fishing: 0, shop: 0 };
+    const playRandomVoice = (kind, prefix) => {
       const lang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en" ? "en" : "th";
-      const candidates = [1, 2, 3].filter((n) => n !== lastWelcomeVoiceIdx);
+      const prev = lastVoiceIdxMap[kind] || 0;
+      const candidates = [1, 2, 3].filter((n) => n !== prev);
       const pick = candidates[Math.floor(Math.random() * candidates.length)];
-      lastWelcomeVoiceIdx = pick;
-      AudioEngine.play(`system/welcome_fishing_${lang}_${pick}.mp3`, "alerts", { duck: true, volume: 0.95 });
+      lastVoiceIdxMap[kind] = pick;
+      AudioEngine.play(`system/${prefix}_${lang}_${pick}.mp3`, "alerts", { duck: true, volume: 0.95 });
     };
+    const playRandomWelcomeVoice = () => playRandomVoice("fishing", "welcome_fishing");
 
     document.getElementById("btn-go-fishing").addEventListener("click", async () => {
       const r = GameState.round;
@@ -1987,10 +1989,10 @@ window.UI = (function () {
       }, 3150);
     });
 
-    document.getElementById("btn-open-shop").addEventListener("click", () => openShop());
-    document.getElementById("btn-fishing-shop").addEventListener("click", () => openShop());
-    document.getElementById("btn-open-rest").addEventListener("click", () => openRestAndFood());
-    document.getElementById("btn-fishing-rest").addEventListener("click", () => openRestAndFood());
+    document.getElementById("btn-open-shop").addEventListener("click", () => openShopWithTravel("lobby"));
+    document.getElementById("btn-fishing-shop").addEventListener("click", () => openShopWithTravel("fishing"));
+    document.getElementById("btn-open-rest").addEventListener("click", () => openRestWithTravel("lobby"));
+    document.getElementById("btn-fishing-rest").addEventListener("click", () => openRestWithTravel("fishing"));
     document.getElementById("btn-fishing-spot").addEventListener("click", () => openSpotPicker());
     document.getElementById("btn-open-dex").addEventListener("click", () => openDex());
     document.getElementById("btn-open-special")?.addEventListener("click", () => openSpecialSpot());
@@ -2686,6 +2688,199 @@ window.UI = (function () {
       lastFocusedEl.focus();
     }
     scheduleGiftFlush(250);
+  }
+
+  function openShopWithTravel(origin = "lobby") {
+    const r = GameState.round;
+    if (r.travelTimer > 0) return;
+    AudioEngine.init();
+    AudioEngine.preloadCore();
+
+    const playShopWelcome = () => {
+      const lang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en" ? "en" : "th";
+      const candidates = [1, 2, 3].filter((n) => n !== (window._lastShopVoiceIdx || 0));
+      const pick = candidates[Math.floor(Math.random() * candidates.length)];
+      window._lastShopVoiceIdx = pick;
+      AudioEngine.play(`system/welcome_shop_${lang}_${pick}.mp3`, "alerts", { duck: true, volume: 0.95 });
+    };
+
+    const reduceMotion = !!(GameState.profile.settings && GameState.profile.settings.reduceMotion);
+    if (reduceMotion) {
+      setTimeout(playShopWelcome, 220);
+      openShop();
+      return;
+    }
+
+    const isEnLang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const spotObj = FishingDB.getSpot(GameState.profile.spotId || "dock");
+    const originName =
+      origin === "fishing"
+        ? isEnLang && window.I18N
+          ? I18N.tText(spotObj.name)
+          : spotObj.name
+        : isEnLang
+        ? "Village"
+        : "หมู่บ้าน";
+
+    r.lockoutUntil = Date.now() + 3050;
+    AudioEngine.play("environment/walk.mp3", "ui", { volume: 1.0, duck: true });
+
+    let voiceTimer = null;
+    let arriveTimer = null;
+    let rafId = 0;
+
+    openModal(isEnLang ? "Tackle Shop" : "ร้านค้า", (body) => {
+      const statusEl = document.createElement("p");
+      statusEl.className = "intro-text shrine-intro-text";
+      statusEl.setAttribute("aria-hidden", "true");
+      statusEl.textContent = isEnLang
+        ? `Walking from ${originName} to the Tackle Shop...`
+        : `กำลังเดินจาก${originName} เข้าร้านอุปกรณ์ตกปลา...`;
+      body.appendChild(statusEl);
+
+      const wrap = document.createElement("div");
+      wrap.className = "shrine-canvas-wrap";
+      wrap.setAttribute("aria-hidden", "true");
+      const canvas = document.createElement("canvas");
+      canvas.width = 560;
+      canvas.height = 240;
+      wrap.appendChild(canvas);
+      body.appendChild(wrap);
+
+      const av = GameState.profile.avatar || { gender: "male", shirtColor: "blue", pantsColor: "black", shoeColor: "brown" };
+      const shirtHex = FishingDB.getAvatarColor(av.shirtColor).hex;
+      const pantsHex = FishingDB.getAvatarColor(av.pantsColor).hex;
+      const shoeHex = FishingDB.getAvatarColor(av.shoeColor).hex;
+      const isFemale = av.gender === "female";
+      const petCat = GameState.profile.catPet && GameState.profile.catPet.petCat;
+
+      const startTime = performance.now();
+      const durationMs = 3000;
+      const drawFrame = (now) => {
+        if (!canvas.isConnected) {
+          if (voiceTimer) clearTimeout(voiceTimer);
+          if (arriveTimer) clearTimeout(arriveTimer);
+          return;
+        }
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        const w = canvas.width;
+        const h = canvas.height;
+        const elapsed = now - startTime;
+        const p = Math.min(1, elapsed / durationMs);
+
+        // ท้องฟ้าและทางเดินสว่างสดใส
+        const sky = ctx.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, "#38bdf8");
+        sky.addColorStop(0.65, "#bae6fd");
+        sky.addColorStop(1, "#fef3c7");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.fillStyle = "#4ade80";
+        ctx.fillRect(0, h - 54, w, 54);
+        ctx.fillStyle = "#fde68a";
+        ctx.fillRect(0, h - 54, w, 10);
+
+        // ป้ายต้นทางฝั่งซ้าย + ป้ายร้านค้าตรงกลาง
+        ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+        ctx.beginPath();
+        ctx.roundRect(12, 16, 170, 30, 8);
+        ctx.fill();
+        ctx.fillStyle = "#e0f2fe";
+        ctx.font = "bold 13px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(`${origin === "fishing" ? "🎣" : "🏡"} ${originName}`, 22, 36);
+
+        ctx.fillStyle = "#78350f";
+        ctx.fillRect(275, h - 122, 6, 68);
+        ctx.fillStyle = "#0284c7";
+        ctx.beginPath();
+        ctx.roundRect(190, h - 144, 176, 30, 6);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(isEnLang ? "🛒 Tackle Shop →" : "🛒 ร้านอุปกรณ์ตกปลา →", 278, h - 124);
+
+        // อาคารร้านอุปกรณ์ตกปลาฝั่งขวา
+        ctx.fillStyle = "#fef3c7";
+        ctx.fillRect(w - 108, h - 134, 92, 80);
+        ctx.fillStyle = "#0ea5e9";
+        ctx.fillRect(w - 114, h - 142, 104, 14);
+        ctx.fillStyle = "#b45309";
+        ctx.fillRect(w - 76, h - 100, 28, 46);
+        ctx.fillStyle = "#93c5fd";
+        ctx.fillRect(w - 42, h - 114, 18, 22);
+
+        // ตัวละครเดินจากซ้ายไปขวา
+        const px = 64 + (w - 154) * p;
+        const py = h - 54;
+        const walkCycle = Math.sin(elapsed * 0.016);
+        const bob = Math.abs(walkCycle) * -3;
+
+        ctx.save();
+        ctx.translate(px, py + bob);
+        ctx.fillStyle = "rgba(0,0,0,0.3)";
+        ctx.beginPath();
+        ctx.ellipse(0, 3, 20, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(-4, -22);
+        ctx.rotate(walkCycle * 0.35);
+        ctx.fillStyle = pantsHex;
+        ctx.fillRect(-4, 0, 8, 22);
+        ctx.fillStyle = shoeHex;
+        ctx.fillRect(-4, 19, 11, 5);
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(4, -22);
+        ctx.rotate(-walkCycle * 0.35);
+        ctx.fillStyle = pantsHex;
+        ctx.fillRect(-4, 0, 8, 22);
+        ctx.fillStyle = shoeHex;
+        ctx.fillRect(-4, 19, 11, 5);
+        ctx.restore();
+
+        if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
+          ItemArt.drawAvatarArm(ctx, 0, -48, Math.sin(walkCycle * 0.35) * 10, -28, shirtHex, 6.5, "#f2c6a0");
+        }
+        ctx.fillStyle = shirtHex;
+        ctx.beginPath();
+        ctx.roundRect(isFemale ? -11 : -13, -55, isFemale ? 22 : 26, 35, 6);
+        ctx.fill();
+        if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
+          ItemArt.drawAvatarArm(ctx, 0, -48, -Math.sin(walkCycle * 0.35) * 10, -28, shirtHex, 6.5, "#f2c6a0");
+        }
+        if (window.ItemArt && typeof ItemArt.drawAvatarHead === "function") {
+          ItemArt.drawAvatarHead(ctx, 0, -68, 13, isFemale);
+        } else {
+          ctx.fillStyle = "#f2c6a0";
+          ctx.beginPath();
+          ctx.arc(0, -68, 13, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        if (petCat && window.CatData && typeof CatData.drawCat === "function") {
+          CatData.drawCat(ctx, px - 36, py, petCat, { scale: 0.72, walkCycle: elapsed * 0.02, time: elapsed * 0.001 });
+        }
+
+        if (p < 1) {
+          rafId = requestAnimationFrame(drawFrame);
+        }
+      };
+
+      voiceTimer = setTimeout(() => {
+        if (canvas.isConnected) playShopWelcome();
+      }, 1200);
+      arriveTimer = setTimeout(() => {
+        if (canvas.isConnected) openShop();
+      }, durationMs);
+      rafId = requestAnimationFrame(drawFrame);
+    });
   }
 
   function openShop(activeTab = "baits", shopMode = "buy") {
@@ -4612,6 +4807,218 @@ window.UI = (function () {
     } else {
       AudioEngine.play(soundFile, "ui", { volume: 0.95 });
     }
+  }
+
+  function openRestWithTravel(origin = "lobby") {
+    const r = GameState.round;
+    if (r.travelTimer > 0) return;
+    AudioEngine.init();
+    AudioEngine.preloadCore();
+
+    const playRestWelcome = () => {
+      const lang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en" ? "en" : "th";
+      const candidates = [1, 2, 3].filter((n) => n !== (window._lastRestVoiceIdx || 0));
+      const pick = candidates[Math.floor(Math.random() * candidates.length)];
+      window._lastRestVoiceIdx = pick;
+      AudioEngine.play(`system/welcome_rest_${lang}_${pick}.mp3`, "alerts", { duck: true, volume: 0.95 });
+    };
+
+    const reduceMotion = !!(GameState.profile.settings && GameState.profile.settings.reduceMotion);
+    if (reduceMotion) {
+      setTimeout(playRestWelcome, 220);
+      openRestAndFood();
+      return;
+    }
+
+    const isEnLang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const spotObj = FishingDB.getSpot(GameState.profile.spotId || "dock");
+    const originName =
+      origin === "fishing"
+        ? isEnLang && window.I18N
+          ? I18N.tText(spotObj.name)
+          : spotObj.name
+        : isEnLang
+        ? "Village"
+        : "หมู่บ้าน";
+
+    r.lockoutUntil = Date.now() + 3050;
+    AudioEngine.play("environment/walk.mp3", "ui", { volume: 1.0, duck: true });
+
+    let voiceTimer = null;
+    let arriveTimer = null;
+    let rafId = 0;
+
+    openModal(isEnLang ? "Rest & Food" : "พักผ่อน & อาหาร", (body) => {
+      const statusEl = document.createElement("p");
+      statusEl.className = "intro-text shrine-intro-text";
+      statusEl.setAttribute("aria-hidden", "true");
+      statusEl.textContent = isEnLang
+        ? `Walking from ${originName} to the Rest & Food Camp...`
+        : `กำลังเดินจาก${originName} ไปยังจุดพักผ่อนและทำอาหาร...`;
+      body.appendChild(statusEl);
+
+      const wrap = document.createElement("div");
+      wrap.className = "shrine-canvas-wrap";
+      wrap.setAttribute("aria-hidden", "true");
+      const canvas = document.createElement("canvas");
+      canvas.width = 560;
+      canvas.height = 240;
+      wrap.appendChild(canvas);
+      body.appendChild(wrap);
+
+      const av = GameState.profile.avatar || { gender: "male", shirtColor: "blue", pantsColor: "black", shoeColor: "brown" };
+      const shirtHex = FishingDB.getAvatarColor(av.shirtColor).hex;
+      const pantsHex = FishingDB.getAvatarColor(av.pantsColor).hex;
+      const shoeHex = FishingDB.getAvatarColor(av.shoeColor).hex;
+      const isFemale = av.gender === "female";
+      const petCat = GameState.profile.catPet && GameState.profile.catPet.petCat;
+
+      const startTime = performance.now();
+      const durationMs = 3000;
+      const drawFrame = (now) => {
+        if (!canvas.isConnected) {
+          if (voiceTimer) clearTimeout(voiceTimer);
+          if (arriveTimer) clearTimeout(arriveTimer);
+          return;
+        }
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        const w = canvas.width;
+        const h = canvas.height;
+        const elapsed = now - startTime;
+        const p = Math.min(1, elapsed / durationMs);
+
+        // ท้องฟ้ายามเย็นอบอุ่น + พื้นหญ้าแคมป์ปิ้ง
+        const sky = ctx.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, "#312e81");
+        sky.addColorStop(0.55, "#c2410c");
+        sky.addColorStop(1, "#fde68a");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.fillStyle = "#166534";
+        ctx.fillRect(0, h - 54, w, 54);
+        ctx.fillStyle = "#d97706";
+        ctx.fillRect(0, h - 54, w, 10);
+
+        // ป้ายต้นทางซ้าย + ป้ายจุดพักผ่อนตรงกลาง
+        ctx.fillStyle = "rgba(15, 23, 42, 0.8)";
+        ctx.beginPath();
+        ctx.roundRect(12, 16, 170, 30, 8);
+        ctx.fill();
+        ctx.fillStyle = "#e0f2fe";
+        ctx.font = "bold 13px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(`${origin === "fishing" ? "🎣" : "🏡"} ${originName}`, 22, 36);
+
+        ctx.fillStyle = "#78350f";
+        ctx.fillRect(275, h - 122, 6, 68);
+        ctx.fillStyle = "#ea580c";
+        ctx.beginPath();
+        ctx.roundRect(184, h - 144, 188, 30, 6);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(isEnLang ? "🏕️ Rest & Food →" : "🏕️ จุดพักผ่อน & อาหาร →", 278, h - 124);
+
+        // เต็นท์แคมป์ปิ้ง + กองไฟอุ่นฝั่งขวา
+        ctx.fillStyle = "#0284c7";
+        ctx.beginPath();
+        ctx.moveTo(w - 72, h - 134);
+        ctx.lineTo(w - 16, h - 54);
+        ctx.lineTo(w - 128, h - 54);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.moveTo(w - 72, h - 102);
+        ctx.lineTo(w - 54, h - 54);
+        ctx.lineTo(w - 90, h - 54);
+        ctx.closePath();
+        ctx.fill();
+
+        // กองไฟ + เปลวไฟขยับเบาๆ
+        const flicker = Math.sin(elapsed * 0.02) * 2.5;
+        ctx.fillStyle = "#78350f";
+        ctx.fillRect(w - 156, h - 60, 26, 7);
+        ctx.fillStyle = "#f97316";
+        ctx.beginPath();
+        ctx.arc(w - 143, h - 66 + flicker * 0.4, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.arc(w - 143, h - 65 + flicker * 0.6, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // ตัวละครเดินจากซ้ายไปขวา
+        const px = 64 + (w - 190) * p;
+        const py = h - 54;
+        const walkCycle = Math.sin(elapsed * 0.016);
+        const bob = Math.abs(walkCycle) * -3;
+
+        ctx.save();
+        ctx.translate(px, py + bob);
+        ctx.fillStyle = "rgba(0,0,0,0.3)";
+        ctx.beginPath();
+        ctx.ellipse(0, 3, 20, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(-4, -22);
+        ctx.rotate(walkCycle * 0.35);
+        ctx.fillStyle = pantsHex;
+        ctx.fillRect(-4, 0, 8, 22);
+        ctx.fillStyle = shoeHex;
+        ctx.fillRect(-4, 19, 11, 5);
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(4, -22);
+        ctx.rotate(-walkCycle * 0.35);
+        ctx.fillStyle = pantsHex;
+        ctx.fillRect(-4, 0, 8, 22);
+        ctx.fillStyle = shoeHex;
+        ctx.fillRect(-4, 19, 11, 5);
+        ctx.restore();
+
+        if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
+          ItemArt.drawAvatarArm(ctx, 0, -48, Math.sin(walkCycle * 0.35) * 10, -28, shirtHex, 6.5, "#f2c6a0");
+        }
+        ctx.fillStyle = shirtHex;
+        ctx.beginPath();
+        ctx.roundRect(isFemale ? -11 : -13, -55, isFemale ? 22 : 26, 35, 6);
+        ctx.fill();
+        if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
+          ItemArt.drawAvatarArm(ctx, 0, -48, -Math.sin(walkCycle * 0.35) * 10, -28, shirtHex, 6.5, "#f2c6a0");
+        }
+        if (window.ItemArt && typeof ItemArt.drawAvatarHead === "function") {
+          ItemArt.drawAvatarHead(ctx, 0, -68, 13, isFemale);
+        } else {
+          ctx.fillStyle = "#f2c6a0";
+          ctx.beginPath();
+          ctx.arc(0, -68, 13, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        if (petCat && window.CatData && typeof CatData.drawCat === "function") {
+          CatData.drawCat(ctx, px - 36, py, petCat, { scale: 0.72, walkCycle: elapsed * 0.02, time: elapsed * 0.001 });
+        }
+
+        if (p < 1) {
+          rafId = requestAnimationFrame(drawFrame);
+        }
+      };
+
+      voiceTimer = setTimeout(() => {
+        if (canvas.isConnected) playRestWelcome();
+      }, 1200);
+      arriveTimer = setTimeout(() => {
+        if (canvas.isConnected) openRestAndFood();
+      }, durationMs);
+      rafId = requestAnimationFrame(drawFrame);
+    });
   }
 
   function openRestAndFood(activeTab = "drinks") {
