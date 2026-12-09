@@ -568,7 +568,7 @@ window.Combat = (function () {
           showSpotUnlock();
         }
       }, 2600);
-    } else {
+    } else if (!isNuisance) {
       maybeTriggerFishingRaid(2900);
     }
   }

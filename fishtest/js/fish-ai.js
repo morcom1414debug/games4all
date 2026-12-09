@@ -1,9 +1,13 @@
 window.FishAI = (function () {
+  const NUISANCE_CHANCE = 0.16;
+  let nuisanceDryCount = 0;
+  let nuisancePityTarget = 6 + Math.floor(Math.random() * 3);
+
   function randRange(min, max) {
     return min + Math.random() * (max - min);
   }
 
-  function pickFishForSpot(spotId, baitId, timeId, castLevel) {
+  function pickFishForSpot(spotId, baitId, timeId, castLevel, options = {}) {
     const lv = Math.max(1, Math.min(3, Number(castLevel || GameState.round.castLevel) || 1));
     const bait = FishingDB.getBait(baitId);
     const flt = FishingDB.getFloat(GameState.profile.equippedFloatId);
@@ -19,8 +23,17 @@ window.FishAI = (function () {
       : FishingDB.FISH;
     if (!duelFishIds && baitId !== "golden_bait") {
       const nuisancePool = pool.filter((f) => f.isNuisance && f.spots.includes(spotId));
-      if (nuisancePool.length > 0 && Math.random() < 0.12) {
-        return nuisancePool[Math.floor(Math.random() * nuisancePool.length)];
+      if (nuisancePool.length > 0) {
+        if (options && options.forCatch) {
+          nuisanceDryCount += 1;
+          if (nuisanceDryCount >= nuisancePityTarget || Math.random() < NUISANCE_CHANCE) {
+            nuisanceDryCount = 0;
+            nuisancePityTarget = 6 + Math.floor(Math.random() * 3);
+            return nuisancePool[Math.floor(Math.random() * nuisancePool.length)];
+          }
+        } else if (Math.random() < NUISANCE_CHANCE) {
+          return nuisancePool[Math.floor(Math.random() * nuisancePool.length)];
+        }
       }
     }
     const normalPool = pool.filter((f) => !f.isNuisance);
