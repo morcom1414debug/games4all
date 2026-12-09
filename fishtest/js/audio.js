@@ -94,13 +94,39 @@ window.AudioEngine = (function () {
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
-  const AUDIO_VERSION = "20261209l";
+  const AUDIO_VERSION = "20261209m";
+
+  const EN_SOCIAL_VOICE_MAP = {
+    "social/admin_broadcast.mp3": "social/admin_broadcast_en.mp3",
+    "social/chat_receive.mp3": "social/chat_receive_en.mp3",
+    "social/duel_cancelled.mp3": "social/duel_cancelled_en.mp3",
+    "social/duel_countdown.mp3": "social/duel_countdown_en.mp3",
+    "social/friend_accept.mp3": "social/friend_accept_en.mp3",
+    "social/friend_nearby.mp3": "social/friend_nearby_en.mp3",
+    "social/friend_rare.mp3": "social/friend_rare_en.mp3",
+    "social/friend_request.mp3": "social/friend_request_en.mp3",
+    "social/gift_receive.mp3": "social/gift_receive_en.mp3",
+    "social/spot_rare_catch.mp3": "social/spot_rare_catch_en.mp3"
+  };
+
+  function resolveLocalizedPath(relPath) {
+    if (
+      window.I18N &&
+      typeof I18N.getLang === "function" &&
+      I18N.getLang() === "en" &&
+      EN_SOCIAL_VOICE_MAP[relPath]
+    ) {
+      return EN_SOCIAL_VOICE_MAP[relPath];
+    }
+    return relPath;
+  }
 
   function audioUrl(relPath) {
-    return "audio/" + relPath + "?v=" + AUDIO_VERSION;
+    return "audio/" + resolveLocalizedPath(relPath) + "?v=" + AUDIO_VERSION;
   }
 
   async function loadBuffer(relPath) {
+    relPath = resolveLocalizedPath(relPath);
     if (!ctx) return null;
     if (bufferCache.has(relPath)) return bufferCache.get(relPath);
     if (loadingMap.has(relPath)) return loadingMap.get(relPath);
@@ -388,6 +414,16 @@ window.AudioEngine = (function () {
       "social/duel_cancelled.mp3",
       "social/spot_rare_catch.mp3",
       "social/friend_nearby.mp3",
+      "social/admin_broadcast_en.mp3",
+      "social/chat_receive_en.mp3",
+      "social/duel_cancelled_en.mp3",
+      "social/duel_countdown_en.mp3",
+      "social/friend_accept_en.mp3",
+      "social/friend_nearby_en.mp3",
+      "social/friend_rare_en.mp3",
+      "social/friend_request_en.mp3",
+      "social/gift_receive_en.mp3",
+      "social/spot_rare_catch_en.mp3",
       "multiplayer/room_start.mp3",
       "system/start.mp3",
       "system/welcome_fishing_th_1.mp3",
@@ -722,7 +758,7 @@ window.AudioEngine = (function () {
   function playAlertQueued(relPath, options = {}) {
     if (!GameState.profile.settings.soundEnabled) return;
     if (!relPath) return;
-    alertQueue.push({ relPath, options });
+    alertQueue.push({ relPath: resolveLocalizedPath(relPath), options });
     processAlertQueue();
   }
 
