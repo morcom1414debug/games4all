@@ -431,6 +431,36 @@ window.GameMain = (function () {
           ctx.fillStyle = isNight ? "#0f172a" : "#334155";
         }
       }
+    } else if (spotId === "village") {
+      // หมู่บ้านริมน้ำ: บ้านไม้หลังคากระเบื้อง ต้นไม้ รั้ว และโคมไฟหมู่บ้าน
+      const vx = pMid;
+      ctx.fillStyle = isNight ? "#1e293b" : "#86efac";
+      ctx.fillRect(0, horY - 12, w, 16);
+      [0.14, 0.44, 0.76].forEach((rx, idx) => {
+        const hx = w * rx + vx;
+        const hw = idx === 1 ? 66 : 54;
+        const hh = idx === 1 ? 42 : 34;
+        const hy = horY - hh;
+        ctx.fillStyle = isNight ? "#475569" : "#fef3c7";
+        ctx.fillRect(hx, hy, hw, hh);
+        ctx.fillStyle = idx === 1 ? "#dc2626" : "#b45309";
+        ctx.beginPath();
+        ctx.moveTo(hx - 8, hy + 2);
+        ctx.lineTo(hx + hw * 0.5, hy - 22);
+        ctx.lineTo(hx + hw + 8, hy + 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = isNight || isEvening ? "#fde047" : "#93c5fd";
+        ctx.fillRect(hx + hw * 0.25, hy + 10, 12, 12);
+        ctx.fillStyle = "#78350f";
+        ctx.fillRect(hx + hw * 0.58, hy + 12, 12, hh - 12);
+      });
+      // รั้วไม้ + ต้นไม้ข้างทาง
+      ctx.fillStyle = "#78350f";
+      ctx.fillRect(0, horY - 6, w, 4);
+      for (let fx = 16; fx < w; fx += 34) {
+        ctx.fillRect(fx + vx, horY - 14, 5, 16);
+      }
     } else if (spotId === "dock") {
       // เสาไม้ท่าเรือและโคมไฟริมฝั่ง
       for (let i = 0; i < 4; i++) {
@@ -651,7 +681,14 @@ window.GameMain = (function () {
     const toSpotId = r.travelToSpotId || GameState.profile.spotId || "dock";
     const fromIdx = FishingDB.SPOTS ? FishingDB.SPOTS.findIndex((s) => s.id === fromSpotId) : -1;
     const toIdx = FishingDB.SPOTS ? FishingDB.SPOTS.findIndex((s) => s.id === toSpotId) : -1;
-    const travelDir = fromIdx >= 0 && toIdx >= 0 && toIdx < fromIdx ? -1 : 1;
+    const travelDir =
+      fromSpotId === "village"
+        ? 1
+        : toSpotId === "village"
+        ? -1
+        : fromIdx >= 0 && toIdx >= 0 && toIdx < fromIdx
+        ? -1
+        : 1;
     const spotId = isTraveling ? (travelProg < 0.5 ? fromSpotId : toSpotId) : GameState.profile.spotId || "dock";
     const weatherId = r.weatherId || "clear";
     if (isTraveling && !reduceMotion && fromSpotId !== toSpotId) {
@@ -1399,9 +1436,9 @@ window.GameMain = (function () {
 
     ctx.restore();
 
-    // ม่านจางสลับฉากตอนเดินเปลี่ยนสถานที่
+    // ม่านจางสลับฉากตอนเดินเปลี่ยนสถานที่ (บางเบา ไม่ทำให้จอดำมืด)
     if (isTraveling) {
-      const alpha = Math.sin(travelProg * Math.PI) * 0.72;
+      const alpha = Math.sin(travelProg * Math.PI) * 0.15;
       ctx.fillStyle = `rgba(8, 18, 28, ${alpha.toFixed(2)})`;
       ctx.fillRect(0, 0, w, h);
     }

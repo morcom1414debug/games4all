@@ -94,7 +94,7 @@ window.AudioEngine = (function () {
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
-  const AUDIO_VERSION = "20261209i";
+  const AUDIO_VERSION = "20261209j";
 
   function audioUrl(relPath) {
     return "audio/" + relPath + "?v=" + AUDIO_VERSION;
@@ -390,6 +390,12 @@ window.AudioEngine = (function () {
       "social/friend_nearby.mp3",
       "multiplayer/room_start.mp3",
       "system/start.mp3",
+      "system/welcome_fishing_th_1.mp3",
+      "system/welcome_fishing_th_2.mp3",
+      "system/welcome_fishing_th_3.mp3",
+      "system/welcome_fishing_en_1.mp3",
+      "system/welcome_fishing_en_2.mp3",
+      "system/welcome_fishing_en_3.mp3",
       "system/select.mp3",
       "system/back.mp3",
       "system/success.mp3",
