@@ -490,20 +490,16 @@ window.Combat = (function () {
     }
 
     if (isNuisance) {
+      AudioEngine.play("combat/nuisance_catch.mp3", "alerts", { duck: true });
       if (fish.id === "piranha") {
-        AudioEngine.play("combat/critical.mp3", "alerts", { duck: true });
-        setTimeout(() => AudioEngine.play("minigame/lose.mp3", "alerts", { duck: true, volume: 0.95 }), 240);
         if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
           try { navigator.vibrate([55, 35, 75]); } catch (e) {}
         }
       } else if (nuisanceHpLoss > 0 || nuisanceCoinLoss > 0) {
-        AudioEngine.play("special/temple_bell_miss.mp3", "alerts", { duck: true });
-        setTimeout(() => AudioEngine.play("system/fail.mp3", "alerts", { volume: 0.95 }), 220);
         if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
           try { navigator.vibrate([45, 35, 65]); } catch (e) {}
         }
       } else {
-        AudioEngine.play("special/temple_bell_miss.mp3", "alerts", { duck: true });
         if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
           try { navigator.vibrate(35); } catch (e) {}
         }
