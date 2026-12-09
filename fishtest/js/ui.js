@@ -2729,9 +2729,10 @@ window.UI = (function () {
     let arriveTimer = null;
     let rafId = 0;
 
-    openModal(isEnLang ? "Walking to Tackle Shop" : "กำลังเดินไปร้านค้า", (body) => {
+    openModal(isEnLang ? "Tackle Shop" : "ร้านค้า", (body) => {
       const statusEl = document.createElement("p");
       statusEl.className = "intro-text shrine-intro-text";
+      statusEl.setAttribute("aria-hidden", "true");
       statusEl.textContent = isEnLang
         ? `Walking from ${originName} to the Tackle Shop...`
         : `กำลังเดินจาก${originName} เข้าร้านอุปกรณ์ตกปลา...`;
