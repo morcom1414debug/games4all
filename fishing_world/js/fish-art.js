@@ -14,7 +14,11 @@ window.FishArt = (function () {
     golden: { body: "#f4b932", belly: "#fff0a6", fin: "#d98218", stripe: "#b36209", shape: "plump" },
     krasoop: { body: "#b8c6d1", belly: "#edf2f7", fin: "#d9534f", stripe: "#1e293b", shape: "krasoop" },
     krai: { body: "#8c9bab", belly: "#d8e0e8", fin: "#637282", stripe: "#1f2937", shape: "krai" },
-    mekong: { body: "#4b5968", belly: "#c7d0d9", fin: "#323d47", stripe: "#273038", shape: "mekong" }
+    mekong: { body: "#4b5968", belly: "#c7d0d9", fin: "#323d47", stripe: "#273038", shape: "mekong" },
+    black_chin: { body: "#5b7065", belly: "#b8c7be", fin: "#334155", stripe: "#1e293b", shape: "oval" },
+    puffer: { body: "#b4943e", belly: "#fef3c7", fin: "#d9b95b", stripe: "#5c3d1e", shape: "puffer" },
+    suckermouth: { body: "#4b453f", belly: "#a89f94", fin: "#312c27", stripe: "#1c1917", shape: "sucker" },
+    piranha: { body: "#8a96a3", belly: "#dc2626", fin: "#475569", stripe: "#334155", shape: "piranha" }
   };
 
   function drawFish(ctx, fishOrId, x, y, scale = 1, options = {}) {
@@ -60,6 +64,15 @@ window.FishArt = (function () {
       ctx.moveTo(-6, -12);
       ctx.lineTo(-2, -19);
       ctx.lineTo(3, -12);
+    } else if (pal.shape === "sucker") {
+      // ครีบหลังตั้งสูงเหมือนใบเรือของปลาซัคเกอร์
+      ctx.moveTo(-12, -9);
+      ctx.lineTo(-6, -21);
+      ctx.lineTo(6, -18);
+      ctx.lineTo(8, -9);
+    } else if (pal.shape === "puffer") {
+      ctx.moveTo(-12, -7);
+      ctx.quadraticCurveTo(-8, -14, -4, -6);
     } else if (pal.shape === "predator" || pal.shape === "catfish") {
       ctx.moveTo(-14, -7);
       ctx.quadraticCurveTo(-2, -16, 8, -7);
@@ -96,6 +109,32 @@ window.FishArt = (function () {
       ctx.quadraticCurveTo(10, -12, -4, -13);
       ctx.quadraticCurveTo(-18, -11, -24, 3);
       ctx.quadraticCurveTo(-6, 11, 22, 2);
+    } else if (pal.shape === "puffer") {
+      // ทรงหยดน้ำ/ลูกแพร์ของปักเป้าน้ำจืด มีโคนหางเรียวและจะงอยปาก
+      ctx.moveTo(21, -1);
+      ctx.quadraticCurveTo(16, -12, 3, -12);
+      ctx.quadraticCurveTo(-10, -11, -21, -3);
+      ctx.lineTo(-21, 3);
+      ctx.quadraticCurveTo(-10, 12, 4, 12);
+      ctx.quadraticCurveTo(17, 11, 21, 2);
+      ctx.closePath();
+    } else if (pal.shape === "sucker") {
+      // ทรงปลาหน้าดินท้องแบน หลังโค้งเกราะแข็ง
+      ctx.moveTo(22, 5);
+      ctx.quadraticCurveTo(14, -10, 0, -11);
+      ctx.quadraticCurveTo(-14, -9, -24, -2);
+      ctx.lineTo(-24, 4);
+      ctx.quadraticCurveTo(-8, 8, 22, 7);
+      ctx.closePath();
+    } else if (pal.shape === "piranha") {
+      // ทรงเพชรป้อมหน้าดุ ขากรรไกรล่างยื่น
+      ctx.moveTo(23, 2);
+      ctx.quadraticCurveTo(15, -13, -1, -13);
+      ctx.quadraticCurveTo(-16, -11, -23, -2);
+      ctx.lineTo(-23, 3);
+      ctx.quadraticCurveTo(-14, 13, 2, 13);
+      ctx.quadraticCurveTo(17, 12, 23, 2);
+      ctx.closePath();
     } else if (pal.shape === "predator" || pal.shape === "catfish") {
       ctx.ellipse(0, 0, 23, 9.5, 0, 0, Math.PI * 2);
     } else if (pal.shape === "mekong" || pal.shape === "giant") {
@@ -167,6 +206,44 @@ window.FishArt = (function () {
         ctx.arc(5, -5, 2.2, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 1;
+      } else if (id === "black_chin") {
+        // ลายบั้งจางๆ + ปื้นดำเข้มที่คางและแก้มล่างอันเป็นเอกลักษณ์
+        ctx.lineWidth = 2;
+        for (let sx = -12; sx <= 6; sx += 6) {
+          ctx.beginPath();
+          ctx.moveTo(sx, -10);
+          ctx.lineTo(sx - 1.5, 2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.ellipse(14, 7.5, 8.5, 4.5, -0.15, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (id === "puffer") {
+        // ลายจุดเสือดาวบนหลังและข้างลำตัว
+        [
+          [-10, -4, 2.2], [-3, -6, 2.6], [4, -5, 2.4], [10, -3, 2.0],
+          [-6, 1, 2.1], [1, 0, 2.5], [8, 2, 1.8]
+        ].forEach(([px, py, pr]) => {
+          ctx.beginPath();
+          ctx.arc(px, py, pr, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      } else if (id === "suckermouth") {
+        // แถบเกล็ดเกราะเป็นข้อปล้องและจุดเข้ม
+        ctx.lineWidth = 1.6;
+        for (let sx = -15; sx <= 9; sx += 5) {
+          ctx.beginPath();
+          ctx.moveTo(sx, -9);
+          ctx.quadraticCurveTo(sx - 2, 0, sx, 6);
+          ctx.stroke();
+        }
+      } else if (id === "piranha") {
+        // ปื้นดำหลังเหงือก + ท้องสีแดงสดชัดเจน
+        ctx.fillStyle = "#1e293b";
+        ctx.beginPath();
+        ctx.arc(7, -1, 3.2, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
     } else {
@@ -184,11 +261,11 @@ window.FishArt = (function () {
     ctx.closePath();
     ctx.fill();
 
-    // หนวด (ปลาดุก, ปลากดคัง, ปลาบึกยักษ์, ปลาคาร์ป)
-    if (pal.shape === "catfish" || id === "mekong" || id === "carp") {
+    // หนวด (ปลาดุก, ปลากดคัง, ปลาบึกยักษ์, ปลาคาร์ป, ปลาซัคเกอร์)
+    if (pal.shape === "catfish" || id === "mekong" || id === "carp" || id === "suckermouth") {
       ctx.strokeStyle = sil ? "#2f4763" : pal.stripe;
       ctx.lineWidth = 1.4;
-      const wLen = id === "carp" ? 6 : 11;
+      const wLen = id === "carp" || id === "suckermouth" ? 5 : 11;
       ctx.beginPath();
       ctx.moveTo(20, 2);
       ctx.quadraticCurveTo(25, 6, 20 + wLen, 9);
@@ -197,13 +274,48 @@ window.FishArt = (function () {
       ctx.stroke();
     }
 
+    // เอกลักษณ์เพิ่มเติม: หนามปลาปักเป้า + ปากดูดซัคเกอร์ + ฟันแหลมปลาปิรันย่า
+    if (!sil) {
+      if (id === "puffer") {
+        ctx.strokeStyle = "#78350f";
+        ctx.lineWidth = 1.3;
+        [
+          [-6, -11, -8, -15], [2, -12, 2, -16], [10, -10, 12, -14],
+          [-5, 11, -7, 15], [3, 12, 3, 16], [11, 10, 13, 14]
+        ].forEach(([x1, y1, x2, y2]) => {
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        });
+      } else if (id === "piranha") {
+        // ปากอ้าเห็นฟันแหลมสีขาวเรียงซี่
+        ctx.fillStyle = "#7f1d1d";
+        ctx.beginPath();
+        ctx.moveTo(23, 2);
+        ctx.lineTo(15, 3);
+        ctx.lineTo(21, 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        [16.5, 19, 21.2].forEach((tx) => {
+          ctx.beginPath();
+          ctx.moveTo(tx, 3.2);
+          ctx.lineTo(tx + 1.1, 5.2);
+          ctx.lineTo(tx + 2.1, 3.2);
+          ctx.closePath();
+          ctx.fill();
+        });
+      }
+    }
+
     // ดวงตา
     if (!sil) {
-      ctx.fillStyle = "#ffffff";
+      ctx.fillStyle = id === "piranha" ? "#fca5a5" : "#ffffff";
       ctx.beginPath();
       ctx.arc(14, -3, 3.2, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = id === "golden" ? "#b45309" : "#0f172a";
+      ctx.fillStyle = id === "golden" ? "#b45309" : id === "piranha" ? "#991b1b" : "#0f172a";
       ctx.beginPath();
       ctx.arc(14.8, -3, 1.7, 0, Math.PI * 2);
       ctx.fill();

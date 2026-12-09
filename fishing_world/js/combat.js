@@ -399,41 +399,11 @@ window.Combat = (function () {
     let eventBonusApplied = false;
     let claimableMissions = [];
     let newlyUnlockedSpots = [];
+    const isNuisance = !inDuel && !!fish.isNuisance;
+    let nuisanceHpLoss = 0;
+    let nuisanceCoinLoss = 0;
 
     if (!inDuel) {
-      earnedCoins = Math.round(
-        fish.baseCoins *
-          (0.55 + 0.65 * (weight / Math.max(1, fish.maxWeight))) *
-          (spot.depthBonus || 1.0) *
-          (cfg.coinBonus || 1.0)
-      );
-      earnedTokens = fish.tokens || (fish.rarityTier >= 3 ? 1 : 0);
-
-      const liveEv = window.GameState && typeof GameState.getActiveEvent === "function" ? GameState.getActiveEvent() : null;
-      if (liveEv) {
-        if (liveEv.coinsMult > 1) {
-          earnedCoins = Math.round(earnedCoins * liveEv.coinsMult);
-          eventBonusApplied = true;
-        }
-        if (liveEv.tokenBonus > 0 && fish.rarityTier >= 3) {
-          earnedTokens += liveEv.tokenBonus;
-          eventBonusApplied = true;
-        }
-      }
-
-      profile.coins += earnedCoins;
-      profile.tokens += earnedTokens;
-      profile.caughtTotal += 1;
-      if (!profile.stats) profile.stats = { maxWeight: 0, tier2PlusCount: 0, tier3PlusCount: 0 };
-      if (weight > (profile.stats.maxWeight || 0)) profile.stats.maxWeight = weight;
-      if (fish.rarityTier >= 2) profile.stats.tier2PlusCount = (profile.stats.tier2PlusCount || 0) + 1;
-      if (fish.rarityTier >= 3) profile.stats.tier3PlusCount = (profile.stats.tier3PlusCount || 0) + 1;
-
-      if (!profile.fishMeat) profile.fishMeat = { common: 0, uncommon: 0, rare: 0 };
-      if (fish.rarityTier >= 3) profile.fishMeat.rare = (profile.fishMeat.rare || 0) + 1;
-      else if (fish.rarityTier === 2) profile.fishMeat.uncommon = (profile.fishMeat.uncommon || 0) + 1;
-      else profile.fishMeat.common = (profile.fishMeat.common || 0) + 1;
-
       if (!profile.dex[fish.id]) {
         profile.dex[fish.id] = { count: 0, maxWeight: 0, maxLengthCm: 0 };
       }
@@ -445,14 +415,71 @@ window.Combat = (function () {
         profile.dex[fish.id].maxLengthCm = lengthCm;
       }
 
-      Missions.onFishCaught(fish, weight, profile.selectedBaitId, r.castLevel);
-      claimableMissions = Missions.getClaimableMissions();
-      newlyUnlockedSpots = Missions.checkSpotUnlocks();
-      if (window.Fishing && typeof Fishing.changePlayerHp === "function") {
-        const fightDrain = Math.min(12, 4 + (fish.rarityTier || 1) * 2);
-        Fishing.changePlayerHp(-fightDrain);
+      if (isNuisance) {
+        nuisanceHpLoss = Number(fish.hpPenalty) || 0;
+        const maxC = Number(fish.coinPenaltyMax) || 0;
+        if (maxC > 0) {
+          const minC = Number(fish.coinPenaltyMin) || 0;
+          const rolledCoins = minC + Math.floor(Math.random() * (maxC - minC + 1));
+          const curCoins = Number(profile.coins) || 0;
+          nuisanceCoinLoss = Math.min(curCoins, rolledCoins);
+          profile.coins = Math.max(0, curCoins - nuisanceCoinLoss);
+        }
+        if (nuisanceHpLoss > 0 && window.Fishing && typeof Fishing.changePlayerHp === "function") {
+          Fishing.changePlayerHp(-nuisanceHpLoss);
+        }
+        r.lastNuisanceResult = {
+          fish,
+          hpLoss: nuisanceHpLoss,
+          coinLoss: nuisanceCoinLoss,
+          weight,
+          lengthCm,
+          ts: Date.now()
+        };
+        GameState.save();
+      } else {
+        earnedCoins = Math.round(
+          fish.baseCoins *
+            (0.55 + 0.65 * (weight / Math.max(1, fish.maxWeight))) *
+            (spot.depthBonus || 1.0) *
+            (cfg.coinBonus || 1.0)
+        );
+        earnedTokens = fish.tokens || (fish.rarityTier >= 3 ? 1 : 0);
+
+        const liveEv = window.GameState && typeof GameState.getActiveEvent === "function" ? GameState.getActiveEvent() : null;
+        if (liveEv) {
+          if (liveEv.coinsMult > 1) {
+            earnedCoins = Math.round(earnedCoins * liveEv.coinsMult);
+            eventBonusApplied = true;
+          }
+          if (liveEv.tokenBonus > 0 && fish.rarityTier >= 3) {
+            earnedTokens += liveEv.tokenBonus;
+            eventBonusApplied = true;
+          }
+        }
+
+        profile.coins += earnedCoins;
+        profile.tokens += earnedTokens;
+        profile.caughtTotal += 1;
+        if (!profile.stats) profile.stats = { maxWeight: 0, tier2PlusCount: 0, tier3PlusCount: 0 };
+        if (weight > (profile.stats.maxWeight || 0)) profile.stats.maxWeight = weight;
+        if (fish.rarityTier >= 2) profile.stats.tier2PlusCount = (profile.stats.tier2PlusCount || 0) + 1;
+        if (fish.rarityTier >= 3) profile.stats.tier3PlusCount = (profile.stats.tier3PlusCount || 0) + 1;
+
+        if (!profile.fishMeat) profile.fishMeat = { common: 0, uncommon: 0, rare: 0 };
+        if (fish.rarityTier >= 3) profile.fishMeat.rare = (profile.fishMeat.rare || 0) + 1;
+        else if (fish.rarityTier === 2) profile.fishMeat.uncommon = (profile.fishMeat.uncommon || 0) + 1;
+        else profile.fishMeat.common = (profile.fishMeat.common || 0) + 1;
+
+        Missions.onFishCaught(fish, weight, profile.selectedBaitId, r.castLevel);
+        claimableMissions = Missions.getClaimableMissions();
+        newlyUnlockedSpots = Missions.checkSpotUnlocks();
+        if (window.Fishing && typeof Fishing.changePlayerHp === "function") {
+          const fightDrain = Math.min(12, 4 + (fish.rarityTier || 1) * 2);
+          Fishing.changePlayerHp(-fightDrain);
+        }
+        GameState.save();
       }
-      GameState.save();
     } else {
       if (r.duel) {
         r.duel.myScore = Math.round(((Number(r.duel.myScore) || 0) + (Number(weight) || 0)) * 100) / 100;
@@ -462,7 +489,22 @@ window.Combat = (function () {
       }
     }
 
-    if (fish.rarityTier >= 3) {
+    if (isNuisance) {
+      AudioEngine.play("combat/nuisance_catch.mp3", "alerts", { duck: true });
+      if (fish.id === "piranha") {
+        if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+          try { navigator.vibrate([55, 35, 75]); } catch (e) {}
+        }
+      } else if (nuisanceHpLoss > 0 || nuisanceCoinLoss > 0) {
+        if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+          try { navigator.vibrate([45, 35, 65]); } catch (e) {}
+        }
+      } else {
+        if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+          try { navigator.vibrate(35); } catch (e) {}
+        }
+      }
+    } else if (fish.rarityTier >= 3) {
       AudioEngine.play("system/rare.mp3", "alerts", { duck: true });
       if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
         try { navigator.vibrate([50, 35, 90]); } catch (e) {}
@@ -482,9 +524,22 @@ window.Combat = (function () {
     const hint = !endHintShown ? " (กด Space ตกต่อ หรือ Esc ออก)" : "";
     endHintShown = true;
     const duelTotalText = r.duel ? (Number(r.duel.myScore) || 0).toFixed(2) : Number(weight).toFixed(2);
-    const catchMsg = inDuel
-      ? `จับ${fish.name}! ${weight} กก. ยาว ${lengthCm} ซม. น้ำหนักรวมดวล ${duelTotalText} กก.${hint}`
-      : `จับ${fish.name}! ${weight} กก. ยาว ${lengthCm} ซม. ได้ ${earnedCoins} Coins${tokenText}${evTag}${hint}`;
+    let catchMsg;
+    if (isNuisance) {
+      if (fish.id === "piranha") {
+        catchMsg = `เจอปลาปิรันย่ากัด! เสีย ${nuisanceHpLoss} HP และ ${nuisanceCoinLoss} Coins${hint}`;
+      } else if (fish.id === "puffer") {
+        catchMsg = `ได้ปลาปักเป้าน้ำจืด! หนามตำมือ เสีย ${nuisanceHpLoss} HP${hint}`;
+      } else if (fish.id === "suckermouth") {
+        catchMsg = `ได้ปลาซัคเกอร์! เกราะขูดมือ เสีย ${nuisanceHpLoss} HP ปล่อยลงน้ำแล้ว${hint}`;
+      } else {
+        catchMsg = `ได้ปลาหมอคางดำ! 0 Coins ปล่อยลงน้ำแล้ว${hint}`;
+      }
+    } else {
+      catchMsg = inDuel
+        ? `จับ${fish.name}! ${weight} กก. ยาว ${lengthCm} ซม. น้ำหนักรวมดวล ${duelTotalText} กก.${hint}`
+        : `จับ${fish.name}! ${weight} กก. ยาว ${lengthCm} ซม. ได้ ${earnedCoins} Coins${tokenText}${evTag}${hint}`;
+    }
     ScreenReader.announceResult(catchMsg);
 
     r.phase = "idle";
@@ -509,7 +564,7 @@ window.Combat = (function () {
           showSpotUnlock();
         }
       }, 2600);
-    } else {
+    } else if (!isNuisance) {
       maybeTriggerFishingRaid(2900);
     }
   }

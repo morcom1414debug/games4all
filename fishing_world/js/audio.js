@@ -94,7 +94,7 @@ window.AudioEngine = (function () {
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
-  const AUDIO_VERSION = "20261207w";
+  const AUDIO_VERSION = "20261209i";
 
   function audioUrl(relPath) {
     return "audio/" + relPath + "?v=" + AUDIO_VERSION;
@@ -415,6 +415,11 @@ window.AudioEngine = (function () {
       "combat/warning.mp3",
       "combat/critical.mp3",
       "combat/escape.mp3",
+      "combat/nuisance_catch.mp3",
+      "fish/fish_black_chin.mp3",
+      "fish/fish_puffer.mp3",
+      "fish/fish_suckermouth.mp3",
+      "fish/fish_piranha.mp3",
       "supplies/coin_pay.mp3",
       "supplies/drink.mp3",
       "supplies/eat.mp3",

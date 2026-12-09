@@ -15,6 +15,7 @@ window.GameMain = (function () {
   const goldSparkles = [];
   const floatingTexts = [];
   let catchAnim = null;
+  let lastNuisanceTs = 0;
   let treasureAnim = null;
   let castAnim = null;
   let fightSplashTimer = 0;
@@ -771,6 +772,28 @@ window.GameMain = (function () {
           startY: curFloatY
         };
       }
+      if (r.lastNuisanceResult && r.lastNuisanceResult.ts !== lastNuisanceTs) {
+        lastNuisanceTs = r.lastNuisanceResult.ts;
+        const nr = r.lastNuisanceResult;
+        spawnSplash(curFloatX, curFloatY, 18);
+        const isHurt = nr.hpLoss > 0 || nr.coinLoss > 0;
+        if (!isHurt) {
+          spawnFloatingText(curFloatX, curFloatY - 22, "ปล่อยคืนลงน้ำ!", "#94a3b8");
+        }
+        catchAnim = {
+          fish: nr.fish,
+          isLegend: false,
+          isNuisance: true,
+          hpLoss: nr.hpLoss,
+          coinLoss: nr.coinLoss,
+          elapsed: 0,
+          duration: isHurt ? 1.55 : 1.35,
+          startX: curFloatX,
+          startY: curFloatY,
+          handHitTriggered: false,
+          splashBack: false
+        };
+      }
       if (r.lastTreasureResult && r.lastTreasureResult.ts !== lastTreasureTs) {
         lastTreasureTs = r.lastTreasureResult.ts;
         spawnSplash(curFloatX, curFloatY, 12);
@@ -1083,16 +1106,87 @@ window.GameMain = (function () {
       });
     }
 
-    // แอนิเมชันปลาถูกดึงขึ้นเหนือผิวน้ำและตกลงในกระชังข้างตัวคนตก (ระดับตำนานอลังการพิเศษ)
+    // แอนิเมชันปลาถูกดึงขึ้นเหนือผิวน้ำและตกลงในกระชังข้างตัวคนตก (หรือปล่อย/กระโดดกลับลงน้ำสำหรับปลาตัวป่วน)
     if (catchAnim && window.FishArt) {
       catchAnim.elapsed += dt;
       const p = Math.min(1, catchAnim.elapsed / catchAnim.duration);
-      const isLeg = !!catchAnim.isLegend;
-      const flyP = isLeg ? Math.min(1, p / 0.8) : p;
-      const fx = catchAnim.startX + (basketX - catchAnim.startX) * flyP;
-      const linearY = catchAnim.startY + (basketY - 14 - catchAnim.startY) * flyP;
-      const arcLift = Math.sin(flyP * Math.PI) * (isLeg ? 125 : 95);
-      const fy = linearY - arcLift;
+      if (catchAnim.isNuisance) {
+        const isHurt = catchAnim.hpLoss > 0 || catchAnim.coinLoss > 0;
+        let fx;
+        let fy;
+        let fScale;
+        let fDir = 1;
+        let fAngle;
+        if (isHurt) {
+          const handX = w * 0.52;
+          const handY = h * 0.88;
+          if (p <= 0.38) {
+            const u = p / 0.38;
+            fx = catchAnim.startX + (handX - catchAnim.startX) * u;
+            fy = catchAnim.startY + (handY - catchAnim.startY) * u - Math.sin(u * Math.PI) * 56;
+            fScale = 0.85 + 0.42 * u;
+            fDir = handX >= catchAnim.startX ? 1 : -1;
+            fAngle = 0.25 * (1 - u);
+          } else {
+            if (!catchAnim.handHitTriggered) {
+              catchAnim.handHitTriggered = true;
+              screenShakeTimer = 0.35;
+              if (catchAnim.hpLoss > 0) spawnFloatingText(handX, handY - 24, `-${catchAnim.hpLoss} HP`, "#f87171");
+              if (catchAnim.coinLoss > 0) spawnFloatingText(handX, handY - 48, `-${catchAnim.coinLoss} Coins`, "#fb923c");
+            }
+            const v = (p - 0.38) / 0.62;
+            const endX = catchAnim.startX + 18;
+            const endY = catchAnim.startY;
+            fx = handX + (endX - handX) * v;
+            fy = handY + (endY - handY) * v - Math.sin(v * Math.PI) * 96;
+            fScale = 1.27 - 0.42 * v;
+            fDir = endX >= handX ? 1 : -1;
+            fAngle = (v - 0.45) * 1.1;
+          }
+          if (p >= 0.32 && p <= 0.58) {
+            const flashAlpha = Math.sin(((p - 0.32) / 0.26) * Math.PI);
+            ctx.save();
+            ctx.strokeStyle = `rgba(239, 68, 68, ${Math.max(0, 0.9 * flashAlpha)})`;
+            ctx.lineWidth = 3.2;
+            ctx.beginPath();
+            ctx.arc(handX, handY, 22 + (1 - flashAlpha) * 10, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(handX - 14, handY - 10);
+            ctx.lineTo(handX + 12, handY + 12);
+            ctx.moveTo(handX + 14, handY - 10);
+            ctx.lineTo(handX - 12, handY + 12);
+            ctx.stroke();
+            ctx.restore();
+          }
+        } else {
+          fx = catchAnim.startX + 42 * p;
+          fy = catchAnim.startY + 6 * p - Math.sin(p * Math.PI) * 92;
+          fScale = 1.05 - p * 0.15;
+          fAngle = (p - 0.45) * 1.1;
+        }
+        FishArt.drawFish(ctx, catchAnim.fish, fx, fy, fScale, {
+          dir: fDir,
+          tailPhase: p * 26,
+          angle: fAngle
+        });
+        if (p >= 0.92 && !catchAnim.splashBack) {
+          catchAnim.splashBack = true;
+          spawnSplash(fx, fy, 14, 1.0);
+          if (window.SpatialAudio && typeof SpatialAudio.playEventAt === "function") {
+            SpatialAudio.playEventAt("environment/splash.mp3", "fishing", 0, 25, { volume: 0.95 });
+          } else if (window.AudioEngine && typeof AudioEngine.play === "function") {
+            AudioEngine.play("environment/splash.mp3", "fishing", { volume: 0.95 });
+          }
+        }
+        if (p >= 1) catchAnim = null;
+      } else {
+        const isLeg = !!catchAnim.isLegend;
+        const flyP = isLeg ? Math.min(1, p / 0.8) : p;
+        const fx = catchAnim.startX + (basketX - catchAnim.startX) * flyP;
+        const linearY = catchAnim.startY + (basketY - 14 - catchAnim.startY) * flyP;
+        const arcLift = Math.sin(flyP * Math.PI) * (isLeg ? 125 : 95);
+        const fy = linearY - arcLift;
 
       if (isLeg) {
         // ออร่าแสงทองรอบตัวปลาระดับตำนาน
@@ -1137,7 +1231,8 @@ window.GameMain = (function () {
         ctx.fillText(window.I18N ? I18N.tText(legBanner) : legBanner, w * 0.5, by + 26);
         ctx.restore();
       }
-      if (p >= 1) catchAnim = null;
+        if (p >= 1) catchAnim = null;
+      }
     }
 
     // ประกายดาวสีทอง

@@ -148,7 +148,7 @@ window.Fishing = (function () {
   function scheduleNextFish(r) {
     const p = GameState.profile;
     const timeObj = FishingDB.TIMES_OF_DAY[r.timeIndex] || FishingDB.TIMES_OF_DAY[0];
-    r.activeFish = FishAI.pickFishForSpot(p.spotId, p.selectedBaitId, timeObj.id, r.castLevel);
+    r.activeFish = FishAI.pickFishForSpot(p.spotId, p.selectedBaitId, timeObj.id, r.castLevel, { forCatch: true });
     const interest = r.activeFish.behavior.baitInterest;
     const flt = FishingDB.getFloat(p.equippedFloatId);
     const weather = FishingDB.getWeather(r.weatherId);
@@ -324,7 +324,7 @@ window.Fishing = (function () {
       if ((r.baitSkipCount || 0) < 2 && Math.random() < passChance) {
         r.baitSkipCount = (r.baitSkipCount || 0) + 1;
         const timeObj = FishingDB.TIMES_OF_DAY[r.timeIndex] || FishingDB.TIMES_OF_DAY[0];
-        r.activeFish = FishAI.pickFishForSpot(p.spotId, p.selectedBaitId, timeObj.id, r.castLevel);
+        r.activeFish = FishAI.pickFishForSpot(p.spotId, p.selectedBaitId, timeObj.id, r.castLevel, { forCatch: true });
         r.biteStage = 0;
         r.biteTimer = (1.5 + Math.random() * 1.0) * biteMult;
         SpatialAudio.playEventAt("fishing/fish_pass.mp3", "fishing", relAngle, r.floatDistance, { gainScale: 0.85 });

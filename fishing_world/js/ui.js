@@ -3339,7 +3339,7 @@ window.UI = (function () {
               .join(", ")}`;
         const card = document.createElement("div");
         card.className = "modal-card rarity-card";
-        card.setAttribute("data-tier", String(f.rarityTier || 1));
+        card.setAttribute("data-tier", String(f.rarityTier !== undefined ? f.rarityTier : 1));
         if (window.FishArt && typeof FishArt.createFishCanvas === "function") {
           card.appendChild(FishArt.createFishCanvas(f, !!entry, 88, 52));
         }

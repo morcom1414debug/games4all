@@ -1,9 +1,13 @@
 window.FishAI = (function () {
+  const NUISANCE_CHANCE = 0.16;
+  let nuisanceDryCount = 0;
+  let nuisancePityTarget = 6 + Math.floor(Math.random() * 3);
+
   function randRange(min, max) {
     return min + Math.random() * (max - min);
   }
 
-  function pickFishForSpot(spotId, baitId, timeId, castLevel) {
+  function pickFishForSpot(spotId, baitId, timeId, castLevel, options = {}) {
     const lv = Math.max(1, Math.min(3, Number(castLevel || GameState.round.castLevel) || 1));
     const bait = FishingDB.getBait(baitId);
     const flt = FishingDB.getFloat(GameState.profile.equippedFloatId);
@@ -17,7 +21,24 @@ window.FishAI = (function () {
     const pool = duelFishIds
       ? FishingDB.FISH.filter((f) => duelFishIds.includes(f.id))
       : FishingDB.FISH;
-    const candidates = (pool.length ? pool : FishingDB.FISH).map((f) => {
+    if (!duelFishIds && baitId !== "golden_bait") {
+      const nuisancePool = pool.filter((f) => f.isNuisance && f.spots.includes(spotId));
+      if (nuisancePool.length > 0) {
+        if (options && options.forCatch) {
+          nuisanceDryCount += 1;
+          if (nuisanceDryCount >= nuisancePityTarget || Math.random() < NUISANCE_CHANCE) {
+            nuisanceDryCount = 0;
+            nuisancePityTarget = 6 + Math.floor(Math.random() * 3);
+            return nuisancePool[Math.floor(Math.random() * nuisancePool.length)];
+          }
+        } else if (Math.random() < NUISANCE_CHANCE) {
+          return nuisancePool[Math.floor(Math.random() * nuisancePool.length)];
+        }
+      }
+    }
+    const normalPool = pool.filter((f) => !f.isNuisance);
+    const activePool = normalPool.length ? normalPool : pool;
+    const candidates = (activePool.length ? activePool : FishingDB.FISH).map((f) => {
       let weight = f.rarityTier === 1 ? 45 : f.rarityTier === 2 ? 22 : f.rarityTier === 3 ? 8 : 1.5;
       if (duelFishIds) weight *= 1.8;
       else if (f.spots.includes(spotId)) weight *= 2.2;
