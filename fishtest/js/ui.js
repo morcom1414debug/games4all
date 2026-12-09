@@ -1867,7 +1867,17 @@ window.UI = (function () {
 
     // การสลับหน้าจอ 2 ขั้น (Lobby/Setup <-> Fishing)
     let lastWelcomeVoiceIdx = 0;
+    const playRandomWelcomeVoice = () => {
+      const lang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en" ? "en" : "th";
+      const candidates = [1, 2, 3].filter((n) => n !== lastWelcomeVoiceIdx);
+      const pick = candidates[Math.floor(Math.random() * candidates.length)];
+      lastWelcomeVoiceIdx = pick;
+      AudioEngine.play(`system/welcome_fishing_${lang}_${pick}.mp3`, "alerts", { duck: true, volume: 0.95 });
+    };
+
     document.getElementById("btn-go-fishing").addEventListener("click", async () => {
+      const r = GameState.round;
+      if (r.travelTimer > 0) return;
       AudioEngine.init();
       AudioEngine.preloadCore();
 
@@ -1887,20 +1897,49 @@ window.UI = (function () {
       }
 
       AudioEngine.play("system/start.mp3", "ui");
-      const lang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en" ? "en" : "th";
-      const candidates = [1, 2, 3].filter((n) => n !== lastWelcomeVoiceIdx);
-      const pick = candidates[Math.floor(Math.random() * candidates.length)];
-      lastWelcomeVoiceIdx = pick;
-      setTimeout(() => {
-        AudioEngine.play(`system/welcome_fishing_${lang}_${pick}.mp3`, "alerts", { duck: true, volume: 0.95 });
-      }, 220);
-      showScreen("fishing");
-      enterFocusMode(true);
-      if (motionDenied) {
-        const denyMsg = "iOS ยังไม่ได้อนุญาต Motion กรุณารีเฟรชหน้าเว็บเพื่อขออนุญาตใหม่ หรือใช้ปุ่มบนหน้าจอแทน";
-        showScreenToast(denyMsg, "⚠️");
-        ScreenReader.announceAlert(denyMsg);
+      const reduceMotion = !!(GameState.profile.settings && GameState.profile.settings.reduceMotion);
+      const targetSpot = FishingDB.getSpot(GameState.profile.spotId || "dock");
+      if (reduceMotion) {
+        setTimeout(playRandomWelcomeVoice, 220);
+        showScreen("fishing");
+        enterFocusMode(true);
+        if (motionDenied) {
+          const denyMsg = "iOS ยังไม่ได้อนุญาต Motion กรุณารีเฟรชหน้าเว็บเพื่อขออนุญาตใหม่ หรือใช้ปุ่มบนหน้าจอแทน";
+          showScreenToast(denyMsg, "⚠️");
+          ScreenReader.announceAlert(denyMsg);
+        }
+        return;
       }
+
+      r.travelFromSpotId = "village";
+      r.travelToSpotId = targetSpot.id;
+      r.travelDuration = 3.15;
+      r.travelTimer = 3.15;
+      r.lockoutUntil = Date.now() + 3150;
+      showScreen("fishing", false);
+      AudioEngine.play("environment/walk.mp3", "ui", { volume: 1.0 });
+      ScreenReader.announceStatus(`กำลังเดินออกจากหมู่บ้านไปยัง${targetSpot.name}...`);
+      render();
+
+      setTimeout(() => {
+        if (currentScreen === "fishing") {
+          playRandomWelcomeVoice();
+        }
+      }, 1200);
+
+      setTimeout(() => {
+        if (currentScreen !== "fishing") return;
+        FishAI.populateSpot();
+        AudioEngine.setBgmForContext();
+        AudioEngine.updateEnvironmentByTime();
+        render();
+        enterFocusMode(true);
+        if (motionDenied) {
+          const denyMsg = "iOS ยังไม่ได้อนุญาต Motion กรุณารีเฟรชหน้าเว็บเพื่อขออนุญาตใหม่ หรือใช้ปุ่มบนหน้าจอแทน";
+          showScreenToast(denyMsg, "⚠️");
+          ScreenReader.announceAlert(denyMsg);
+        }
+      }, 3150);
     });
 
     document.getElementById("btn-recenter-motion").addEventListener("click", () => {
@@ -1908,11 +1947,13 @@ window.UI = (function () {
     });
 
     document.getElementById("btn-back-prep").addEventListener("click", () => {
-      if (GameState.round.phase !== "idle") {
+      const r = GameState.round;
+      if (r.travelTimer > 0) return;
+      if (r.phase !== "idle") {
         ScreenReader.announceAlert("กรุณาเก็บสายเบ็ดหรือจับปลาให้เสร็จก่อนกลับหน้าแรก");
         return;
       }
-      if (GameState.round.duel) {
+      if (r.duel) {
         confirmLeaveDuelModal(() => {
           exitFocusMode(false);
           AudioEngine.play("system/back.mp3", "ui");
@@ -1925,8 +1966,25 @@ window.UI = (function () {
         return;
       }
       exitFocusMode(false);
-      AudioEngine.play("system/back.mp3", "ui");
-      showScreen("lobby");
+      const reduceMotion = !!(GameState.profile.settings && GameState.profile.settings.reduceMotion);
+      if (reduceMotion) {
+        AudioEngine.play("system/back.mp3", "ui");
+        showScreen("lobby");
+        return;
+      }
+      r.travelFromSpotId = GameState.profile.spotId || "dock";
+      r.travelToSpotId = "village";
+      r.travelDuration = 3.15;
+      r.travelTimer = 3.15;
+      r.lockoutUntil = Date.now() + 3150;
+      AudioEngine.play("environment/walk.mp3", "ui", { volume: 1.0 });
+      ScreenReader.announceStatus("กำลังเดินกลับหมู่บ้าน...");
+      render();
+      setTimeout(() => {
+        if (currentScreen !== "fishing") return;
+        AudioEngine.play("system/back.mp3", "ui");
+        showScreen("lobby");
+      }, 3150);
     });
 
     document.getElementById("btn-open-shop").addEventListener("click", () => openShop());
