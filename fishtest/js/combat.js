@@ -227,11 +227,14 @@ window.Combat = (function () {
     SpatialAudio.playEventAt("combat/reel.mp3", "combat", relAngle, r.fishDistance, { gainScale: 0.85 });
 
     // ถ้าปลาพุ่งหนีอยู่ การฝืนหมุนเก็บสายแรงๆ จะทำให้สายตึงเพิ่มขึ้น (อิงขนาดตัวปลา ระยะเหวี่ยง มุม สไตล์คันเบ็ด และสภาพอากาศ)
+    const isSecretBossSpot =
+      !r.duel && (GameState.profile.spotId === "emerald_abyss" || GameState.profile.spotId === "tempest_maelstrom");
     const effectivePull = beh.maxPull * (r.fishSizeScale || 1.0);
     const weatherTension = FishingDB.getWeather(r.weatherId).tensionMult || 1.0;
     const runPenalty = r.isFishRunning ? 1.4 : 1.0;
+    const pullTensionCoeff = isSecretBossSpot ? 0.065 : 0.1;
     const tensionGain =
-      (((r.pullLevel * 2.0 + effectivePull * 0.1) * runPenalty) / line.maxTensionResist) *
+      (((r.pullLevel * 2.0 + effectivePull * pullTensionCoeff) * runPenalty) / line.maxTensionResist) *
       cfg.tensionScale *
       angleTensionMult *
       (rod.tensionFactor || 1.0) *
@@ -260,7 +263,8 @@ window.Combat = (function () {
 
     r.reelProgress = Math.min(100, r.reelProgress + progressGain);
     r.fishDistance = Math.max(3, r.floatDistance * (1 - r.reelProgress / 100));
-    r.fishStamina = Math.max(0, r.fishStamina - (2.6 + r.pullLevel * 0.95) * rod.power);
+    const staminaDrainMult = isSecretBossSpot ? 1.3 : 1.0;
+    r.fishStamina = Math.max(0, r.fishStamina - (2.6 + r.pullLevel * 0.95) * rod.power * staminaDrainMult);
 
     if (r.tension >= 100) {
       failEscape("สายเบ็ดขาด! ปลาหลุดไปแล้ว");
@@ -326,7 +330,10 @@ window.Combat = (function () {
 
     // ถ้าปลาพุ่งหนีแล้วแรงดึงต่ำ ปลาอาจว่ายห่างออกเล็กน้อย
     if (r.isFishRunning && r.pullLevel <= 2) {
-      r.reelProgress = Math.max(0, r.reelProgress - beh.swimSpeed * 1.6 * dt);
+      const isSecretBossSpot =
+        !r.duel && (GameState.profile.spotId === "emerald_abyss" || GameState.profile.spotId === "tempest_maelstrom");
+      const runPullbackMult = isSecretBossSpot ? 0.9 : 1.6;
+      r.reelProgress = Math.max(0, r.reelProgress - beh.swimSpeed * runPullbackMult * dt);
       r.fishDistance = Math.min(95, r.floatDistance * (1 - r.reelProgress / 100));
     }
 
