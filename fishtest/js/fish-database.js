@@ -514,14 +514,14 @@ window.FishingDB = (function () {
       rarityTier: 4,
       minWeight: 65.0,
       maxWeight: 140.0,
-      sound: "fish_legendary",
+      sound: "fish_abyss_gargoyle",
       spots: ["emerald_abyss"],
       preferredTime: ["day", "evening", "night"],
       preferredRanges: [2, 3],
       baseCoins: 1500,
       tokens: 8,
       color: "#7c3aed",
-      behavior: { swimSpeed: 1.55, baitInterest: 0.42, biteChance: 0.34, maxPull: 128, stamina: 280, directionChangeFreq: 0.72 }
+      behavior: { swimSpeed: 1.85, baitInterest: 0.42, biteChance: 0.34, maxPull: 340, stamina: 520, directionChangeFreq: 0.82 }
     },
     {
       id: "emerald_leviathan",
@@ -530,14 +530,14 @@ window.FishingDB = (function () {
       rarityTier: 4,
       minWeight: 140.0,
       maxWeight: 320.0,
-      sound: "fish_legendary",
+      sound: "fish_emerald_leviathan",
       spots: ["emerald_abyss"],
       preferredTime: ["day", "evening", "night"],
       preferredRanges: [3],
       baseCoins: 3500,
       tokens: 20,
       color: "#10b981",
-      behavior: { swimSpeed: 1.85, baitInterest: 0.28, biteChance: 0.22, maxPull: 165, stamina: 380, directionChangeFreq: 0.85 }
+      behavior: { swimSpeed: 2.15, baitInterest: 0.28, biteChance: 0.22, maxPull: 460, stamina: 760, directionChangeFreq: 0.92 }
     }
   ];
 
@@ -771,6 +771,7 @@ window.FishingDB = (function () {
     { id: "duel_novice", name: "นักประลองมือใหม่", desc: "ชนะการดวลตกปลา 1 ครั้ง" },
     { id: "duel_master", name: "เจ้าแห่งลานประลอง", desc: "ชนะการดวลตกปลาครบ 5 ครั้ง" },
     { id: "generous_friend", name: "สายเปย์ใจดี", desc: "ส่งของขวัญหรือ Coins ให้เพื่อนครบ 5 ครั้ง" },
+    { id: "abyss_challenger", name: "⚔️ ผู้ปราบอสุรีห้วงลึก", desc: "ปราบรองบอสอสุรีแห่งห้วงลึกในวังมรกตใต้บาดาลได้สำเร็จ" },
     { id: "abyss_conqueror", name: "👑 ผู้พิชิตวังมรกต", desc: "ปราบและจับบอสพญามัจฉามรกตในวังมรกตใต้บาดาลได้สำเร็จ" }
   ];
 

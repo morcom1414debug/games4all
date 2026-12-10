@@ -94,7 +94,7 @@
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
-  const AUDIO_VERSION = "20261210d";
+  const AUDIO_VERSION = "20261210g";
 
   const EN_SOCIAL_VOICE_MAP = {
     "social/admin_broadcast.mp3": "social/admin_broadcast_en.mp3",
@@ -486,6 +486,8 @@
       "fish/fish_puffer.mp3",
       "fish/fish_suckermouth.mp3",
       "fish/fish_piranha.mp3",
+      "fish/fish_abyss_gargoyle.mp3",
+      "fish/fish_emerald_leviathan.mp3",
       "supplies/coin_pay.mp3",
       "supplies/drink.mp3",
       "supplies/eat.mp3",

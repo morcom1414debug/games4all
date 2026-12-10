@@ -241,7 +241,9 @@ window.Combat = (function () {
     // ความคืบหน้าการเก็บสายขึ้นกับพลังคันเบ็ด แรงดึง ความเหนื่อย ขนาดตัวปลา ระยะเหวี่ยง มุม และสไตล์สายเบ็ด
     const tiredBonus = r.fishStamina < r.fishMaxStamina * 0.35 ? 1.45 : 1.0;
     const runSlowdown = r.isFishRunning ? 0.45 : 1.0;
-    const weightResist = 0.9 + Math.min(0.65, r.fishWeight * 0.035);
+    const bossResist =
+      r.activeFish.id === "emerald_leviathan" ? 3.1 : r.activeFish.id === "abyss_gargoyle" ? 2.2 : 1.0;
+    const weightResist = (0.9 + Math.min(0.65, r.fishWeight * 0.035)) * bossResist;
     const progressGain =
       (((3.8 + r.pullLevel * 1.35) * rod.power * tiredBonus * runSlowdown) / weightResist) *
       cfg.reelRate *
@@ -518,6 +520,18 @@ window.Combat = (function () {
           if (!profile.unlockedTitles.includes("abyss_conqueror")) {
             profile.unlockedTitles.push("abyss_conqueror");
           }
+          profile.equippedTitleId = "abyss_conqueror";
+        } else if (fish.id === "abyss_gargoyle") {
+          if (!Array.isArray(profile.unlockedTitles)) profile.unlockedTitles = ["rookie"];
+          if (!profile.unlockedTitles.includes("abyss_challenger")) {
+            profile.unlockedTitles.push("abyss_challenger");
+          }
+          if (profile.equippedTitleId !== "abyss_conqueror") {
+            profile.equippedTitleId = "abyss_challenger";
+          }
+        }
+        if (fish.id === "emerald_leviathan" || fish.id === "abyss_gargoyle") {
+          profile.abyssClearedDayKey = getAbyssDayKey0600();
         }
         Missions.onFishCaught(fish, weight, profile.selectedBaitId, r.castLevel);
         claimableMissions = Missions.getClaimableMissions();

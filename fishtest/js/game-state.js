@@ -61,6 +61,7 @@ window.GameState = (function () {
     templeDaily: { dateKey: "", count: 0, wonToday: false },
     catPet: { streakDays: 0, todayKey: "", todayFedCount: 0, lastCompletedDayKey: "", pool: null, petCat: null },
     abyssLockDayKey: "",
+    abyssClearedDayKey: "",
     abyssStorySeen: false,
     coinGiftLog: {},
     giftsSentCount: 0,

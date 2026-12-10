@@ -1,4 +1,4 @@
-window.Fishing = (function () {
+﻿window.Fishing = (function () {
   const CAST_DISTANCES = { 1: 30, 2: 55, 3: 85 };
   const CAST_LABELS = { 1: "ระดับ 1 (ใกล้)", 2: "ระดับ 2 (กลาง)", 3: "ระดับ 3 (ไกล)" };
   const HOOK_WINDOWS = { 1: 4.2, 2: 2.8, 3: 1.9 };
@@ -187,6 +187,20 @@ window.Fishing = (function () {
     }
 
     const p = GameState.profile;
+    if (!r.duel && p.spotId === "emerald_abyss") {
+      const d = new Date(Date.now() - 6 * 60 * 60 * 1000);
+      const dayKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      if (p.abyssClearedDayKey === dayKey) {
+        const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+        AudioEngine.play("system/fail.mp3", "alerts");
+        ScreenReader.announceAlert(
+          isEn
+            ? "You have already caught today's Abyss Boss (1 per day)! Change spot or return tomorrow at 06:00."
+            : "วันนี้คุณตกบอสในวังมรกตครบโควตาแล้ว (จำกัดวันละ 1 ตัว) กรุณาเปลี่ยนจุดหรือกลับมาใหม่พรุ่งนี้ 06:00 น."
+        );
+        return;
+      }
+    }
     if (overrideCastLevel !== undefined && overrideCastLevel !== null) {
       const lv = Math.max(1, Math.min(3, Number(overrideCastLevel) || 1));
       r.castLevel = lv;

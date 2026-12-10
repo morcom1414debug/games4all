@@ -635,6 +635,8 @@ window.I18N = (function () {
     "จับปลาบึกยักษ์ระดับตำนานได้สำเร็จ": "Land the Legendary Giant Mekong Catfish",
     "ปราบและจับบอสพญามัจฉามรกตในวังมรกตใต้บาดาลได้สำเร็จ":
       "Defeat and catch the Emerald Leviathan boss in the Emerald Abyss Sanctum",
+    "ปราบรองบอสอสุรีแห่งห้วงลึกในวังมรกตใต้บาดาลได้สำเร็จ":
+      "Defeat the Abyssal Gargoyle sub-boss in the Emerald Abyss Sanctum",
     "ชนะการดวลตกปลา 1 ครั้ง": "Win 1 fishing duel",
     "ชนะการดวลตกปลาครบ 5 ครั้ง": "Win 5 fishing duels",
     "ส่งของขวัญหรือ Coins ให้เพื่อนครบ 5 ครั้ง": "Send gifts or Coins to friends 5 times",
@@ -947,6 +949,7 @@ window.I18N = (function () {
     "นักล่าปลาหายาก": "Rare Fish Hunter",
     "ผู้พิชิตปลาบึกยักษ์": "Giant Catfish Slayer",
     "👑 ผู้พิชิตวังมรกต": "👑 Conqueror of the Emerald Abyss",
+    "⚔️ ผู้ปราบอสุรีห้วงลึก": "⚔️ Slayer of the Abyssal Gargoyle",
     "นักประลองมือใหม่": "Duel Challenger",
     "เจ้าแห่งลานประลอง": "Arena Champion",
     "สายเปย์ใจดี": "Generous Friend",

@@ -2201,12 +2201,15 @@
     const hasRod6 = p.equippedRodId === "rod_6";
     const hasLine6 = p.equippedLineId === "line_6";
     const hasFloatTop = p.equippedFloatId === "float_6" || p.equippedFloatId === "float_token_gold";
-    const lockedToday = p.abyssLockDayKey === getAbyssDayKey0600();
+    const dayKey = getAbyssDayKey0600();
+    const lockedToday = p.abyssLockDayKey === dayKey;
+    const clearedToday = p.abyssClearedDayKey === dayKey;
     const missing = [];
     if (!hasCat) missing.push(isEn ? "Cat Partner (7-day quest)" : "น้องแมวคู่หูนำทาง (ภารกิจ 7 วัน)");
     if (!hasRod6) missing.push(isEn ? "Equip Dam Titan Rod (Lv.6)" : "สวมใส่คันเบ็ดจ้าวเขื่อนยักษ์");
     if (!hasLine6) missing.push(isEn ? "Equip Special Kevlar Line (Lv.6)" : "สวมใส่สายเคฟลาร์ถักพิเศษ");
     if (!hasFloatTop) missing.push(isEn ? "Equip Deep Titanium or Gold Lucky Float" : "สวมใส่ทุ่นไทเทเนียมน้ำลึก หรือ ทุ่นทองคำนำโชค");
+    if (clearedToday) missing.push(isEn ? "Boss already caught today (1/day, resets 06:00)" : "วันนี้ปราบบอสไปแล้ว (จำกัดวันละ 1 ตัว รีเซ็ต 06:00 น.)");
     if (lockedToday) missing.push(isEn ? "Locked until 06:00 tomorrow (3 failures today)" : "ติดล็อกถึงพรุ่งนี้ 06:00 น. (พลาดครบ 3 ครั้งแล้ววันนี้)");
   return {
       damUnlocked,
@@ -7971,8 +7974,8 @@
         const msg = document.createElement("p");
         msg.className = "intro-text";
         msg.textContent = isEn
-          ? `Caught ${fishName} (${weight} kg, ${lengthCm} cm)! Rewards: +${earnedCoins} Coins & +${earnedTokens} Rare Tokens.${isMainBoss ? " Unlocked secret title: 👑 Conqueror of the Emerald Abyss! Broadcasted to all players." : ""}`
-          : `จับ ${fishName} (${weight} กก., ยาว ${lengthCm} ซม.) สำเร็จ! ได้รับ +${earnedCoins} Coins และ +${earnedTokens} Rare Tokens${isMainBoss ? " • ปลดล็อกฉายาลับ: 👑 ผู้พิชิตวังมรกต! และประกาศความสำเร็จให้ผู้เล่นทราบแล้ว" : ""}`;
+          ? `Caught ${fishName} (${weight} kg, ${lengthCm} cm)! Rewards: +${earnedCoins} Coins & +${earnedTokens} Rare Tokens.${isMainBoss ? " Unlocked & equipped secret title: 👑 Conqueror of the Emerald Abyss! Broadcasted to all players." : " Unlocked secret title: ⚔️ Slayer of the Abyssal Gargoyle! Broadcasted to all players."} (Daily boss limit reached — resets at 06:00)`
+          : `จับ ${fishName} (${weight} กก., ยาว ${lengthCm} ซม.) สำเร็จ! ได้รับ +${earnedCoins} Coins และ +${earnedTokens} Rare Tokens${isMainBoss ? " • ปลดล็อกและสวมใส่ฉายาลับ: 👑 ผู้พิชิตวังมรกต อัตโนมัติแล้ว! และประกาศความสำเร็จให้ผู้เล่นทราบแล้ว" : " • ปลดล็อกฉายาลับ: ⚔️ ผู้ปราบอสุรีห้วงลึก แล้ว! และประกาศความสำเร็จให้ผู้เล่นทราบแล้ว"} (ครบโควตาบอสวันนี้แล้ว รีเซ็ตพรุ่งนี้ 06:00 น.)`;
         body.appendChild(msg);
 
         const okBtn = document.createElement("button");
@@ -7981,6 +7984,8 @@
         okBtn.textContent = isEn ? "Awesome!" : "ยอดเยี่ยม!";
         okBtn.addEventListener("click", () => {
           GameState.round.isUnlockPaused = false;
+          refreshSpotSelector();
+          render();
           closeModal(true);
           if (typeof onAfter === "function") onAfter();
         });
