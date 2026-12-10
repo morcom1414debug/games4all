@@ -1034,6 +1034,11 @@ window.GameMain = (function () {
       const lineStyle = window.FishArt
         ? FishArt.getLineStyle(GameState.profile.equippedLineId)
         : { color: "rgba(230, 245, 255, 0.75)", width: 1.4 };
+      ctx.save();
+      if (lineStyle.glowColor && r.tension < 70) {
+        ctx.shadowColor = lineStyle.glowColor;
+        ctx.shadowBlur = 9;
+      }
       ctx.strokeStyle = r.tension >= 70 ? "#ff6b6b" : lineStyle.color;
       ctx.lineWidth = r.phase === "fighting" ? Math.max(2.0, lineStyle.width + 0.4) : lineStyle.width;
       const lineSlack = isInFlight ? -18 : r.phase === "fighting" ? 0 : 24;
@@ -1041,6 +1046,7 @@ window.GameMain = (function () {
       ctx.moveTo(rodTipX, rodTipY);
       ctx.quadraticCurveTo((rodTipX + floatX) * 0.5, Math.max(rodTipY, floatY) + lineSlack, floatX, floatY);
       ctx.stroke();
+      ctx.restore();
 
       // ปลาว่ายเข้ามาตอด/กินเหยื่อใต้น้ำ (เห็นหัว-หางชัดเจนขณะเข้าหาทุ่น)
       if (
@@ -1200,13 +1206,19 @@ window.GameMain = (function () {
       const rodStyle = window.FishArt
         ? FishArt.getRodStyle(GameState.profile.equippedRodId)
         : { blank: "#d4a373", grip: "#582f0e", accent: "#fef08a", bamboo: true, glow: false };
+      ctx.save();
+      if (rodStyle.auraColor) {
+        ctx.shadowColor = rodStyle.auraColor;
+        ctx.shadowBlur = rodStyle.tier >= 8 ? 16 : 11;
+      }
       ctx.strokeStyle = rodStyle.blank;
-      ctx.lineWidth = 7;
+      ctx.lineWidth = rodStyle.tier >= 7 ? 7.5 : 7;
       ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(rodBaseX, rodBaseY);
       ctx.quadraticCurveTo(w * 0.51, h * 0.74, rodTipX, rodTipY);
       ctx.stroke();
+      ctx.restore();
 
       // ด้ามจับด้านล่าง
       ctx.strokeStyle = rodStyle.grip;
@@ -1216,15 +1228,30 @@ window.GameMain = (function () {
       ctx.lineTo(w * 0.503, h * 0.89);
       ctx.stroke();
 
+      if (rodStyle.trim) {
+        ctx.strokeStyle = rodStyle.trim;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(rodBaseX - 3, rodBaseY - 6);
+        ctx.lineTo(rodBaseX + 3, rodBaseY - 6);
+        ctx.stroke();
+      }
+
       // ข้อปล้องไม้ไผ่หรือจุดไกด์สายเบ็ด
       ctx.fillStyle = rodStyle.accent;
       [0.35, 0.6, 0.82].forEach((t) => {
         const gx = (1 - t) * (1 - t) * rodBaseX + 2 * (1 - t) * t * (w * 0.51) + t * t * rodTipX;
         const gy = (1 - t) * (1 - t) * rodBaseY + 2 * (1 - t) * t * (h * 0.74) + t * t * rodTipY;
         ctx.beginPath();
-        ctx.arc(gx, gy, rodStyle.glow ? 3.2 : 2.5, 0, Math.PI * 2);
+        ctx.arc(gx, gy, rodStyle.tier >= 7 ? 3.8 : rodStyle.glow ? 3.2 : 2.5, 0, Math.PI * 2);
         ctx.fill();
       });
+      if (rodStyle.tier >= 7) {
+        ctx.fillStyle = rodStyle.trim || "#fde047";
+        ctx.beginPath();
+        ctx.arc(rodTipX, rodTipY, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     // แอนิเมชันปลาถูกดึงขึ้นเหนือผิวน้ำและตกลงในกระชังข้างตัวคนตก (หรือปล่อย/กระโดดกลับลงน้ำสำหรับปลาตัวป่วน)

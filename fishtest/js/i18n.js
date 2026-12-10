@@ -857,6 +857,8 @@ window.I18N = (function () {
     "ปลาดุก": "Walking Catfish",
 
     // Gear & Baits & Bags
+    "คันเบ็ดราชันย์อสนีบาต": "Thunder King Rod",
+    "คันเบ็ดมรกตบาดาล": "Emerald Abyss Rod",
     "คันเบ็ดจ้าวเขื่อนยักษ์": "Titan Dam Rod",
     "คันเบ็ดทองคำแห่งตำนาน": "Legendary Golden Rod",
     "คันเบ็ดเรซิ่นคาร์บอน (พิเศษ)": "Resin Carbon Rod (Special)",
@@ -870,6 +872,8 @@ window.I18N = (function () {
     "คันเบ็ดไฟเบอร์กลาส (สปีด)": "Fiberglass Rod (Speed)",
     "คันเบ็ดไฟเบอร์กลาส (คุมสาย)": "Fiberglass Rod (Control)",
     "คันเบ็ดไม้ไผ่": "Bamboo Rod",
+    "สายเคฟลาร์นาโนอสนี": "Thunder Nano Kevlar Line",
+    "สายถักเกล็ดมังกร": "Dragonscale Braided Line",
     "สายเคฟลาร์ถักพิเศษ": "Braided Kevlar Line",
     "สายไหมจักรพรรดิ": "Emperor Silk Line",
     "สายถักไทเทเนียม (พิเศษ)": "Titanium Braid (Special)",
@@ -884,6 +888,8 @@ window.I18N = (function () {
     "สายเอ็นเหนียวพิเศษ (เหนียว)": "Heavy Nylon Line (Tough)",
     "สายเอ็นมาตรฐาน": "Standard Nylon Line",
     "ทุ่นทองคำนำโชค (พิเศษ)": "Lucky Golden Float (Special)",
+    "ทุ่นวายุสลาตัน": "Tempest Storm Float",
+    "ทุ่นผลึกมรกต": "Emerald Crystal Float",
     "ทุ่นไทเทเนียมน้ำลึก": "Deep Titanium Float",
     "ทุ่นน้ำลึกแม่นยำ": "Precision Deep Float",
     "ทุ่นเรืองแสง": "Glowing Float",

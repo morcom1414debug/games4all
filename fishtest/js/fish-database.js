@@ -601,7 +601,9 @@ window.FishingDB = (function () {
     { id: "rod_4_ctl", level: 4, style: "คุมสาย", name: "คันเบ็ดโปรซีรีส์ (คุมสาย)", power: 1.62, tensionFactor: 0.86, price: 2100, tokenPrice: 0 },
     { id: "rod_token_pro", level: 4, style: "พิเศษ", name: "คันเบ็ดเรซิ่นคาร์บอน (พิเศษ)", power: 1.82, tensionFactor: 0.88, price: 0, tokenPrice: 20 },
     { id: "rod_5", level: 5, style: "ตำนาน", name: "คันเบ็ดทองคำแห่งตำนาน", power: 2.05, tensionFactor: 0.9, price: 3900, tokenPrice: 0 },
-    { id: "rod_6", level: 6, style: "จ้าวเขื่อน", name: "คันเบ็ดจ้าวเขื่อนยักษ์", power: 2.35, tensionFactor: 0.84, price: 7200, tokenPrice: 0 }
+    { id: "rod_6", level: 6, style: "จ้าวเขื่อน", name: "คันเบ็ดจ้าวเขื่อนยักษ์", power: 2.35, tensionFactor: 0.84, price: 7200, tokenPrice: 0 },
+    { id: "rod_7", level: 7, style: "มรกตบาดาล", name: "คันเบ็ดมรกตบาดาล", power: 2.78, tensionFactor: 0.76, price: 11000, tokenPrice: 15 },
+    { id: "rod_8", level: 8, style: "ราชันย์อสนี", name: "คันเบ็ดราชันย์อสนีบาต", power: 3.15, tensionFactor: 0.7, price: 18000, tokenPrice: 30 }
   ];
 
   const LINES = [
@@ -617,7 +619,9 @@ window.FishingDB = (function () {
     { id: "line_4_ctl", level: 4, style: "เหนียว", name: "สายฟลูออโรคาร์บอน (เหนียว)", maxTensionResist: 1.76, reelBonus: 0.95, price: 2000, tokenPrice: 0 },
     { id: "line_token_pro", level: 4, style: "พิเศษ", name: "สายถักไทเทเนียม (พิเศษ)", maxTensionResist: 1.78, reelBonus: 1.08, price: 0, tokenPrice: 16 },
     { id: "line_5", level: 5, style: "ตำนาน", name: "สายไหมจักรพรรดิ", maxTensionResist: 1.95, reelBonus: 1.05, price: 3600, tokenPrice: 0 },
-    { id: "line_6", level: 6, style: "จ้าวเขื่อน", name: "สายเคฟลาร์ถักพิเศษ", maxTensionResist: 2.25, reelBonus: 1.15, price: 6800, tokenPrice: 0 }
+    { id: "line_6", level: 6, style: "จ้าวเขื่อน", name: "สายเคฟลาร์ถักพิเศษ", maxTensionResist: 2.25, reelBonus: 1.15, price: 6800, tokenPrice: 0 },
+    { id: "line_7", level: 7, style: "มรกตบาดาล", name: "สายถักเกล็ดมังกร", maxTensionResist: 2.68, reelBonus: 1.26, price: 10000, tokenPrice: 12 },
+    { id: "line_8", level: 8, style: "ราชันย์อสนี", name: "สายเคฟลาร์นาโนอสนี", maxTensionResist: 3.05, reelBonus: 1.34, price: 16500, tokenPrice: 25 }
   ];
 
   const FLOATS = [
@@ -626,6 +630,8 @@ window.FishingDB = (function () {
     { id: "float_3", name: "ทุ่นเรืองแสง", desc: "ปลาเข้ามากินเร็วขึ้น 20% | +0.45 วิ | เด่นช่วงเย็น/กลางคืน", biteSpeedMult: 0.8, hookWindowBonus: 0.45, rareBonus: 1.18, nightBonus: true, price: 590, tokenPrice: 0 },
     { id: "float_4", name: "ทุ่นน้ำลึกแม่นยำ", desc: "ปลาเข้ามากินเร็วขึ้น 22% | +0.6 วิ | เพิ่มโอกาสปลาหายาก", biteSpeedMult: 0.78, hookWindowBonus: 0.6, rareBonus: 1.25, price: 1400, tokenPrice: 0 },
     { id: "float_6", name: "ทุ่นไทเทเนียมน้ำลึก", desc: "ปลาเข้ามากินเร็วขึ้น 30% | +0.9 วิ | ดึงดูดปลาหายากสูง", biteSpeedMult: 0.7, hookWindowBonus: 0.9, rareBonus: 1.45, price: 4200, tokenPrice: 0 },
+    { id: "float_7", name: "ทุ่นผลึกมรกต", desc: "ปลาเข้ามากินเร็วขึ้น 39% | +1.12 วิ | ดึงดูดปลาระดับบอสสูง", biteSpeedMult: 0.61, hookWindowBonus: 1.12, rareBonus: 1.65, price: 6500, tokenPrice: 10 },
+    { id: "float_8", name: "ทุ่นวายุสลาตัน", desc: "ปลาเข้ามากินเร็วขึ้น 45% | +1.25 วิ | ดึงดูดบอสตำนานสูงสุด", biteSpeedMult: 0.55, hookWindowBonus: 1.25, rareBonus: 1.85, price: 11000, tokenPrice: 20 },
     { id: "float_token_gold", name: "ทุ่นทองคำนำโชค (พิเศษ)", desc: "ปลาเข้ามากินเร็วขึ้น 28% | +0.75 วิ | ดึงดูดปลาหายากสูง", biteSpeedMult: 0.72, hookWindowBonus: 0.75, rareBonus: 1.4, price: 0, tokenPrice: 13 }
   ];
 

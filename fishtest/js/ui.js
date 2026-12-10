@@ -2232,9 +2232,13 @@
     const isMaelstrom = spotId === "tempest_maelstrom";
     const damUnlocked = Missions.isSpotUnlocked("dam");
     const hasCat = !!(p.catPet && p.catPet.petCat);
-    const hasRod6 = p.equippedRodId === "rod_6";
-    const hasLine6 = p.equippedLineId === "line_6";
-    const hasFloatTop = p.equippedFloatId === "float_6" || p.equippedFloatId === "float_token_gold";
+    const hasRod6 = p.equippedRodId === "rod_6" || p.equippedRodId === "rod_7" || p.equippedRodId === "rod_8";
+    const hasLine6 = p.equippedLineId === "line_6" || p.equippedLineId === "line_7" || p.equippedLineId === "line_8";
+    const hasFloatTop =
+      p.equippedFloatId === "float_6" ||
+      p.equippedFloatId === "float_7" ||
+      p.equippedFloatId === "float_8" ||
+      p.equippedFloatId === "float_token_gold";
     const dayKey = getAbyssDayKey0600();
     const lockedToday = (isMaelstrom ? p.maelstromLockDayKey : p.abyssLockDayKey) === dayKey;
     const clearedToday = (isMaelstrom ? p.maelstromClearedDayKey : p.abyssClearedDayKey) === dayKey;
@@ -3185,22 +3189,39 @@
             }
             card.appendChild(eqBtn);
           } else {
-            const cost = useTokens ? item.tokenPrice : getCoinPrice(item.price);
-            const currencyLabel = useTokens ? "Rare Tokens" : "Coins";
-            const canAfford = useTokens ? p.tokens >= cost : p.coins >= cost;
+            const isHybrid = (item.price || 0) > 0 && (item.tokenPrice || 0) > 0;
+            const coinCost = getCoinPrice(item.price || 0);
+            const tokenCost = item.tokenPrice || 0;
+            const canAfford = isHybrid
+              ? p.coins >= coinCost && p.tokens >= tokenCost
+              : useTokens
+              ? p.tokens >= tokenCost
+              : p.coins >= coinCost;
             const buyBtn = document.createElement("button");
             buyBtn.type = "button";
             buyBtn.className = "btn btn-primary";
-            buyBtn.textContent = `${useTokens ? "แลก" : "ซื้อ"} (${cost} ${currencyLabel})`;
+            buyBtn.textContent = isHybrid
+              ? `ซื้อ (${coinCost} Coins + ${tokenCost} Tokens)`
+              : `${useTokens ? "แลก" : "ซื้อ"} (${useTokens ? tokenCost : coinCost} ${useTokens ? "Rare Tokens" : "Coins"})`;
             buyBtn.disabled = !canAfford;
             buyBtn.setAttribute(
               "aria-label",
-              `${title}, ${desc}, ${useTokens ? "กดเพื่อแลก" : "กดเพื่อซื้อและสวมใส่"} ${cost} ${currencyLabel}`
+              isHybrid
+                ? `${title}, ${desc}, กดเพื่อซื้อและสวมใส่ ${coinCost} Coins และ ${tokenCost} Rare Tokens`
+                : `${title}, ${desc}, ${useTokens ? "กดเพื่อแลก" : "กดเพื่อซื้อและสวมใส่"} ${useTokens ? tokenCost : coinCost} ${useTokens ? "Rare Tokens" : "Coins"}`
             );
             buyBtn.addEventListener("click", () => {
-              if (useTokens ? p.tokens < cost : p.coins < cost) return;
-              if (useTokens) p.tokens -= cost;
-              else p.coins -= cost;
+              if (isHybrid) {
+                if (p.coins < coinCost || p.tokens < tokenCost) return;
+                p.coins -= coinCost;
+                p.tokens -= tokenCost;
+              } else if (useTokens) {
+                if (p.tokens < tokenCost) return;
+                p.tokens -= tokenCost;
+              } else {
+                if (p.coins < coinCost) return;
+                p.coins -= coinCost;
+              }
 
               if (!Array.isArray(p[ownedKey])) p[ownedKey] = [];
               p[ownedKey].push(item.id);
@@ -3279,39 +3300,54 @@
           body.appendChild(card);
         });
       } else if (activeTab === "rods") {
-        const coinRods = FishingDB.RODS.filter((r) => !r.tokenPrice);
+        const coinRods = FishingDB.RODS.filter((r) => !r.tokenPrice || r.price > 0);
         renderGearList(
           coinRods,
           "ownedRods",
           "equippedRodId",
           "rodLevel",
-          (r) =>
-            `พลังดึง ${r.power}x | ความตึงสาย ${Math.round((r.tensionFactor || 1) * 100)}%${
-              r.price ? ` | ราคา ${r.price} Coins` : " | อุปกรณ์เริ่มต้น"
-            }`,
+          (r) => {
+            const pText = r.price && r.tokenPrice
+              ? ` | ราคา ${r.price} Coins + ${r.tokenPrice} Rare Tokens`
+              : r.price
+              ? ` | ราคา ${r.price} Coins`
+              : " | อุปกรณ์เริ่มต้น";
+            return `พลังดึง ${r.power}x | ความตึงสาย ${Math.round((r.tensionFactor || 1) * 100)}%${pText}`;
+          },
           false
         );
       } else if (activeTab === "lines") {
-        const coinLines = FishingDB.LINES.filter((l) => !l.tokenPrice);
+        const coinLines = FishingDB.LINES.filter((l) => !l.tokenPrice || l.price > 0);
         renderGearList(
           coinLines,
           "ownedLines",
           "equippedLineId",
           "lineLevel",
-          (l) =>
-            `ทนแรงตึง ${l.maxTensionResist}x | เก็บสาย ${l.reelBonus || 1}x${
-              l.price ? ` | ราคา ${l.price} Coins` : " | อุปกรณ์เริ่มต้น"
-            }`,
+          (l) => {
+            const pText = l.price && l.tokenPrice
+              ? ` | ราคา ${l.price} Coins + ${l.tokenPrice} Rare Tokens`
+              : l.price
+              ? ` | ราคา ${l.price} Coins`
+              : " | อุปกรณ์เริ่มต้น";
+            return `ทนแรงตึง ${l.maxTensionResist}x | เก็บสาย ${l.reelBonus || 1}x${pText}`;
+          },
           false
         );
       } else if (activeTab === "floats") {
-        const coinFloats = FishingDB.FLOATS.filter((f) => !f.tokenPrice);
+        const coinFloats = FishingDB.FLOATS.filter((f) => !f.tokenPrice || f.price > 0);
         renderGearList(
           coinFloats,
           "ownedFloats",
           "equippedFloatId",
           null,
-          (f) => `${f.desc}${f.price ? ` | ราคา ${f.price} Coins` : " | อุปกรณ์เริ่มต้น"}`,
+          (f) => {
+            const pText = f.price && f.tokenPrice
+              ? ` | ราคา ${f.price} Coins + ${f.tokenPrice} Rare Tokens`
+              : f.price
+              ? ` | ราคา ${f.price} Coins`
+              : " | อุปกรณ์เริ่มต้น";
+            return `${f.desc}${pText}`;
+          },
           false
         );
       } else if (activeTab === "bags") {
@@ -3452,7 +3488,7 @@
 
         // อุปกรณ์พิเศษที่ใช้ Rare Tokens
         renderGearList(
-          FishingDB.RODS.filter((r) => r.tokenPrice > 0),
+          FishingDB.RODS.filter((r) => r.tokenPrice > 0 && !r.price),
           "ownedRods",
           "equippedRodId",
           "rodLevel",
@@ -3460,7 +3496,7 @@
           true
         );
         renderGearList(
-          FishingDB.LINES.filter((l) => l.tokenPrice > 0),
+          FishingDB.LINES.filter((l) => l.tokenPrice > 0 && !l.price),
           "ownedLines",
           "equippedLineId",
           "lineLevel",
@@ -3468,7 +3504,7 @@
           true
         );
         renderGearList(
-          FishingDB.FLOATS.filter((f) => f.tokenPrice > 0),
+          FishingDB.FLOATS.filter((f) => f.tokenPrice > 0 && !f.price),
           "ownedFloats",
           "equippedFloatId",
           null,

@@ -462,7 +462,9 @@ window.FishArt = (function () {
     rod_4_ctl: { blank: "#15803d", grip: "#090d16", accent: "#86efac", bamboo: false, glow: true },
     rod_token_pro: { blank: "#7c3aed", grip: "#1e1b4b", accent: "#c4b5fd", bamboo: false, glow: true },
     rod_5: { blank: "#eab308", grip: "#451a03", accent: "#fef08a", bamboo: false, glow: true },
-    rod_6: { blank: "#312e81", grip: "#020617", accent: "#facc15", bamboo: false, glow: true }
+    rod_6: { blank: "#312e81", grip: "#020617", accent: "#facc15", bamboo: false, glow: true },
+    rod_7: { blank: "#059669", grip: "#022c22", accent: "#6ee7b7", trim: "#facc15", bamboo: false, glow: true, auraColor: "rgba(16, 185, 129, 0.78)", tier: 7 },
+    rod_8: { blank: "#1d4ed8", grip: "#090d16", accent: "#38bdf8", trim: "#fde047", bamboo: false, glow: true, auraColor: "rgba(56, 189, 248, 0.9)", tier: 8 }
   };
 
   const LINE_STYLES = {
@@ -478,7 +480,9 @@ window.FishArt = (function () {
     line_4_ctl: { color: "#a3e635", spool: "#65a30d", width: 2.4 },
     line_token_pro: { color: "#c4b5fd", spool: "#7c3aed", width: 2.5 },
     line_5: { color: "#fbbf24", spool: "#b45309", width: 2.6 },
-    line_6: { color: "#facc15", spool: "#1e293b", width: 3.0 }
+    line_6: { color: "#facc15", spool: "#1e293b", width: 3.0 },
+    line_7: { color: "#34d399", spool: "#064e3b", width: 3.3, glowColor: "rgba(52, 211, 153, 0.65)", trim: "#facc15" },
+    line_8: { color: "#38bdf8", spool: "#1e3a8a", width: 3.6, glowColor: "rgba(56, 189, 248, 0.8)", trim: "#fde047" }
   };
 
   const FLOAT_STYLES = {
@@ -487,6 +491,8 @@ window.FishArt = (function () {
     float_3: { top: "#4ade80", bottom: "#ecfccb", shape: "glow", glowColor: "rgba(74, 222, 128, 0.55)" },
     float_4: { top: "#38bdf8", bottom: "#0f172a", shape: "rocket", glowColor: "rgba(56, 189, 248, 0.35)" },
     float_6: { top: "#cbd5e1", bottom: "#0284c7", shape: "titanium", glowColor: "rgba(14, 165, 233, 0.5)" },
+    float_7: { top: "#34d399", bottom: "#064e3b", shape: "emerald_crystal", glowColor: "rgba(16, 185, 129, 0.72)", trim: "#fde047" },
+    float_8: { top: "#38bdf8", bottom: "#1e1b4b", shape: "storm_core", glowColor: "rgba(56, 189, 248, 0.85)", trim: "#fde047" },
     float_token_gold: { top: "#facc15", bottom: "#b45309", shape: "gold", glowColor: "rgba(250, 204, 21, 0.65)" }
   };
 
@@ -508,14 +514,79 @@ window.FishArt = (function () {
     ctx.translate(x, y + bobOffset);
     ctx.scale(scale, scale);
 
-    if (st.glowColor && (isNight || st.shape === "gold" || st.shape === "glow")) {
+    if (
+      st.glowColor &&
+      (isNight ||
+        st.shape === "gold" ||
+        st.shape === "glow" ||
+        st.shape === "emerald_crystal" ||
+        st.shape === "storm_core")
+    ) {
       ctx.fillStyle = st.glowColor;
       ctx.beginPath();
-      ctx.arc(0, -1, 12, 0, Math.PI * 2);
+      ctx.arc(0, -1, st.shape === "storm_core" ? 15 : 13, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    if (st.shape === "slim" || st.shape === "rocket" || st.shape === "titanium") {
+    if (st.shape === "emerald_crystal") {
+      // ทุ่นผลึกมรกต (Lv.7)
+      ctx.fillStyle = st.top;
+      ctx.beginPath();
+      ctx.moveTo(0, -13);
+      ctx.lineTo(6.5, -1);
+      ctx.lineTo(0, 2);
+      ctx.lineTo(-6.5, -1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = st.bottom;
+      ctx.beginPath();
+      ctx.moveTo(-6.5, -1);
+      ctx.lineTo(6.5, -1);
+      ctx.lineTo(0, 11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = st.trim || "#fde047";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-6.5, -1);
+      ctx.lineTo(6.5, -1);
+      ctx.stroke();
+      ctx.strokeStyle = "#a7f3d0";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(0, -13);
+      ctx.lineTo(0, -18);
+      ctx.stroke();
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath();
+      ctx.arc(0, -18, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (st.shape === "storm_core") {
+      // ทุ่นวายุสลาตัน (Lv.8)
+      ctx.fillStyle = st.bottom;
+      ctx.beginPath();
+      ctx.arc(0, 0, 7.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = st.top;
+      ctx.beginPath();
+      ctx.arc(0, -1.5, 5.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = st.trim || "#fde047";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 10.5, 3.6, -0.32, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = "#e0f2fe";
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.moveTo(0, -7);
+      ctx.lineTo(0, -17);
+      ctx.stroke();
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath();
+      ctx.arc(0, -18, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (st.shape === "slim" || st.shape === "rocket" || st.shape === "titanium") {
       // ทรงเพรียว / จรวด
       ctx.fillStyle = st.top;
       ctx.beginPath();
@@ -570,21 +641,37 @@ window.FishArt = (function () {
 
     if (category === "rod") {
       const st = getRodStyle(itemId);
+      ctx.save();
+      if (st.auraColor) {
+        ctx.shadowColor = st.auraColor;
+        ctx.shadowBlur = st.tier >= 8 ? 14 : 10;
+      }
       ctx.strokeStyle = st.blank;
-      ctx.lineWidth = 4.5;
+      ctx.lineWidth = st.tier >= 7 ? 5 : 4.5;
       ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(10, height - 10);
       ctx.quadraticCurveTo(width * 0.45, height * 0.45, width - 10, 10);
       ctx.stroke();
+      ctx.restore();
 
       // ด้ามจับ
       ctx.strokeStyle = st.grip;
       ctx.lineWidth = 7;
+      ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(10, height - 10);
       ctx.lineTo(20, height - 18);
       ctx.stroke();
+
+      if (st.trim) {
+        ctx.strokeStyle = st.trim;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(19, height - 17);
+        ctx.lineTo(22, height - 20);
+        ctx.stroke();
+      }
 
       // ไกด์/ลวดลาย
       ctx.fillStyle = st.accent;
@@ -592,16 +679,32 @@ window.FishArt = (function () {
         const gx = 10 + (width - 20) * t;
         const gy = height - 10 - (height - 20) * Math.pow(t, 0.9);
         ctx.beginPath();
-        ctx.arc(gx, gy, 2.2, 0, Math.PI * 2);
+        ctx.arc(gx, gy, st.tier >= 7 ? 2.7 : 2.2, 0, Math.PI * 2);
         ctx.fill();
       });
+      if (st.tier >= 7) {
+        ctx.fillStyle = st.trim || "#fde047";
+        ctx.beginPath();
+        ctx.arc(width - 10, 10, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else if (category === "line") {
       const st = getLineStyle(itemId);
       // ม้วนสายเบ็ด
+      ctx.save();
+      if (st.glowColor) {
+        ctx.shadowColor = st.glowColor;
+        ctx.shadowBlur = 10;
+      }
       ctx.fillStyle = st.spool;
       ctx.beginPath();
       ctx.arc(width * 0.46, height * 0.52, 16, 0, Math.PI * 2);
       ctx.fill();
+      if (st.trim) {
+        ctx.strokeStyle = st.trim;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      }
       ctx.strokeStyle = st.color;
       ctx.lineWidth = Math.max(2, st.width + 0.5);
       ctx.beginPath();
@@ -611,6 +714,7 @@ window.FishArt = (function () {
       ctx.moveTo(width * 0.46 + 11, height * 0.52);
       ctx.quadraticCurveTo(width - 6, height * 0.35, width - 8, 12);
       ctx.stroke();
+      ctx.restore();
       ctx.fillStyle = "#0f172a";
       ctx.beginPath();
       ctx.arc(width * 0.46, height * 0.52, 5, 0, Math.PI * 2);
