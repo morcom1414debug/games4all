@@ -778,6 +778,20 @@
     );
   }
 
+  function getDuelReturnSpotId() {
+    const curSpot = GameState.profile.spotId;
+    if (curSpot === "duel_arena") return "dock";
+    if (
+      (curSpot === "emerald_abyss" || curSpot === "tempest_maelstrom") &&
+      (GameState.profile.activeSecretChartSpotId === curSpot || !getAbyssGateState(curSpot).canEnterByNormal)
+    ) {
+      GameState.profile.activeSecretChartSpotId = "";
+      GameState.save();
+      return getSafeReturnSpotId();
+    }
+    return curSpot || "dock";
+  }
+
   function openDuelCountdownModal(duel) {
     stopDuelTimers();
     const myKey = CloudAuth.getCurrentUserKey();
@@ -787,7 +801,7 @@
 
     duelReturnState = {
       screen: currentScreen,
-      spotId: GameState.profile.spotId === "duel_arena" ? "dock" : GameState.profile.spotId,
+      spotId: getDuelReturnSpotId(),
       wasFocusMode: inFocusMode
     };
     duelOneMinWarned = false;
@@ -1819,7 +1833,7 @@
               } else {
                 duelReturnState = {
                   screen: currentScreen,
-                  spotId: GameState.profile.spotId === "duel_arena" ? "dock" : GameState.profile.spotId,
+                  spotId: getDuelReturnSpotId(),
                   wasFocusMode: inFocusMode
                 };
                 GameState.round.duel = {
@@ -1984,6 +1998,16 @@
           ScreenReader.announceStatus("ออกจากการดวลและกลับหน้าแรกแล้ว");
         });
         return;
+      }
+      const curP = GameState.profile;
+      if (
+        (curP.spotId === "emerald_abyss" || curP.spotId === "tempest_maelstrom") &&
+        (curP.activeSecretChartSpotId === curP.spotId || !getAbyssGateState(curP.spotId).canEnterByNormal)
+      ) {
+        curP.activeSecretChartSpotId = "";
+        curP.spotId = getSafeReturnSpotId();
+        GameState.save();
+        refreshSpotSelector();
       }
       exitFocusMode(false);
       const reduceMotion = !!(GameState.profile.settings && GameState.profile.settings.reduceMotion);
@@ -2214,6 +2238,8 @@
     const dayKey = getAbyssDayKey0600();
     const lockedToday = (isMaelstrom ? p.maelstromLockDayKey : p.abyssLockDayKey) === dayKey;
     const clearedToday = (isMaelstrom ? p.maelstromClearedDayKey : p.abyssClearedDayKey) === dayKey;
+    const hasChart = (Number(p.secretSeaCharts) || 0) > 0;
+    const chartUsedToday = p.secretChartUseDayKey === dayKey && (Number(p.secretChartUsedToday) || 0) >= 1;
     const missing = [];
     if (!hasCat) missing.push(isEn ? "Cat Partner (7-day quest)" : "น้องแมวคู่หูนำทาง (ภารกิจ 7 วัน)");
     if (!hasRod6) missing.push(isEn ? "Equip Dam Titan Rod (Lv.6)" : "สวมใส่คันเบ็ดจ้าวเขื่อนยักษ์");
@@ -2221,6 +2247,14 @@
     if (!hasFloatTop) missing.push(isEn ? "Equip Deep Titanium or Gold Lucky Float" : "สวมใส่ทุ่นไทเทเนียมน้ำลึก หรือ ทุ่นทองคำนำโชค");
     if (clearedToday) missing.push(isEn ? "Boss already caught today (1/day, resets 06:00)" : "วันนี้ปราบบอสไปแล้ว (จำกัดวันละ 1 ตัว รีเซ็ต 06:00 น.)");
     if (lockedToday) missing.push(isEn ? "Locked until 06:00 tomorrow (3 failures today)" : "ติดล็อกถึงพรุ่งนี้ 06:00 น. (พลาดครบ 3 ครั้งแล้ววันนี้)");
+    const canEnterByNormal = damUnlocked && missing.length === 0;
+    const canEnterByChart = !canEnterByNormal && hasChart && !chartUsedToday && !clearedToday && !lockedToday;
+    let missingText = missing.join(isEn ? ", " : " • ");
+    if (!canEnterByNormal && hasChart && chartUsedToday && !clearedToday && !lockedToday) {
+      missingText = isEn
+        ? "Secret Sea Chart daily limit used (1/1, resets 06:00)"
+        : "ใช้สิทธิ์แผนที่ร่องน้ำลับวันนี้ไปแล้ว (1/1 รีเซ็ต 06:00 น.)";
+    }
     return {
       damUnlocked,
       hasCat,
@@ -2228,8 +2262,13 @@
       hasLine6,
       hasFloatTop,
       lockedToday,
-      canEnter: damUnlocked && missing.length === 0,
-      missingText: missing.join(isEn ? ", " : " • "),
+      clearedToday,
+      hasChart,
+      chartUsedToday,
+      canEnterByNormal,
+      canEnterByChart,
+      canEnter: canEnterByNormal || canEnterByChart,
+      missingText,
     };
   }
 
@@ -2240,12 +2279,15 @@
     FishingDB.SPOTS.forEach((sp) => {
       if (sp.secret) {
         const gate = getAbyssGateState(sp.id);
-        if (!gate.damUnlocked) return;
+        const isHere = GameState.profile.spotId === sp.id;
+        if (!gate.damUnlocked && !gate.hasChart && !isHere) return;
         const opt = document.createElement("option");
         opt.value = sp.id;
-        opt.disabled = !gate.canEnter && GameState.profile.spotId !== sp.id;
+        opt.disabled = !gate.canEnter && !isHere;
         opt.textContent = gate.canEnter
-          ? `${sp.name} (${sp.desc} - ปลาเด่น: ${sp.featuredFish})`
+          ? gate.canEnterByChart
+            ? `[แผนที่ร่องน้ำลับ] ${sp.name} (${sp.desc} - ปลาเด่น: ${sp.featuredFish})`
+            : `${sp.name} (${sp.desc} - ปลาเด่น: ${sp.featuredFish})`
           : `[ล็อค] ${sp.name} — ${gate.missingText}`;
         spotSelect.appendChild(opt);
         return;
@@ -3354,6 +3396,60 @@
         gCard.appendChild(gBtn);
         body.appendChild(gCard);
 
+        // แลกแผนที่ร่องน้ำลับ (Secret Sea Chart): 10 Rare Tokens + 1,000 Coins (จำกัดซื้อวันละ 1 ชิ้น รีเซ็ต 06:00 น.)
+        const isEnTok = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+        const dayKeyTok = getAbyssDayKey0600();
+        const chartQty = p.secretSeaCharts || 0;
+        const chartBoughtToday = p.secretChartBuyDayKey === dayKeyTok ? (Number(p.secretChartBoughtToday) || 0) : 0;
+        const chartCanBuyToday = chartBoughtToday < 1;
+        const chartAffordable = p.tokens >= 10 && p.coins >= 1000;
+        const cCard = document.createElement("div");
+        cCard.className = "modal-card";
+        if (window.ItemArt) cCard.appendChild(ItemArt.createItemCanvas("chart", { id: "secret_sea_chart" }, 64, 52));
+        const cInfo = document.createElement("div");
+        cInfo.className = "modal-card-info";
+        cInfo.setAttribute("aria-hidden", "true");
+        cInfo.innerHTML = isEnTok
+          ? `<h3>Secret Sea Chart (Owned: ${chartQty})</h3><p>Enter Stage 9 or 10 once + 3 free Golden Baits | Cost: 10 Rare Tokens + 1,000 Coins | Daily purchase limit: ${chartBoughtToday}/1 (resets 06:00)</p>`
+          : `<h3>แผนที่ร่องน้ำลับ (มีอยู่ ${chartQty})</h3><p>เข้าด่าน 9 หรือ 10 ได้ 1 ครั้ง + แถมเหยื่อทองคำฟรี 3 ชิ้น | ราคา: 10 Rare Tokens + 1,000 Coins | ซื้อได้วันละ ${chartBoughtToday}/1 ชิ้น (รีเซ็ต 06:00 น.)</p>`;
+        cCard.appendChild(cInfo);
+        const cBtn = document.createElement("button");
+        cBtn.type = "button";
+        cBtn.className = "btn btn-primary";
+        cBtn.textContent = !chartCanBuyToday
+          ? isEnTok ? "Daily Limit Reached (1/1)" : "ซื้อครบโควตาวันนี้แล้ว (1/1)"
+          : isEnTok ? "Exchange 1 (10 Tokens + 1,000 Coins)" : "แลก 1 ชิ้น (10 Rare Tokens + 1,000 Coins)";
+        cBtn.disabled = !chartCanBuyToday || !chartAffordable;
+        cBtn.setAttribute(
+          "aria-label",
+          isEnTok
+            ? `Secret Sea Chart, owned ${chartQty}, enter stage 9 or 10 once with 3 free Golden Baits, cost 10 Rare Tokens and 1000 Coins, bought today ${chartBoughtToday} of 1`
+            : `แผนที่ร่องน้ำลับ, มีอยู่ ${chartQty} ชิ้น, เข้าด่าน 9 หรือ 10 ได้ 1 ครั้ง พร้อมเหยื่อทองคำฟรี 3 ชิ้น, ราคา 10 Rare Tokens และ 1000 Coins, ซื้อวันนี้แล้ว ${chartBoughtToday} จาก 1 ชิ้น`
+        );
+        cBtn.addEventListener("click", () => {
+          const curDayKey = getAbyssDayKey0600();
+          const curBought = p.secretChartBuyDayKey === curDayKey ? (Number(p.secretChartBoughtToday) || 0) : 0;
+          if (curBought < 1 && p.tokens >= 10 && p.coins >= 1000) {
+            p.tokens -= 10;
+            p.coins -= 1000;
+            p.secretSeaCharts = (Number(p.secretSeaCharts) || 0) + 1;
+            p.secretChartBuyDayKey = curDayKey;
+            p.secretChartBoughtToday = 1;
+            GameState.save();
+            refreshSpotSelector();
+            AudioEngine.play("equipment/buy.mp3", "ui");
+            ScreenReader.announceResult(
+              isEnTok
+                ? "Exchanged 1 Secret Sea Chart successfully."
+                : "แลกแผนที่ร่องน้ำลับ 1 ชิ้น สำเร็จ"
+            );
+            render();
+            openShop("tokens");
+          }
+        });
+        cCard.appendChild(cBtn);
+        body.appendChild(cCard);
+
         // อุปกรณ์พิเศษที่ใช้ Rare Tokens
         renderGearList(
           FishingDB.RODS.filter((r) => r.tokenPrice > 0),
@@ -3594,7 +3690,7 @@
         const isHere = sp.id === currentId;
         if (sp.secret) {
           const gate = getAbyssGateState(sp.id);
-          if (!gate.damUnlocked && !isHere) return;
+          if (!gate.damUnlocked && !gate.hasChart && !isHere) return;
           const isEnLang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
           const isMaelstrom = sp.id === "tempest_maelstrom";
           const sName = isEnLang
@@ -3727,6 +3823,9 @@
     const r = GameState.round;
     r.travelFromSpotId = GameState.profile.spotId || "dock";
     r.travelToSpotId = spot.id;
+    if (r.travelFromSpotId === "emerald_abyss" || r.travelFromSpotId === "tempest_maelstrom") {
+      GameState.profile.activeSecretChartSpotId = "";
+    }
     GameState.profile.spotId = spot.id;
     GameState.save();
 
@@ -7784,20 +7883,35 @@
   function openAbyssConfirmAndStory(spot) {
     const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
     const isMaelstrom = spot && spot.id === "tempest_maelstrom";
+    const gate = getAbyssGateState(spot && spot.id);
+    const useChart = !!gate.canEnterByChart;
+    const spotNameEn = isMaelstrom ? "Tempest Maelstrom" : "Emerald Abyss Sanctum";
+    const spotNameTh = spot && spot.name ? spot.name : (isMaelstrom ? "วังวนอสนีบาท" : "วังมรกตใต้บาดาล");
     openModal(
-      isMaelstrom
+      useChart
+        ? isEn
+          ? `🗺️ Use Secret Sea Chart — ${spotNameEn}?`
+          : `🗺️ ยืนยันใช้แผนที่ร่องน้ำลับ — ${spotNameTh}`
+        : isMaelstrom
         ? isEn ? "⚡ Enter Tempest Maelstrom?" : "⚡ ยืนยันเข้าสู่วังวนอสนีบาท"
         : isEn ? "⚠️ Enter Emerald Abyss?" : "⚠️ ยืนยันเข้าสู่วังมรกตใต้บาดาล",
       (body) => {
         const warn = document.createElement("p");
         warn.className = "intro-text";
-        warn.textContent = isMaelstrom
-          ? isEn
-            ? "Your cat partner is ready to lead you through the storm mist to Tempest Maelstrom! Warning: If your line snaps or a catch escapes 3 times, the thunder vortex will cast you out, you will lose 60% of your Coins, and the maelstrom will lock until 06:00 tomorrow."
-            : "น้องแมวคู่หูพร้อมนำทางท่านฝ่าหมอกพายุเข้าสู่ 'วังวนอสนีบาท' แล้ว! คำเตือน: หากสายเบ็ดขาดหรือปลาหลุดครบ 3 ครั้ง จะถูกพลังพายุผลักกลับ เสีย Coins 60% และห้ามเข้าสถานที่นี้อีกจนถึง 06:00 น. วันถัดไป"
-          : isEn
-          ? "Your cat partner is ready to guide you to the secret cavern! Warning: If your line snaps or a catch escapes 3 times, the whirlpool will cast you out, you will lose 50% of your Coins, and the cavern will lock until 06:00 tomorrow."
-          : "น้องแมวคู่หูพร้อมนำทางท่านเข้าสู่ถ้ำลับแล้ว! คำเตือน: หากสายเบ็ดขาดหรือปลาหลุดครบ 3 ครั้ง จะถูกพลังน้ำวนผลักกลับ เสีย Coins 50% และห้ามเข้าสถานที่นี้อีกจนถึง 06:00 น. วันถัดไป";
+        if (useChart) {
+          warn.style.whiteSpace = "pre-line";
+          warn.textContent = isEn
+            ? `Use 1 Secret Sea Chart to enter '${spotNameEn}'? (Daily limit: 1 use/day)\n• 1 chart will be consumed immediately and you will receive 3 free Golden Baits (auto-equipped).\n• Leaving, changing spots, or returning to the village ends this entry immediately.\n• If your line snaps or a catch escapes 3 times, you will be cast out and lose ${isMaelstrom ? "60%" : "50%"} of your Coins (remaining Golden Baits stay in your bag).`
+            : `ต้องการใช้ 'แผนที่ร่องน้ำลับ' 1 ชิ้น เพื่อเข้าสู่ '${spotNameTh}' หรือไม่? (ใช้ได้วันละ 1 ครั้ง)\n• ระบบจะหักแผนที่ทันที และมอบเหยื่อทองคำฟรี 3 ชิ้น พร้อมสวมใส่ให้อัตโนมัติ\n• หากออกกลางคัน เปลี่ยนจุดตก หรือกลับหมู่บ้าน จะหมดสิทธิ์เข้าซ้ำทันที\n• หากสายเบ็ดขาดหรือปลาหลุดครบ 3 ครั้ง จะถูกส่งกลับและเสีย Coins ${isMaelstrom ? "60%" : "50%"} (ยังเก็บเหยื่อทองคำที่เหลือกลับไปได้)`;
+        } else {
+          warn.textContent = isMaelstrom
+            ? isEn
+              ? "Your cat partner is ready to lead you through the storm mist to Tempest Maelstrom! Warning: If your line snaps or a catch escapes 3 times, the thunder vortex will cast you out, you will lose 60% of your Coins, and the maelstrom will lock until 06:00 tomorrow."
+              : "น้องแมวคู่หูพร้อมนำทางท่านฝ่าหมอกพายุเข้าสู่ 'วังวนอสนีบาท' แล้ว! คำเตือน: หากสายเบ็ดขาดหรือปลาหลุดครบ 3 ครั้ง จะถูกพลังพายุผลักกลับ เสีย Coins 60% และห้ามเข้าสถานที่นี้อีกจนถึง 06:00 น. วันถัดไป"
+            : isEn
+            ? "Your cat partner is ready to guide you to the secret cavern! Warning: If your line snaps or a catch escapes 3 times, the whirlpool will cast you out, you will lose 50% of your Coins, and the cavern will lock until 06:00 tomorrow."
+            : "น้องแมวคู่หูพร้อมนำทางท่านเข้าสู่ถ้ำลับแล้ว! คำเตือน: หากสายเบ็ดขาดหรือปลาหลุดครบ 3 ครั้ง จะถูกพลังน้ำวนผลักกลับ เสีย Coins 50% และห้ามเข้าสถานที่นี้อีกจนถึง 06:00 น. วันถัดไป";
+        }
         body.appendChild(warn);
 
         const row = document.createElement("div");
@@ -7809,10 +7923,39 @@
         const enterBtn = document.createElement("button");
         enterBtn.type = "button";
         enterBtn.className = "btn btn-primary btn-large";
-        enterBtn.textContent = isMaelstrom
+        enterBtn.textContent = useChart
+          ? isEn ? "🗺️ Use Secret Sea Chart & Enter" : "🗺️ ยืนยันใช้แผนที่ร่องน้ำลับ"
+          : isMaelstrom
           ? isEn ? "⚡ Follow Cat Partner into the Storm" : "⚡ ให้น้องแมวนำทางฝ่าพายุ"
           : isEn ? "🌌 Follow Cat Partner (Start Story)" : "🌌 ให้น้องแมวนำทางเข้าสู่ถ้ำ";
         enterBtn.addEventListener("click", () => {
+          enterBtn.disabled = true;
+          if (useChart) {
+            const p = GameState.profile;
+            const dayKey = getAbyssDayKey0600();
+            const chartUsedToday = p.secretChartUseDayKey === dayKey && (Number(p.secretChartUsedToday) || 0) >= 1;
+            if ((Number(p.secretSeaCharts) || 0) <= 0 || chartUsedToday) {
+              closeModal();
+              return;
+            }
+            p.secretSeaCharts = Math.max(0, (Number(p.secretSeaCharts) || 0) - 1);
+            p.secretChartUseDayKey = dayKey;
+            p.secretChartUsedToday = 1;
+            p.activeSecretChartSpotId = spot.id;
+            if (isMaelstrom) {
+              p.maelstromFailsDayKey = dayKey;
+              p.maelstromFails = 0;
+            } else {
+              p.abyssFailsDayKey = dayKey;
+              p.abyssFails = 0;
+            }
+            if (!p.baits) p.baits = {};
+            p.baits.golden_bait = (Number(p.baits.golden_bait) || 0) + 3;
+            p.selectedBaitId = "golden_bait";
+            GameState.save();
+            refreshBaitSelector();
+            refreshSpotSelector();
+          }
           startAbyssStoryCutscene(spot);
         });
 
@@ -8065,16 +8208,32 @@
     );
   }
 
+  function getSafeReturnSpotId() {
+    if (Missions.isSpotUnlocked("dam")) return "dam";
+    const spots = FishingDB.SPOTS || [];
+    for (let i = spots.length - 1; i >= 0; i -= 1) {
+      if (!spots[i].secret && Missions.isSpotUnlocked(spots[i].id)) {
+        return spots[i].id;
+      }
+    }
+    return "dock";
+  }
+
   function returnFromAbyssToDam(srTh, srEn) {
     const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const returnSpotId = getSafeReturnSpotId();
+    const isDam = returnSpotId === "dam";
+    GameState.profile.activeSecretChartSpotId = "";
     if (GameState.profile.spotId === "emerald_abyss" || GameState.profile.spotId === "tempest_maelstrom") {
-      GameState.profile.spotId = "dam";
+      GameState.profile.spotId = returnSpotId;
+      GameState.save();
+    } else {
       GameState.save();
     }
     refreshSpotSelector();
     FishAI.populateSpot();
     if (window.CloudAuth && CloudAuth.getCurrentUsername()) {
-      CloudAuth.setPresence("dam");
+      CloudAuth.setPresence(returnSpotId);
     }
     AudioEngine.setBgmForContext();
     AudioEngine.updateEnvironmentByTime();
@@ -8082,8 +8241,11 @@
     if (!isModalOpen() && currentScreen === "fishing" && !MotionControls.isMobileDevice()) {
       enterFocusMode(false);
     }
+    const retSpot = FishingDB.getSpot(returnSpotId);
+    const fallbackTh = `กลับมายัง${retSpot ? retSpot.name : "หมู่บ้านหลัก"}แล้ว พร้อมตกปลาต่อ`;
+    const fallbackEn = "Returned to safe fishing spot. Ready to fish.";
     setTimeout(() => {
-      ScreenReader.announceStatus(isEn ? srEn : srTh);
+      ScreenReader.announceStatus(isDam ? (isEn ? srEn : srTh) : (isEn ? fallbackEn : fallbackTh));
     }, 220);
   }
 

@@ -420,14 +420,29 @@ window.Combat = (function () {
         const lostCoins = Math.floor(curCoins * coinLossRate);
         p.coins = Math.max(0, curCoins - lostCoins);
         p[lockDayProp] = dayKey;
-        p.spotId = "dam";
+        p.activeSecretChartSpotId = "";
+        let returnSpotId = "dock";
+        if (window.Missions && typeof Missions.isSpotUnlocked === "function") {
+          if (Missions.isSpotUnlocked("dam")) {
+            returnSpotId = "dam";
+          } else {
+            const spots = (window.FishingDB && FishingDB.SPOTS) || [];
+            for (let i = spots.length - 1; i >= 0; i -= 1) {
+              if (!spots[i].secret && Missions.isSpotUnlocked(spots[i].id)) {
+                returnSpotId = spots[i].id;
+                break;
+              }
+            }
+          }
+        }
+        p.spotId = returnSpotId;
         r.isUnlockPaused = true;
         r.lockoutUntil = Date.now() + 3600;
         GameState.save();
         const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
         const ejectMsg = isEn
-          ? `${reason} — 3 failures reached! Cast back to the dam, losing ${lostCoins} Coins (${coinLossPct}%). Reopens tomorrow at 06:00.`
-          : `${reason} — พลาดครบ 3 ครั้ง! ถูกซัดกลับเขื่อน เสีย ${lostCoins} Coins (${coinLossPct}%) และเข้าใหม่ได้พรุ่งนี้ 06:00 น.`;
+          ? `${reason} — 3 failures reached! Cast out, losing ${lostCoins} Coins (${coinLossPct}%). Reopens tomorrow at 06:00.`
+          : `${reason} — พลาดครบ 3 ครั้ง! ถูกซัดกลับออกมา เสีย ${lostCoins} Coins (${coinLossPct}%) และเข้าใหม่ได้พรุ่งนี้ 06:00 น.`;
         ScreenReader.announceResult(ejectMsg);
         setTimeout(() => {
           if (window.UI && typeof UI.onSecretSpotEjected === "function") {
@@ -570,8 +585,10 @@ window.Combat = (function () {
         }
         if (fish.id === "emerald_leviathan" || fish.id === "abyss_gargoyle") {
           profile.abyssClearedDayKey = getAbyssDayKey0600();
+          profile.activeSecretChartSpotId = "";
         } else if (fish.id === "storm_leviathan" || fish.id === "thunder_shark") {
           profile.maelstromClearedDayKey = getAbyssDayKey0600();
+          profile.activeSecretChartSpotId = "";
         }
         Missions.onFishCaught(fish, weight, profile.selectedBaitId, r.castLevel);
         claimableMissions = Missions.getClaimableMissions();
