@@ -232,7 +232,7 @@ window.Combat = (function () {
     const effectivePull = beh.maxPull * (r.fishSizeScale || 1.0);
     const weatherTension = FishingDB.getWeather(r.weatherId).tensionMult || 1.0;
     const runPenalty = r.isFishRunning ? 1.4 : 1.0;
-    const pullTensionCoeff = isSecretBossSpot ? 0.065 : 0.1;
+    const pullTensionCoeff = isSecretBossSpot ? 0.08 : 0.1;
     const tensionGain =
       (((r.pullLevel * 2.0 + effectivePull * pullTensionCoeff) * runPenalty) / line.maxTensionResist) *
       cfg.tensionScale *
@@ -250,9 +250,9 @@ window.Combat = (function () {
         : r.activeFish.id === "emerald_leviathan"
         ? 2.65
         : r.activeFish.id === "thunder_shark"
-        ? 2.2
+        ? 2.45
         : r.activeFish.id === "abyss_gargoyle"
-        ? 1.9
+        ? 2.1
         : 1.0;
     const weightResist = (0.9 + Math.min(0.65, r.fishWeight * 0.035)) * bossResist;
     const progressGain =
@@ -263,7 +263,7 @@ window.Combat = (function () {
 
     r.reelProgress = Math.min(100, r.reelProgress + progressGain);
     r.fishDistance = Math.max(3, r.floatDistance * (1 - r.reelProgress / 100));
-    const staminaDrainMult = isSecretBossSpot ? 1.3 : 1.0;
+    const staminaDrainMult = isSecretBossSpot ? 1.15 : 1.0;
     r.fishStamina = Math.max(0, r.fishStamina - (2.6 + r.pullLevel * 0.95) * rod.power * staminaDrainMult);
 
     if (r.tension >= 100) {
@@ -332,7 +332,7 @@ window.Combat = (function () {
     if (r.isFishRunning && r.pullLevel <= 2) {
       const isSecretBossSpot =
         !r.duel && (GameState.profile.spotId === "emerald_abyss" || GameState.profile.spotId === "tempest_maelstrom");
-      const runPullbackMult = isSecretBossSpot ? 0.9 : 1.6;
+      const runPullbackMult = isSecretBossSpot ? 1.2 : 1.6;
       r.reelProgress = Math.max(0, r.reelProgress - beh.swimSpeed * runPullbackMult * dt);
       r.fishDistance = Math.min(95, r.floatDistance * (1 - r.reelProgress / 100));
     }
