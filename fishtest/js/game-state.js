@@ -62,6 +62,8 @@ window.GameState = (function () {
     catPet: { streakDays: 0, todayKey: "", todayFedCount: 0, lastCompletedDayKey: "", pool: null, petCat: null },
     abyssLockDayKey: "",
     abyssClearedDayKey: "",
+    abyssFails: 0,
+    abyssFailsDayKey: "",
     abyssStorySeen: false,
     coinGiftLog: {},
     giftsSentCount: 0,

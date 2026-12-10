@@ -391,14 +391,20 @@ window.Combat = (function () {
 
     let abyssMsgSuffix = "";
     if (!r.duel && GameState.profile.spotId === "emerald_abyss") {
-      r.abyssFails = (Number(r.abyssFails) || 0) + 1;
-      if (r.abyssFails >= 3) {
-        r.abyssFails = 0;
-        const curCoins = Number(GameState.profile.coins) || 0;
+      const p = GameState.profile;
+      const dayKey = getAbyssDayKey0600();
+      if (p.abyssFailsDayKey !== dayKey) {
+        p.abyssFailsDayKey = dayKey;
+        p.abyssFails = 0;
+      }
+      p.abyssFails = (Number(p.abyssFails) || 0) + 1;
+      if (p.abyssFails >= 3) {
+        p.abyssFails = 0;
+        const curCoins = Number(p.coins) || 0;
         const lostCoins = Math.floor(curCoins * 0.5);
-        GameState.profile.coins = Math.max(0, curCoins - lostCoins);
-        GameState.profile.abyssLockDayKey = getAbyssDayKey0600();
-        GameState.profile.spotId = "dam";
+        p.coins = Math.max(0, curCoins - lostCoins);
+        p.abyssLockDayKey = dayKey;
+        p.spotId = "dam";
         r.isUnlockPaused = true;
         r.lockoutUntil = Date.now() + 3600;
         GameState.save();
@@ -416,7 +422,7 @@ window.Combat = (function () {
         }, 2300);
         return;
       }
-      const left = 3 - r.abyssFails;
+      const left = 3 - p.abyssFails;
       const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
       abyssMsgSuffix = isEn ? ` (${left} attempts left in Abyss)` : ` (ในวังมรกตพลาดได้อีก ${left} ครั้ง)`;
     }

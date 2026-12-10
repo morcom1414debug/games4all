@@ -7812,9 +7812,14 @@
       if (storySrc && storySrc.src) {
         try { storySrc.src.stop(); } catch (e) {}
       }
+      const dayKey = getAbyssDayKey0600();
+      if (GameState.profile.abyssFailsDayKey !== dayKey) {
+        GameState.profile.abyssFailsDayKey = dayKey;
+        GameState.profile.abyssFails = 0;
+      }
+      const leftAttempts = Math.max(1, 3 - (Number(GameState.profile.abyssFails) || 0));
       GameState.profile.abyssStorySeen = true;
       GameState.profile.spotId = spot.id;
-      GameState.round.abyssFails = 0;
       GameState.save();
       refreshSpotSelector();
       AudioEngine.setBgmOverride(null);
@@ -7832,8 +7837,8 @@
       }
       ScreenReader.announceStatus(
         isEn
-          ? "Arrived at Emerald Abyss Sanctum! 3 failures allowed. Ready to fish!"
-          : "มาถึงวังมรกตใต้บาดาลแล้ว! พลาดได้ 3 ครั้ง เตรียมพร้อมตกปลา!"
+          ? `Arrived at Emerald Abyss Sanctum! ${leftAttempts} failures remaining today. Ready to fish!`
+          : `มาถึงวังมรกตใต้บาดาลแล้ว! วันนี้พลาดได้อีก ${leftAttempts} ครั้ง เตรียมพร้อมตกปลา!`
       );
     };
 
@@ -7955,6 +7960,28 @@
     );
   }
 
+  function returnFromAbyssToDam(srTh, srEn) {
+    const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    if (GameState.profile.spotId === "emerald_abyss") {
+      GameState.profile.spotId = "dam";
+      GameState.save();
+    }
+    refreshSpotSelector();
+    FishAI.populateSpot();
+    if (window.CloudAuth && CloudAuth.getCurrentUsername()) {
+      CloudAuth.setPresence("dam");
+    }
+    AudioEngine.setBgmForContext();
+    AudioEngine.updateEnvironmentByTime();
+    render();
+    if (!isModalOpen() && currentScreen === "fishing" && !MotionControls.isMobileDevice()) {
+      enterFocusMode(false);
+    }
+    setTimeout(() => {
+      ScreenReader.announceStatus(isEn ? srEn : srTh);
+    }, 220);
+  }
+
   function openAbyssVictoryModal(fish, weight, lengthCm, earnedCoins, earnedTokens, onAfter) {
     const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
     const isMainBoss = fish && fish.id === "emerald_leviathan";
@@ -7984,10 +8011,12 @@
         okBtn.textContent = isEn ? "Awesome!" : "ยอดเยี่ยม!";
         okBtn.addEventListener("click", () => {
           GameState.round.isUnlockPaused = false;
-          refreshSpotSelector();
-          render();
           closeModal(true);
           if (typeof onAfter === "function") onAfter();
+          returnFromAbyssToDam(
+            "กลับมายังเขื่อนหินน้ำลึกแล้ว พร้อมตกปลาต่อ",
+            "Returned to Deep Stone Dam. Ready to fish."
+          );
         });
         body.appendChild(okBtn);
         setTimeout(() => okBtn.focus(), 70);
@@ -8019,9 +8048,10 @@
         okBtn.addEventListener("click", () => {
           GameState.round.isUnlockPaused = false;
           closeModal(true);
-          if (currentScreen === "fishing" && !MotionControls.isMobileDevice()) {
-            enterFocusMode(false);
-          }
+          returnFromAbyssToDam(
+            "ถูกส่งกลับมายังเขื่อนหินน้ำลึกแล้ว พร้อมตกปลาต่อ",
+            "Returned to Deep Stone Dam. Ready to fish."
+          );
         });
         body.appendChild(okBtn);
         setTimeout(() => okBtn.focus(), 70);
