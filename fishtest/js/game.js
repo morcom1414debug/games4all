@@ -458,6 +458,39 @@ window.GameMain = (function () {
         ctx.fill();
         ctx.restore();
       });
+    } else if (spotId === "tempest_maelstrom") {
+      // วังวนอสนีบาท: ท้องฟ้าพายุสายฟ้าสีคราม-น้ำทะเล + สายฟ้าฟาด + เสาหินเรืองแสง + น้ำวนลึก
+      const skyG = ctx.createLinearGradient(0, 0, 0, horY);
+      skyG.addColorStop(0, "#090d24");
+      skyG.addColorStop(0.55, "#1e3a8a");
+      skyG.addColorStop(1, "#0284c7");
+      ctx.fillStyle = skyG;
+      ctx.fillRect(0, 0, w, horY);
+
+      // เสาหินโบราณคู่ซ้าย-ขวาเรืองแสงสายฟ้า
+      const pxOff = pMid * 0.5;
+      [0.14, 0.86].forEach((rx, idx) => {
+        const px = w * rx + pxOff;
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(px - 16, horY * 0.28, 32, horY * 0.72);
+        ctx.fillStyle = idx === 0 ? "#38bdf8" : "#facc15";
+        ctx.fillRect(px - 3, horY * 0.34, 6, horY * 0.55);
+      });
+
+      // สายฟ้าแลบบนท้องฟ้าพายุเป็นระยะ
+      if (!reduceMotion && Math.sin(wavePhase * 2.7) > 0.78) {
+        ctx.save();
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2.6;
+        const bx = w * 0.5 + Math.sin(wavePhase * 5) * 45;
+        ctx.beginPath();
+        ctx.moveTo(bx, 6);
+        ctx.lineTo(bx - 14, horY * 0.32);
+        ctx.lineTo(bx + 10, horY * 0.46);
+        ctx.lineTo(bx - 8, horY * 0.78);
+        ctx.stroke();
+        ctx.restore();
+      }
     } else if (spotId === "dam") {
       // สันเขื่อนหินขนาดใหญ่
       const damX = pMid * 0.6;

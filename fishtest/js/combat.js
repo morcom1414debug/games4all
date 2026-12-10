@@ -21,7 +21,7 @@ window.Combat = (function () {
 
   function maybeTriggerFishingRaid(delayMs) {
     const r = GameState.round;
-    if (GameState.profile.spotId === "emerald_abyss") return;
+    if (GameState.profile.spotId === "emerald_abyss" || GameState.profile.spotId === "tempest_maelstrom") return;
     if (!window.MiniGame || typeof MiniGame.start !== "function") return;
     if (isRaidBlockedNow()) return;
     if (raidCooldownRounds > 0) {
@@ -242,7 +242,15 @@ window.Combat = (function () {
     const tiredBonus = r.fishStamina < r.fishMaxStamina * 0.35 ? 1.45 : 1.0;
     const runSlowdown = r.isFishRunning ? 0.45 : 1.0;
     const bossResist =
-      r.activeFish.id === "emerald_leviathan" ? 3.1 : r.activeFish.id === "abyss_gargoyle" ? 2.2 : 1.0;
+      r.activeFish.id === "storm_leviathan"
+        ? 3.7
+        : r.activeFish.id === "emerald_leviathan"
+        ? 3.1
+        : r.activeFish.id === "thunder_shark"
+        ? 2.6
+        : r.activeFish.id === "abyss_gargoyle"
+        ? 2.2
+        : 1.0;
     const weightResist = (0.9 + Math.min(0.65, r.fishWeight * 0.035)) * bossResist;
     const progressGain =
       (((3.8 + r.pullLevel * 1.35) * rod.power * tiredBonus * runSlowdown) / weightResist) *
@@ -390,31 +398,41 @@ window.Combat = (function () {
     }
 
     let abyssMsgSuffix = "";
-    if (!r.duel && GameState.profile.spotId === "emerald_abyss") {
+    const curSpot = GameState.profile.spotId;
+    if (!r.duel && (curSpot === "emerald_abyss" || curSpot === "tempest_maelstrom")) {
       const p = GameState.profile;
       const dayKey = getAbyssDayKey0600();
-      if (p.abyssFailsDayKey !== dayKey) {
-        p.abyssFailsDayKey = dayKey;
-        p.abyssFails = 0;
+      const isMaelstrom = curSpot === "tempest_maelstrom";
+      const failsKey = isMaelstrom ? "maelstromFails" : "abyssFails";
+      const failsDayProp = isMaelstrom ? "maelstromFailsDayKey" : "abyssFailsDayKey";
+      const lockDayProp = isMaelstrom ? "maelstromLockDayKey" : "abyssLockDayKey";
+      const coinLossRate = isMaelstrom ? 0.6 : 0.5;
+      const coinLossPct = isMaelstrom ? 60 : 50;
+
+      if (p[failsDayProp] !== dayKey) {
+        p[failsDayProp] = dayKey;
+        p[failsKey] = 0;
       }
-      p.abyssFails = (Number(p.abyssFails) || 0) + 1;
-      if (p.abyssFails >= 3) {
-        p.abyssFails = 0;
+      p[failsKey] = (Number(p[failsKey]) || 0) + 1;
+      if (p[failsKey] >= 3) {
+        p[failsKey] = 0;
         const curCoins = Number(p.coins) || 0;
-        const lostCoins = Math.floor(curCoins * 0.5);
+        const lostCoins = Math.floor(curCoins * coinLossRate);
         p.coins = Math.max(0, curCoins - lostCoins);
-        p.abyssLockDayKey = dayKey;
+        p[lockDayProp] = dayKey;
         p.spotId = "dam";
         r.isUnlockPaused = true;
         r.lockoutUntil = Date.now() + 3600;
         GameState.save();
         const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
         const ejectMsg = isEn
-          ? `${reason} — 3 failures reached! The whirlpool cast you out, costing ${lostCoins} Coins (50%). Reopens tomorrow at 06:00.`
-          : `${reason} — พลาดครบ 3 ครั้ง! พลังน้ำวนผลักคุณกลับเขื่อน เสีย ${lostCoins} Coins (50%) และเข้าใหม่ได้พรุ่งนี้ 06:00 น.`;
+          ? `${reason} — 3 failures reached! Cast back to the dam, losing ${lostCoins} Coins (${coinLossPct}%). Reopens tomorrow at 06:00.`
+          : `${reason} — พลาดครบ 3 ครั้ง! ถูกซัดกลับเขื่อน เสีย ${lostCoins} Coins (${coinLossPct}%) และเข้าใหม่ได้พรุ่งนี้ 06:00 น.`;
         ScreenReader.announceResult(ejectMsg);
         setTimeout(() => {
-          if (window.UI && typeof UI.onAbyssEjected === "function") {
+          if (window.UI && typeof UI.onSecretSpotEjected === "function") {
+            UI.onSecretSpotEjected(curSpot, lostCoins);
+          } else if (window.UI && typeof UI.onAbyssEjected === "function") {
             UI.onAbyssEjected(lostCoins);
           } else {
             GameState.round.isUnlockPaused = false;
@@ -422,9 +440,9 @@ window.Combat = (function () {
         }, 2300);
         return;
       }
-      const left = 3 - p.abyssFails;
+      const left = 3 - p[failsKey];
       const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
-      abyssMsgSuffix = isEn ? ` (${left} attempts left in Abyss)` : ` (ในวังมรกตพลาดได้อีก ${left} ครั้ง)`;
+      abyssMsgSuffix = isEn ? ` (${left} attempts left)` : ` (พลาดได้อีก ${left} ครั้ง)`;
     }
 
     GameState.save();
@@ -535,9 +553,25 @@ window.Combat = (function () {
           if (profile.equippedTitleId !== "abyss_conqueror") {
             profile.equippedTitleId = "abyss_challenger";
           }
+        } else if (fish.id === "storm_leviathan") {
+          if (!Array.isArray(profile.unlockedTitles)) profile.unlockedTitles = ["rookie"];
+          if (!profile.unlockedTitles.includes("maelstrom_conqueror")) {
+            profile.unlockedTitles.push("maelstrom_conqueror");
+          }
+          profile.equippedTitleId = "maelstrom_conqueror";
+        } else if (fish.id === "thunder_shark") {
+          if (!Array.isArray(profile.unlockedTitles)) profile.unlockedTitles = ["rookie"];
+          if (!profile.unlockedTitles.includes("maelstrom_challenger")) {
+            profile.unlockedTitles.push("maelstrom_challenger");
+          }
+          if (profile.equippedTitleId !== "maelstrom_conqueror" && profile.equippedTitleId !== "abyss_conqueror") {
+            profile.equippedTitleId = "maelstrom_challenger";
+          }
         }
         if (fish.id === "emerald_leviathan" || fish.id === "abyss_gargoyle") {
           profile.abyssClearedDayKey = getAbyssDayKey0600();
+        } else if (fish.id === "storm_leviathan" || fish.id === "thunder_shark") {
+          profile.maelstromClearedDayKey = getAbyssDayKey0600();
         }
         Missions.onFishCaught(fish, weight, profile.selectedBaitId, r.castLevel);
         claimableMissions = Missions.getClaimableMissions();
@@ -614,7 +648,12 @@ window.Combat = (function () {
     r.activeFish = null;
     r.tension = 0;
     r.reelProgress = 0;
-    const isAbyssBossCatch = !inDuel && (fish.id === "emerald_leviathan" || fish.id === "abyss_gargoyle");
+    const isAbyssBossCatch =
+      !inDuel &&
+      (fish.id === "emerald_leviathan" ||
+        fish.id === "abyss_gargoyle" ||
+        fish.id === "storm_leviathan" ||
+        fish.id === "thunder_shark");
     const hasCelebration = isAbyssBossCatch || claimableMissions.length > 0 || newlyUnlockedSpots.length > 0;
     r.lockoutUntil = Date.now() + (hasCelebration ? 4500 : 2900);
     FishAI.populateSpot();

@@ -112,6 +112,21 @@ window.FishingDB = (function () {
         minTier3Plus: 13,
         label: "ต้องปลดล็อกด่านเขื่อน, มีน้องแมวคู่หู และสวมใส่อุปกรณ์ระดับสูงสุดครบชุด"
       }
+    },
+    {
+      id: "tempest_maelstrom",
+      name: "⚡ วังวนอสนีบาท",
+      desc: "ใจกลางพายุสายฟ้าและน้ำวนโบราณ สมรภูมิของราชันย์มังกรสมุทร",
+      featuredFish: "ราชันย์มังกรสมุทร",
+      depthBonus: 2.3,
+      secret: true,
+      requiresSpot: "dam",
+      unlock: {
+        minCaught: 160,
+        minMaxWeight: 20.0,
+        minTier3Plus: 13,
+        label: "ต้องปลดล็อกด่านเขื่อน, มีน้องแมวคู่หู และสวมใส่อุปกรณ์ระดับสูงสุดครบชุด"
+      }
     }
   ];
 
@@ -538,6 +553,38 @@ window.FishingDB = (function () {
       tokens: 20,
       color: "#10b981",
       behavior: { swimSpeed: 2.15, baitInterest: 0.28, biteChance: 0.22, maxPull: 460, stamina: 760, directionChangeFreq: 0.92 }
+    },
+    {
+      id: "thunder_shark",
+      name: "ฉลามอสุนีบาต",
+      rarity: "รองบอส",
+      rarityTier: 4,
+      minWeight: 90.0,
+      maxWeight: 190.0,
+      sound: "fish_thunder_shark",
+      spots: ["tempest_maelstrom"],
+      preferredTime: ["day", "evening", "night"],
+      preferredRanges: [2, 3],
+      baseCoins: 2200,
+      tokens: 12,
+      color: "#0284c7",
+      behavior: { swimSpeed: 2.05, baitInterest: 0.36, biteChance: 0.28, maxPull: 420, stamina: 650, directionChangeFreq: 0.88 }
+    },
+    {
+      id: "storm_leviathan",
+      name: "ราชันย์มังกรสมุทร",
+      rarity: "บอสตำนาน",
+      rarityTier: 4,
+      minWeight: 180.0,
+      maxWeight: 420.0,
+      sound: "fish_storm_leviathan",
+      spots: ["tempest_maelstrom"],
+      preferredTime: ["day", "evening", "night"],
+      preferredRanges: [3],
+      baseCoins: 5000,
+      tokens: 30,
+      color: "#1d4ed8",
+      behavior: { swimSpeed: 2.35, baitInterest: 0.24, biteChance: 0.18, maxPull: 560, stamina: 940, directionChangeFreq: 0.96 }
     }
   ];
 
@@ -772,7 +819,9 @@ window.FishingDB = (function () {
     { id: "duel_master", name: "เจ้าแห่งลานประลอง", desc: "ชนะการดวลตกปลาครบ 5 ครั้ง" },
     { id: "generous_friend", name: "สายเปย์ใจดี", desc: "ส่งของขวัญหรือ Coins ให้เพื่อนครบ 5 ครั้ง" },
     { id: "abyss_challenger", name: "⚔️ ผู้ปราบอสุรีห้วงลึก", desc: "ปราบรองบอสอสุรีแห่งห้วงลึกในวังมรกตใต้บาดาลได้สำเร็จ" },
-    { id: "abyss_conqueror", name: "👑 ผู้พิชิตวังมรกต", desc: "ปราบและจับบอสพญามัจฉามรกตในวังมรกตใต้บาดาลได้สำเร็จ" }
+    { id: "abyss_conqueror", name: "👑 ผู้พิชิตวังมรกต", desc: "ปราบและจับบอสพญามัจฉามรกตในวังมรกตใต้บาดาลได้สำเร็จ" },
+    { id: "maelstrom_challenger", name: "⚡ ผู้สยบฉลามอสุนี", desc: "ปราบรองบอสฉลามอสุนีบาตในวังวนอสนีบาทได้สำเร็จ" },
+    { id: "maelstrom_conqueror", name: "🔱 จอมราชันย์แห่งพายุ", desc: "ปราบและจับบอสราชันย์มังกรสมุทรในวังวนอสนีบาทได้สำเร็จ" }
   ];
 
   function pickTreasure() {

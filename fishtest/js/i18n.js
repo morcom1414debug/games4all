@@ -637,6 +637,10 @@ window.I18N = (function () {
       "Defeat and catch the Emerald Leviathan boss in the Emerald Abyss Sanctum",
     "ปราบรองบอสอสุรีแห่งห้วงลึกในวังมรกตใต้บาดาลได้สำเร็จ":
       "Defeat the Abyssal Gargoyle sub-boss in the Emerald Abyss Sanctum",
+    "ปราบรองบอสฉลามอสุนีบาตในวังวนอสนีบาทได้สำเร็จ":
+      "Defeat the Tempest Thunder Shark sub-boss in the Tempest Maelstrom",
+    "ปราบและจับบอสราชันย์มังกรสมุทรในวังวนอสนีบาทได้สำเร็จ":
+      "Defeat and catch the Storm Dragon Leviathan boss in the Tempest Maelstrom",
     "ชนะการดวลตกปลา 1 ครั้ง": "Win 1 fishing duel",
     "ชนะการดวลตกปลาครบ 5 ครั้ง": "Win 5 fishing duels",
     "ส่งของขวัญหรือ Coins ให้เพื่อนครบ 5 ครั้ง": "Send gifts or Coins to friends 5 times",
@@ -802,6 +806,9 @@ window.I18N = (function () {
     "🌌 วังมรกตใต้บาดาล": "🌌 Emerald Abyss Sanctum",
     "ถ้ำลับเรืองแสงใต้เขื่อน ที่พำนักของบอสพญามัจฉามรกต":
       "Glowing secret cavern beneath the dam — Lair of the Emerald Leviathan",
+    "⚡ วังวนอสนีบาท": "⚡ Tempest Maelstrom",
+    "ใจกลางพายุสายฟ้าและน้ำวนโบราณ สมรภูมิของราชันย์มังกรสมุทร":
+      "Heart of the ancient thunder maelstrom — Lair of the Storm Dragon Leviathan",
     "น้ำค่อนข้างนิ่ง": "Calm waters",
     "มีพืชน้ำ": "Lush aquatic weeds",
     "มีเงาร่ม": "Cool shaded waters",
@@ -825,6 +832,8 @@ window.I18N = (function () {
     "ปลาบึกยักษ์": "Giant Mekong Catfish",
     "อสุรีแห่งห้วงลึก": "Abyssal Gargoyle",
     "พญามัจฉามรกต": "Emerald Leviathan",
+    "ฉลามอสุนีบาต": "Tempest Thunder Shark",
+    "ราชันย์มังกรสมุทร": "Storm Dragon Leviathan",
     "รองบอส": "Sub-Boss",
     "บอสตำนาน": "Mythic Boss",
     "ปลายักษ์ลึกลับ": "Mystic Leviathan",
@@ -950,6 +959,8 @@ window.I18N = (function () {
     "ผู้พิชิตปลาบึกยักษ์": "Giant Catfish Slayer",
     "👑 ผู้พิชิตวังมรกต": "👑 Conqueror of the Emerald Abyss",
     "⚔️ ผู้ปราบอสุรีห้วงลึก": "⚔️ Slayer of the Abyssal Gargoyle",
+    "⚡ ผู้สยบฉลามอสุนี": "⚡ Slayer of the Thunder Shark",
+    "🔱 จอมราชันย์แห่งพายุ": "🔱 Sovereign of the Storm",
     "นักประลองมือใหม่": "Duel Challenger",
     "เจ้าแห่งลานประลอง": "Arena Champion",
     "สายเปย์ใจดี": "Generous Friend",

@@ -20,12 +20,23 @@ window.FishArt = (function () {
     suckermouth: { body: "#4b453f", belly: "#a89f94", fin: "#312c27", stripe: "#1c1917", shape: "sucker" },
     piranha: { body: "#8a96a3", belly: "#dc2626", fin: "#475569", stripe: "#334155", shape: "piranha" },
     abyss_gargoyle: { body: "#4c1d95", belly: "#a78bfa", fin: "#312e81", stripe: "#38bdf8", shape: "giant" },
-    emerald_leviathan: { body: "#065f46", belly: "#6ee7b7", fin: "#047857", stripe: "#fde047", shape: "giant" }
+    emerald_leviathan: { body: "#065f46", belly: "#6ee7b7", fin: "#047857", stripe: "#fde047", shape: "giant" },
+    thunder_shark: { body: "#0c4a6e", belly: "#e0f2fe", fin: "#0284c7", stripe: "#facc15", shape: "predator" },
+    storm_leviathan: { body: "#1e3a8a", belly: "#93c5fd", fin: "#0369a1", stripe: "#fde047", shape: "giant" }
   };
 
   function drawFish(ctx, fishOrId, x, y, scale = 1, options = {}) {
     const id = typeof fishOrId === "string" ? fishOrId : (fishOrId && fishOrId.id) || "tilapia";
-    const bossBoost = id === "emerald_leviathan" ? 1.35 : id === "abyss_gargoyle" ? 1.2 : 1;
+    const bossBoost =
+      id === "storm_leviathan"
+        ? 1.44
+        : id === "emerald_leviathan"
+        ? 1.35
+        : id === "thunder_shark"
+        ? 1.26
+        : id === "abyss_gargoyle"
+        ? 1.2
+        : 1;
     scale = scale * bossBoost;
     const pal = SPECIES_PALETTES[id] || SPECIES_PALETTES.tilapia;
     const dir = options.dir === -1 ? -1 : 1;
@@ -242,6 +253,56 @@ window.FishArt = (function () {
         ctx.lineTo(10, -11);
         ctx.closePath();
         ctx.fill();
+      } else if (id === "thunder_shark") {
+        // ลายสายฟ้าสีทองพาดลำตัว + ครีบฉลามทรงพลัง
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-14, -2);
+        ctx.lineTo(-6, -6);
+        ctx.lineTo(-8, 1);
+        ctx.lineTo(2, -4);
+        ctx.lineTo(0, 2);
+        ctx.lineTo(10, -2);
+        ctx.stroke();
+        ctx.fillStyle = "#0284c7";
+        ctx.beginPath();
+        ctx.moveTo(-6, -11);
+        ctx.lineTo(2, -23);
+        ctx.lineTo(6, -11);
+        ctx.closePath();
+        ctx.fill();
+      } else if (id === "storm_leviathan") {
+        // เกล็ดสายฟ้าเรืองแสงสีฟ้า-ทอง + เขามังกรสมุทรคู่บนศีรษะ + แผงครีบอสนี
+        [-15, -8, -1, 6, 13].forEach((px, idx) => {
+          ctx.fillStyle = idx % 2 === 0 ? "#fde047" : "#38bdf8";
+          ctx.beginPath();
+          ctx.arc(px, idx % 2 === 0 ? -4 : 2, 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.moveTo(9, -11);
+        ctx.lineTo(21, -25);
+        ctx.lineTo(15, -10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath();
+        ctx.moveTo(3, -12);
+        ctx.lineTo(12, -23);
+        ctx.lineTo(10, -11);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#60a5fa";
+        for (let sx = -14; sx <= 0; sx += 7) {
+          ctx.beginPath();
+          ctx.moveTo(sx - 2, -11);
+          ctx.lineTo(sx, -19);
+          ctx.lineTo(sx + 3, -11);
+          ctx.closePath();
+          ctx.fill();
+        }
       } else if (id === "golden") {
         ctx.fillStyle = "#ffffff";
         ctx.globalAlpha = 0.65;
@@ -304,11 +365,11 @@ window.FishArt = (function () {
     ctx.closePath();
     ctx.fill();
 
-    // หนวด (ปลาดุก, ปลากดคัง, ปลาบึกยักษ์, ปลาคาร์ป, ปลาซัคเกอร์, บอสพญามัจฉา)
-    if (pal.shape === "catfish" || id === "mekong" || id === "carp" || id === "suckermouth" || id === "emerald_leviathan") {
+    // หนวด (ปลาดุก, ปลากดคัง, ปลาบึกยักษ์, ปลาคาร์ป, ปลาซัคเกอร์, บอสพญามัจฉา, บอสมังกรสมุทร)
+    if (pal.shape === "catfish" || id === "mekong" || id === "carp" || id === "suckermouth" || id === "emerald_leviathan" || id === "storm_leviathan") {
       ctx.strokeStyle = sil ? "#2f4763" : pal.stripe;
-      ctx.lineWidth = id === "emerald_leviathan" ? 1.8 : 1.4;
-      const wLen = id === "carp" || id === "suckermouth" ? 5 : id === "emerald_leviathan" ? 15 : 11;
+      ctx.lineWidth = id === "emerald_leviathan" || id === "storm_leviathan" ? 1.9 : 1.4;
+      const wLen = id === "carp" || id === "suckermouth" ? 5 : id === "emerald_leviathan" || id === "storm_leviathan" ? 16 : 11;
       ctx.beginPath();
       ctx.moveTo(20, 2);
       ctx.quadraticCurveTo(25, 6, 20 + wLen, 9);

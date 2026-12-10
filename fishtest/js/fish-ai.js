@@ -22,8 +22,16 @@ window.FishAI = (function () {
       ? FishingDB.FISH.filter((f) => duelFishIds.includes(f.id))
       : spotId === "emerald_abyss"
       ? FishingDB.FISH.filter((f) => f.id === "abyss_gargoyle" || f.id === "emerald_leviathan")
-      : FishingDB.FISH.filter((f) => f.id !== "abyss_gargoyle" && f.id !== "emerald_leviathan");
-    if (!duelFishIds && spotId !== "emerald_abyss" && baitId !== "golden_bait") {
+      : spotId === "tempest_maelstrom"
+      ? FishingDB.FISH.filter((f) => f.id === "thunder_shark" || f.id === "storm_leviathan")
+      : FishingDB.FISH.filter(
+          (f) =>
+            f.id !== "abyss_gargoyle" &&
+            f.id !== "emerald_leviathan" &&
+            f.id !== "thunder_shark" &&
+            f.id !== "storm_leviathan"
+        );
+    if (!duelFishIds && spotId !== "emerald_abyss" && spotId !== "tempest_maelstrom" && baitId !== "golden_bait") {
       const nuisancePool = pool.filter((f) => f.isNuisance && f.spots.includes(spotId));
       if (nuisancePool.length > 0) {
         if (options && options.forCatch) {

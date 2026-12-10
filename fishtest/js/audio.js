@@ -94,7 +94,7 @@
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
-  const AUDIO_VERSION = "20261210k";
+  const AUDIO_VERSION = "20261210l";
 
   const EN_SOCIAL_VOICE_MAP = {
     "social/admin_broadcast.mp3": "social/admin_broadcast_en.mp3",
@@ -107,13 +107,17 @@
     "social/friend_request.mp3": "social/friend_request_en.mp3",
     "social/gift_receive.mp3": "social/gift_receive_en.mp3",
     "social/spot_rare_catch.mp3": "social/spot_rare_catch_en.mp3",
-    "social/abyss_boss_broadcast.mp3": "social/abyss_boss_broadcast_en.mp3"
+    "social/abyss_boss_broadcast.mp3": "social/abyss_boss_broadcast_en.mp3",
+    "social/maelstrom_boss_broadcast.mp3": "social/maelstrom_boss_broadcast_en.mp3"
   };
 
   function resolveLocalizedPath(relPath) {
     const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
     if (relPath === "social/abyss_boss_broadcast.mp3") {
       return isEn ? "social/abyss_boss_broadcast_en.mp3" : "social/abyss_boss_broadcast_th.mp3";
+    }
+    if (relPath === "social/maelstrom_boss_broadcast.mp3") {
+      return isEn ? "social/maelstrom_boss_broadcast_en.mp3" : "social/maelstrom_boss_broadcast_th.mp3";
     }
     if (isEn && EN_SOCIAL_VOICE_MAP[relPath]) {
       return EN_SOCIAL_VOICE_MAP[relPath];
@@ -265,6 +269,7 @@
     if (screen !== "fishing") return "environment/bgm.mp3";
     const spotId = GameState.profile.spotId || "dock";
     if (spotId === "emerald_abyss") return "environment/bgm_abyss.mp3";
+    if (spotId === "tempest_maelstrom") return "environment/bgm_maelstrom.mp3";
     return `environment/bgm_${spotId}.mp3`;
   }
 
@@ -456,6 +461,13 @@
       "social/abyss_boss_broadcast_th.mp3",
       "social/abyss_boss_broadcast_en.mp3",
       "environment/bgm_abyss.mp3",
+      "system/maelstrom_story_th.mp3",
+      "system/maelstrom_story_en.mp3",
+      "system/maelstrom_eject_th.mp3",
+      "system/maelstrom_eject_en.mp3",
+      "social/maelstrom_boss_broadcast_th.mp3",
+      "social/maelstrom_boss_broadcast_en.mp3",
+      "environment/bgm_maelstrom.mp3",
       "system/select.mp3",
       "system/back.mp3",
       "system/success.mp3",
@@ -488,6 +500,8 @@
       "fish/fish_piranha.mp3",
       "fish/fish_abyss_gargoyle.mp3",
       "fish/fish_emerald_leviathan.mp3",
+      "fish/fish_thunder_shark.mp3",
+      "fish/fish_storm_leviathan.mp3",
       "supplies/coin_pay.mp3",
       "supplies/drink.mp3",
       "supplies/eat.mp3",
