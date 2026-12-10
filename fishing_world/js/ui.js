@@ -1995,7 +1995,7 @@ window.UI = (function () {
     document.getElementById("btn-fishing-rest").addEventListener("click", () => openRestWithTravel("fishing"));
     document.getElementById("btn-fishing-spot").addEventListener("click", () => openSpotPicker());
     document.getElementById("btn-open-dex").addEventListener("click", () => openDex());
-    document.getElementById("btn-open-special")?.addEventListener("click", () => openSpecialSpot());
+    document.getElementById("btn-open-special")?.addEventListener("click", () => openSpecialSpotWithIntro());
     document.getElementById("btn-open-missions").addEventListener("click", () => openMissions());
     document.getElementById("btn-open-friends")?.addEventListener("click", () => openFriends());
     document.getElementById("btn-open-leaderboard")?.addEventListener("click", () => openLeaderboard("rare"));
@@ -3656,6 +3656,133 @@ window.UI = (function () {
   }
 
   let lastSpecialSpot = null;
+
+  function openSpecialSpotWithIntro() {
+    AudioEngine.init();
+    AudioEngine.preloadCore();
+
+    const playSpecialVoice = () => {
+      const lang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en" ? "en" : "th";
+      AudioEngine.play(`system/welcome_special_${lang}.mp3`, "alerts", { duck: true, volume: 0.95 });
+    };
+
+    const reduceMotion = !!(GameState.profile.settings && GameState.profile.settings.reduceMotion);
+    if (reduceMotion) {
+      setTimeout(playSpecialVoice, 250);
+      openSpecialSpot();
+      return;
+    }
+
+    const isEnLang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    let voiceTimer = null;
+    let doneTimer = null;
+
+    openModal(
+      isEnLang ? "Special Spot" : "ที่พิเศษ",
+      (body) => {
+        const wrap = document.createElement("div");
+        wrap.className = "shrine-canvas-wrap";
+        wrap.setAttribute("aria-hidden", "true");
+        const canvas = document.createElement("canvas");
+        canvas.width = 560;
+        canvas.height = 240;
+        wrap.appendChild(canvas);
+        body.appendChild(wrap);
+
+        const startTime = performance.now();
+        const durationMs = 2500;
+        const drawFrame = (now) => {
+          if (!canvas.isConnected) {
+            if (voiceTimer) clearTimeout(voiceTimer);
+            if (doneTimer) clearTimeout(doneTimer);
+            return;
+          }
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return;
+          const w = canvas.width;
+          const h = canvas.height;
+          const elapsed = now - startTime;
+          const p = Math.min(1, elapsed / durationMs);
+
+          // พื้นหลังคุ้งน้ำยามเย็นโทนพิเศษ
+          const bg = ctx.createLinearGradient(0, 0, w, h);
+          bg.addColorStop(0, "#1e1b4b");
+          bg.addColorStop(0.5, "#6b21a8");
+          bg.addColorStop(1, "#be185d");
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, w, h);
+
+          // แถบสีตัดฉากเลื่อนจากซ้าย-ขวา (0.0-0.24 วิ) แล้วแยกออกตอนจบ (0.76-1.0)
+          let slideFactor = 1;
+          if (p < 0.24) {
+            const u = p / 0.24;
+            slideFactor = 1 - Math.pow(1 - u, 3);
+          } else if (p > 0.76) {
+            const u = (p - 0.76) / 0.24;
+            slideFactor = 1 - Math.pow(u, 3);
+          }
+
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(1, slideFactor));
+
+          // แถบสายรุ้ง 3 สี (ศาลเจ้า / วัด / สวนแมว)
+          const barW = w * 0.86 * slideFactor;
+          const colors = ["#ef4444", "#f59e0b", "#f472b6"];
+          colors.forEach((col, i) => {
+            ctx.fillStyle = col;
+            ctx.fillRect((w - barW) / 2, 28 + i * 7, barW, 4);
+            ctx.fillRect((w - barW) / 2, h - 42 + i * 7, barW, 4);
+          });
+
+          // ไอคอน 3 สถานที่เด้งขึ้นมาตรงกลาง
+          const icons = ["⛩️", "🪷", "🐱"];
+          icons.forEach((ic, i) => {
+            const bx = w / 2 + (i - 1) * 116;
+            const bob = Math.sin(elapsed * 0.008 + i * 1.1) * 5;
+            const scale = 0.85 + 0.25 * slideFactor;
+            ctx.save();
+            ctx.translate(bx, h * 0.43 + bob);
+            ctx.scale(scale, scale);
+            ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+            ctx.beginPath();
+            ctx.arc(0, 0, 34, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = "rgba(253, 224, 71, 0.75)";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.font = "34px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(ic, 0, 2);
+            ctx.restore();
+          });
+
+          ctx.fillStyle = "#fef08a";
+          ctx.font = "bold 20px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(
+            isEnLang ? "✨ Special Riverside Spots ✨" : "✨ ที่พิเศษริมคุ้งน้ำ ✨",
+            w / 2,
+            h * 0.72
+          );
+          ctx.restore();
+
+          if (p < 1) {
+            requestAnimationFrame(drawFrame);
+          }
+        };
+
+        voiceTimer = setTimeout(() => {
+          if (canvas.isConnected) playSpecialVoice();
+        }, 500);
+        doneTimer = setTimeout(() => {
+          if (canvas.isConnected) openSpecialSpot();
+        }, durationMs);
+        requestAnimationFrame(drawFrame);
+      },
+      { hideClose: true, showBottomClose: false }
+    );
+  }
 
   function openSpecialSpot() {
     setNextModalRefresher(() => openSpecialSpot());
