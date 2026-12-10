@@ -94,7 +94,7 @@ window.AudioEngine = (function () {
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
-  const AUDIO_VERSION = "20261210a";
+  const AUDIO_VERSION = "20261210b";
 
   const EN_SOCIAL_VOICE_MAP = {
     "social/admin_broadcast.mp3": "social/admin_broadcast_en.mp3",
@@ -446,6 +446,8 @@ window.AudioEngine = (function () {
       "system/welcome_rest_en_3.mp3",
       "system/welcome_special_th.mp3",
       "system/welcome_special_en.mp3",
+      "system/welcome_spot_th.mp3",
+      "system/welcome_spot_en.mp3",
       "system/select.mp3",
       "system/back.mp3",
       "system/success.mp3",

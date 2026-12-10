@@ -1993,7 +1993,7 @@ window.UI = (function () {
     document.getElementById("btn-fishing-shop").addEventListener("click", () => openShopWithTravel("fishing"));
     document.getElementById("btn-open-rest").addEventListener("click", () => openRestWithTravel("lobby"));
     document.getElementById("btn-fishing-rest").addEventListener("click", () => openRestWithTravel("fishing"));
-    document.getElementById("btn-fishing-spot").addEventListener("click", () => openSpotPicker());
+    document.getElementById("btn-fishing-spot").addEventListener("click", () => openSpotPickerWithIntro());
     document.getElementById("btn-open-dex").addEventListener("click", () => openDex());
     document.getElementById("btn-open-special")?.addEventListener("click", () => openSpecialSpotWithIntro());
     document.getElementById("btn-open-missions").addEventListener("click", () => openMissions());
@@ -3317,6 +3317,142 @@ window.UI = (function () {
     });
   }
 
+  function openCutsceneModal({ title, bgStops, stripeColors, icons, caption, voicePath, skipAnimation, onDone }) {
+    AudioEngine.init();
+    AudioEngine.preloadCore();
+
+    const playVoice = () => {
+      if (voicePath) {
+        AudioEngine.play(voicePath, "alerts", { duck: true, volume: 0.95 });
+      }
+    };
+
+    const reduceMotion = !!(GameState.profile.settings && GameState.profile.settings.reduceMotion);
+    if (reduceMotion || skipAnimation) {
+      setTimeout(playVoice, 250);
+      if (typeof onDone === "function") onDone();
+      return;
+    }
+
+    let voiceTimer = null;
+    let doneTimer = null;
+
+    openModal(
+      title,
+      (body) => {
+        const wrap = document.createElement("div");
+        wrap.className = "shrine-canvas-wrap";
+        wrap.setAttribute("aria-hidden", "true");
+        const canvas = document.createElement("canvas");
+        canvas.width = 560;
+        canvas.height = 240;
+        wrap.appendChild(canvas);
+        body.appendChild(wrap);
+
+        const startTime = performance.now();
+        const durationMs = 2500;
+        const drawFrame = (now) => {
+          if (!canvas.isConnected) {
+            if (voiceTimer) clearTimeout(voiceTimer);
+            if (doneTimer) clearTimeout(doneTimer);
+            return;
+          }
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return;
+          const w = canvas.width;
+          const h = canvas.height;
+          const elapsed = now - startTime;
+          const p = Math.min(1, elapsed / durationMs);
+
+          const bg = ctx.createLinearGradient(0, 0, w, h);
+          bg.addColorStop(0, bgStops[0]);
+          bg.addColorStop(0.5, bgStops[1]);
+          bg.addColorStop(1, bgStops[2]);
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, w, h);
+
+          let slideFactor = 1;
+          if (p < 0.24) {
+            const u = p / 0.24;
+            slideFactor = 1 - Math.pow(1 - u, 3);
+          } else if (p > 0.76) {
+            const u = (p - 0.76) / 0.24;
+            slideFactor = 1 - Math.pow(u, 3);
+          }
+
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(1, slideFactor));
+
+          const barW = w * 0.86 * slideFactor;
+          stripeColors.forEach((col, i) => {
+            ctx.fillStyle = col;
+            ctx.fillRect((w - barW) / 2, 28 + i * 7, barW, 4);
+            ctx.fillRect((w - barW) / 2, h - 42 + i * 7, barW, 4);
+          });
+
+          icons.forEach((ic, i) => {
+            const bx = w / 2 + (i - 1) * 116;
+            const bob = Math.sin(elapsed * 0.008 + i * 1.1) * 5;
+            const scale = 0.85 + 0.25 * slideFactor;
+            ctx.save();
+            ctx.translate(bx, h * 0.43 + bob);
+            ctx.scale(scale, scale);
+            ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+            ctx.beginPath();
+            ctx.arc(0, 0, 34, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = "rgba(253, 224, 71, 0.75)";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.font = "34px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(ic, 0, 2);
+            ctx.restore();
+          });
+
+          ctx.fillStyle = "#fef08a";
+          ctx.font = "bold 20px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(caption, w / 2, h * 0.72);
+          ctx.restore();
+
+          if (p < 1) {
+            requestAnimationFrame(drawFrame);
+          }
+        };
+
+        voiceTimer = setTimeout(() => {
+          if (canvas.isConnected) playVoice();
+        }, 500);
+        doneTimer = setTimeout(() => {
+          if (canvas.isConnected && typeof onDone === "function") onDone();
+        }, durationMs);
+        requestAnimationFrame(drawFrame);
+      },
+      { hideClose: true, showBottomClose: false }
+    );
+  }
+
+  function openSpotPickerWithIntro() {
+    if (GameState.round.phase !== "idle") {
+      ScreenReader.announceAlert("กรุณาเก็บสายเบ็ดหรือจับปลาให้เสร็จก่อนเปลี่ยนจุด เหยื่อ หรือระยะ");
+      return;
+    }
+    const isEnLang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const lang = isEnLang ? "en" : "th";
+    openCutsceneModal({
+      title: isEnLang ? "Change Spot / Bait / Cast Distance" : "เปลี่ยนจุด / เหยื่อ / ระยะ",
+      bgStops: ["#0f172a", "#0369a1", "#0284c7"],
+      stripeColors: ["#38bdf8", "#fde047", "#7dd3fc"],
+      icons: ["📍", "🪱", "📏"],
+      caption: isEnLang ? "✨ Spot • Bait • Cast Distance ✨" : "✨ จุดตกปลา • เหยื่อ • ระยะเหวี่ยง ✨",
+      voicePath: `system/welcome_spot_${lang}.mp3`,
+      skipAnimation: !!GameState.round.duel,
+      onDone: () => openSpotPicker(),
+    });
+  }
+
   function openSpotPicker() {
     if (GameState.round.phase !== "idle") {
       ScreenReader.announceAlert("กรุณาเก็บสายเบ็ดหรือจับปลาให้เสร็จก่อนเปลี่ยนจุด เหยื่อ หรือระยะ");
@@ -3658,130 +3794,17 @@ window.UI = (function () {
   let lastSpecialSpot = null;
 
   function openSpecialSpotWithIntro() {
-    AudioEngine.init();
-    AudioEngine.preloadCore();
-
-    const playSpecialVoice = () => {
-      const lang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en" ? "en" : "th";
-      AudioEngine.play(`system/welcome_special_${lang}.mp3`, "alerts", { duck: true, volume: 0.95 });
-    };
-
-    const reduceMotion = !!(GameState.profile.settings && GameState.profile.settings.reduceMotion);
-    if (reduceMotion) {
-      setTimeout(playSpecialVoice, 250);
-      openSpecialSpot();
-      return;
-    }
-
     const isEnLang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
-    let voiceTimer = null;
-    let doneTimer = null;
-
-    openModal(
-      isEnLang ? "Special Spot" : "ที่พิเศษ",
-      (body) => {
-        const wrap = document.createElement("div");
-        wrap.className = "shrine-canvas-wrap";
-        wrap.setAttribute("aria-hidden", "true");
-        const canvas = document.createElement("canvas");
-        canvas.width = 560;
-        canvas.height = 240;
-        wrap.appendChild(canvas);
-        body.appendChild(wrap);
-
-        const startTime = performance.now();
-        const durationMs = 2500;
-        const drawFrame = (now) => {
-          if (!canvas.isConnected) {
-            if (voiceTimer) clearTimeout(voiceTimer);
-            if (doneTimer) clearTimeout(doneTimer);
-            return;
-          }
-          const ctx = canvas.getContext("2d");
-          if (!ctx) return;
-          const w = canvas.width;
-          const h = canvas.height;
-          const elapsed = now - startTime;
-          const p = Math.min(1, elapsed / durationMs);
-
-          // พื้นหลังคุ้งน้ำยามเย็นโทนพิเศษ
-          const bg = ctx.createLinearGradient(0, 0, w, h);
-          bg.addColorStop(0, "#1e1b4b");
-          bg.addColorStop(0.5, "#6b21a8");
-          bg.addColorStop(1, "#be185d");
-          ctx.fillStyle = bg;
-          ctx.fillRect(0, 0, w, h);
-
-          // แถบสีตัดฉากเลื่อนจากซ้าย-ขวา (0.0-0.24 วิ) แล้วแยกออกตอนจบ (0.76-1.0)
-          let slideFactor = 1;
-          if (p < 0.24) {
-            const u = p / 0.24;
-            slideFactor = 1 - Math.pow(1 - u, 3);
-          } else if (p > 0.76) {
-            const u = (p - 0.76) / 0.24;
-            slideFactor = 1 - Math.pow(u, 3);
-          }
-
-          ctx.save();
-          ctx.globalAlpha = Math.max(0, Math.min(1, slideFactor));
-
-          // แถบสายรุ้ง 3 สี (ศาลเจ้า / วัด / สวนแมว)
-          const barW = w * 0.86 * slideFactor;
-          const colors = ["#ef4444", "#f59e0b", "#f472b6"];
-          colors.forEach((col, i) => {
-            ctx.fillStyle = col;
-            ctx.fillRect((w - barW) / 2, 28 + i * 7, barW, 4);
-            ctx.fillRect((w - barW) / 2, h - 42 + i * 7, barW, 4);
-          });
-
-          // ไอคอน 3 สถานที่เด้งขึ้นมาตรงกลาง
-          const icons = ["⛩️", "🪷", "🐱"];
-          icons.forEach((ic, i) => {
-            const bx = w / 2 + (i - 1) * 116;
-            const bob = Math.sin(elapsed * 0.008 + i * 1.1) * 5;
-            const scale = 0.85 + 0.25 * slideFactor;
-            ctx.save();
-            ctx.translate(bx, h * 0.43 + bob);
-            ctx.scale(scale, scale);
-            ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
-            ctx.beginPath();
-            ctx.arc(0, 0, 34, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = "rgba(253, 224, 71, 0.75)";
-            ctx.lineWidth = 2;
-            ctx.stroke();
-            ctx.font = "34px sans-serif";
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            ctx.fillText(ic, 0, 2);
-            ctx.restore();
-          });
-
-          ctx.fillStyle = "#fef08a";
-          ctx.font = "bold 20px sans-serif";
-          ctx.textAlign = "center";
-          ctx.fillText(
-            isEnLang ? "✨ Special Riverside Spots ✨" : "✨ ที่พิเศษริมคุ้งน้ำ ✨",
-            w / 2,
-            h * 0.72
-          );
-          ctx.restore();
-
-          if (p < 1) {
-            requestAnimationFrame(drawFrame);
-          }
-        };
-
-        voiceTimer = setTimeout(() => {
-          if (canvas.isConnected) playSpecialVoice();
-        }, 500);
-        doneTimer = setTimeout(() => {
-          if (canvas.isConnected) openSpecialSpot();
-        }, durationMs);
-        requestAnimationFrame(drawFrame);
-      },
-      { hideClose: true, showBottomClose: false }
-    );
+    const lang = isEnLang ? "en" : "th";
+    openCutsceneModal({
+      title: isEnLang ? "Special Spot" : "ที่พิเศษ",
+      bgStops: ["#1e1b4b", "#6b21a8", "#be185d"],
+      stripeColors: ["#ef4444", "#f59e0b", "#f472b6"],
+      icons: ["⛩️", "🪷", "🐱"],
+      caption: isEnLang ? "✨ Special Riverside Spots ✨" : "✨ ที่พิเศษริมคุ้งน้ำ ✨",
+      voicePath: `system/welcome_special_${lang}.mp3`,
+      onDone: () => openSpecialSpot(),
+    });
   }
 
   function openSpecialSpot() {
