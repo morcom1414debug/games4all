@@ -1,0 +1,1382 @@
+window.ItemArt = (function () {
+  const DRINK_COLORS = {
+    water_plain: { cup: "#cbd5e1", liquid: "#bae6fd", accent: "#ffffff", style: "glass" },
+    water: { cup: "#e0f2fe", liquid: "#38bdf8", accent: "#ffffff", style: "bottle" },
+    soda_lime: { cup: "#ecfccb", liquid: "#a3e635", accent: "#bef264", style: "glass" },
+    pandan_water: { cup: "#dcfce7", liquid: "#22c55e", accent: "#86efac", style: "glass" },
+    herbal_tea: { cup: "#fef9c3", liquid: "#eab308", accent: "#fde047", style: "glass" },
+    roselle_juice: { cup: "#ffe4e6", liquid: "#e11d48", accent: "#fda4af", style: "glass" },
+    lemon_tea: { cup: "#fef3c7", liquid: "#d97706", accent: "#fde047", style: "tall" },
+    coconut: { cup: "#3f2e1d", liquid: "#f8fafc", accent: "#22c55e", style: "coconut" },
+    iced_green_tea: { cup: "#dcfce7", liquid: "#4ade80", accent: "#fef08a", style: "tall" },
+    pink_milk: { cup: "#fce7f3", liquid: "#f472b6", accent: "#fbcfe8", style: "tall" },
+    coffee: { cup: "#e7e5e4", liquid: "#57321a", accent: "#d6b89c", style: "tall" },
+    iced_cocoa: { cup: "#e7e5e4", liquid: "#451a03", accent: "#a87954", style: "tall" },
+    thai_tea: { cup: "#ffedd5", liquid: "#ea580c", accent: "#fed7aa", style: "tall" },
+    caramel_milk: { cup: "#fef3c7", liquid: "#f59e0b", accent: "#fffbeb", style: "shake" },
+    orange_juice: { cup: "#ffedd5", liquid: "#fb923c", accent: "#fde047", style: "glass" },
+    watermelon_shake: { cup: "#ffe4e6", liquid: "#f43f5e", accent: "#22c55e", style: "shake" },
+    smoothie: { cup: "#ede9fe", liquid: "#a855f7", accent: "#f472b6", style: "shake" },
+    mango_smoothie: { cup: "#fef9c3", liquid: "#facc15", accent: "#fb923c", style: "shake" },
+    matcha_latte: { cup: "#dcfce7", liquid: "#15803d", accent: "#f0fdf4", style: "tall" },
+    berry_smoothie: { cup: "#fce7f3", liquid: "#9333ea", accent: "#fb7185", style: "shake" }
+  };
+
+  const FOOD_STYLES = {
+    meatballs: { kind: "skewer", main: "#d97706", sub: "#ef4444" },
+    toast_butter: { kind: "toast", main: "#eab308", sub: "#fef9c3" },
+    rice_ball: { kind: "skewer", main: "#f8fafc", sub: "#9a3412" },
+    pork_porridge: { kind: "bowl", main: "#f8fafc", sub: "#fb923c" },
+    omelet_rice: { kind: "plate", main: "#facc15", sub: "#ef4444" },
+    pad_see_ew: { kind: "plate", main: "#78350f", sub: "#22c55e" },
+    hainanese_chicken: { kind: "plate", main: "#fef3c7", sub: "#d97706" },
+    meal: { kind: "plate", main: "#b45309", sub: "#22c55e" },
+    red_pork_rice: { kind: "plate", main: "#dc2626", sub: "#facc15" },
+    american_fried_rice: { kind: "plate", main: "#f97316", sub: "#fde047" },
+    somtum_chicken: { kind: "plate", main: "#ef4444", sub: "#22c55e" },
+    noodle_soup: { kind: "bowl", main: "#ef4444", sub: "#fde047" },
+    pad_thai: { kind: "plate", main: "#fb923c", sub: "#22c55e" },
+    khao_soi: { kind: "bowl", main: "#eab308", sub: "#b45309" },
+    fried_fish: { kind: "plate", main: "#f59e0b", sub: "#fef3c7" },
+    green_curry: { kind: "bowl", main: "#4ade80", sub: "#f8fafc" },
+    tom_kha: { kind: "bowl", main: "#fefce8", sub: "#ef4444" },
+    curry_crab: { kind: "plate", main: "#facc15", sub: "#ea580c" },
+    grilled_prawn: { kind: "plate", main: "#f97316", sub: "#22c55e" },
+    feast: { kind: "hotpot", main: "#ef4444", sub: "#facc15" }
+  };
+
+  function drawBaitIcon(ctx, id, w, h) {
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    if (id === "worm") {
+      ctx.strokeStyle = "#fb7185";
+      ctx.lineWidth = 6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx - 16, cy + 6);
+      ctx.bezierCurveTo(cx - 8, cy - 12, cx + 6, cy + 12, cx + 16, cy - 6);
+      ctx.stroke();
+    } else if (id === "bread") {
+      ctx.fillStyle = "#d97706";
+      ctx.beginPath();
+      ctx.roundRect(cx - 15, cy - 11, 30, 22, 6);
+      ctx.fill();
+      ctx.fillStyle = "#fef3c7";
+      ctx.beginPath();
+      ctx.roundRect(cx - 12, cy - 8, 24, 16, 4);
+      ctx.fill();
+    } else if (id === "minnow") {
+      if (window.FishArt) {
+        FishArt.drawFish(ctx, "barb", cx, cy, 0.72, {});
+      }
+    } else if (id === "insect") {
+      ctx.fillStyle = "#84cc16";
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 2, 11, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.65)";
+      ctx.beginPath();
+      ctx.ellipse(cx - 3, cy - 7, 8, 4, -0.4, 0, Math.PI * 2);
+      ctx.ellipse(cx + 3, cy - 7, 8, 4, 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (id === "lure" || id === "spinner_bait") {
+      ctx.fillStyle = id === "spinner_bait" ? "#38bdf8" : "#f43f5e";
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 15, 7, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath();
+      ctx.arc(cx + 8, cy - 2, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(cx - 14, cy + 5, 4, 0, Math.PI * 1.4);
+      ctx.stroke();
+    } else if (id === "chum_bait") {
+      ctx.fillStyle = "#b45309";
+      ctx.beginPath();
+      ctx.arc(cx, cy + 2, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fde68a";
+      [-5, 2, 6].forEach((dx, idx) => {
+        ctx.beginPath();
+        ctx.arc(cx + dx, cy - 2 + idx * 3, 2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    } else {
+      // golden_bait
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 15, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(cx + 5, cy - 4, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawDrinkIcon(ctx, id, w, h) {
+    const st = DRINK_COLORS[id] || DRINK_COLORS.water;
+    const cx = w * 0.5;
+    const cy = h * 0.54;
+
+    if (st.style === "coconut") {
+      ctx.fillStyle = st.cup;
+      ctx.beginPath();
+      ctx.arc(cx, cy + 2, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = st.liquid;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - 7, 9, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = st.accent;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(cx + 2, cy - 7);
+      ctx.lineTo(cx + 10, cy - 18);
+      ctx.stroke();
+      return;
+    }
+
+    if (st.style === "bottle") {
+      ctx.fillStyle = st.liquid;
+      ctx.beginPath();
+      ctx.roundRect(cx - 8, cy - 9, 16, 23, 4);
+      ctx.fill();
+      ctx.fillStyle = "#0284c7";
+      ctx.fillRect(cx - 4, cy - 15, 8, 6);
+      return;
+    }
+
+    // แก้วน้ำ / ปั่น
+    ctx.fillStyle = st.liquid;
+    ctx.beginPath();
+    ctx.moveTo(cx - 10, cy - 11);
+    ctx.lineTo(cx + 10, cy - 11);
+    ctx.lineTo(cx + 7, cy + 13);
+    ctx.lineTo(cx - 7, cy + 13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = st.cup;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    if (st.style === "shake" || st.style === "tall") {
+      ctx.strokeStyle = st.accent;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(cx + 3, cy - 9);
+      ctx.lineTo(cx + 9, cy - 19);
+      ctx.stroke();
+    }
+  }
+
+  function drawFoodIcon(ctx, id, styleHint, w, h) {
+    const st = FOOD_STYLES[id] || (styleHint === "boil" ? FOOD_STYLES.noodle_soup : styleHint === "prep" ? FOOD_STYLES.somtum_chicken : FOOD_STYLES.meal);
+    const cx = w * 0.5;
+    const cy = h * 0.56;
+
+    if (st.kind === "skewer") {
+      ctx.strokeStyle = "#d97706";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(cx - 14, cy + 10);
+      ctx.lineTo(cx + 14, cy - 12);
+      ctx.stroke();
+      [-6, 0, 6].forEach((d) => {
+        ctx.fillStyle = st.main;
+        ctx.beginPath();
+        ctx.arc(cx + d, cy - d * 0.8, 5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      return;
+    }
+
+    if (st.kind === "toast") {
+      ctx.fillStyle = "#b45309";
+      ctx.beginPath();
+      ctx.roundRect(cx - 14, cy - 11, 28, 22, 4);
+      ctx.fill();
+      ctx.fillStyle = st.sub;
+      ctx.fillRect(cx - 10, cy - 7, 20, 14);
+      ctx.fillStyle = st.main;
+      ctx.fillRect(cx - 5, cy - 4, 10, 8);
+      return;
+    }
+
+    if (st.kind === "bowl" || st.kind === "hotpot") {
+      ctx.fillStyle = "#e2e8f0";
+      ctx.beginPath();
+      ctx.arc(cx, cy - 2, 16, 0, Math.PI, false);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = st.main;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - 2, 15, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = st.sub;
+      ctx.beginPath();
+      ctx.arc(cx - 4, cy - 3, 3.5, 0, Math.PI * 2);
+      ctx.arc(cx + 5, cy - 2, 3, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
+
+    // จานอาหาร
+    ctx.fillStyle = "#f1f5f9";
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 3, 20, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = st.main;
+    ctx.beginPath();
+    ctx.ellipse(cx - 2, cy, 12, 6.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = st.sub;
+    ctx.beginPath();
+    ctx.arc(cx + 7, cy + 1, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawRecycleBag(ctx, bagId, x, y, scale = 1) {
+    const col = bagId === "bag_3" ? "#eab308" : bagId === "bag_2" ? "#0284c7" : "#9c6644";
+    const rim = bagId === "bag_3" ? "#fef08a" : bagId === "bag_2" ? "#bae6fd" : "#e7d8c9";
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = "rgba(0,0,0,0.26)";
+    ctx.beginPath();
+    ctx.ellipse(0, 14, 19, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.roundRect(-14, -12, 28, 26, 6);
+    ctx.fill();
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, -12, 7, Math.PI, 0);
+    ctx.stroke();
+    // สัญลักษณ์รีไซเคิลสั้นๆ
+    ctx.fillStyle = "rgba(255,255,255,0.75)";
+    ctx.beginPath();
+    ctx.arc(0, 1, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawTreasureItem(ctx, itemOrId, x, y, scale = 1, openProgress = 0, options = {}) {
+    const id = typeof itemOrId === "string" ? itemOrId : (itemOrId && itemOrId.id) || "empty_bottle";
+    const inWater = !!(options && options.inWater);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    if (inWater) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(224, 242, 254, 0.48)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(0, 6, 17, 5.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (id === "empty_bottle") {
+      // ขวดแก้วสีเขียว (คอเรียว + ฝาจีบ + เงาสะท้อน)
+      const g = ctx.createLinearGradient(-8, -16, 8, 13);
+      g.addColorStop(0, "#22c55e");
+      g.addColorStop(0.55, "#15803d");
+      g.addColorStop(1, "#14532d");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(-3.2, -16);
+      ctx.lineTo(3.2, -16);
+      ctx.lineTo(3.6, -9);
+      ctx.quadraticCurveTo(7.5, -5, 7.5, -1);
+      ctx.lineTo(7.5, 10);
+      ctx.quadraticCurveTo(7.5, 13, 4.5, 13);
+      ctx.lineTo(-4.5, 13);
+      ctx.quadraticCurveTo(-7.5, 13, -7.5, 10);
+      ctx.lineTo(-7.5, -1);
+      ctx.quadraticCurveTo(-7.5, -5, -3.6, -9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "rgba(187, 247, 208, 0.65)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      // ฝาจีบโลหะ
+      ctx.fillStyle = "#eab308";
+      ctx.beginPath();
+      ctx.roundRect(-4, -18.5, 8, 3.2, 1);
+      ctx.fill();
+      // แถบฉลาก + เงาแก้ว
+      ctx.fillStyle = "rgba(240, 253, 244, 0.82)";
+      ctx.fillRect(-6.5, 0, 13, 6.5);
+      ctx.fillStyle = "rgba(220, 252, 231, 0.72)";
+      ctx.fillRect(-4.8, -6, 2.2, 15);
+    } else if (id === "old_boot") {
+      // ขวดน้ำพลาสติกใส (ฝาเกลียวฟ้า + รอยหยัก + ฉลากน้ำดื่ม)
+      const g = ctx.createLinearGradient(-7.5, -15, 7.5, 13);
+      g.addColorStop(0, "rgba(224, 242, 254, 0.88)");
+      g.addColorStop(0.5, "rgba(125, 211, 252, 0.68)");
+      g.addColorStop(1, "rgba(56, 189, 248, 0.78)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(-3.4, -14);
+      ctx.lineTo(3.4, -14);
+      ctx.lineTo(4.2, -10);
+      ctx.quadraticCurveTo(7.8, -7, 7.6, -3);
+      ctx.lineTo(6.8, 0);
+      ctx.lineTo(7.6, 3);
+      ctx.lineTo(7.4, 10.5);
+      ctx.quadraticCurveTo(7.4, 13, 4.5, 13);
+      ctx.lineTo(-4.5, 13);
+      ctx.quadraticCurveTo(-7.4, 13, -7.4, 10.5);
+      ctx.lineTo(-7.6, 3);
+      ctx.lineTo(-6.8, 0);
+      ctx.lineTo(-7.6, -3);
+      ctx.quadraticCurveTo(-7.8, -7, -4.2, -10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.82)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      // ฝาเกลียวสีน้ำเงิน
+      ctx.fillStyle = "#0284c7";
+      ctx.beginPath();
+      ctx.roundRect(-4.2, -18, 8.4, 4.2, 1.2);
+      ctx.fill();
+      // ฉลากคาดกลาง + รอยหยัก
+      ctx.fillStyle = "#0ea5e9";
+      ctx.fillRect(-6.8, -2.5, 13.6, 5.5);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+      ctx.fillRect(-5.5, -1, 11, 2);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
+      ctx.fillRect(-4.8, -7, 2, 16);
+    } else if (id === "driftwood") {
+      // กระป๋องอลูมิเนียม (ขอบโลหะบน-ล่าง + ห่วงเปิด + แถบแดง)
+      const g = ctx.createLinearGradient(-8, 0, 8, 0);
+      g.addColorStop(0, "#64748b");
+      g.addColorStop(0.35, "#e2e8f0");
+      g.addColorStop(0.7, "#94a3b8");
+      g.addColorStop(1, "#475569");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.roundRect(-8, -11, 16, 22, 3);
+      ctx.fill();
+      ctx.fillStyle = "#dc2626";
+      ctx.fillRect(-8, -4.5, 16, 8.5);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+      ctx.fillRect(-5.5, -1.5, 11, 2);
+      // ฝาบน + ห่วงเปิด
+      ctx.fillStyle = "#e2e8f0";
+      ctx.beginPath();
+      ctx.ellipse(0, -11, 8, 2.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.ellipse(1.5, -11, 2.2, 1, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      // ขอบล่าง
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillRect(-7, 9.5, 14, 1.8);
+    } else if (id === "supply_pack") {
+      // ห่อเสบียงกันน้ำ (หูหิ้ว + ซิปล็อก + กากบาทปฐมพยาบาล)
+      ctx.strokeStyle = "#0284c7";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, -10.5, 5.5, Math.PI, 0);
+      ctx.stroke();
+      const g = ctx.createLinearGradient(-14, -10, 14, 12);
+      g.addColorStop(0, "#38bdf8");
+      g.addColorStop(1, "#0369a1");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.roundRect(-14, -10, 28, 22, 5);
+      ctx.fill();
+      ctx.fillStyle = "#0284c7";
+      ctx.fillRect(-14, -7.5, 28, 3);
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(-2, -3, 4, 12);
+      ctx.fillRect(-6, 1, 12, 4);
+      if (openProgress > 0) {
+        ctx.fillStyle = `rgba(74, 222, 128, ${(1 - openProgress * 0.4).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(0, -16 - openProgress * 14, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (id === "bait_box") {
+      // กล่องเหยื่อหลงทาง (ฝาพับ + ตัวล็อกหน้า + หูหิ้ว)
+      ctx.fillStyle = "#ea580c";
+      ctx.beginPath();
+      ctx.roundRect(-14, -6, 28, 18, 4);
+      ctx.fill();
+      ctx.fillStyle = "#9a3412";
+      ctx.fillRect(-3.5, -5.5, 7, 4.5);
+      ctx.save();
+      ctx.translate(-14, -6);
+      ctx.rotate(-openProgress * 0.7);
+      ctx.fillStyle = "#fb923c";
+      ctx.beginPath();
+      ctx.roundRect(0, -6.5, 28, 7.5, 3);
+      ctx.fill();
+      ctx.strokeStyle = "#fed7aa";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(10, -8.5, 8, 2);
+      ctx.restore();
+      if (openProgress > 0) {
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.arc(4, -12 - openProgress * 12, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      // หีบสมบัติจมน้ำ (treasure_chest: ลายไม้ + ขอบทอง + ตัวล็อก)
+      ctx.fillStyle = "#78350f";
+      ctx.beginPath();
+      ctx.roundRect(-16, -4, 32, 18, 4);
+      ctx.fill();
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-16, -4, 32, 18);
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(-3, -4, 6, 6);
+      // ฝาหีบเปิดอ้า
+      ctx.save();
+      ctx.translate(-16, -4);
+      ctx.rotate(-openProgress * 0.85);
+      ctx.fillStyle = "#92400e";
+      ctx.beginPath();
+      ctx.roundRect(0, -10, 32, 11, 4);
+      ctx.fill();
+      ctx.strokeStyle = "#facc15";
+      ctx.stroke();
+      ctx.restore();
+      if (openProgress > 0) {
+        ctx.fillStyle = `rgba(250, 204, 21, ${(0.9 - openProgress * 0.3).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(0, -14 - openProgress * 16, 7 + openProgress * 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function createItemCanvas(category, item, width = 64, height = 52) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    canvas.setAttribute("aria-hidden", "true");
+    canvas.style.flexShrink = "0";
+    canvas.style.borderRadius = "8px";
+    canvas.style.background = "rgba(15, 23, 42, 0.55)";
+    const ctx = canvas.getContext("2d");
+    const id = typeof item === "string" ? item : (item && item.id) || "";
+
+    if (category === "bait") {
+      drawBaitIcon(ctx, id, width, height);
+    } else if (category === "drink") {
+      drawDrinkIcon(ctx, id, width, height);
+    } else if (category === "food") {
+      drawFoodIcon(ctx, id, null, width, height);
+    } else if (category === "cook") {
+      drawFoodIcon(ctx, id, item && item.style, width, height);
+    } else if (category === "bag") {
+      drawRecycleBag(ctx, id, width * 0.5, height * 0.52, 1.15);
+    } else if (category === "junk") {
+      drawTreasureItem(ctx, id, width * 0.5, height * 0.52, 1.35, 0);
+    } else if (category === "meat") {
+      ctx.fillStyle = "#fb7185";
+      ctx.beginPath();
+      ctx.ellipse(width * 0.5, height * 0.5, 16, 10, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ffe4e6";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(width * 0.38, height * 0.48);
+      ctx.lineTo(width * 0.62, height * 0.52);
+      ctx.stroke();
+    } else if (category === "sleep") {
+      if (id === "vip") {
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath();
+        ctx.roundRect(width * 0.2, height * 0.34, width * 0.6, height * 0.44, 6);
+        ctx.fill();
+        ctx.fillStyle = "#7c3aed";
+        ctx.fillRect(width * 0.24, height * 0.38, width * 0.2, height * 0.18);
+      } else {
+        ctx.fillStyle = "#38bdf8";
+        ctx.beginPath();
+        ctx.moveTo(width * 0.5, height * 0.18);
+        ctx.lineTo(width * 0.8, height * 0.78);
+        ctx.lineTo(width * 0.2, height * 0.78);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.moveTo(width * 0.5, height * 0.44);
+        ctx.lineTo(width * 0.6, height * 0.78);
+        ctx.lineTo(width * 0.4, height * 0.78);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    return canvas;
+  }
+
+  let activeOverlay = null;
+  let activeRaf = null;
+
+  function stopActivityAnimation() {
+    if (activeRaf) {
+      cancelAnimationFrame(activeRaf);
+      activeRaf = null;
+    }
+    if (activeOverlay && activeOverlay.parentNode) {
+      activeOverlay.parentNode.removeChild(activeOverlay);
+    }
+    activeOverlay = null;
+  }
+
+  function showActivityAnimation(type, options = {}) {
+    stopActivityAnimation();
+    const durationMs = Math.max(800, Number(options.durationMs) || 1400);
+    const reduceMotion = !!(GameState.profile && GameState.profile.settings && GameState.profile.settings.reduceMotion);
+
+    const wrap = document.createElement("div");
+    wrap.setAttribute("aria-hidden", "true");
+    wrap.style.position = "fixed";
+    wrap.style.left = "50%";
+    wrap.style.bottom = "1.2rem";
+    wrap.style.transform = "translateX(-50%)";
+    wrap.style.zIndex = "9999";
+    wrap.style.pointerEvents = "none";
+    wrap.style.background = "rgba(15, 23, 42, 0.92)";
+    wrap.style.border = "2px solid rgba(148, 163, 184, 0.45)";
+    wrap.style.borderRadius = "14px";
+    wrap.style.padding = "8px";
+    wrap.style.boxShadow = "0 10px 28px rgba(0,0,0,0.45)";
+
+    const canvas = document.createElement("canvas");
+    canvas.width = 220;
+    canvas.height = 100;
+    wrap.appendChild(canvas);
+    document.body.appendChild(wrap);
+    activeOverlay = wrap;
+
+    const ctx = canvas.getContext("2d");
+    const av = (GameState.profile && GameState.profile.avatar) || {
+      gender: "male",
+      shirtColor: "blue",
+      pantsColor: "black"
+    };
+    const shirtHex = FishingDB.getAvatarColor(av.shirtColor).hex;
+    const startTs = performance.now();
+
+    function frame(now) {
+      const elapsed = now - startTs;
+      const p = Math.min(1, elapsed / durationMs);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const bob = reduceMotion ? 0 : Math.sin(p * Math.PI * 8) * 3;
+      if (type === "cook") {
+        // กระทะ/หม้อทำอาหาร
+        const style = options.style || "fry";
+        ctx.fillStyle = "#334155";
+        ctx.beginPath();
+        ctx.roundRect(65, 56, 90, 22, 8);
+        ctx.fill();
+        ctx.fillRect(150, 58, 36, 7);
+        if (style === "fry" && !reduceMotion) {
+          ctx.fillStyle = p % 0.25 < 0.12 ? "#f97316" : "#facc15";
+          ctx.beginPath();
+          ctx.arc(95, 82, 6, 0, Math.PI * 2);
+          ctx.arc(115, 82, 7, 0, Math.PI * 2);
+          ctx.arc(135, 82, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // ควัน/ไอน้ำลอย
+        ctx.fillStyle = "rgba(226, 232, 240, 0.65)";
+        for (let i = 0; i < 3; i++) {
+          const sy = 44 - ((elapsed * 0.03 + i * 14) % 34);
+          ctx.beginPath();
+          ctx.arc(90 + i * 20, sy, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (type === "sleep") {
+        // ตัวละครนอนหลับ + ทรงผมตามเพศ + ตาหลับพริ้ม + Zzz
+        const isFemaleSleep = av.gender === "female";
+        ctx.fillStyle = options.vip ? "#7c3aed" : "#1e3a5f";
+        ctx.beginPath();
+        ctx.roundRect(35, 62, 150, 24, 8);
+        ctx.fill();
+        ctx.fillStyle = shirtHex;
+        ctx.beginPath();
+        ctx.roundRect(75, 48, 85, 22, 8);
+        ctx.fill();
+        drawAvatarArm(ctx, 88, 56, 118, 60, shirtHex, 6);
+        if (isFemaleSleep) {
+          ctx.fillStyle = "#2b1e16";
+          ctx.beginPath();
+          ctx.roundRect(42, 46, 20, 22, 7);
+          ctx.fill();
+        }
+        ctx.fillStyle = "#f2c6a0";
+        ctx.beginPath();
+        ctx.arc(58, 56, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = isFemaleSleep ? "#2b1e16" : "#1e1b18";
+        ctx.beginPath();
+        ctx.arc(56, 54, 13.5, Math.PI * 0.75, Math.PI * 1.9);
+        ctx.fill();
+        // ตาหลับพริ้ม + ยิ้มอ่อนๆ
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 1.6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.arc(62, 54, 3, 0.15, Math.PI - 0.15);
+        ctx.stroke();
+        ctx.strokeStyle = "#7c2d12";
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.arc(62, 60, 2.5, 0.2, Math.PI - 0.2);
+        ctx.stroke();
+        ctx.fillStyle = "#fde047";
+        ctx.font = "bold 16px sans-serif";
+        const zOff = reduceMotion ? 0 : (elapsed * 0.02) % 18;
+        ctx.fillText("Z", 85, 34 - zOff);
+        ctx.fillText("z", 104, 24 - zOff * 0.7);
+      } else if (type === "gift") {
+        // กล่องของขวัญเปิดออกพร้อมประกายสีทอง
+        const openLift = Math.min(1, p * 1.6);
+        ctx.fillStyle = "#e11d48";
+        ctx.beginPath();
+        ctx.roundRect(88, 50, 44, 34, 5);
+        ctx.fill();
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(106, 50, 8, 34);
+        // ฝากล่อง
+        ctx.save();
+        ctx.translate(88, 50);
+        ctx.rotate(-openLift * 0.45);
+        ctx.fillStyle = "#be123c";
+        ctx.fillRect(-3, -10, 50, 11);
+        ctx.fillStyle = "#fde047";
+        ctx.fillRect(18, -10, 8, 11);
+        ctx.restore();
+        // ประกายดาว
+        ctx.fillStyle = "#fde047";
+        [-18, 0, 18].forEach((dx, idx) => {
+          ctx.beginPath();
+          ctx.arc(110 + dx, 40 - p * 18 - (idx % 2) * 6, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      } else {
+        // eat / drink: ตัวละครมีทรงผม หน้าตา แขนถืออาหาร/น้ำ + +HP ลอยขึ้น
+        const isFemaleAct = av.gender === "female";
+        drawAvatarArm(ctx, isFemaleAct ? 82 : 80, 58, 70, 78, shirtHex, 6.5);
+        ctx.fillStyle = shirtHex;
+        ctx.beginPath();
+        ctx.roundRect(isFemaleAct ? 81 : 78, 52, isFemaleAct ? 34 : 40, 38, 8);
+        ctx.fill();
+        drawAvatarArm(ctx, isFemaleAct ? 112 : 114, 58, 126, 56 + bob, shirtHex, 6.5);
+        drawAvatarHead(ctx, 98, 34 + bob * 0.4, 15, isFemaleAct);
+        ctx.fillStyle = type === "drink" ? "#38bdf8" : "#facc15";
+        ctx.beginPath();
+        ctx.roundRect(122, 46 + bob, 16, 20, 4);
+        ctx.fill();
+        ctx.fillStyle = "#4ade80";
+        ctx.font = "bold 15px sans-serif";
+        ctx.fillText("+HP", 150, 44 - p * 20);
+      }
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "600 12px sans-serif";
+      ctx.textAlign = "center";
+      const itemLabel = options.itemName ? (window.I18N ? I18N.tText(options.itemName) : options.itemName) : "";
+      ctx.fillText(itemLabel, canvas.width / 2, 16);
+
+      if (elapsed < durationMs) {
+        activeRaf = requestAnimationFrame(frame);
+      } else {
+        stopActivityAnimation();
+      }
+    }
+
+    activeRaf = requestAnimationFrame(frame);
+  }
+
+  function drawAvatarHead(ctx, x, y, r, isFemale, opts = {}) {
+    if (!ctx) return;
+    const facing = opts.facing || "front";
+    const hairCol = isFemale ? "#2b1e16" : "#1e1b18";
+    ctx.save();
+    ctx.translate(x, y);
+
+    if (facing === "side") {
+      if (isFemale) {
+        ctx.fillStyle = hairCol;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.9, -r * 0.2);
+        ctx.quadraticCurveTo(-r * 1.48, r * 1.15, -r * 1.0, r * 2.35);
+        ctx.lineTo(-r * 0.25, r * 2.15);
+        ctx.quadraticCurveTo(-r * 0.48, r * 0.95, -r * 0.35, -r * 0.1);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // ใบหน้าเรียวสมส่วน (ไม่กลมบาน)
+      ctx.fillStyle = "#f2c6a0";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 0.85, r * 0.98, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // ทรงผมด้านบน (อยู่เหนือหน้าผาก ไม่บังคิ้วและตา)
+      ctx.fillStyle = hairCol;
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.06, -r * 0.44, r * 0.86, r * 0.56, 0, Math.PI * 0.95, Math.PI * 2.05);
+      ctx.quadraticCurveTo(r * 0.3, -r * 0.46, -r * 0.08, -r * 0.34);
+      ctx.quadraticCurveTo(-r * 0.56, -r * 0.2, -r * 0.86, -r * 0.14);
+      ctx.closePath();
+      ctx.fill();
+
+      if (isFemale) {
+        ctx.fillStyle = "#ec4899";
+        ctx.beginPath();
+        ctx.arc(-r * 0.72, -r * 0.46, Math.max(2.2, r * 0.24), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // คิ้วด้านข้าง (บนผิวหน้าใต้แนวผม)
+      ctx.strokeStyle = hairCol;
+      ctx.lineWidth = Math.max(1.0, r * (isFemale ? 0.075 : 0.095));
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(r * 0.22, -r * 0.16);
+      ctx.quadraticCurveTo(r * 0.45, -r * 0.23, r * 0.66, -r * 0.14);
+      ctx.stroke();
+
+      // ดวงตาด้านข้าง (ทรงรีธรรมชาติ ไม่กลมโปน)
+      const sideEyeW = Math.max(1.4, r * 0.135);
+      const sideEyeH = Math.max(1.6, r * 0.16);
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.ellipse(r * 0.44, r * 0.03, sideEyeW, sideEyeH, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.arc(r * 0.46, r * 0.03, sideEyeW * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(r * 0.41, -r * 0.02, Math.max(0.5, sideEyeW * 0.26), 0, Math.PI * 2);
+      ctx.fill();
+
+      // แก้มอมชมพู + รอยยิ้มอ่อนๆ ด้านข้าง
+      ctx.fillStyle = "rgba(244, 114, 182, 0.26)";
+      ctx.beginPath();
+      ctx.ellipse(r * 0.42, r * 0.27, r * 0.2, r * 0.11, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#7c2d12";
+      ctx.lineWidth = Math.max(1.1, r * 0.09);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(r * 0.24, r * 0.44);
+      ctx.quadraticCurveTo(r * 0.52, r * 0.56, r * 0.74, r * 0.38);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    // ผมยาวด้านหลัง (สำหรับเพศหญิง — แนบกรอบหน้า ไม่กางบาน)
+    if (isFemale) {
+      ctx.fillStyle = hairCol;
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.96, -r * 0.55, r * 1.92, r * 1.75, r * 0.65);
+      ctx.fill();
+    }
+
+    // ใบหน้าเรียวสมส่วน (วงรีธรรมชาติ ไม่กลมบาน)
+    ctx.fillStyle = "#f2c6a0";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 0.84, r * 0.98, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // ทรงผมด้านบน (ยกแนวผมขึ้นเหนือหน้าผาก ไม่ทับคิ้วและตา)
+    ctx.fillStyle = hairCol;
+    ctx.beginPath();
+    ctx.ellipse(0, -r * 0.4, r * 0.85, r * 0.6, 0, Math.PI * 0.94, Math.PI * 2.06);
+    ctx.quadraticCurveTo(r * 0.38, -r * 0.44, 0, -r * 0.32);
+    ctx.quadraticCurveTo(-r * 0.38, -r * 0.44, -r * 0.85, -r * 0.34);
+    ctx.closePath();
+    ctx.fill();
+
+    if (isFemale) {
+      // ปอยผมข้างแก้มเรียวแนบหน้า + โบว์สีชมพู
+      ctx.fillStyle = hairCol;
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.78, r * 0.04, r * 0.12, r * 0.35, 0.1, 0, Math.PI * 2);
+      ctx.ellipse(r * 0.78, r * 0.04, r * 0.12, r * 0.35, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#ec4899";
+      ctx.beginPath();
+      ctx.arc(-r * 0.66, -r * 0.56, Math.max(2.0, r * 0.22), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // คิ้วโค้งซ้าย-ขวา (อยู่บนหน้าผากสีเนื้อชัดเจน)
+    ctx.strokeStyle = hairCol;
+    ctx.lineWidth = Math.max(1.0, r * (isFemale ? 0.075 : 0.095));
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.44, -r * 0.16);
+    ctx.quadraticCurveTo(-r * 0.29, -r * 0.24, -r * 0.14, -r * 0.16);
+    ctx.moveTo(r * 0.14, -r * 0.16);
+    ctx.quadraticCurveTo(r * 0.29, -r * 0.24, r * 0.44, -r * 0.16);
+    ctx.stroke();
+
+    // ดวงตาทรงรีธรรมชาติ (อยู่กลางใบหน้าสีเนื้อ ไม่ลอยบนผม)
+    const eyeW = Math.max(1.3, r * 0.135);
+    const eyeH = Math.max(1.5, r * 0.16);
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.ellipse(-r * 0.29, r * 0.04, eyeW, eyeH, 0, 0, Math.PI * 2);
+    ctx.ellipse(r * 0.29, r * 0.04, eyeW, eyeH, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.arc(-r * 0.29, r * 0.04, eyeW * 0.72, 0, Math.PI * 2);
+    ctx.arc(r * 0.29, r * 0.04, eyeW * 0.72, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(-r * 0.33, 0, Math.max(0.5, eyeW * 0.26), 0, Math.PI * 2);
+    ctx.arc(r * 0.25, 0, Math.max(0.5, eyeW * 0.26), 0, Math.PI * 2);
+    ctx.fill();
+
+    if (isFemale) {
+      ctx.strokeStyle = hairCol;
+      ctx.lineWidth = Math.max(0.9, r * 0.065);
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.38, -r * 0.04);
+      ctx.lineTo(-r * 0.48, -r * 0.1);
+      ctx.moveTo(r * 0.38, -r * 0.04);
+      ctx.lineTo(r * 0.48, -r * 0.1);
+      ctx.stroke();
+    }
+
+    // แก้มอมชมพูอ่อนๆ
+    ctx.fillStyle = "rgba(244, 114, 182, 0.24)";
+    ctx.beginPath();
+    ctx.ellipse(-r * 0.43, r * 0.25, r * 0.15, r * 0.09, 0, 0, Math.PI * 2);
+    ctx.ellipse(r * 0.43, r * 0.25, r * 0.15, r * 0.09, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // รอยยิ้มอ่อนๆ ยิ้มแย้มกำลังดี (ไม่ถึงขั้นหัวเราะ)
+    ctx.strokeStyle = "#7c2d12";
+    ctx.lineWidth = Math.max(1.1, r * 0.09);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.24, r * 0.41);
+    ctx.quadraticCurveTo(0, r * 0.59, r * 0.24, r * 0.41);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawAvatarArm(ctx, sx, sy, ex, ey, shirtHex, width = 6, skinColor = "#f2c6a0") {
+    if (!ctx) return;
+    const mx = sx + (ex - sx) * 0.62;
+    const my = sy + (ey - sy) * 0.62;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.strokeStyle = shirtHex || "#2563eb";
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(mx, my);
+    ctx.stroke();
+
+    ctx.strokeStyle = skinColor;
+    ctx.lineWidth = Math.max(3, width * 0.72);
+    ctx.beginPath();
+    ctx.moveTo(mx, my);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+
+    ctx.fillStyle = skinColor;
+    ctx.beginPath();
+    ctx.arc(ex, ey, Math.max(2.2, width * 0.45), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawAvatarPortrait(ctx, avatar, cx, cy, scale = 1) {
+    const av = avatar || { gender: "male", shirtColor: "blue", pantsColor: "black" };
+    const shirtHex = (window.FishingDB && FishingDB.getAvatarColor(av.shirtColor).hex) || "#2563eb";
+    const pantsHex = (window.FishingDB && FishingDB.getAvatarColor(av.pantsColor).hex) || "#1e293b";
+    const isFemale = av.gender === "female";
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+
+    // กางเกงช่วงล่าง
+    ctx.fillStyle = pantsHex;
+    ctx.fillRect(-8, 14, 7, 11);
+    ctx.fillRect(1, 14, 7, 11);
+
+    // แขนซ้าย-ขวา + มือ
+    const shoulderX = isFemale ? 10 : 11.5;
+    drawAvatarArm(ctx, -shoulderX, -3, -shoulderX - 3, 12, shirtHex, isFemale ? 4.4 : 5);
+    drawAvatarArm(ctx, shoulderX, -3, shoulderX + 3, 12, shirtHex, isFemale ? 4.4 : 5);
+
+    // เสื้อ (ทรงเพรียวสมส่วน)
+    ctx.fillStyle = shirtHex;
+    ctx.beginPath();
+    ctx.roundRect(-shoulderX, -6, shoulderX * 2, 22, 5);
+    ctx.fill();
+
+    // ใบหน้า + ทรงผมตามเพศ (เรียวสมส่วน)
+    drawAvatarHead(ctx, 0, -16, 10.5, isFemale);
+
+    ctx.restore();
+  }
+
+  function createAvatarCanvas(avatar, width = 56, height = 56) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    canvas.setAttribute("aria-hidden", "true");
+    canvas.style.flexShrink = "0";
+    canvas.style.borderRadius = "10px";
+    canvas.style.background = "linear-gradient(180deg, rgba(30,58,95,0.75), rgba(15,23,42,0.85))";
+    canvas.style.border = "1px solid rgba(148, 163, 184, 0.35)";
+
+    const renderAvatar = (av) => {
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, width, height);
+      drawAvatarPortrait(ctx, av, width * 0.5, height * 0.58, Math.min(width, height) / 56);
+    };
+    renderAvatar(avatar);
+    canvas.updateAvatar = renderAvatar;
+    return canvas;
+  }
+
+  function createProfileSceneCanvas(avatar, catPet, width = 240, height = 116) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    canvas.className = "item-thumb-canvas";
+    canvas.setAttribute("aria-hidden", "true");
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return canvas;
+
+    const grad = ctx.createLinearGradient(0, 0, 0, height);
+    grad.addColorStop(0, "#0f2738");
+    grad.addColorStop(0.65, "#164e63");
+    grad.addColorStop(1, "#3f6212");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(0, 0, width, height, 12);
+    ctx.fill();
+
+    // ผิวน้ำและตลิ่งด้านล่าง
+    ctx.fillStyle = "rgba(56, 189, 248, 0.18)";
+    ctx.fillRect(0, height * 0.56, width, height * 0.18);
+    ctx.fillStyle = "#365314";
+    ctx.fillRect(0, height * 0.74, width, height * 0.26);
+
+    const hasCat = !!(catPet && window.CatData && typeof CatData.drawCat === "function");
+    const av = avatar || { gender: "male", shirtColor: "blue", pantsColor: "black", shoeColor: "black" };
+    const shirtHex = (window.FishingDB && FishingDB.getAvatarColor(av.shirtColor).hex) || "#2563eb";
+    const pantsHex = (window.FishingDB && FishingDB.getAvatarColor(av.pantsColor).hex) || "#1e293b";
+    const shoeHex = (window.FishingDB && FishingDB.getAvatarColor(av.shoeColor).hex) || "#334155";
+    const isFemale = av.gender === "female";
+
+    // วาดตัวละครผู้เล่นยืนเต็มตัวสมส่วนบนตลิ่ง
+    const px = hasCat ? width * 0.34 : width * 0.5;
+    const py = height * 0.91;
+    ctx.save();
+    ctx.translate(px, py);
+
+    // เงาใต้เท้า
+    ctx.fillStyle = "rgba(0, 0, 0, 0.25)";
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 16, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // ขาและรองเท้า
+    ctx.fillStyle = pantsHex;
+    ctx.fillRect(-7.5, -22, 6, 22);
+    ctx.fillRect(1.5, -22, 6, 22);
+    ctx.fillStyle = shoeHex;
+    ctx.fillRect(-9, -2, 8.5, 4);
+    ctx.fillRect(0.5, -2, 8.5, 4);
+
+    // แขนซ้าย-ขวา + มือ
+    const halfTorso = isFemale ? 10 : 11.5;
+    const armW = isFemale ? 4.4 : 5;
+    drawAvatarArm(ctx, -halfTorso, -48, -halfTorso - 4, -27, shirtHex, armW);
+    drawAvatarArm(ctx, halfTorso, -48, halfTorso + 4, -27, shirtHex, armW);
+
+    // ลำตัว (เสื้อ)
+    ctx.fillStyle = shirtHex;
+    ctx.beginPath();
+    ctx.roundRect(-halfTorso, -52, halfTorso * 2, 32, 5);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(0,0,0,0.22)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // หัว + ใบหน้ายิ้มแย้ม + ทรงผมตามเพศ
+    drawAvatarHead(ctx, 0, -64, 11.5, isFemale);
+    ctx.restore();
+
+    if (hasCat) {
+      CatData.drawCat(ctx, width * 0.68, py, catPet, {
+        scale: 0.98,
+        mood: "happy",
+        time: 0.4,
+        flip: true
+      });
+    }
+
+    return canvas;
+  }
+
+  function createCelebrationCanvas(kind, data = {}, width = 280, height = 84) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    canvas.setAttribute("aria-hidden", "true");
+    canvas.style.width = "100%";
+    canvas.style.maxWidth = "320px";
+    canvas.style.height = "auto";
+    canvas.style.display = "block";
+    canvas.style.margin = "0 auto 0.65rem auto";
+    canvas.style.borderRadius = "10px";
+    canvas.style.background = "linear-gradient(135deg, rgba(15,23,42,0.85), rgba(30,58,95,0.75))";
+    canvas.style.border = "1px solid rgba(148,163,184,0.35)";
+    const ctx = canvas.getContext("2d");
+
+    const drawSparkles = (col = "#fde047") => {
+      ctx.fillStyle = col;
+      [
+        [34, 20],
+        [72, 14],
+        [210, 16],
+        [248, 26],
+        [52, 64],
+        [232, 62]
+      ].forEach(([sx, sy], idx) => {
+        ctx.beginPath();
+        ctx.arc(sx, sy, idx % 2 === 0 ? 2.5 : 1.7, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    };
+
+    if (kind === "mission") {
+      drawSparkles("#fde047");
+      // เหรียญทอง + เพชร Rare Token
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.arc(width * 0.36, height * 0.5, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#fef08a";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.fillStyle = "#78350f";
+      ctx.font = "bold 14px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("C", width * 0.36, height * 0.5 + 5);
+
+      // เพชร Rare Token
+      const gx = width * 0.64;
+      const gy = height * 0.5;
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.moveTo(gx, gy - 18);
+      ctx.lineTo(gx + 16, gy - 2);
+      ctx.lineTo(gx, gy + 18);
+      ctx.lineTo(gx - 16, gy - 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#bae6fd";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    } else if (kind === "spot") {
+      const sp = data.spot || {};
+      const sky = ctx.createLinearGradient(0, 0, 0, height * 0.55);
+      sky.addColorStop(0, "#1d4ed8");
+      sky.addColorStop(1, "#7dd3fc");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, width, height * 0.55);
+      ctx.fillStyle = sp.id === "dam" || sp.id === "deep" ? "#0f3460" : "#0284c7";
+      ctx.fillRect(0, height * 0.55, width, height * 0.45);
+      // ภูเขา/น้ำตก/บัวจำลอง
+      ctx.fillStyle = "#1e3a5f";
+      ctx.beginPath();
+      ctx.moveTo(0, height * 0.55);
+      ctx.lineTo(width * 0.25, height * 0.22);
+      ctx.lineTo(width * 0.55, height * 0.55);
+      ctx.closePath();
+      ctx.fill();
+      if (sp.id === "waterfall") {
+        ctx.fillStyle = "#e0f2fe";
+        ctx.fillRect(width * 0.23, height * 0.24, 16, height * 0.31);
+      } else if (sp.id === "lotus") {
+        ctx.fillStyle = "#22c55e";
+        ctx.beginPath();
+        ctx.ellipse(width * 0.28, height * 0.72, 14, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#f472b6";
+        ctx.beginPath();
+        ctx.arc(width * 0.28, height * 0.68, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // ปลาเด่นของสถานที่
+      const featFish =
+        (window.FishingDB && FishingDB.FISH.find((f) => f.name === sp.featuredFish)) ||
+        (window.FishingDB && FishingDB.FISH[0]);
+      if (featFish && window.FishArt) {
+        FishArt.drawFish(ctx, featFish, width * 0.68, height * 0.56, 1.05, {});
+      }
+      drawSparkles("#fef08a");
+    } else if (kind === "title") {
+      drawSparkles("#fde047");
+      const cx = width * 0.5;
+      const cy = height * 0.48;
+      // ริบบิ้น
+      ctx.fillStyle = "#dc2626";
+      ctx.beginPath();
+      ctx.moveTo(cx - 12, cy + 12);
+      ctx.lineTo(cx - 22, cy + 32);
+      ctx.lineTo(cx - 6, cy + 26);
+      ctx.moveTo(cx + 12, cy + 12);
+      ctx.lineTo(cx + 22, cy + 32);
+      ctx.lineTo(cx + 6, cy + 26);
+      ctx.fill();
+      // เหรียญตราเกียรติยศ
+      ctx.fillStyle = "#eab308";
+      ctx.beginPath();
+      ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#fef08a";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillStyle = "#fef9c3";
+      ctx.font = "bold 20px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("★", cx, cy + 7);
+    } else {
+      // duel_vs / duel_win / duel_lose / duel_tie (วาดชุดจริงของทั้งสองฝั่ง)
+      const myAv = (GameState.profile && GameState.profile.avatar) || { gender: "male", shirtColor: "blue", pantsColor: "black" };
+      const oppAv = data.oppAvatar || { gender: "male", shirtColor: "red", pantsColor: "black" };
+      drawAvatarPortrait(ctx, myAv, 56, 48, 1.05);
+      drawAvatarPortrait(ctx, oppAv, width - 56, 48, 1.05);
+
+      ctx.textAlign = "center";
+      if (kind === "duel_win") {
+        drawSparkles("#fde047");
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath();
+        ctx.moveTo(width * 0.5 - 14, 24);
+        ctx.lineTo(width * 0.5 + 14, 24);
+        ctx.lineTo(width * 0.5 + 8, 48);
+        ctx.lineTo(width * 0.5 - 8, 48);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillRect(width * 0.5 - 3, 48, 6, 12);
+        ctx.fillRect(width * 0.5 - 11, 60, 22, 5);
+      } else if (kind === "duel_lose") {
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "bold 18px sans-serif";
+        ctx.fillText(window.I18N ? I18N.tText("แพ้") : "แพ้", width * 0.5, 48);
+      } else {
+        ctx.fillStyle = "#fde047";
+        ctx.font = "bold 20px sans-serif";
+        const duelLbl = kind === "duel_tie" ? (window.I18N ? I18N.tText("เสมอ") : "เสมอ") : "VS";
+        ctx.fillText(duelLbl, width * 0.5, 48);
+      }
+    }
+
+    return canvas;
+  }
+
+  function createMenuBackdropCanvas(theme, width = 440, height = 68) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    canvas.setAttribute("aria-hidden", "true");
+    canvas.style.width = "100%";
+    canvas.style.height = "auto";
+    canvas.style.display = "block";
+    canvas.style.marginBottom = "0.65rem";
+    canvas.style.borderRadius = "10px";
+    canvas.style.border = "1px solid rgba(148, 163, 184, 0.3)";
+    const ctx = canvas.getContext("2d");
+
+    if (theme === "shop") {
+      // ร้านค้า: กันสาดลายทางแดง-ครีม + โคมไฟอุ่น + คันเบ็ดวางโชว์
+      ctx.fillStyle = "#451a03";
+      ctx.fillRect(0, 0, width, height);
+      for (let i = 0; i < 11; i++) {
+        ctx.fillStyle = i % 2 === 0 ? "#dc2626" : "#fef3c7";
+        ctx.fillRect(i * (width / 11), 0, width / 11, 22);
+      }
+      ctx.fillStyle = "#facc15";
+      [width * 0.18, width * 0.82].forEach((lx) => {
+        ctx.beginPath();
+        ctx.arc(lx, 36, 7, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.strokeStyle = "#d97706";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(width * 0.32, 54);
+      ctx.lineTo(width * 0.68, 34);
+      ctx.stroke();
+    } else if (theme === "rest") {
+      // พักผ่อน/อาหาร: ซุ้มแคมป์ปิ้งยามค่ำ + เต็นท์ + โคมไฟอุ่น
+      const g = ctx.createLinearGradient(0, 0, 0, height);
+      g.addColorStop(0, "#1e1b4b");
+      g.addColorStop(1, "#451a03");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, width, height);
+      ctx.fillStyle = "#0284c7";
+      ctx.beginPath();
+      ctx.moveTo(width * 0.28, 16);
+      ctx.lineTo(width * 0.42, 60);
+      ctx.lineTo(width * 0.14, 60);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#fb923c";
+      ctx.beginPath();
+      ctx.arc(width * 0.7, 44, 11, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (theme === "dex") {
+      // สมุดปลา: ใต้น้ำสีคราม + ฟองอากาศ + ปลาว่าย
+      const g = ctx.createLinearGradient(0, 0, 0, height);
+      g.addColorStop(0, "#0c4a6e");
+      g.addColorStop(1, "#082f49");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, width, height);
+      ctx.strokeStyle = "rgba(186, 230, 253, 0.5)";
+      ctx.lineWidth = 1.5;
+      [70, 140, 310, 380].forEach((bx, idx) => {
+        ctx.beginPath();
+        ctx.arc(bx, 22 + (idx % 2) * 18, 4 + (idx % 3), 0, Math.PI * 2);
+        ctx.stroke();
+      });
+      if (window.FishArt) {
+        FishArt.drawFish(ctx, "krasoop", width * 0.5, height * 0.52, 0.85, {});
+      }
+    } else if (theme === "missions") {
+      // ภารกิจ: บอร์ดไม้ท่าเรือ + กระดาษโน้ตปักหมุด
+      ctx.fillStyle = "#5c3a21";
+      ctx.fillRect(0, 0, width, height);
+      [0.24, 0.5, 0.76].forEach((xr) => {
+        ctx.fillStyle = "#fef3c7";
+        ctx.fillRect(width * xr - 22, 14, 44, 42);
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.arc(width * xr, 18, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    } else if (theme === "friends") {
+      // เพื่อน: ศาลาริมท่าเรือ + น้ำสงบ + โคมไฟคู่
+      const g = ctx.createLinearGradient(0, 0, 0, height);
+      g.addColorStop(0, "#134e4a");
+      g.addColorStop(1, "#0f172a");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, width, height);
+      ctx.fillStyle = "#5c4033";
+      ctx.fillRect(0, height * 0.65, width, height * 0.35);
+      ctx.fillStyle = "#fde047";
+      [0.2, 0.8].forEach((xr) => {
+        ctx.beginPath();
+        ctx.arc(width * xr, 26, 7, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    } else if (theme === "leaderboard") {
+      // อันดับ: เวทีเกียรติยศสีน้ำเงินเข้ม-ทอง
+      const g = ctx.createLinearGradient(0, 0, 0, height);
+      g.addColorStop(0, "#1e1b4b");
+      g.addColorStop(1, "#0f172a");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, width, height);
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.moveTo(width * 0.5 - 16, 16);
+      ctx.lineTo(width * 0.5 + 16, 16);
+      ctx.lineTo(width * 0.5 + 9, 42);
+      ctx.lineTo(width * 0.5 - 9, 42);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillRect(width * 0.5 - 3, 42, 6, 10);
+      ctx.fillRect(width * 0.5 - 12, 52, 24, 5);
+    } else if (theme === "spots") {
+      // เปลี่ยนสถานที่: แผนที่น่านน้ำ + เส้นทาง + เข็มทิศ
+      ctx.fillStyle = "#164e63";
+      ctx.fillRect(0, 0, width, height);
+      ctx.strokeStyle = "#fde047";
+      ctx.setLineDash([6, 6]);
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(40, 48);
+      ctx.quadraticCurveTo(width * 0.5, 12, width - 40, 46);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath();
+      ctx.arc(width - 44, 46, 6, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (theme === "auth") {
+      // เข้าสู่ระบบ/สร้างตัวละคร: ทะเลสาบยามเช้าต้อนรับสู่ Fishing World
+      const g = ctx.createLinearGradient(0, 0, 0, height);
+      g.addColorStop(0, "#3b82f6");
+      g.addColorStop(1, "#fbbf24");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, width, height * 0.62);
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath();
+      ctx.arc(width * 0.5, height * 0.52, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#0369a1";
+      ctx.fillRect(0, height * 0.62, width, height * 0.38);
+    } else {
+      // settings: โต๊ะเตรียมอุปกรณ์เรียบหรู
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(0, 0, width, height);
+      ctx.strokeStyle = "#64748b";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(12, 12, width - 24, height - 24);
+    }
+
+    return canvas;
+  }
+
+  return {
+    createItemCanvas,
+    createAvatarCanvas,
+    createProfileSceneCanvas,
+    drawAvatarArm,
+    drawAvatarHead,
+    drawAvatarPortrait,
+    createCelebrationCanvas,
+    createMenuBackdropCanvas,
+    drawRecycleBag,
+    drawTreasureItem,
+    showActivityAnimation,
+    stopActivityAnimation
+  };
+})();

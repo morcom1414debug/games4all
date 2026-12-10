@@ -21,6 +21,7 @@ window.Combat = (function () {
 
   function maybeTriggerFishingRaid(delayMs) {
     const r = GameState.round;
+    if (GameState.profile.spotId === "emerald_abyss") return;
     if (!window.MiniGame || typeof MiniGame.start !== "function") return;
     if (isRaidBlockedNow()) return;
     if (raidCooldownRounds > 0) {
@@ -240,7 +241,9 @@ window.Combat = (function () {
     // ความคืบหน้าการเก็บสายขึ้นกับพลังคันเบ็ด แรงดึง ความเหนื่อย ขนาดตัวปลา ระยะเหวี่ยง มุม และสไตล์สายเบ็ด
     const tiredBonus = r.fishStamina < r.fishMaxStamina * 0.35 ? 1.45 : 1.0;
     const runSlowdown = r.isFishRunning ? 0.45 : 1.0;
-    const weightResist = 0.9 + Math.min(0.65, r.fishWeight * 0.035);
+    const bossResist =
+      r.activeFish.id === "emerald_leviathan" ? 3.1 : r.activeFish.id === "abyss_gargoyle" ? 2.2 : 1.0;
+    const weightResist = (0.9 + Math.min(0.65, r.fishWeight * 0.035)) * bossResist;
     const progressGain =
       (((3.8 + r.pullLevel * 1.35) * rod.power * tiredBonus * runSlowdown) / weightResist) *
       cfg.reelRate *
@@ -363,6 +366,14 @@ window.Combat = (function () {
     }
   }
 
+  function getAbyssDayKey0600() {
+    const d = new Date(Date.now() - 6 * 60 * 60 * 1000);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
   function failEscape(reason) {
     const r = GameState.round;
     AudioEngine.play("combat/escape.mp3", "alerts", { duck: true });
@@ -377,10 +388,49 @@ window.Combat = (function () {
     if (!r.duel && window.Fishing && typeof Fishing.changePlayerHp === "function") {
       Fishing.changePlayerHp(-6);
     }
+
+    let abyssMsgSuffix = "";
+    if (!r.duel && GameState.profile.spotId === "emerald_abyss") {
+      const p = GameState.profile;
+      const dayKey = getAbyssDayKey0600();
+      if (p.abyssFailsDayKey !== dayKey) {
+        p.abyssFailsDayKey = dayKey;
+        p.abyssFails = 0;
+      }
+      p.abyssFails = (Number(p.abyssFails) || 0) + 1;
+      if (p.abyssFails >= 3) {
+        p.abyssFails = 0;
+        const curCoins = Number(p.coins) || 0;
+        const lostCoins = Math.floor(curCoins * 0.5);
+        p.coins = Math.max(0, curCoins - lostCoins);
+        p.abyssLockDayKey = dayKey;
+        p.spotId = "dam";
+        r.isUnlockPaused = true;
+        r.lockoutUntil = Date.now() + 3600;
+        GameState.save();
+        const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+        const ejectMsg = isEn
+          ? `${reason} — 3 failures reached! The whirlpool cast you out, costing ${lostCoins} Coins (50%). Reopens tomorrow at 06:00.`
+          : `${reason} — พลาดครบ 3 ครั้ง! พลังน้ำวนผลักคุณกลับเขื่อน เสีย ${lostCoins} Coins (50%) และเข้าใหม่ได้พรุ่งนี้ 06:00 น.`;
+        ScreenReader.announceResult(ejectMsg);
+        setTimeout(() => {
+          if (window.UI && typeof UI.onAbyssEjected === "function") {
+            UI.onAbyssEjected(lostCoins);
+          } else {
+            GameState.round.isUnlockPaused = false;
+          }
+        }, 2300);
+        return;
+      }
+      const left = 3 - p.abyssFails;
+      const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+      abyssMsgSuffix = isEn ? ` (${left} attempts left in Abyss)` : ` (ในวังมรกตพลาดได้อีก ${left} ครั้ง)`;
+    }
+
     GameState.save();
     const hint = !endHintShown ? " (กด Space ตกต่อ หรือ Esc ออก)" : "";
     endHintShown = true;
-    ScreenReader.announceResult(`${reason}${hint}`);
+    ScreenReader.announceResult(`${reason}${abyssMsgSuffix}${hint}`);
     maybeTriggerFishingRaid(2900);
   }
 
@@ -471,6 +521,24 @@ window.Combat = (function () {
         else if (fish.rarityTier === 2) profile.fishMeat.uncommon = (profile.fishMeat.uncommon || 0) + 1;
         else profile.fishMeat.common = (profile.fishMeat.common || 0) + 1;
 
+        if (fish.id === "emerald_leviathan") {
+          if (!Array.isArray(profile.unlockedTitles)) profile.unlockedTitles = ["rookie"];
+          if (!profile.unlockedTitles.includes("abyss_conqueror")) {
+            profile.unlockedTitles.push("abyss_conqueror");
+          }
+          profile.equippedTitleId = "abyss_conqueror";
+        } else if (fish.id === "abyss_gargoyle") {
+          if (!Array.isArray(profile.unlockedTitles)) profile.unlockedTitles = ["rookie"];
+          if (!profile.unlockedTitles.includes("abyss_challenger")) {
+            profile.unlockedTitles.push("abyss_challenger");
+          }
+          if (profile.equippedTitleId !== "abyss_conqueror") {
+            profile.equippedTitleId = "abyss_challenger";
+          }
+        }
+        if (fish.id === "emerald_leviathan" || fish.id === "abyss_gargoyle") {
+          profile.abyssClearedDayKey = getAbyssDayKey0600();
+        }
         Missions.onFishCaught(fish, weight, profile.selectedBaitId, r.castLevel);
         claimableMissions = Missions.getClaimableMissions();
         newlyUnlockedSpots = Missions.checkSpotUnlocks();
@@ -546,7 +614,8 @@ window.Combat = (function () {
     r.activeFish = null;
     r.tension = 0;
     r.reelProgress = 0;
-    const hasCelebration = claimableMissions.length > 0 || newlyUnlockedSpots.length > 0;
+    const isAbyssBossCatch = !inDuel && (fish.id === "emerald_leviathan" || fish.id === "abyss_gargoyle");
+    const hasCelebration = isAbyssBossCatch || claimableMissions.length > 0 || newlyUnlockedSpots.length > 0;
     r.lockoutUntil = Date.now() + (hasCelebration ? 4500 : 2900);
     FishAI.populateSpot();
 
@@ -558,10 +627,17 @@ window.Combat = (function () {
             UI.openSpotUnlockPrompt(newlyUnlockedSpots[0], newlyUnlockedSpots.slice(1));
           }
         };
-        if (claimableMissions.length > 0 && typeof UI.openMissionCompletePrompt === "function") {
-          UI.openMissionCompletePrompt(claimableMissions, newlyUnlockedSpots.length > 0 ? showSpotUnlock : null);
+        const afterBoss = () => {
+          if (claimableMissions.length > 0 && typeof UI.openMissionCompletePrompt === "function") {
+            UI.openMissionCompletePrompt(claimableMissions, newlyUnlockedSpots.length > 0 ? showSpotUnlock : null);
+          } else {
+            showSpotUnlock();
+          }
+        };
+        if (isAbyssBossCatch && typeof UI.openAbyssVictoryModal === "function") {
+          UI.openAbyssVictoryModal(fish, weight, lengthCm, earnedCoins, earnedTokens, afterBoss);
         } else {
-          showSpotUnlock();
+          afterBoss();
         }
       }, 2600);
     } else if (!isNuisance) {

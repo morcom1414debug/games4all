@@ -252,6 +252,7 @@ window.Missions = (function () {
   }
 
   function meetsSpotUnlock(spot) {
+    if (spot && spot.secret) return false;
     const u = spot.unlock;
     if (!u || u.type === "free") return true;
     const p = GameState.profile;
@@ -272,6 +273,7 @@ window.Missions = (function () {
     if (!Array.isArray(p.unlockedSpots)) p.unlockedSpots = ["dock"];
     const newlyUnlocked = [];
     FishingDB.SPOTS.forEach((spot) => {
+      if (spot.secret) return;
       if (!p.unlockedSpots.includes(spot.id) && meetsSpotUnlock(spot)) {
         p.unlockedSpots.push(spot.id);
         newlyUnlocked.push(spot);

@@ -1,4 +1,4 @@
-window.Fishing = (function () {
+﻿window.Fishing = (function () {
   const CAST_DISTANCES = { 1: 30, 2: 55, 3: 85 };
   const CAST_LABELS = { 1: "ระดับ 1 (ใกล้)", 2: "ระดับ 2 (กลาง)", 3: "ระดับ 3 (ไกล)" };
   const HOOK_WINDOWS = { 1: 4.2, 2: 2.8, 3: 1.9 };
@@ -149,11 +149,28 @@ window.Fishing = (function () {
     const p = GameState.profile;
     const timeObj = FishingDB.TIMES_OF_DAY[r.timeIndex] || FishingDB.TIMES_OF_DAY[0];
     r.activeFish = FishAI.pickFishForSpot(p.spotId, p.selectedBaitId, timeObj.id, r.castLevel, { forCatch: true });
+    if (p.spotId === "emerald_abyss") {
+      const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+      if (p.selectedBaitId !== "golden_bait") {
+        ScreenReader.announceStatus(
+          isEn
+            ? "The Abyss bosses ignore this bait! Switch to Golden Bait."
+            : "บอสในวังมรกตไม่กินเหยื่อนี้! ต้องใช้เหยื่อทองคำเท่านั้น"
+        );
+      } else if (r.castLevel === 1) {
+        ScreenReader.announceStatus(
+          isEn
+            ? "Too shallow! Abyss bosses only bite at Medium or Far cast distance."
+            : "ระยะใกล้ตื้นเกินไป! บอสวังมรกตไม่กินเบ็ด ต้องเหวี่ยงระยะกลางหรือไกลเท่านั้น"
+        );
+      }
+    }
     const interest = r.activeFish.behavior.baitInterest;
     const flt = FishingDB.getFloat(p.equippedFloatId);
     const weather = FishingDB.getWeather(r.weatherId);
+    const abyssWaitBonus = p.spotId === "emerald_abyss" ? 1.8 : 0;
     r.biteTimer =
-      (Math.max(1.5, 4.0 - interest * 1.8) + Math.random() * 1.5) *
+      (Math.max(1.5, 4.0 - interest * 1.8) + abyssWaitBonus + Math.random() * 1.5) *
       (flt.biteSpeedMult || 1.0) *
       (weather.biteMult || 1.0);
   }
@@ -179,6 +196,20 @@ window.Fishing = (function () {
     }
 
     const p = GameState.profile;
+    if (!r.duel && p.spotId === "emerald_abyss") {
+      const d = new Date(Date.now() - 6 * 60 * 60 * 1000);
+      const dayKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      if (p.abyssClearedDayKey === dayKey) {
+        const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+        AudioEngine.play("system/fail.mp3", "alerts");
+        ScreenReader.announceAlert(
+          isEn
+            ? "You have already caught today's Abyss Boss (1 per day)! Change spot or return tomorrow at 06:00."
+            : "วันนี้คุณตกบอสในวังมรกตครบโควตาแล้ว (จำกัดวันละ 1 ตัว) กรุณาเปลี่ยนจุดหรือกลับมาใหม่พรุ่งนี้ 06:00 น."
+        );
+        return;
+      }
+    }
     if (overrideCastLevel !== undefined && overrideCastLevel !== null) {
       const lv = Math.max(1, Math.min(3, Number(overrideCastLevel) || 1));
       r.castLevel = lv;
@@ -209,10 +240,10 @@ window.Fishing = (function () {
     r.biteStage = 0;
     r.baitSkipCount = 0;
 
-    // โอกาสเจอของลอยน้ำ/กล่องสมบัติ (~12% ปกติ, ~18% ช่วงลมแรง/ฝน/พายุ) — ไม่เกิดระหว่างดวล
+    // โอกาสเจอของลอยน้ำ/กล่องสมบัติ (~12% ปกติ, ~18% ช่วงลมแรง/ฝน/พายุ) — ไม่เกิดระหว่างดวล และไม่เกิดในด่านบอสที่ 9
     const wId = r.weatherId || "clear";
     const treasureChance = wId === "windy" || wId === "rain" || wId === "storm" ? 0.18 : 0.12;
-    if (!inDuel && Math.random() < treasureChance) {
+    if (!inDuel && p.spotId !== "emerald_abyss" && Math.random() < treasureChance) {
       r.isTreasure = true;
       r.activeTreasure = FishingDB.pickTreasure();
       r.activeFish = null;
@@ -315,18 +346,34 @@ window.Fishing = (function () {
       r.biteTimer = (2.0 + Math.random() * 1.5) * biteMult;
       ScreenReader.announceStatus("มีปลาเริ่มสนใจเหยื่อ");
     } else if (r.biteStage === 1) {
-      // ตรวจสอบว่าปลาชอบเหยื่อหรือไม่ (ดมแล้วว่ายผ่านได้สูงสุดไม่เกิน 2 ตัวติดกัน)
+      // ตรวจสอบว่าปลาชอบเหยื่อหรือไม่ (ในด่าน 9: ต้องใช้เหยื่อทองคำเท่านั้น และไม่บังคับกินเมื่อพลาดซ้ำ)
       const p = GameState.profile;
       const bait = FishingDB.getBait(p.selectedBaitId);
-      const likesBait = bait.targets.includes(r.activeFish.id) || bait.id === "golden_bait";
-      const passChance = likesBait ? 0.12 : 0.6;
+      const isAbyss = p.spotId === "emerald_abyss";
+      const likesBait = isAbyss
+        ? bait.id === "golden_bait"
+        : bait.targets.includes(r.activeFish.id) || bait.id === "golden_bait";
+      const passChance = isAbyss
+        ? bait.id !== "golden_bait" || r.castLevel === 1
+          ? 1.0
+          : r.castLevel === 2
+          ? r.activeFish.id === "emerald_leviathan"
+            ? 0.82
+            : 0.68
+          : r.activeFish.id === "emerald_leviathan"
+          ? 0.65
+          : 0.48
+        : likesBait
+        ? 0.12
+        : 0.6;
+      const allowSkip = isAbyss || (r.baitSkipCount || 0) < 2;
 
-      if ((r.baitSkipCount || 0) < 2 && Math.random() < passChance) {
+      if (allowSkip && Math.random() < passChance) {
         r.baitSkipCount = (r.baitSkipCount || 0) + 1;
         const timeObj = FishingDB.TIMES_OF_DAY[r.timeIndex] || FishingDB.TIMES_OF_DAY[0];
         r.activeFish = FishAI.pickFishForSpot(p.spotId, p.selectedBaitId, timeObj.id, r.castLevel, { forCatch: true });
         r.biteStage = 0;
-        r.biteTimer = (1.5 + Math.random() * 1.0) * biteMult;
+        r.biteTimer = ((isAbyss ? 2.8 : 1.5) + Math.random() * (isAbyss ? 2.2 : 1.0)) * biteMult;
         SpatialAudio.playEventAt("fishing/fish_pass.mp3", "fishing", relAngle, r.floatDistance, { gainScale: 0.85 });
         const msg = SKIP_MESSAGES[Math.floor(Math.random() * SKIP_MESSAGES.length)];
         ScreenReader.announceStatus(msg, 300);

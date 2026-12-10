@@ -97,6 +97,21 @@ window.FishingDB = (function () {
         minTier3Plus: 13,
         label: "จับปลาครบ 160 ตัว, ปลาหนักเกิน 20.0 กก. และปลาหายากขึ้นไป 13 ตัว"
       }
+    },
+    {
+      id: "emerald_abyss",
+      name: "🌌 วังมรกตใต้บาดาล",
+      desc: "ถ้ำลับเรืองแสงใต้เขื่อน ที่พำนักของบอสพญามัจฉามรกต",
+      featuredFish: "พญามัจฉามรกต",
+      depthBonus: 1.9,
+      secret: true,
+      requiresSpot: "dam",
+      unlock: {
+        minCaught: 160,
+        minMaxWeight: 20.0,
+        minTier3Plus: 13,
+        label: "ต้องปลดล็อกด่านเขื่อน, มีน้องแมวคู่หู และสวมใส่อุปกรณ์ระดับสูงสุดครบชุด"
+      }
     }
   ];
 
@@ -491,6 +506,38 @@ window.FishingDB = (function () {
       tokens: 0,
       color: "#991b1b",
       behavior: { swimSpeed: 1.6, baitInterest: 0.88, biteChance: 0.84, maxPull: 34, stamina: 68, directionChangeFreq: 0.65 }
+    },
+    {
+      id: "abyss_gargoyle",
+      name: "อสุรีแห่งห้วงลึก",
+      rarity: "รองบอส",
+      rarityTier: 4,
+      minWeight: 65.0,
+      maxWeight: 140.0,
+      sound: "fish_abyss_gargoyle",
+      spots: ["emerald_abyss"],
+      preferredTime: ["day", "evening", "night"],
+      preferredRanges: [2, 3],
+      baseCoins: 1500,
+      tokens: 8,
+      color: "#7c3aed",
+      behavior: { swimSpeed: 1.85, baitInterest: 0.42, biteChance: 0.34, maxPull: 340, stamina: 520, directionChangeFreq: 0.82 }
+    },
+    {
+      id: "emerald_leviathan",
+      name: "พญามัจฉามรกต",
+      rarity: "บอสตำนาน",
+      rarityTier: 4,
+      minWeight: 140.0,
+      maxWeight: 320.0,
+      sound: "fish_emerald_leviathan",
+      spots: ["emerald_abyss"],
+      preferredTime: ["day", "evening", "night"],
+      preferredRanges: [3],
+      baseCoins: 3500,
+      tokens: 20,
+      color: "#10b981",
+      behavior: { swimSpeed: 2.15, baitInterest: 0.28, biteChance: 0.22, maxPull: 460, stamina: 760, directionChangeFreq: 0.92 }
     }
   ];
 
@@ -723,7 +770,9 @@ window.FishingDB = (function () {
     { id: "legend_slayer", name: "ผู้พิชิตปลาบึกยักษ์", desc: "จับปลาบึกยักษ์ระดับตำนานได้สำเร็จ" },
     { id: "duel_novice", name: "นักประลองมือใหม่", desc: "ชนะการดวลตกปลา 1 ครั้ง" },
     { id: "duel_master", name: "เจ้าแห่งลานประลอง", desc: "ชนะการดวลตกปลาครบ 5 ครั้ง" },
-    { id: "generous_friend", name: "สายเปย์ใจดี", desc: "ส่งของขวัญหรือ Coins ให้เพื่อนครบ 5 ครั้ง" }
+    { id: "generous_friend", name: "สายเปย์ใจดี", desc: "ส่งของขวัญหรือ Coins ให้เพื่อนครบ 5 ครั้ง" },
+    { id: "abyss_challenger", name: "⚔️ ผู้ปราบอสุรีห้วงลึก", desc: "ปราบรองบอสอสุรีแห่งห้วงลึกในวังมรกตใต้บาดาลได้สำเร็จ" },
+    { id: "abyss_conqueror", name: "👑 ผู้พิชิตวังมรกต", desc: "ปราบและจับบอสพญามัจฉามรกตในวังมรกตใต้บาดาลได้สำเร็จ" }
   ];
 
   function pickTreasure() {

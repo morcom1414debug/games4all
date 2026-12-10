@@ -407,6 +407,57 @@ window.GameMain = (function () {
           ctx.stroke();
         }
       }
+    } else if (spotId === "emerald_abyss") {
+      // วังมรกตใต้บาดาล: ถ้ำมืดเรืองแสงมรกต-ทองคำ + แท่งคริสตัลยักษ์ใต้น้ำ
+      const cavG = ctx.createLinearGradient(0, 0, 0, horY);
+      cavG.addColorStop(0, "#022c22");
+      cavG.addColorStop(0.6, "#064e3b");
+      cavG.addColorStop(1, "#065f46");
+      ctx.fillStyle = cavG;
+      ctx.fillRect(0, 0, w, horY);
+
+      // ซุ้มหินถ้ำด้านบนและด้านข้าง
+      ctx.fillStyle = "#042f2e";
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(w, 0);
+      ctx.lineTo(w, horY * 0.48);
+      ctx.quadraticCurveTo(w * 0.72, horY * 0.14, w * 0.5, horY * 0.16);
+      ctx.quadraticCurveTo(w * 0.28, horY * 0.14, 0, horY * 0.48);
+      ctx.closePath();
+      ctx.fill();
+
+      // แท่งคริสตัลมรกตและทองเรืองแสงรอบถ้ำ
+      const cxOff = pMid * 0.55;
+      const crystals = [
+        [0.12, 0.78, 22, 68, "#10b981"],
+        [0.24, 0.84, 16, 48, "#34d399"],
+        [0.5, 0.72, 26, 78, "#059669"],
+        [0.74, 0.82, 18, 54, "#34d399"],
+        [0.88, 0.76, 24, 70, "#10b981"]
+      ];
+      crystals.forEach(([rx, ry, cw, ch, col], idx) => {
+        const cx = w * rx + cxOff;
+        const cy = horY * ry;
+        const pulse = reduceMotion ? 0.5 : 0.45 + 0.35 * Math.sin(wavePhase * 1.8 + idx * 1.3);
+        ctx.save();
+        ctx.fillStyle = col;
+        ctx.globalAlpha = 0.82;
+        ctx.beginPath();
+        ctx.moveTo(cx - cw * 0.5, horY);
+        ctx.lineTo(cx - cw * 0.25, cy - ch * 0.65);
+        ctx.lineTo(cx, cy - ch);
+        ctx.lineTo(cx + cw * 0.28, cy - ch * 0.6);
+        ctx.lineTo(cx + cw * 0.5, horY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#fde047";
+        ctx.globalAlpha = pulse * 0.4;
+        ctx.beginPath();
+        ctx.arc(cx, cy - ch * 0.55, cw * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
     } else if (spotId === "dam") {
       // สันเขื่อนหินขนาดใหญ่
       const damX = pMid * 0.6;
