@@ -602,8 +602,8 @@ window.FishingDB = (function () {
     { id: "rod_token_pro", level: 4, style: "พิเศษ", name: "คันเบ็ดเรซิ่นคาร์บอน (พิเศษ)", power: 1.82, tensionFactor: 0.88, price: 0, tokenPrice: 20 },
     { id: "rod_5", level: 5, style: "ตำนาน", name: "คันเบ็ดทองคำแห่งตำนาน", power: 2.05, tensionFactor: 0.9, price: 3900, tokenPrice: 0 },
     { id: "rod_6", level: 6, style: "จ้าวเขื่อน", name: "คันเบ็ดจ้าวเขื่อนยักษ์", power: 2.35, tensionFactor: 0.84, price: 7200, tokenPrice: 0 },
-    { id: "rod_7", level: 7, style: "มรกตบาดาล", name: "คันเบ็ดมรกตบาดาล", power: 2.78, tensionFactor: 0.76, price: 11000, tokenPrice: 15 },
-    { id: "rod_8", level: 8, style: "ราชันย์อสนี", name: "คันเบ็ดราชันย์อสนีบาต", power: 3.15, tensionFactor: 0.7, price: 18000, tokenPrice: 30 }
+    { id: "rod_7", level: 7, style: "มรกตบาดาล", name: "คันเบ็ดมรกตบาดาล", power: 3.1, tensionFactor: 0.65, price: 11000, tokenPrice: 15 },
+    { id: "rod_8", level: 8, style: "ราชันย์อสนี", name: "คันเบ็ดราชันย์อสนีบาต", power: 3.55, tensionFactor: 0.56, price: 18000, tokenPrice: 30 }
   ];
 
   const LINES = [
@@ -620,8 +620,8 @@ window.FishingDB = (function () {
     { id: "line_token_pro", level: 4, style: "พิเศษ", name: "สายถักไทเทเนียม (พิเศษ)", maxTensionResist: 1.78, reelBonus: 1.08, price: 0, tokenPrice: 16 },
     { id: "line_5", level: 5, style: "ตำนาน", name: "สายไหมจักรพรรดิ", maxTensionResist: 1.95, reelBonus: 1.05, price: 3600, tokenPrice: 0 },
     { id: "line_6", level: 6, style: "จ้าวเขื่อน", name: "สายเคฟลาร์ถักพิเศษ", maxTensionResist: 2.25, reelBonus: 1.15, price: 6800, tokenPrice: 0 },
-    { id: "line_7", level: 7, style: "มรกตบาดาล", name: "สายถักเกล็ดมังกร", maxTensionResist: 2.68, reelBonus: 1.26, price: 10000, tokenPrice: 12 },
-    { id: "line_8", level: 8, style: "ราชันย์อสนี", name: "สายเคฟลาร์นาโนอสนี", maxTensionResist: 3.05, reelBonus: 1.34, price: 16500, tokenPrice: 25 }
+    { id: "line_7", level: 7, style: "มรกตบาดาล", name: "สายถักเกล็ดมังกร", maxTensionResist: 3.2, reelBonus: 1.35, price: 10000, tokenPrice: 12 },
+    { id: "line_8", level: 8, style: "ราชันย์อสนี", name: "สายเคฟลาร์นาโนอสนี", maxTensionResist: 3.85, reelBonus: 1.48, price: 16500, tokenPrice: 25 }
   ];
 
   const FLOATS = [

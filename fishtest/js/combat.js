@@ -243,13 +243,13 @@ window.Combat = (function () {
     const runSlowdown = r.isFishRunning ? 0.45 : 1.0;
     const bossResist =
       r.activeFish.id === "storm_leviathan"
-        ? 3.7
-        : r.activeFish.id === "emerald_leviathan"
         ? 3.1
+        : r.activeFish.id === "emerald_leviathan"
+        ? 2.65
         : r.activeFish.id === "thunder_shark"
-        ? 2.6
-        : r.activeFish.id === "abyss_gargoyle"
         ? 2.2
+        : r.activeFish.id === "abyss_gargoyle"
+        ? 1.9
         : 1.0;
     const weightResist = (0.9 + Math.min(0.65, r.fishWeight * 0.035)) * bossResist;
     const progressGain =
