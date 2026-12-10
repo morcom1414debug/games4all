@@ -60,6 +60,8 @@ window.GameState = (function () {
     shrineDaily: { dateKey: "", count: 0, greatClaimed: false },
     templeDaily: { dateKey: "", count: 0, wonToday: false },
     catPet: { streakDays: 0, todayKey: "", todayFedCount: 0, lastCompletedDayKey: "", pool: null, petCat: null },
+    abyssLockDayKey: "",
+    abyssStorySeen: false,
     coinGiftLog: {},
     giftsSentCount: 0,
     equippedTitleId: "rookie",

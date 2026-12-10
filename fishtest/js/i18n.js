@@ -633,6 +633,8 @@ window.I18N = (function () {
     "จับปลาครบ 50 ตัว": "Catch 50 fish total",
     "จับปลาหายากหรือระดับตำนานครบ 10 ตัว": "Catch 10 Rare or Legendary fish",
     "จับปลาบึกยักษ์ระดับตำนานได้สำเร็จ": "Land the Legendary Giant Mekong Catfish",
+    "ปราบและจับบอสพญามัจฉามรกตในวังมรกตใต้บาดาลได้สำเร็จ":
+      "Defeat and catch the Emerald Leviathan boss in the Emerald Abyss Sanctum",
     "ชนะการดวลตกปลา 1 ครั้ง": "Win 1 fishing duel",
     "ชนะการดวลตกปลาครบ 5 ครั้ง": "Win 5 fishing duels",
     "ส่งของขวัญหรือ Coins ให้เพื่อนครบ 5 ครั้ง": "Send gifts or Coins to friends 5 times",
@@ -795,6 +797,9 @@ window.I18N = (function () {
     "น้ำตกลึกลับ": "Mystic Waterfall",
     "บึงบัวโบราณ": "Ancient Lotus Marsh",
     "เขื่อนหินน้ำลึก": "Deep Stone Dam",
+    "🌌 วังมรกตใต้บาดาล": "🌌 Emerald Abyss Sanctum",
+    "ถ้ำลับเรืองแสงใต้เขื่อน ที่พำนักของบอสพญามัจฉามรกต":
+      "Glowing secret cavern beneath the dam — Lair of the Emerald Leviathan",
     "น้ำค่อนข้างนิ่ง": "Calm waters",
     "มีพืชน้ำ": "Lush aquatic weeds",
     "มีเงาร่ม": "Cool shaded waters",
@@ -816,6 +821,10 @@ window.I18N = (function () {
 
     // Fish
     "ปลาบึกยักษ์": "Giant Mekong Catfish",
+    "อสุรีแห่งห้วงลึก": "Abyssal Gargoyle",
+    "พญามัจฉามรกต": "Emerald Leviathan",
+    "รองบอส": "Sub-Boss",
+    "บอสตำนาน": "Mythic Boss",
     "ปลายักษ์ลึกลับ": "Mystic Leviathan",
     "ปลากระสูบจุด": "Hampala Barb",
     "ปลาตะเพียน": "Silver Barb",
@@ -937,6 +946,7 @@ window.I18N = (function () {
     "นักตกปลาขาประจำ": "Regular Angler",
     "นักล่าปลาหายาก": "Rare Fish Hunter",
     "ผู้พิชิตปลาบึกยักษ์": "Giant Catfish Slayer",
+    "👑 ผู้พิชิตวังมรกต": "👑 Conqueror of the Emerald Abyss",
     "นักประลองมือใหม่": "Duel Challenger",
     "เจ้าแห่งลานประลอง": "Arena Champion",
     "สายเปย์ใจดี": "Generous Friend",

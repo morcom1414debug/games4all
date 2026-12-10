@@ -1,4 +1,4 @@
-window.UI = (function () {
+﻿window.UI = (function () {
   function escapeHtml(str) {
     return String(str || "")
       .replace(/&/g, "&amp;")
@@ -1441,13 +1441,22 @@ window.UI = (function () {
             },
             (fk, catchData) => {
               if (!catchData || !catchData.id || announcedRareCatchIds.has(catchData.id)) return;
-              if (currentScreen !== "fishing" || GameState.round.duel) return;
+              if (GameState.round.duel) return;
+              const isAbyssBoss = catchData.spotId === "emerald_abyss";
               const mySpotId = GameState.profile.spotId || "dock";
-              if (mySpotId === "duel_arena" || (catchData.spotId || "dock") !== mySpotId) return;
+              if (!isAbyssBoss) {
+                if (currentScreen !== "fishing" || mySpotId === "duel_arena" || (catchData.spotId || "dock") !== mySpotId) return;
+              }
               announcedRareCatchIds.add(catchData.id);
-              const alertText = `${catchData.username} ตก ${catchData.fishName} ${catchData.weightKg} กก. ได้ที่จุดนี้!`;
+              const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+              const soundPath = isAbyssBoss ? "social/abyss_boss_broadcast.mp3" : "social/spot_rare_catch.mp3";
+              const alertText = isAbyssBoss
+                ? isEn
+                  ? `🌌 ${catchData.username} defeated ${catchData.fishName} (${catchData.weightKg} kg) in the Emerald Abyss Sanctum!`
+                  : `🌌 ${catchData.username} พิชิต ${catchData.fishName} (${catchData.weightKg} กก.) ในวังมรกตใต้บาดาลได้สำเร็จ!`
+                : `${catchData.username} ตก ${catchData.fishName} ${catchData.weightKg} กก. ได้ที่จุดนี้!`;
               const catchShort = `${catchData.username}: ${catchData.fishName} ${catchData.weightKg} กก.`;
-              if (!notifySocialRealtime(alertText, "social/spot_rare_catch.mp3", "🐟", { volume: 0.85, srShort: catchShort })) {
+              if (!notifySocialRealtime(alertText, soundPath, isAbyssBoss ? "👑" : "🐟", { volume: 0.9, srShort: catchShort })) {
                 pendingSocialAlerts.push({ text: alertText, srShort: catchShort, isRare: true });
                 scheduleGiftFlush(400);
               }
@@ -2179,11 +2188,55 @@ window.UI = (function () {
     document.body.classList.toggle("high-contrast", !!s.highContrast);
   }
 
+  function getAbyssDayKey0600() {
+    const d = new Date(Date.now() - 6 * 60 * 60 * 1000);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  function getAbyssGateState() {
+    const p = GameState.profile;
+    const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const damUnlocked = Missions.isSpotUnlocked("dam");
+    const hasCat = !!(p.catPet && p.catPet.petCat);
+    const hasRod6 = p.equippedRodId === "rod_6";
+    const hasLine6 = p.equippedLineId === "line_6";
+    const hasFloatTop = p.equippedFloatId === "float_6" || p.equippedFloatId === "float_token_gold";
+    const lockedToday = p.abyssLockDayKey === getAbyssDayKey0600();
+    const missing = [];
+    if (!hasCat) missing.push(isEn ? "Cat Partner (7-day quest)" : "น้องแมวคู่หูนำทาง (ภารกิจ 7 วัน)");
+    if (!hasRod6) missing.push(isEn ? "Equip Dam Titan Rod (Lv.6)" : "สวมใส่คันเบ็ดจ้าวเขื่อนยักษ์");
+    if (!hasLine6) missing.push(isEn ? "Equip Special Kevlar Line (Lv.6)" : "สวมใส่สายเคฟลาร์ถักพิเศษ");
+    if (!hasFloatTop) missing.push(isEn ? "Equip Deep Titanium or Gold Lucky Float" : "สวมใส่ทุ่นไทเทเนียมน้ำลึก หรือ ทุ่นทองคำนำโชค");
+    if (lockedToday) missing.push(isEn ? "Locked until 06:00 tomorrow (3 failures today)" : "ติดล็อกถึงพรุ่งนี้ 06:00 น. (พลาดครบ 3 ครั้งแล้ววันนี้)");
+  return {
+      damUnlocked,
+      hasCat,
+      hasRod6,
+      hasLine6,
+      hasFloatTop,
+      lockedToday,
+      canEnter: damUnlocked && missing.length === 0,
+      missingText: missing.join(isEn ? ", " : " • "),
+    };
+  }
+
   function refreshSpotSelector() {
     const spotSelect = document.getElementById("select-spot");
     if (!spotSelect) return;
     spotSelect.innerHTML = "";
     FishingDB.SPOTS.forEach((sp) => {
+      if (sp.secret) {
+        const gate = getAbyssGateState();
+        if (!gate.damUnlocked) return;
+        const opt = document.createElement("option");
+        opt.value = sp.id;
+        opt.disabled = !gate.canEnter && GameState.profile.spotId !== sp.id;
+        opt.textContent = gate.canEnter
+          ? `${sp.name} (${sp.desc} - ปลาเด่น: ${sp.featuredFish})`
+          : `[ล็อค] ${sp.name} — ${gate.missingText}`;
+        spotSelect.appendChild(opt);
+        return;
+      }
       const unlocked = Missions.isSpotUnlocked(sp.id);
       const opt = document.createElement("option");
       opt.value = sp.id;
@@ -3526,6 +3579,48 @@ window.UI = (function () {
       const currentId = p.spotId;
       FishingDB.SPOTS.forEach((sp) => {
         const isHere = sp.id === currentId;
+        if (sp.secret) {
+          const gate = getAbyssGateState();
+          if (!gate.damUnlocked && !isHere) return;
+          const isEnLang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+          const sName = isEnLang ? "🌌 Emerald Abyss Sanctum" : sp.name;
+          const sDesc = isEnLang ? "Glowing cavern beneath the dam — Lair of the Abyssal Bosses" : sp.desc;
+          const card = document.createElement("div");
+          card.className = gate.canEnter || isHere ? "modal-card" : "modal-card modal-card-locked";
+          card.innerHTML = `<div class="modal-card-info" aria-hidden="true">
+            <h3>${sName}${isHere ? (isEnLang ? " [Current]" : " [อยู่ที่นี่]") : gate.canEnter ? (isEnLang ? " [Secret Boss]" : " [ด่านลับ]") : (isEnLang ? " [Locked]" : " [ล็อค]")}</h3>
+            <p>${
+              gate.canEnter || isHere
+                ? `${sDesc} | ${isEnLang ? "Boss: Emerald Leviathan" : `ปลาเด่น: ${sp.featuredFish}`}`
+                : `${isEnLang ? "Requirements: " : "เงื่อนไขเข้าสู่ด่านลับ: "}${gate.missingText}`
+            }</p>
+          </div>`;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = isHere || !gate.canEnter ? "btn btn-secondary" : "btn btn-primary";
+          btn.textContent = isHere
+            ? isEnLang ? "Already Here" : "อยู่จุดนี้แล้ว"
+            : gate.canEnter
+            ? isEnLang ? "Enter Secret Spot" : "เข้าสู่สถานที่ลึกลับ"
+            : isEnLang ? "Locked" : "ยังไม่ครบเงื่อนไข";
+          btn.disabled = isHere || !gate.canEnter;
+          btn.setAttribute(
+            "aria-label",
+            isHere
+              ? `${sName}, ${isEnLang ? "Already here" : "อยู่ที่จุดนี้แล้ว"}`
+              : gate.canEnter
+              ? `${sName}, ${sDesc}, ${isEnLang ? "Press to enter secret boss spot" : "กดเพื่อเข้าสู่ด่านลับ"}`
+              : `${sName} ${isEnLang ? "Locked" : "ล็อค"}: ${gate.missingText}`
+          );
+          if (gate.canEnter && !isHere) {
+            btn.addEventListener("click", () => {
+              openAbyssConfirmAndStory(sp);
+            });
+          }
+          card.appendChild(btn);
+          body.appendChild(card);
+          return;
+        }
         const unlocked = Missions.isSpotUnlocked(sp.id);
         const unlockDesc = sp.unlock ? sp.unlock.label : "ยังไม่ปลดล็อค";
         const card = document.createElement("div");
@@ -3564,7 +3659,7 @@ window.UI = (function () {
   }
 
   function pickForwardOrReturnTravelEvent(fromSpotId, toSpotId) {
-    if (!toSpotId || toSpotId === "duel_arena" || fromSpotId === toSpotId) {
+    if (!toSpotId || toSpotId === "duel_arena" || toSpotId === "emerald_abyss" || fromSpotId === "emerald_abyss" || fromSpotId === toSpotId) {
       return null;
     }
     const spots = FishingDB.SPOTS || [];
@@ -7651,6 +7746,285 @@ window.UI = (function () {
     });
   }
 
+  function openAbyssConfirmAndStory(spot) {
+    const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const sName = isEn ? "🌌 Emerald Abyss Sanctum" : spot.name;
+    openModal(
+      isEn ? "⚠️ Enter Emerald Abyss?" : "⚠️ ยืนยันเข้าสู่วังมรกตใต้บาดาล",
+      (body) => {
+        const warn = document.createElement("p");
+        warn.className = "intro-text";
+        warn.textContent = isEn
+          ? "Your cat partner is ready to guide you to the secret cavern! Warning: If your line snaps or a catch escapes 3 times, the whirlpool will cast you out, you will lose 50% of your Coins, and the cavern will lock until 06:00 tomorrow."
+          : "น้องแมวคู่หูพร้อมนำทางท่านเข้าสู่ถ้ำลับแล้ว! คำเตือน: หากสายเบ็ดขาดหรือปลาหลุดครบ 3 ครั้ง จะถูกพลังน้ำวนผลักกลับ เสีย Coins 50% และห้ามเข้าสถานที่นี้อีกจนถึง 06:00 น. วันถัดไป";
+        body.appendChild(warn);
+
+        const row = document.createElement("div");
+        row.style.display = "flex";
+        row.style.gap = "0.75rem";
+        row.style.flexWrap = "wrap";
+        row.style.marginTop = "0.9rem";
+
+        const enterBtn = document.createElement("button");
+        enterBtn.type = "button";
+        enterBtn.className = "btn btn-primary btn-large";
+        enterBtn.textContent = isEn ? "🌌 Follow Cat Partner (Start Story)" : "🌌 ให้น้องแมวนำทางเข้าสู่ถ้ำ";
+        enterBtn.addEventListener("click", () => {
+          startAbyssStoryCutscene(spot);
+        });
+
+        const cancelBtn = document.createElement("button");
+        cancelBtn.type = "button";
+        cancelBtn.className = "btn btn-secondary";
+        cancelBtn.textContent = isEn ? "Cancel" : "ยกเลิก";
+        cancelBtn.addEventListener("click", () => closeModal());
+
+        row.appendChild(enterBtn);
+        row.appendChild(cancelBtn);
+        body.appendChild(row);
+        setTimeout(() => enterBtn.focus(), 70);
+      },
+      { showBottomClose: false }
+    );
+  }
+
+  function startAbyssStoryCutscene(spot) {
+    AudioEngine.init();
+    AudioEngine.preloadCore();
+    const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const lang = isEn ? "en" : "th";
+    const storyDurMs = isEn ? 24800 : 30200;
+    const canSkip = !!GameState.profile.abyssStorySeen;
+    let finished = false;
+    let endTimer = null;
+    let storySrc = null;
+
+    const finishStory = () => {
+      if (finished) return;
+      finished = true;
+      if (endTimer) {
+        clearTimeout(endTimer);
+        endTimer = null;
+      }
+      if (storySrc && storySrc.src) {
+        try { storySrc.src.stop(); } catch (e) {}
+      }
+      GameState.profile.abyssStorySeen = true;
+      GameState.profile.spotId = spot.id;
+      GameState.round.abyssFails = 0;
+      GameState.save();
+      refreshSpotSelector();
+      AudioEngine.setBgmOverride(null);
+      closeModal(true);
+      FishAI.populateSpot();
+      if (window.CloudAuth && CloudAuth.getCurrentUsername()) {
+        CloudAuth.setPresence(spot.id);
+      }
+      AudioEngine.setBgmForContext();
+      AudioEngine.updateEnvironmentByTime();
+      AudioEngine.play("environment/splash.mp3", "environment", { volume: 0.6 });
+      render();
+      if (currentScreen === "fishing" && !MotionControls.isMobileDevice()) {
+        enterFocusMode(false);
+      }
+      ScreenReader.announceStatus(
+        isEn
+          ? "Arrived at Emerald Abyss Sanctum! 3 failures allowed. Ready to fish!"
+          : "มาถึงวังมรกตใต้บาดาลแล้ว! พลาดได้ 3 ครั้ง เตรียมพร้อมตกปลา!"
+      );
+    };
+
+    AudioEngine.setBgmOverride("environment/bgm_abyss.mp3");
+    AudioEngine.duckMusic(storyDurMs / 1000);
+    AudioEngine.play(`system/abyss_story_${lang}.mp3`, "alerts", { volume: 1.05 }).then((src) => {
+      storySrc = src;
+    });
+
+    openModal(
+      isEn ? "🌌 Journey to the Emerald Abyss" : "🌌 ตำนานวังมรกตใต้บาดาล",
+      (body) => {
+        const storyEl = document.createElement("p");
+        storyEl.className = "intro-text shrine-intro-text";
+        storyEl.textContent = isEn
+          ? "Your cat partner is leading you down into the glowing Emerald Abyss Sanctum..."
+          : "น้องแมวคู่หูกำลังนำทางท่านลงสู่ 'วังมรกตใต้บาดาล'...";
+        body.appendChild(storyEl);
+
+        const wrap = document.createElement("div");
+        wrap.className = "shrine-canvas-wrap";
+        wrap.setAttribute("aria-hidden", "true");
+        const canvas = document.createElement("canvas");
+        canvas.width = 560;
+        canvas.height = 240;
+        wrap.appendChild(canvas);
+        body.appendChild(wrap);
+
+        const av = GameState.profile.avatar || { gender: "male", shirtColor: "blue", pantsColor: "black", shoeColor: "brown" };
+        const shirtHex = FishingDB.getAvatarColor(av.shirtColor).hex;
+        const pantsHex = FishingDB.getAvatarColor(av.pantsColor).hex;
+        const shoeHex = FishingDB.getAvatarColor(av.shoeColor).hex;
+        const isFemale = av.gender === "female";
+        const petCat = GameState.profile.catPet && GameState.profile.catPet.petCat;
+
+        const startTime = performance.now();
+        const drawFrame = (now) => {
+          if (!canvas.isConnected || finished) return;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return;
+          const w = canvas.width;
+          const h = canvas.height;
+          const elapsed = now - startTime;
+          const p = Math.min(1, elapsed / storyDurMs);
+
+          const bg = ctx.createLinearGradient(0, 0, 0, h);
+          bg.addColorStop(0, "#022c22");
+          bg.addColorStop(0.6, "#064e3b");
+          bg.addColorStop(1, "#0f172a");
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, w, h);
+
+          // คริสตัลมรกตเรืองแสงในถ้ำ
+          for (let i = 0; i < 6; i++) {
+            const cx = 55 + i * 92;
+            const pulse = 0.45 + 0.35 * Math.sin(elapsed * 0.004 + i);
+            ctx.fillStyle = `rgba(52, 211, 153, ${pulse})`;
+            ctx.beginPath();
+            ctx.moveTo(cx - 14, h - 52);
+            ctx.lineTo(cx, h - 108 - (i % 2) * 24);
+            ctx.lineTo(cx + 14, h - 52);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          ctx.fillStyle = "#064e3b";
+          ctx.fillRect(0, h - 52, w, 52);
+          ctx.fillStyle = "#10b981";
+          ctx.fillRect(0, h - 52, w, 4);
+
+          // น้องแมวคู่หูวิ่งนำหน้า + ตัวละครเดินตาม
+          const px = 70 + (w - 170) * p;
+          const py = h - 52;
+          const walkCycle = Math.sin(elapsed * 0.015);
+          if (petCat && window.CatData && typeof CatData.drawCat === "function") {
+            CatData.drawCat(ctx, px + 42, py, petCat, { scale: 0.78, walkCycle: elapsed * 0.022, time: elapsed * 0.001, mood: "happy" });
+          }
+
+          ctx.save();
+          ctx.translate(px, py + Math.abs(walkCycle) * -2.5);
+          ctx.fillStyle = pantsHex;
+          ctx.fillRect(-6, -22, 5, 22);
+          ctx.fillRect(1, -22, 5, 22);
+          ctx.fillStyle = shoeHex;
+          ctx.fillRect(-7, -3, 7, 4);
+          ctx.fillRect(1, -3, 7, 4);
+          ctx.fillStyle = shirtHex;
+          ctx.beginPath();
+          ctx.roundRect(isFemale ? -10 : -12, -52, isFemale ? 20 : 24, 32, 5);
+          ctx.fill();
+          if (window.ItemArt && typeof ItemArt.drawAvatarHead === "function") {
+            ItemArt.drawAvatarHead(ctx, 0, -64, 12, isFemale);
+          } else {
+            ctx.fillStyle = "#f2c6a0";
+            ctx.beginPath();
+            ctx.arc(0, -64, 12, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+
+          if (p < 1 && !finished) requestAnimationFrame(drawFrame);
+        };
+        requestAnimationFrame(drawFrame);
+
+        if (canSkip) {
+          const skipBtn = document.createElement("button");
+          skipBtn.type = "button";
+          skipBtn.className = "btn btn-secondary";
+          skipBtn.style.marginTop = "0.75rem";
+          skipBtn.textContent = isEn ? "⏭️ Skip Story" : "⏭️ ข้ามเรื่องราว";
+          skipBtn.addEventListener("click", finishStory);
+          body.appendChild(skipBtn);
+          setTimeout(() => skipBtn.focus(), 80);
+        }
+
+        endTimer = setTimeout(finishStory, storyDurMs);
+      },
+      { hideClose: true, showBottomClose: false }
+    );
+  }
+
+  function openAbyssVictoryModal(fish, weight, lengthCm, earnedCoins, earnedTokens, onAfter) {
+    const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const isMainBoss = fish && fish.id === "emerald_leviathan";
+    const fishName = isEn && window.I18N ? I18N.tText(fish.name) : fish.name;
+    AudioEngine.play("system/rare.mp3", "alerts", { duck: true, volume: 1.15 });
+    setTimeout(() => {
+      AudioEngine.play(`social/abyss_boss_broadcast_${isEn ? "en" : "th"}.mp3`, "alerts", { duck: true, volume: 1.05 });
+    }, 850);
+    openModal(
+      isMainBoss
+        ? isEn ? "👑 LEGENDARY BOSS CONQUERED!" : "👑 ปราบบอสพญามัจฉามรกตสำเร็จ!"
+        : isEn ? "⚔️ ABYSS SUB-BOSS DEFEATED!" : "⚔️ ปราบรองบอสแห่งห้วงลึกสำเร็จ!",
+      (body) => {
+        if (window.FishArt && typeof FishArt.createFishCardCanvas === "function") {
+          body.appendChild(FishArt.createFishCardCanvas(fish, 240, 120));
+        }
+        const msg = document.createElement("p");
+        msg.className = "intro-text";
+        msg.textContent = isEn
+          ? `Caught ${fishName} (${weight} kg, ${lengthCm} cm)! Rewards: +${earnedCoins} Coins & +${earnedTokens} Rare Tokens.${isMainBoss ? " Unlocked secret title: 👑 Conqueror of the Emerald Abyss! Broadcasted to all players." : ""}`
+          : `จับ ${fishName} (${weight} กก., ยาว ${lengthCm} ซม.) สำเร็จ! ได้รับ +${earnedCoins} Coins และ +${earnedTokens} Rare Tokens${isMainBoss ? " • ปลดล็อกฉายาลับ: 👑 ผู้พิชิตวังมรกต! และประกาศความสำเร็จให้ผู้เล่นทราบแล้ว" : ""}`;
+        body.appendChild(msg);
+
+        const okBtn = document.createElement("button");
+        okBtn.type = "button";
+        okBtn.className = "btn btn-primary btn-large";
+        okBtn.textContent = isEn ? "Awesome!" : "ยอดเยี่ยม!";
+        okBtn.addEventListener("click", () => {
+          GameState.round.isUnlockPaused = false;
+          closeModal(true);
+          if (typeof onAfter === "function") onAfter();
+        });
+        body.appendChild(okBtn);
+        setTimeout(() => okBtn.focus(), 70);
+      },
+      { hideClose: true, showBottomClose: false }
+    );
+  }
+
+  function onAbyssEjected(lostCoins) {
+    const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    refreshSpotSelector();
+    AudioEngine.setBgmForContext();
+    AudioEngine.updateEnvironmentByTime();
+    render();
+    AudioEngine.play(`system/abyss_eject_${isEn ? "en" : "th"}.mp3`, "alerts", { duck: true, volume: 1.05 });
+    openModal(
+      isEn ? "🌀 Cast Out by the Abyssal Whirlpool!" : "🌀 ถูกพลังน้ำวนผลักกลับเขื่อน!",
+      (body) => {
+        const msg = document.createElement("p");
+        msg.className = "intro-text";
+        msg.textContent = isEn
+          ? `You failed 3 times in the Emerald Abyss Sanctum. You lost ${lostCoins} Coins (50%) and cannot re-enter until 06:00 tomorrow.`
+          : `คุณพลาดครบ 3 ครั้งในวังมรกตใต้บาดาล จึงถูกส่งกลับมาที่เขื่อน เสีย ${lostCoins} Coins (50%) และเข้าใหม่ได้อีกทีพรุ่งนี้เวลา 06:00 น.`;
+        body.appendChild(msg);
+        const okBtn = document.createElement("button");
+        okBtn.type = "button";
+        okBtn.className = "btn btn-primary";
+        okBtn.textContent = isEn ? "Understood" : "รับทราบ";
+        okBtn.addEventListener("click", () => {
+          GameState.round.isUnlockPaused = false;
+          closeModal(true);
+          if (currentScreen === "fishing" && !MotionControls.isMobileDevice()) {
+            enterFocusMode(false);
+          }
+        });
+        body.appendChild(okBtn);
+        setTimeout(() => okBtn.focus(), 70);
+      },
+      { hideClose: true, showBottomClose: false }
+    );
+  }
+
   return {
     init,
     render,
@@ -7662,6 +8036,8 @@ window.UI = (function () {
     refreshBaitSelector,
     openMissionCompletePrompt,
     openSpotUnlockPrompt,
+    openAbyssVictoryModal,
+    onAbyssEjected,
     openRestAndFood,
     openShop,
     openDex,

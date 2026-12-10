@@ -149,6 +149,14 @@ window.Fishing = (function () {
     const p = GameState.profile;
     const timeObj = FishingDB.TIMES_OF_DAY[r.timeIndex] || FishingDB.TIMES_OF_DAY[0];
     r.activeFish = FishAI.pickFishForSpot(p.spotId, p.selectedBaitId, timeObj.id, r.castLevel, { forCatch: true });
+    if (p.spotId === "emerald_abyss" && p.selectedBaitId !== "golden_bait") {
+      const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+      ScreenReader.announceStatus(
+        isEn
+          ? "The Abyss bosses ignore this bait! Switch to Golden Bait."
+          : "บอสในวังมรกตไม่กินเหยื่อนี้! ต้องใช้เหยื่อทองคำเท่านั้น"
+      );
+    }
     const interest = r.activeFish.behavior.baitInterest;
     const flt = FishingDB.getFloat(p.equippedFloatId);
     const weather = FishingDB.getWeather(r.weatherId);
@@ -315,13 +323,25 @@ window.Fishing = (function () {
       r.biteTimer = (2.0 + Math.random() * 1.5) * biteMult;
       ScreenReader.announceStatus("มีปลาเริ่มสนใจเหยื่อ");
     } else if (r.biteStage === 1) {
-      // ตรวจสอบว่าปลาชอบเหยื่อหรือไม่ (ดมแล้วว่ายผ่านได้สูงสุดไม่เกิน 2 ตัวติดกัน)
+      // ตรวจสอบว่าปลาชอบเหยื่อหรือไม่ (ในด่าน 9: ต้องใช้เหยื่อทองคำเท่านั้น และไม่บังคับกินเมื่อพลาดซ้ำ)
       const p = GameState.profile;
       const bait = FishingDB.getBait(p.selectedBaitId);
-      const likesBait = bait.targets.includes(r.activeFish.id) || bait.id === "golden_bait";
-      const passChance = likesBait ? 0.12 : 0.6;
+      const isAbyss = p.spotId === "emerald_abyss";
+      const likesBait = isAbyss
+        ? bait.id === "golden_bait"
+        : bait.targets.includes(r.activeFish.id) || bait.id === "golden_bait";
+      const passChance = isAbyss
+        ? bait.id !== "golden_bait"
+          ? 1.0
+          : r.activeFish.id === "emerald_leviathan"
+          ? 0.58
+          : 0.42
+        : likesBait
+        ? 0.12
+        : 0.6;
+      const allowSkip = isAbyss || (r.baitSkipCount || 0) < 2;
 
-      if ((r.baitSkipCount || 0) < 2 && Math.random() < passChance) {
+      if (allowSkip && Math.random() < passChance) {
         r.baitSkipCount = (r.baitSkipCount || 0) + 1;
         const timeObj = FishingDB.TIMES_OF_DAY[r.timeIndex] || FishingDB.TIMES_OF_DAY[0];
         r.activeFish = FishAI.pickFishForSpot(p.spotId, p.selectedBaitId, timeObj.id, r.castLevel, { forCatch: true });
