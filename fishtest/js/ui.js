@@ -3432,13 +3432,13 @@
         gCard.appendChild(gBtn);
         body.appendChild(gCard);
 
-        // แลกแผนที่ร่องน้ำลับ (Secret Sea Chart): 10 Rare Tokens + 1,000 Coins (จำกัดซื้อวันละ 1 ชิ้น รีเซ็ต 06:00 น.)
+        // แลกแผนที่ร่องน้ำลับ (Secret Sea Chart): 10 Rare Tokens + 2,500 Coins (จำกัดซื้อวันละ 1 ชิ้น รีเซ็ต 06:00 น.)
         const isEnTok = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
         const dayKeyTok = getAbyssDayKey0600();
         const chartQty = p.secretSeaCharts || 0;
         const chartBoughtToday = p.secretChartBuyDayKey === dayKeyTok ? (Number(p.secretChartBoughtToday) || 0) : 0;
         const chartCanBuyToday = chartBoughtToday < 1;
-        const chartAffordable = p.tokens >= 10 && p.coins >= 1000;
+        const chartAffordable = p.tokens >= 10 && p.coins >= 2500;
         const cCard = document.createElement("div");
         cCard.className = "modal-card";
         if (window.ItemArt) cCard.appendChild(ItemArt.createItemCanvas("chart", { id: "secret_sea_chart" }, 64, 52));
@@ -3446,28 +3446,28 @@
         cInfo.className = "modal-card-info";
         cInfo.setAttribute("aria-hidden", "true");
         cInfo.innerHTML = isEnTok
-          ? `<h3>Secret Sea Chart (Owned: ${chartQty})</h3><p>Enter Stage 9 or 10 once + 3 free Golden Baits | Cost: 10 Rare Tokens + 1,000 Coins | Daily purchase limit: ${chartBoughtToday}/1 (resets 06:00)</p>`
-          : `<h3>แผนที่ร่องน้ำลับ (มีอยู่ ${chartQty})</h3><p>เข้าด่าน 9 หรือ 10 ได้ 1 ครั้ง + แถมเหยื่อทองคำฟรี 3 ชิ้น | ราคา: 10 Rare Tokens + 1,000 Coins | ซื้อได้วันละ ${chartBoughtToday}/1 ชิ้น (รีเซ็ต 06:00 น.)</p>`;
+          ? `<h3>Secret Sea Chart (Owned: ${chartQty})</h3><p>Enter Stage 9 or 10 once + 3 free Golden Baits | Cost: 10 Rare Tokens + 2,500 Coins | Daily purchase limit: ${chartBoughtToday}/1 (resets 06:00)</p>`
+          : `<h3>แผนที่ร่องน้ำลับ (มีอยู่ ${chartQty})</h3><p>เข้าด่าน 9 หรือ 10 ได้ 1 ครั้ง + แถมเหยื่อทองคำฟรี 3 ชิ้น | ราคา: 10 Rare Tokens + 2,500 Coins | ซื้อได้วันละ ${chartBoughtToday}/1 ชิ้น (รีเซ็ต 06:00 น.)</p>`;
         cCard.appendChild(cInfo);
         const cBtn = document.createElement("button");
         cBtn.type = "button";
         cBtn.className = "btn btn-primary";
         cBtn.textContent = !chartCanBuyToday
           ? isEnTok ? "Daily Limit Reached (1/1)" : "ซื้อครบโควตาวันนี้แล้ว (1/1)"
-          : isEnTok ? "Exchange 1 (10 Tokens + 1,000 Coins)" : "แลก 1 ชิ้น (10 Rare Tokens + 1,000 Coins)";
+          : isEnTok ? "Exchange 1 (10 Tokens + 2,500 Coins)" : "แลก 1 ชิ้น (10 Rare Tokens + 2,500 Coins)";
         cBtn.disabled = !chartCanBuyToday || !chartAffordable;
         cBtn.setAttribute(
           "aria-label",
           isEnTok
-            ? `Secret Sea Chart, owned ${chartQty}, enter stage 9 or 10 once with 3 free Golden Baits, cost 10 Rare Tokens and 1000 Coins, bought today ${chartBoughtToday} of 1`
-            : `แผนที่ร่องน้ำลับ, มีอยู่ ${chartQty} ชิ้น, เข้าด่าน 9 หรือ 10 ได้ 1 ครั้ง พร้อมเหยื่อทองคำฟรี 3 ชิ้น, ราคา 10 Rare Tokens และ 1000 Coins, ซื้อวันนี้แล้ว ${chartBoughtToday} จาก 1 ชิ้น`
+            ? `Secret Sea Chart, owned ${chartQty}, enter stage 9 or 10 once with 3 free Golden Baits, cost 10 Rare Tokens and 2500 Coins, bought today ${chartBoughtToday} of 1`
+            : `แผนที่ร่องน้ำลับ, มีอยู่ ${chartQty} ชิ้น, เข้าด่าน 9 หรือ 10 ได้ 1 ครั้ง พร้อมเหยื่อทองคำฟรี 3 ชิ้น, ราคา 10 Rare Tokens และ 2500 Coins, ซื้อวันนี้แล้ว ${chartBoughtToday} จาก 1 ชิ้น`
         );
         cBtn.addEventListener("click", () => {
           const curDayKey = getAbyssDayKey0600();
           const curBought = p.secretChartBuyDayKey === curDayKey ? (Number(p.secretChartBoughtToday) || 0) : 0;
-          if (curBought < 1 && p.tokens >= 10 && p.coins >= 1000) {
+          if (curBought < 1 && p.tokens >= 10 && p.coins >= 2500) {
             p.tokens -= 10;
-            p.coins -= 1000;
+            p.coins -= 2500;
             p.secretSeaCharts = (Number(p.secretSeaCharts) || 0) + 1;
             p.secretChartBuyDayKey = curDayKey;
             p.secretChartBoughtToday = 1;
@@ -4117,6 +4117,7 @@
       catBtn.type = "button";
       catBtn.className = "btn btn-primary btn-large special-spot-card";
       catBtn.style.width = "100%";
+      catBtn.style.marginBottom = "0.75rem";
       const cp = window.CatGarden && typeof CatGarden.ensureCatPetState === "function" ? CatGarden.ensureCatPetState() : null;
       catBtn.textContent =
         cp && !cp.petCat
@@ -4132,7 +4133,269 @@
         openCatTravel();
       });
       body.appendChild(catBtn);
+
+      const nestQuota = window.MiniGame && typeof MiniGame.getNestQuotaState === "function"
+        ? MiniGame.getNestQuotaState()
+        : { playsToday: 0, maxPlays: 5, wonToday: false, canEnter: true };
+      const nestBtn = document.createElement("button");
+      nestBtn.type = "button";
+      nestBtn.className = "btn btn-primary btn-large special-spot-card";
+      nestBtn.style.width = "100%";
+      nestBtn.textContent = nestQuota.wonToday
+        ? isEnLang
+          ? "⚔️ Pest Nest Raid (Cleared Today — Resets 06:00)"
+          : "⚔️ บุกรังเจ้าตัวป่วน (พิชิตแล้ววันนี้ รอ 06:00 น.)"
+        : isEnLang
+        ? `⚔️ Pest Nest Raid (7 Lv | ${nestQuota.playsToday}/${nestQuota.maxPlays} today)`
+        : `⚔️ บุกรังเจ้าตัวป่วน (7 ด่าน | เล่นวันนี้ ${nestQuota.playsToday}/${nestQuota.maxPlays})`;
+      nestBtn.addEventListener("click", () => {
+        const curQ = window.MiniGame && typeof MiniGame.getNestQuotaState === "function"
+          ? MiniGame.getNestQuotaState()
+          : nestQuota;
+        if (curQ.wonToday) {
+          const msg = isEnLang
+            ? "You already conquered the Pest Nest today! Come back tomorrow at 06:00."
+            : "วันนี้พิชิตรังเจ้าตัวป่วนครบ 7 ด่านแล้ว พรุ่งนี้ 06:00 น. ค่อยมาใหม่นะ!";
+          showScreenToast(msg, "🏆");
+          ScreenReader.announceAlert(msg);
+          return;
+        }
+        if (!curQ.canEnter) {
+          const msg = isEnLang
+            ? "Daily limit reached (5/5 tries). Come back tomorrow at 06:00!"
+            : "ใช้สิทธิ์บุกรังครบ 5 ครั้งวันนี้แล้ว พรุ่งนี้ 06:00 น. ค่อยมาใหม่นะ!";
+          showScreenToast(msg, "⏳");
+          ScreenReader.announceAlert(msg);
+          return;
+        }
+        const curHp = Math.round(typeof GameState.profile.playerHp === "number" ? GameState.profile.playerHp : 100);
+        if (curHp < 50) {
+          AudioEngine.play(`special/npc_nest_lowhp_${isEnLang ? "en" : "th"}.mp3`, "alerts", { duck: true, volume: 0.95 });
+          const warnMsg = isEnLang
+            ? `Your HP is ${curHp}% (needs at least 50%). Rest or eat first before raiding the Pest Nest!`
+            : `พลังกายเหลือ ${curHp}% (ต้องมีอย่างน้อย 50%) ไปพักผ่อนหรือทานอาหารก่อนแล้วค่อยมาบุกรังเจ้าตัวป่วน!`;
+          showScreenToast(warnMsg, "⚠️");
+          ScreenReader.announceAlert(warnMsg);
+          return;
+        }
+        AudioEngine.play("system/select.mp3", "ui", { volume: 0.7 });
+        openNestTravel();
+      });
+      body.appendChild(nestBtn);
     });
+  }
+
+  function openNestTravel() {
+    const isEnLang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const fromKey = lastSpecialSpot === "shrine" || lastSpecialSpot === "temple" || lastSpecialSpot === "catgarden" ? lastSpecialSpot : null;
+    const spotObj = FishingDB.getSpot(GameState.profile.spotId || "dock");
+    const originName =
+      fromKey === "shrine"
+        ? isEnLang ? "Riverbend Shrine" : "ศาลเจ้าคุ้งน้ำ"
+        : fromKey === "temple"
+        ? isEnLang ? "Wat Ban Khung Nam" : "วัดบ้านคุ้งน้ำ"
+        : fromKey === "catgarden"
+        ? isEnLang ? "Pink House Cat Garden" : "สวนแมวบ้านสีชมพู"
+        : isEnLang && window.I18N
+        ? I18N.tText(spotObj.name)
+        : spotObj.name;
+
+    lastSpecialSpot = "nest";
+    const reduceMotion = !!(GameState.profile.settings && GameState.profile.settings.reduceMotion);
+    if (reduceMotion) {
+      closeModal(false);
+      if (window.MiniGame && typeof MiniGame.startNestRaid === "function") {
+        MiniGame.startNestRaid(spotObj.id);
+      }
+      return;
+    }
+
+    let arriveTimer = null;
+    AudioEngine.play("environment/walk.mp3", "ui", { volume: 1.0, duck: true });
+    ScreenReader.announceStatus(
+      isEnLang ? `Walking from ${originName} to the Pest Nest...` : `กำลังเดินทางจาก${originName} ไปยังรังเจ้าตัวป่วน...`
+    );
+
+    openModal(isEnLang ? "Walking to Pest Nest..." : "กำลังเดินทางไปรังเจ้าตัวป่วน...", (body) => {
+      const statusEl = document.createElement("p");
+      statusEl.className = "intro-text shrine-intro-text";
+      statusEl.textContent = isEnLang
+        ? `Walking from ${originName} to the Pest Nest...`
+        : `กำลังเดินทางจาก${originName} ไปยังรังเจ้าตัวป่วน...`;
+      body.appendChild(statusEl);
+
+      const wrap = document.createElement("div");
+      wrap.className = "shrine-canvas-wrap";
+      wrap.setAttribute("aria-hidden", "true");
+      const canvas = document.createElement("canvas");
+      canvas.width = 560;
+      canvas.height = 240;
+      wrap.appendChild(canvas);
+      body.appendChild(wrap);
+
+      const av = GameState.profile.avatar || { gender: "male", shirtColor: "blue", pantsColor: "black", shoeColor: "brown" };
+      const shirtHex = FishingDB.getAvatarColor(av.shirtColor).hex;
+      const pantsHex = FishingDB.getAvatarColor(av.pantsColor).hex;
+      const shoeHex = FishingDB.getAvatarColor(av.shoeColor).hex;
+      const isFemale = av.gender === "female";
+      const petCat = GameState.profile.catPet && GameState.profile.catPet.petCat;
+
+      const startTime = performance.now();
+      const durationMs = 3000;
+      const drawFrame = (now) => {
+        if (!canvas.isConnected) {
+          if (arriveTimer) clearTimeout(arriveTimer);
+          return;
+        }
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        const w = canvas.width;
+        const h = canvas.height;
+        const elapsed = now - startTime;
+        const p = Math.min(1, elapsed / durationMs);
+
+        const sky = ctx.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, "#1e1b4b");
+        sky.addColorStop(0.55, "#4c1d95");
+        sky.addColorStop(1, "#334155");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.fillStyle = "#166534";
+        ctx.fillRect(0, h - 54, w, 54);
+        ctx.fillStyle = "#a16207";
+        ctx.fillRect(0, h - 54, w, 10);
+
+        ctx.fillStyle = "rgba(15, 23, 42, 0.8)";
+        ctx.beginPath();
+        ctx.roundRect(12, 16, 178, 30, 8);
+        ctx.fill();
+        ctx.fillStyle = "#e0f2fe";
+        ctx.font = "bold 13px sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(`🎣 ${originName}`, 22, 36);
+
+        // ป้ายบอกทาง + ปากรังเจ้าตัวป่วนฝั่งขวา
+        ctx.fillStyle = "#78350f";
+        ctx.fillRect(275, h - 122, 6, 68);
+        ctx.fillStyle = "#7c3aed";
+        ctx.beginPath();
+        ctx.roundRect(190, h - 144, 176, 30, 6);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(isEnLang ? "⚔️ Pest Nest →" : "⚔️ รังเจ้าตัวป่วน →", 278, h - 124);
+
+        ctx.fillStyle = "#3f3f46";
+        ctx.beginPath();
+        ctx.arc(w - 60, h - 54, 48, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = "#09090b";
+        ctx.beginPath();
+        ctx.arc(w - 60, h - 54, 28, Math.PI, 0);
+        ctx.fill();
+
+        const px = 64 + (w - 154) * p;
+        const py = h - 54;
+        const walkCycle = Math.sin(elapsed * 0.016);
+        const bob = Math.abs(walkCycle) * -3;
+
+        ctx.save();
+        ctx.translate(px, py + bob);
+        ctx.fillStyle = "rgba(0,0,0,0.35)";
+        ctx.beginPath();
+        ctx.ellipse(0, 3, 20, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.save();
+        ctx.translate(-4, -22);
+        ctx.rotate(walkCycle * 0.35);
+        ctx.fillStyle = pantsHex;
+        ctx.fillRect(-4, 0, 8, 22);
+        ctx.fillStyle = shoeHex;
+        ctx.fillRect(-4, 19, 11, 5);
+        ctx.restore();
+        ctx.save();
+        ctx.translate(4, -22);
+        ctx.rotate(-walkCycle * 0.35);
+        ctx.fillStyle = pantsHex;
+        ctx.fillRect(-4, 0, 8, 22);
+        ctx.fillStyle = shoeHex;
+        ctx.fillRect(-4, 19, 11, 5);
+        ctx.restore();
+        if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
+          ItemArt.drawAvatarArm(ctx, 0, -48, Math.sin(walkCycle * 0.35) * 10, -28, shirtHex, 6.5, "#f2c6a0");
+        }
+        ctx.fillStyle = shirtHex;
+        ctx.beginPath();
+        ctx.roundRect(isFemale ? -11 : -13, -55, isFemale ? 22 : 26, 35, 6);
+        ctx.fill();
+        if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
+          ItemArt.drawAvatarArm(ctx, 0, -48, -Math.sin(walkCycle * 0.35) * 10, -28, shirtHex, 6.5, "#f2c6a0");
+        }
+        if (window.ItemArt && typeof ItemArt.drawAvatarHead === "function") {
+          ItemArt.drawAvatarHead(ctx, 0, -68, 13, isFemale);
+        }
+        ctx.restore();
+
+        if (petCat && window.CatData && typeof CatData.drawCat === "function") {
+          CatData.drawCat(ctx, px - 36, py, petCat, { scale: 0.72, walkCycle: elapsed * 0.02, time: elapsed * 0.001 });
+        }
+
+        if (p < 1) {
+          requestAnimationFrame(drawFrame);
+        }
+      };
+
+      arriveTimer = setTimeout(() => {
+        if (!canvas.isConnected) return;
+        closeModal(false);
+        if (window.MiniGame && typeof MiniGame.startNestRaid === "function") {
+          MiniGame.startNestRaid(spotObj.id);
+        }
+      }, durationMs);
+      requestAnimationFrame(drawFrame);
+    });
+  }
+
+  function openNestRewardModal() {
+    const isEnLang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    openModal(
+      isEnLang ? "🏆 Pest Nest Victory!" : "🏆 พิชิตรังเจ้าตัวป่วนสำเร็จ!",
+      (body) => {
+        const msg = document.createElement("p");
+        msg.className = "intro-text";
+        msg.textContent = isEnLang
+          ? "You cleared all 7 levels and protected the riverside! Claim your reward below to return to the village."
+          : "ท่านปราบเจ้าตัวป่วนครบทั้ง 7 Levels สำเร็จแล้ว! กดรับรางวัลใหญ่ด้านล่างเพื่อกลับหมู่บ้าน";
+        body.appendChild(msg);
+
+        const claimBtn = document.createElement("button");
+        claimBtn.type = "button";
+        claimBtn.className = "btn btn-primary btn-large";
+        claimBtn.style.width = "100%";
+        claimBtn.textContent = isEnLang
+          ? "🎁 Claim Reward (+300 Coins & +3 Rare Tokens)"
+          : "🎁 รับรางวัล (+300 Coins และ +3 Rare Tokens)";
+        claimBtn.addEventListener("click", () => {
+          GameState.profile.coins = (Number(GameState.profile.coins) || 0) + 300;
+          GameState.profile.tokens = (Number(GameState.profile.tokens) || 0) + 3;
+          GameState.save();
+          AudioEngine.play("supplies/coin_pay.mp3", "alerts", { duck: true, volume: 0.95 });
+          setTimeout(() => AudioEngine.play("system/success.mp3", "alerts", { volume: 0.9 }), 180);
+          closeModal(false);
+          showScreen("lobby");
+          render();
+          ScreenReader.announceResult(
+            isEnLang
+              ? "Claimed 300 Coins and 3 Rare Tokens! Returned to village."
+              : "รับรางวัล 300 Coins และ 3 Rare Tokens เข้ากระเป๋าแล้ว! กลับสู่หมู่บ้านหน้าหลัก"
+          );
+        });
+        body.appendChild(claimBtn);
+      },
+      { hideClose: true, showBottomClose: false, focusHeading: true }
+    );
   }
 
   function openShrineTravel() {
@@ -8414,6 +8677,7 @@
     openMissionCompletePrompt,
     openSpotUnlockPrompt,
     openAbyssVictoryModal,
+    openNestRewardModal,
     onSecretSpotEjected,
     onAbyssEjected,
     openRestAndFood,

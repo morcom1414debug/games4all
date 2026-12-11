@@ -1070,6 +1070,7 @@ window.I18N = (function () {
     [/^กำลังเดินออกจากหมู่บ้านไปยัง(.+?)\.\.\.$/, (_, spot) => `Walking from village to ${tEntity(spot)}...`],
     [/^กำลังเดินกลับหมู่บ้าน\.\.\.$/, () => "Walking back to the village..."],
     [/^กำลังเดินเข้าร้านค้า\.\.\.$/, () => "Walking to the tackle shop..."],
+    [/^กำลังเดินทางจาก(.+?) ไปยังรังเจ้าตัวป่วน\.\.\.$/, (_, spot) => `Walking from ${tEntity(spot)} to the Pest Nest...`],
     [/^กำลังเดินทางไปยัง(.+?)\.\.\.$/, (_, spot) => `Traveling to ${tEntity(spot)}...`],
     [/^ถึง(.+?) \((.+?)\) แล้ว เข้าสู่ Focus Mode พร้อมตกปลา$/, (_, spot, desc) => `Arrived at ${tEntity(spot)} (${tEntity(desc)}). Entered Focus Mode — ready to fish!`],
     [/^ถึง(.+?) \((.+?)\) แล้ว พร้อมตกปลา$/, (_, spot, desc) => `Arrived at ${tEntity(spot)} (${tEntity(desc)}). Ready to fish!`],

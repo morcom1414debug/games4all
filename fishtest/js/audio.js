@@ -94,7 +94,7 @@
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
-  const AUDIO_VERSION = "20261210l";
+  const AUDIO_VERSION = "20261211b";
 
   const EN_SOCIAL_VOICE_MAP = {
     "social/admin_broadcast.mp3": "social/admin_broadcast_en.mp3",
@@ -514,6 +514,10 @@
       "special/shrine_stick_multi.mp3",
       "special/temple_welcome_bell.mp3",
       "special/temple_bell_miss.mp3",
+      "special/npc_nest_lowhp_th.mp3",
+      "special/npc_nest_lowhp_en.mp3",
+      "special/npc_nest_arrive_th.mp3",
+      "special/npc_nest_arrive_en.mp3",
       "special/cat_meow_1.mp3",
       "special/cat_meow_2.mp3",
       "special/cat_meow_3.mp3",
