@@ -54,8 +54,12 @@ window.Temple = (function () {
     return isEn() ? en : th;
   }
 
-  function getTempleDayKey(now = new Date()) {
-    const shifted = new Date(now.getTime() - 6 * 3600 * 1000);
+  function getTempleDayKey(now) {
+    if (window.GameState && typeof GameState.getDayKey0600 === "function") {
+      return GameState.getDayKey0600(now instanceof Date ? now.getTime() : undefined);
+    }
+    const base = now instanceof Date ? now : new Date();
+    const shifted = new Date(base.getTime() - 6 * 3600 * 1000);
     const y = shifted.getFullYear();
     const m = String(shifted.getMonth() + 1).padStart(2, "0");
     const d = String(shifted.getDate()).padStart(2, "0");
@@ -67,7 +71,7 @@ window.Temple = (function () {
       window.CloudAuth && typeof CloudAuth.getCurrentUsername === "function"
         ? String(CloudAuth.getCurrentUsername() || "").trim().toLowerCase()
         : "";
-    return u === "long1414";
+    return u === "long1414" || u === "ล้ง";
   }
 
   function getQuotaState() {
@@ -231,9 +235,13 @@ window.Temple = (function () {
           `Swing ${swingIndex + 1}/${TOTAL_SWINGS} • Hits: ${hits} (Need ${WIN_THRESHOLD}+)`
         );
       } else if (quota.unlimited) {
+        const testerName =
+          window.CloudAuth && typeof CloudAuth.getCurrentUsername === "function"
+            ? String(CloudAuth.getCurrentUsername() || "").trim() || "long1414"
+            : "long1414";
         quotaEl.textContent = txt(
-          `โหมดทดสอบ (long1414): ตีระฆังได้ไม่จำกัด (ต้องตีถูก ${WIN_THRESHOLD}/${TOTAL_SWINGS} ครั้ง)`,
-          `Test Mode (long1414): Unlimited rounds (Need ${WIN_THRESHOLD}/${TOTAL_SWINGS} hits)`
+          `โหมดทดสอบ (${testerName}): ตีระฆังได้ไม่จำกัด (ต้องตีถูก ${WIN_THRESHOLD}/${TOTAL_SWINGS} ครั้ง)`,
+          `Test Mode (${testerName}): Unlimited rounds (Need ${WIN_THRESHOLD}/${TOTAL_SWINGS} hits)`
         );
       } else if (quota.wonToday) {
         quotaEl.textContent = txt(

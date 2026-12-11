@@ -7,7 +7,8 @@ window.Controls = (function () {
 
   function bindTap(btn, actionFn) {
     if (!btn) return;
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", (e) => {
+      if (e && e.isTrusted === false) return;
       AudioEngine.init();
       actionFn();
       UI.render();

@@ -51,16 +51,25 @@ window.CatGarden = (function () {
     return isEn() ? en : th;
   }
 
-  function getCatDayKey(now = new Date()) {
-    const shifted = new Date(now.getTime() - 6 * 3600 * 1000);
+  function getCatDayKey(now) {
+    if (window.GameState && typeof GameState.getDayKey0600 === "function") {
+      return GameState.getDayKey0600(now instanceof Date ? now.getTime() : undefined);
+    }
+    const base = now instanceof Date ? now : new Date();
+    const shifted = new Date(base.getTime() - 6 * 3600 * 1000);
     const y = shifted.getFullYear();
     const m = String(shifted.getMonth() + 1).padStart(2, "0");
     const d = String(shifted.getDate()).padStart(2, "0");
     return `${y}-${m}-${d}`;
   }
 
-  function getYesterdayKey(now = new Date()) {
-    return getCatDayKey(new Date(now.getTime() - 24 * 3600 * 1000));
+  function getYesterdayKey(now) {
+    const baseMs = now instanceof Date
+      ? now.getTime()
+      : window.GameState && typeof GameState.getServerNowMs === "function"
+      ? GameState.getServerNowMs()
+      : Date.now();
+    return getCatDayKey(new Date(baseMs - 24 * 3600 * 1000));
   }
 
   function ensureCatPetState() {

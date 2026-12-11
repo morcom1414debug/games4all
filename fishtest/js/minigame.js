@@ -332,7 +332,7 @@ window.MiniGame = (function () {
       hudEl.innerHTML = [
         `<span class="hud-chip">${stageChip}</span>`,
         `<span class="hud-chip${hp <= 25 ? " danger" : hp <= 50 ? " warn" : ""}">❤️ ${hp}%</span>`,
-        `<span class="hud-chip">👾 เหลือ ${remaining}/${totalToSpawn}</span>`,
+        `<span class="hud-chip">${isEnLang() ? `👾 Left ${remaining}/${totalToSpawn}` : `👾 เหลือ ${remaining}/${totalToSpawn}`}</span>`,
         `<span class="hud-chip">🧭 ${Math.round(playerAngle)}°</span>`
       ].join("");
     }
@@ -378,8 +378,12 @@ window.MiniGame = (function () {
     if (overlay) overlay.hidden = true;
   }
 
-  function getNestDayKey(now = new Date()) {
-    const shifted = new Date(now.getTime() - 6 * 3600 * 1000);
+  function getNestDayKey(now) {
+    if (window.GameState && typeof GameState.getDayKey0600 === "function") {
+      return GameState.getDayKey0600(now instanceof Date ? now.getTime() : undefined);
+    }
+    const base = now instanceof Date ? now : new Date();
+    const shifted = new Date(base.getTime() - 6 * 3600 * 1000);
     const y = shifted.getFullYear();
     const m = String(shifted.getMonth() + 1).padStart(2, "0");
     const d = String(shifted.getDate()).padStart(2, "0");
@@ -1309,6 +1313,16 @@ window.MiniGame = (function () {
     UI.showScreen("minigame", false);
     resizeCanvas();
     const en = isEnLang();
+    const mgHeading = document.getElementById("heading-minigame");
+    if (mgHeading) {
+      mgHeading.textContent = nestMode
+        ? en
+          ? "Pest Nest Raid (7 Levels)"
+          : "บุกรังเจ้าตัวป่วน (7 Levels)"
+        : en
+        ? "Travel Supply Defense Mini-Game"
+        : "มินิเกมป้องกันเสบียงระหว่างเดินทาง";
+    }
     const introMs = nestMode ? (en ? 4000 : 5500) : 5000;
     if (nestMode) {
       nestSceneStart = performance.now();

@@ -785,7 +785,8 @@
       (curSpot === "emerald_abyss" || curSpot === "tempest_maelstrom") &&
       (GameState.profile.activeSecretChartSpotId === curSpot || !getAbyssGateState(curSpot).canEnterByNormal)
     ) {
-      GameState.profile.activeSecretChartSpotId = "";
+      if (typeof GameState.reclaimChartBonusGoldenBait === "function") GameState.reclaimChartBonusGoldenBait();
+      else GameState.profile.activeSecretChartSpotId = "";
       GameState.save();
       return getSafeReturnSpotId();
     }
@@ -2004,9 +2005,11 @@
         (curP.spotId === "emerald_abyss" || curP.spotId === "tempest_maelstrom") &&
         (curP.activeSecretChartSpotId === curP.spotId || !getAbyssGateState(curP.spotId).canEnterByNormal)
       ) {
-        curP.activeSecretChartSpotId = "";
+        if (typeof GameState.reclaimChartBonusGoldenBait === "function") GameState.reclaimChartBonusGoldenBait();
+        else curP.activeSecretChartSpotId = "";
         curP.spotId = getSafeReturnSpotId();
         GameState.save();
+        refreshBaitSelector();
         refreshSpotSelector();
       }
       exitFocusMode(false);
@@ -2222,6 +2225,9 @@
   }
 
   function getAbyssDayKey0600() {
+    if (window.GameState && typeof GameState.getDayKey0600 === "function") {
+      return GameState.getDayKey0600();
+    }
     const d = new Date(Date.now() - 6 * 60 * 60 * 1000);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
@@ -2244,6 +2250,9 @@
     const clearedToday = (isMaelstrom ? p.maelstromClearedDayKey : p.abyssClearedDayKey) === dayKey;
     const hasChart = (Number(p.secretSeaCharts) || 0) > 0;
     const chartUsedToday = p.secretChartUseDayKey === dayKey && (Number(p.secretChartUsedToday) || 0) >= 1;
+    const rodLv = (FishingDB.getRod(p.equippedRodId).level || 1);
+    const lineLv = (FishingDB.getLine(p.equippedLineId).level || 1);
+    const chartGearOk = rodLv >= 3 && lineLv >= 3;
     const missing = [];
     if (!hasCat) missing.push(isEn ? "Cat Partner (7-day quest)" : "น้องแมวคู่หูนำทาง (ภารกิจ 7 วัน)");
     if (!hasRod6) missing.push(isEn ? "Equip Dam Titan Rod (Lv.6)" : "สวมใส่คันเบ็ดจ้าวเขื่อนยักษ์");
@@ -2252,9 +2261,13 @@
     if (clearedToday) missing.push(isEn ? "Boss already caught today (1/day, resets 06:00)" : "วันนี้ปราบบอสไปแล้ว (จำกัดวันละ 1 ตัว รีเซ็ต 06:00 น.)");
     if (lockedToday) missing.push(isEn ? "Locked until 06:00 tomorrow (3 failures today)" : "ติดล็อกถึงพรุ่งนี้ 06:00 น. (พลาดครบ 3 ครั้งแล้ววันนี้)");
     const canEnterByNormal = damUnlocked && missing.length === 0;
-    const canEnterByChart = !canEnterByNormal && hasChart && !chartUsedToday && !clearedToday && !lockedToday;
+    const canEnterByChart = !canEnterByNormal && hasChart && chartGearOk && !chartUsedToday && !clearedToday && !lockedToday;
     let missingText = missing.join(isEn ? ", " : " • ");
-    if (!canEnterByNormal && hasChart && chartUsedToday && !clearedToday && !lockedToday) {
+    if (!canEnterByNormal && hasChart && !chartGearOk && !chartUsedToday && !clearedToday && !lockedToday) {
+      missingText = isEn
+        ? "Secret Sea Chart requires Rod Lv.3+ and Line Lv.3+ equipped"
+        : "การใช้แผนที่ร่องน้ำลับต้องสวมใส่คันเบ็ดและสายเอ็นอย่างน้อย Lv.3 ขึ้นไป";
+    } else if (!canEnterByNormal && hasChart && chartUsedToday && !clearedToday && !lockedToday) {
       missingText = isEn
         ? "Secret Sea Chart daily limit used (1/1, resets 06:00)"
         : "ใช้สิทธิ์แผนที่ร่องน้ำลับวันนี้ไปแล้ว (1/1 รีเซ็ต 06:00 น.)";
@@ -2685,6 +2698,7 @@
     if (window.Shrine && typeof Shrine.cleanup === "function") Shrine.cleanup();
     if (window.Temple && typeof Temple.cleanup === "function") Temple.cleanup();
     if (window.CatGarden && typeof CatGarden.cleanup === "function") CatGarden.cleanup();
+    if (window.DriftingWreck && typeof DriftingWreck.cleanup === "function") DriftingWreck.cleanup();
     body.innerHTML = "";
     if (theme && !options.skipBackdropCanvas && window.ItemArt && typeof ItemArt.createMenuBackdropCanvas === "function") {
       body.appendChild(ItemArt.createMenuBackdropCanvas(theme));
@@ -2754,6 +2768,9 @@
     }
     if (window.CatGarden && typeof CatGarden.cleanup === "function") {
       CatGarden.cleanup();
+    }
+    if (window.DriftingWreck && typeof DriftingWreck.cleanup === "function") {
+      DriftingWreck.cleanup();
     }
     stopChatListener();
     if (duelInviteTimer) {
@@ -3210,7 +3227,8 @@
                 ? `${title}, ${desc}, กดเพื่อซื้อและสวมใส่ ${coinCost} Coins และ ${tokenCost} Rare Tokens`
                 : `${title}, ${desc}, ${useTokens ? "กดเพื่อแลก" : "กดเพื่อซื้อและสวมใส่"} ${useTokens ? tokenCost : coinCost} ${useTokens ? "Rare Tokens" : "Coins"}`
             );
-            buyBtn.addEventListener("click", () => {
+            buyBtn.addEventListener("click", (e) => {
+              if (e && e.isTrusted === false) return;
               if (isHybrid) {
                 if (p.coins < coinCost || p.tokens < tokenCost) return;
                 p.coins -= coinCost;
@@ -3446,8 +3464,8 @@
         cInfo.className = "modal-card-info";
         cInfo.setAttribute("aria-hidden", "true");
         cInfo.innerHTML = isEnTok
-          ? `<h3>Secret Sea Chart (Owned: ${chartQty})</h3><p>Enter Stage 9 or 10 once + 3 free Golden Baits | Cost: 10 Rare Tokens + 2,500 Coins | Daily purchase limit: ${chartBoughtToday}/1 (resets 06:00)</p>`
-          : `<h3>แผนที่ร่องน้ำลับ (มีอยู่ ${chartQty})</h3><p>เข้าด่าน 9 หรือ 10 ได้ 1 ครั้ง + แถมเหยื่อทองคำฟรี 3 ชิ้น | ราคา: 10 Rare Tokens + 2,500 Coins | ซื้อได้วันละ ${chartBoughtToday}/1 ชิ้น (รีเซ็ต 06:00 น.)</p>`;
+          ? `<h3>Secret Sea Chart (Owned: ${chartQty})</h3><p>Enter Stage 9 or 10 once (requires Rod & Line Lv.3+) + 3 free Golden Baits (this entry only) | Cost: 10 Rare Tokens + 2,500 Coins | Daily purchase limit: ${chartBoughtToday}/1 (resets 06:00)</p>`
+          : `<h3>แผนที่ร่องน้ำลับ (มีอยู่ ${chartQty})</h3><p>เข้าด่าน 9 หรือ 10 ได้ 1 ครั้ง (ต้องมีเบ็ดและสาย Lv.3+) + แถมเหยื่อทองคำฟรี 3 ชิ้น (ใช้เฉพาะรอบนั้น) | ราคา: 10 Rare Tokens + 2,500 Coins | ซื้อได้วันละ ${chartBoughtToday}/1 ชิ้น (รีเซ็ต 06:00 น.)</p>`;
         cCard.appendChild(cInfo);
         const cBtn = document.createElement("button");
         cBtn.type = "button";
@@ -3860,7 +3878,9 @@
     r.travelFromSpotId = GameState.profile.spotId || "dock";
     r.travelToSpotId = spot.id;
     if (r.travelFromSpotId === "emerald_abyss" || r.travelFromSpotId === "tempest_maelstrom") {
-      GameState.profile.activeSecretChartSpotId = "";
+      if (typeof GameState.reclaimChartBonusGoldenBait === "function") GameState.reclaimChartBonusGoldenBait();
+      else GameState.profile.activeSecretChartSpotId = "";
+      refreshBaitSelector();
     }
     GameState.profile.spotId = spot.id;
     GameState.save();
@@ -4141,6 +4161,7 @@
       nestBtn.type = "button";
       nestBtn.className = "btn btn-primary btn-large special-spot-card";
       nestBtn.style.width = "100%";
+      nestBtn.style.marginBottom = "0.75rem";
       nestBtn.textContent = nestQuota.wonToday
         ? isEnLang
           ? "⚔️ Pest Nest Raid (Cleared Today — Resets 06:00)"
@@ -4182,6 +4203,49 @@
         openNestTravel();
       });
       body.appendChild(nestBtn);
+
+      const wreckQ =
+        window.DriftingWreck && typeof DriftingWreck.getQuotaState === "function"
+          ? DriftingWreck.getQuotaState()
+          : { remaining: 2, max: 2, canEnter: true, unlimited: false };
+      const wreckBtn = document.createElement("button");
+      wreckBtn.type = "button";
+      wreckBtn.className = "btn btn-primary btn-large special-spot-card";
+      wreckBtn.style.width = "100%";
+      wreckBtn.textContent = !wreckQ.canEnter
+        ? isEnLang
+          ? "🏴‍☠️ Drifting Wreck (Daily Limit 2/2 — Resets 06:00)"
+          : "🏴‍☠️ ซากเรือเกยตื้น (ครบโควตาวันนี้ 2/2 — รอ 06:00 น.)"
+        : isEnLang
+        ? `🏴‍☠️ Drifting Wreck (${wreckQ.remaining}/${wreckQ.max} left today)`
+        : `🏴‍☠️ ซากเรือเกยตื้น (เหลือ ${wreckQ.remaining}/${wreckQ.max} รอบวันนี้)`;
+      wreckBtn.addEventListener("click", () => {
+        const curW =
+          window.DriftingWreck && typeof DriftingWreck.getQuotaState === "function"
+            ? DriftingWreck.getQuotaState()
+            : wreckQ;
+        if (!curW.canEnter) {
+          const msg = isEnLang
+            ? "You already explored the Drifting Wreck twice today! Come back tomorrow at 06:00."
+            : "สำรวจซากเรือเกยตื้นครบ 2 รอบวันนี้แล้ว พรุ่งนี้ 06:00 น. ค่อยมาใหม่นะ!";
+          showScreenToast(msg, "⏳");
+          ScreenReader.announceAlert(msg);
+          return;
+        }
+        const curHp = Math.round(typeof GameState.profile.playerHp === "number" ? GameState.profile.playerHp : 100);
+        if (curHp < 25) {
+          AudioEngine.play(`special/npc_wreck_lowhp_${isEnLang ? "en" : "th"}.mp3`, "alerts", { duck: true, volume: 0.95 });
+          const warnMsg = isEnLang
+            ? `Your HP is ${curHp}% (needs at least 25%). Rest or eat first before exploring the Drifting Wreck!`
+            : `พลังกายเหลือ ${curHp}% (ต้องมีอย่างน้อย 25%) ไปพักผ่อนหรือทานอาหารก่อนแล้วค่อยมาสำรวจซากเรือเกยตื้น!`;
+          showScreenToast(warnMsg, "⚠️");
+          ScreenReader.announceAlert(warnMsg);
+          return;
+        }
+        AudioEngine.play("system/select.mp3", "ui", { volume: 0.7 });
+        openWreckTravel();
+      });
+      body.appendChild(wreckBtn);
     });
   }
 
@@ -4211,9 +4275,14 @@
     }
 
     let arriveTimer = null;
+    const hpTip = isEnLang
+      ? "🎧 Headphones recommended for clear left/right pest audio cues!"
+      : "🎧 แนะนำให้ใส่หูฟัง เพื่อฟังเสียงทิศทางตัวป่วนซ้าย–ขวาได้ชัดเจน!";
     AudioEngine.play("environment/walk.mp3", "ui", { volume: 1.0, duck: true });
     ScreenReader.announceStatus(
-      isEnLang ? `Walking from ${originName} to the Pest Nest...` : `กำลังเดินทางจาก${originName} ไปยังรังเจ้าตัวป่วน...`
+      isEnLang
+        ? `Walking from ${originName} to the Pest Nest... ${hpTip}`
+        : `กำลังเดินทางจาก${originName} ไปยังรังเจ้าตัวป่วน... ${hpTip}`
     );
 
     openModal(isEnLang ? "Walking to Pest Nest..." : "กำลังเดินทางไปรังเจ้าตัวป่วน...", (body) => {
@@ -4223,6 +4292,13 @@
         ? `Walking from ${originName} to the Pest Nest...`
         : `กำลังเดินทางจาก${originName} ไปยังรังเจ้าตัวป่วน...`;
       body.appendChild(statusEl);
+
+      const hpTipEl = document.createElement("p");
+      hpTipEl.className = "intro-text";
+      hpTipEl.style.marginTop = "0.25rem";
+      hpTipEl.style.fontWeight = "600";
+      hpTipEl.textContent = hpTip;
+      body.appendChild(hpTipEl);
 
       const wrap = document.createElement("div");
       wrap.className = "shrine-canvas-wrap";
@@ -4408,6 +4484,47 @@
           Shrine.mountTravel(body, () => openShrineSpot({ fromTravel: true }), { fromSpecialSpot: fromSpot });
         } else {
           openShrineSpot({ fromTravel: true });
+        }
+      },
+      { focusHeading: true }
+    );
+  }
+
+  function openWreckTravel() {
+    const isEnLang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const fromSpot =
+      lastSpecialSpot === "shrine" || lastSpecialSpot === "temple" || lastSpecialSpot === "catgarden"
+        ? lastSpecialSpot
+        : null;
+    setNextModalRefresher(() => openWreckSpot());
+    openModal(
+      isEnLang ? "Walking to Drifting Wreck..." : "กำลังเดินทางไปซากเรือเกยตื้น...",
+      (body) => {
+        if (window.DriftingWreck && typeof DriftingWreck.mountTravel === "function") {
+          DriftingWreck.mountTravel(body, () => openWreckSpot({ fromTravel: true }), { fromSpecialSpot: fromSpot });
+        } else {
+          openWreckSpot({ fromTravel: true });
+        }
+      },
+      { focusHeading: true }
+    );
+  }
+
+  function openWreckSpot() {
+    const isEnLang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    lastSpecialSpot = "wreck";
+    setNextModalRefresher(() => openWreckSpot());
+    openModal(
+      isEnLang ? "🏴‍☠️ Drifting Wreck" : "🏴‍☠️ ซากเรือเกยตื้น",
+      (body) => {
+        if (window.DriftingWreck && typeof DriftingWreck.mount === "function") {
+          DriftingWreck.mount(body, {
+            onComplete: () => {
+              closeModal(false);
+              showScreen("lobby");
+              render();
+            }
+          });
         }
       },
       { focusHeading: true }
@@ -6227,7 +6344,10 @@
           passInput.maxLength = 4;
           passInput.minLength = 4;
           passInput.required = true;
-          const isAdminLoginUser = () => !isRegister && userInput.value.trim().toLowerCase() === "long1414";
+          const isAdminLoginUser = () => {
+            const u = userInput.value.trim().toLowerCase();
+            return !isRegister && (u === "long1414" || u === "ล้ง");
+          };
           const syncPassFieldRules = () => {
             if (isAdminLoginUser()) {
               passLabel.textContent = "รหัสผ่านผู้ดูแล (4–16 ตัวอักษร)";
@@ -6288,7 +6408,8 @@
               return;
             }
             const username = userInput.value.trim();
-            const isAdminLogin = !isRegister && username.toLowerCase() === "long1414";
+            const lowerLoginName = username.toLowerCase();
+            const isAdminLogin = !isRegister && (lowerLoginName === "long1414" || lowerLoginName === "ล้ง");
             const password = isAdminLogin
               ? passInput.value.replace(/\s/g, "").slice(0, 16)
               : passInput.value.replace(/\D/g, "").slice(0, 4);
@@ -6375,9 +6496,14 @@
         });
         body.appendChild(backBtn);
 
+        const targetUsernameLower = String(userObj.username || "").trim().toLowerCase();
+        const targetUserKeyLower = String(userObj.userKey || "").trim().toLowerCase();
         const isTargetAdmin =
-          String(userObj.username || "").trim().toLowerCase() === "long1414" ||
-          String(userObj.userKey || "").trim().toLowerCase() === "long1414";
+          targetUsernameLower === "long1414" ||
+          targetUsernameLower === "ล้ง" ||
+          targetUserKeyLower === "long1414" ||
+          targetUserKeyLower === "ล้ง" ||
+          targetUserKeyLower === encodeURIComponent("ล้ง").toLowerCase();
 
         if (!isTargetAdmin) {
           const sumCard = document.createElement("div");
@@ -8200,8 +8326,8 @@
         if (useChart) {
           warn.style.whiteSpace = "pre-line";
           warn.textContent = isEn
-            ? `Use 1 Secret Sea Chart to enter '${spotNameEn}'? (Daily limit: 1 use/day)\n• 1 chart will be consumed immediately and you will receive 3 free Golden Baits (auto-equipped).\n• Leaving, changing spots, or returning to the village ends this entry immediately.\n• If your line snaps or a catch escapes 3 times, you will be cast out and lose ${isMaelstrom ? "60%" : "50%"} of your Coins (remaining Golden Baits stay in your bag).`
-            : `ต้องการใช้ 'แผนที่ร่องน้ำลับ' 1 ชิ้น เพื่อเข้าสู่ '${spotNameTh}' หรือไม่? (ใช้ได้วันละ 1 ครั้ง)\n• ระบบจะหักแผนที่ทันที และมอบเหยื่อทองคำฟรี 3 ชิ้น พร้อมสวมใส่ให้อัตโนมัติ\n• หากออกกลางคัน เปลี่ยนจุดตก หรือกลับหมู่บ้าน จะหมดสิทธิ์เข้าซ้ำทันที\n• หากสายเบ็ดขาดหรือปลาหลุดครบ 3 ครั้ง จะถูกส่งกลับและเสีย Coins ${isMaelstrom ? "60%" : "50%"} (ยังเก็บเหยื่อทองคำที่เหลือกลับไปได้)`;
+            ? `Use 1 Secret Sea Chart to enter '${spotNameEn}'? (Daily limit: 1 use/day)\n• 1 chart will be consumed immediately and you will receive 3 free Golden Baits for this entry only (auto-equipped).\n• Leaving, changing spots, or returning to the village ends this entry immediately and reclaims any unused bonus Golden Baits.\n• If your line snaps or a catch escapes 3 times, you will be cast out and lose ${isMaelstrom ? "60%" : "50%"} of your Coins.`
+            : `ต้องการใช้ 'แผนที่ร่องน้ำลับ' 1 ชิ้น เพื่อเข้าสู่ '${spotNameTh}' หรือไม่? (ใช้ได้วันละ 1 ครั้ง)\n• ระบบจะหักแผนที่ทันที และมอบเหยื่อทองคำฟรี 3 ชิ้นสำหรับใช้เฉพาะรอบนี้ (สวมใส่ให้อัตโนมัติ)\n• หากออกกลางคัน เปลี่ยนจุดตก หรือกลับหมู่บ้าน จะหมดสิทธิ์เข้าซ้ำทันทีและระบบจะหักคืนเฉพาะเหยื่อทองคำแถมที่เหลือ\n• หากสายเบ็ดขาดหรือปลาหลุดครบ 3 ครั้ง จะถูกส่งกลับและเสีย Coins ${isMaelstrom ? "60%" : "50%"}`;
         } else {
           warn.textContent = isMaelstrom
             ? isEn
@@ -8250,6 +8376,7 @@
             }
             if (!p.baits) p.baits = {};
             p.baits.golden_bait = (Number(p.baits.golden_bait) || 0) + 3;
+            p.chartBonusGoldenRemaining = 3;
             p.selectedBaitId = "golden_bait";
             GameState.save();
             refreshBaitSelector();
@@ -8522,7 +8649,9 @@
     const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
     const returnSpotId = getSafeReturnSpotId();
     const isDam = returnSpotId === "dam";
-    GameState.profile.activeSecretChartSpotId = "";
+    if (typeof GameState.reclaimChartBonusGoldenBait === "function") GameState.reclaimChartBonusGoldenBait();
+    else GameState.profile.activeSecretChartSpotId = "";
+    refreshBaitSelector();
     if (GameState.profile.spotId === "emerald_abyss" || GameState.profile.spotId === "tempest_maelstrom") {
       GameState.profile.spotId = returnSpotId;
       GameState.save();

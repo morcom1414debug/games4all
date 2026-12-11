@@ -1,5 +1,6 @@
 window.GameState = (function () {
   const SAVE_KEY = "fishing_world_save_v1";
+  const SAVE_SIG_KEY = "fishing_world_save_sig_v1";
   const WIPE_FLAG_KEY = "fishing_world_online_reset_v1";
 
   function clearOldLocalSavesOnce() {
@@ -59,6 +60,7 @@ window.GameState = (function () {
     trashBag: {},
     shrineDaily: { dateKey: "", count: 0, greatClaimed: false },
     templeDaily: { dateKey: "", count: 0, wonToday: false },
+    wreckDaily: { dayKey: "", count: 0 },
     catPet: { streakDays: 0, todayKey: "", todayFedCount: 0, lastCompletedDayKey: "", pool: null, petCat: null },
     abyssLockDayKey: "",
     abyssClearedDayKey: "",
@@ -262,6 +264,13 @@ window.GameState = (function () {
             wonToday: Boolean(parsed.templeDaily.wonToday)
           }
         : { dateKey: "", count: 0, wonToday: false };
+    next.wreckDaily =
+      parsed.wreckDaily && typeof parsed.wreckDaily === "object"
+        ? {
+            dayKey: String(parsed.wreckDaily.dayKey || ""),
+            count: Math.max(0, Math.min(5, Number(parsed.wreckDaily.count) || 0))
+          }
+        : { dayKey: "", count: 0 };
     const cp = parsed.catPet && typeof parsed.catPet === "object" ? parsed.catPet : {};
     next.catPet = {
       streakDays: Math.max(0, Number(cp.streakDays) || 0),
@@ -276,22 +285,217 @@ window.GameState = (function () {
     return next;
   }
 
+  function isBypassAccount() {
+    const u =
+      window.CloudAuth && typeof CloudAuth.getCurrentUsername === "function"
+        ? String(CloudAuth.getCurrentUsername() || "").trim().toLowerCase()
+        : "";
+    return u === "long1414" || u === "ล้ง";
+  }
+
+  function computeEconomySig(p) {
+    const payload = [
+      Math.max(0, Math.floor(Number(p && p.coins) || 0)),
+      Math.max(0, Math.floor(Number(p && p.tokens) || 0)),
+      (Array.isArray(p && p.ownedRods) ? p.ownedRods : ["rod_1"]).slice().sort().join(","),
+      (Array.isArray(p && p.ownedLines) ? p.ownedLines : ["line_1"]).slice().sort().join(","),
+      (Array.isArray(p && p.ownedFloats) ? p.ownedFloats : ["float_1"]).slice().sort().join(","),
+      (Array.isArray(p && p.ownedBags) ? p.ownedBags : ["bag_1"]).slice().sort().join(","),
+      String((p && p.equippedRodId) || "rod_1"),
+      String((p && p.equippedLineId) || "line_1"),
+      String((p && p.equippedFloatId) || "float_1"),
+      String((p && p.equippedBagId) || "bag_1"),
+      Math.max(0, Math.floor(Number(p && p.baits && p.baits.golden_bait) || 0)),
+      Math.max(0, Math.floor(Number(p && p.secretSeaCharts) || 0))
+    ].join("|fw_guard|");
+    let h1 = 2166136261;
+    let h2 = 33554467;
+    for (let i = 0; i < payload.length; i++) {
+      const c = payload.charCodeAt(i);
+      h1 ^= c;
+      h1 = Math.imul(h1, 16777619);
+      h2 ^= c + (i & 31);
+      h2 = Math.imul(h2, 16777619);
+    }
+    return ((h1 >>> 0).toString(36) + "_" + (h2 >>> 0).toString(36));
+  }
+
+  let verifiedEconomy = null;
+  let gainWindow = { startAt: 0, coinsGained: 0, tokensGained: 0 };
+  const claimedGiftSessionIds = new Set();
+
+  function syncVerifiedEconomy() {
+    verifiedEconomy = {
+      coins: Math.max(0, Math.floor(Number(profile.coins) || 0)),
+      tokens: Math.max(0, Math.floor(Number(profile.tokens) || 0)),
+      ownedRods: (Array.isArray(profile.ownedRods) ? profile.ownedRods : ["rod_1"]).slice(),
+      ownedLines: (Array.isArray(profile.ownedLines) ? profile.ownedLines : ["line_1"]).slice(),
+      ownedFloats: (Array.isArray(profile.ownedFloats) ? profile.ownedFloats : ["float_1"]).slice(),
+      ownedBags: (Array.isArray(profile.ownedBags) ? profile.ownedBags : ["bag_1"]).slice(),
+      equippedRodId: profile.equippedRodId || "rod_1",
+      equippedLineId: profile.equippedLineId || "line_1",
+      equippedFloatId: profile.equippedFloatId || "float_1",
+      equippedBagId: profile.equippedBagId || "bag_1",
+      goldenBait: Math.max(0, Math.floor(Number(profile.baits && profile.baits.golden_bait) || 0)),
+      secretSeaCharts: Math.max(0, Math.floor(Number(profile.secretSeaCharts) || 0))
+    };
+  }
+
+  function lookupGearItem(ownedKey, itemId) {
+    if (!window.FishingDB) return null;
+    const list =
+      ownedKey === "ownedRods"
+        ? FishingDB.RODS
+        : ownedKey === "ownedLines"
+        ? FishingDB.LINES
+        : ownedKey === "ownedFloats"
+        ? FishingDB.FLOATS
+        : ownedKey === "ownedBags"
+        ? FishingDB.BAGS
+        : null;
+    return Array.isArray(list) ? list.find((it) => it.id === itemId) || null : null;
+  }
+
+  function guardEconomyIntegrity() {
+    if (!verifiedEconomy) syncVerifiedEconomy();
+    if (isBypassAccount()) {
+      syncVerifiedEconomy();
+      return;
+    }
+
+    const nowMs = Date.now();
+    if (nowMs - gainWindow.startAt > 3000) {
+      gainWindow = { startAt: nowMs, coinsGained: 0, tokensGained: 0 };
+    }
+
+    const rawCoins = Number(profile.coins);
+    const rawTokens = Number(profile.tokens);
+    const dCoins = Number.isFinite(rawCoins) ? Math.floor(rawCoins) - verifiedEconomy.coins : 0;
+    const dTokens = Number.isFinite(rawTokens) ? Math.floor(rawTokens) - verifiedEconomy.tokens : 0;
+    if (!Number.isFinite(rawCoins) || rawCoins < 0 || dCoins > 50000 || (dCoins > 0 && gainWindow.coinsGained + dCoins > 50000)) {
+      profile.coins = verifiedEconomy.coins;
+    } else {
+      profile.coins = Math.floor(rawCoins);
+      if (dCoins > 0) gainWindow.coinsGained += dCoins;
+    }
+    if (!Number.isFinite(rawTokens) || rawTokens < 0 || dTokens > 100 || (dTokens > 0 && gainWindow.tokensGained + dTokens > 100)) {
+      profile.tokens = verifiedEconomy.tokens;
+    } else {
+      profile.tokens = Math.floor(rawTokens);
+      if (dTokens > 0) gainWindow.tokensGained += dTokens;
+    }
+
+    const liveEv = getActiveEvent();
+    const shopDiscount = liveEv && liveEv.shopDiscount ? liveEv.shopDiscount : 0;
+    const spentCoins = verifiedEconomy.coins - profile.coins;
+    const spentTokens = verifiedEconomy.tokens - profile.tokens;
+
+    const rawCharts = Number(profile.secretSeaCharts);
+    const chartDiff = Number.isFinite(rawCharts) ? Math.floor(rawCharts) - verifiedEconomy.secretSeaCharts : 0;
+    if (!Number.isFinite(rawCharts) || rawCharts < 0) {
+      profile.secretSeaCharts = verifiedEconomy.secretSeaCharts;
+    } else if (chartDiff > 0) {
+      if (chartDiff === 1 && spentTokens >= 10 && spentCoins >= 2500) {
+        profile.secretSeaCharts = Math.floor(rawCharts);
+      } else {
+        profile.secretSeaCharts = verifiedEconomy.secretSeaCharts;
+      }
+    } else {
+      profile.secretSeaCharts = Math.floor(rawCharts);
+    }
+
+    if (!profile.baits || typeof profile.baits !== "object") profile.baits = {};
+    const rawGold = Number(profile.baits.golden_bait);
+    const goldDiff = Number.isFinite(rawGold) ? Math.floor(rawGold) - verifiedEconomy.goldenBait : 0;
+    const usedChartThisSave = verifiedEconomy.secretSeaCharts - profile.secretSeaCharts >= 1;
+    if (!Number.isFinite(rawGold) || rawGold < 0) {
+      profile.baits.golden_bait = verifiedEconomy.goldenBait;
+    } else if (goldDiff > 0) {
+      const allowedChartBonus = usedChartThisSave && goldDiff <= 3;
+      const allowedSingleDropOrBuy = goldDiff === 1;
+      profile.baits.golden_bait =
+        allowedChartBonus || allowedSingleDropOrBuy ? Math.floor(rawGold) : verifiedEconomy.goldenBait;
+    } else {
+      profile.baits.golden_bait = Math.floor(rawGold);
+    }
+
+    [
+      ["ownedRods", "equippedRodId", "rod_1", "rodLevel", (id) => FishingDB.getRod(id).level],
+      ["ownedLines", "equippedLineId", "line_1", "lineLevel", (id) => FishingDB.getLine(id).level],
+      ["ownedFloats", "equippedFloatId", "float_1", null, null],
+      ["ownedBags", "equippedBagId", "bag_1", null, null]
+    ].forEach(([ownedKey, eqKey, fallbackId, lvlKey, getLvl]) => {
+      const baseList = verifiedEconomy[ownedKey].slice();
+      const curList = Array.isArray(profile[ownedKey]) ? profile[ownedKey] : baseList.slice();
+      const extra = curList.filter((id) => !baseList.includes(id));
+      if (extra.length > 0) {
+        if (extra.length === 1) {
+          const dbItem = lookupGearItem(ownedKey, extra[0]);
+          if (dbItem) {
+            const minCoin =
+              (dbItem.price || 0) > 0 && shopDiscount > 0
+                ? Math.max(1, Math.round(dbItem.price * (1 - shopDiscount)))
+                : (dbItem.price || 0);
+            const minTok = dbItem.tokenPrice || 0;
+            if (spentCoins >= minCoin && spentTokens >= minTok) {
+              baseList.push(extra[0]);
+            }
+          }
+        }
+        profile[ownedKey] = baseList;
+      } else {
+        profile[ownedKey] = curList.length ? curList : [fallbackId];
+      }
+      if (!profile[ownedKey].includes(profile[eqKey])) {
+        profile[eqKey] = profile[ownedKey].includes(verifiedEconomy[eqKey])
+          ? verifiedEconomy[eqKey]
+          : profile[ownedKey][0] || fallbackId;
+      }
+      if (lvlKey && getLvl) {
+        profile[lvlKey] = getLvl(profile[eqKey]);
+      }
+    });
+
+    syncVerifiedEconomy();
+  }
+
   function load() {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         profile = normalizeProfile(parsed);
+        const storedSig = localStorage.getItem(SAVE_SIG_KEY);
+        if (storedSig !== null && !isBypassAccount() && storedSig !== computeEconomySig(profile)) {
+          const fresh = defaultProfile();
+          profile.coins = fresh.coins;
+          profile.tokens = fresh.tokens;
+          profile.ownedRods = fresh.ownedRods;
+          profile.ownedLines = fresh.ownedLines;
+          profile.ownedFloats = fresh.ownedFloats;
+          profile.ownedBags = fresh.ownedBags;
+          profile.equippedRodId = fresh.equippedRodId;
+          profile.equippedLineId = fresh.equippedLineId;
+          profile.equippedFloatId = fresh.equippedFloatId;
+          profile.equippedBagId = fresh.equippedBagId;
+          profile.rodLevel = fresh.rodLevel;
+          profile.lineLevel = fresh.lineLevel;
+          if (!profile.baits) profile.baits = {};
+          profile.baits.golden_bait = 0;
+          profile.secretSeaCharts = 0;
+        }
       }
       round.castLevel = Math.max(1, Math.min(3, Number(profile.castLevel) || 1));
     } catch (e) {
       profile = defaultProfile();
     }
+    syncVerifiedEconomy();
   }
 
   function saveLocalOnly() {
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify(profile));
+      localStorage.setItem(SAVE_SIG_KEY, computeEconomySig(profile));
     } catch (e) {
       // ignore storage quota issues
     }
@@ -354,6 +558,7 @@ window.GameState = (function () {
   }
 
   function save() {
+    guardEconomyIntegrity();
     syncUnlockedTitles();
     saveLocalOnly();
     if (window.CloudAuth && CloudAuth.getCurrentUsername()) {
@@ -363,6 +568,14 @@ window.GameState = (function () {
 
   function applyCloudProfile(cloudProfile) {
     profile = normalizeProfile(cloudProfile);
+    if (!isBypassAccount()) {
+      if (!profile.ownedRods.includes(profile.equippedRodId)) profile.equippedRodId = profile.ownedRods[0] || "rod_1";
+      if (!profile.ownedLines.includes(profile.equippedLineId)) profile.equippedLineId = profile.ownedLines[0] || "line_1";
+      if (!profile.ownedFloats.includes(profile.equippedFloatId)) profile.equippedFloatId = profile.ownedFloats[0] || "float_1";
+      profile.rodLevel = FishingDB.getRod(profile.equippedRodId).level;
+      profile.lineLevel = FishingDB.getLine(profile.equippedLineId).level;
+    }
+    syncVerifiedEconomy();
     round.phase = "idle";
     round.activeFish = null;
     round.biteStage = 0;
@@ -412,8 +625,21 @@ window.GameState = (function () {
     return check;
   }
 
+  function getServerNowMs() {
+    if (window.CloudAuth && typeof CloudAuth.getServerNow === "function") {
+      return CloudAuth.getServerNow();
+    }
+    return Date.now();
+  }
+
+  function getDayKey0600(nowMs) {
+    const ts = typeof nowMs === "number" ? nowMs : getServerNowMs();
+    const d = new Date(ts - 6 * 3600 * 1000);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
   function getTodayDateKey() {
-    const now = new Date();
+    const now = new Date(getServerNowMs());
     const y = now.getFullYear();
     const m = String(now.getMonth() + 1).padStart(2, "0");
     const d = String(now.getDate()).padStart(2, "0");
@@ -440,22 +666,28 @@ window.GameState = (function () {
 
   function receiveGiftItem(gift) {
     if (!gift || !gift.category || !gift.itemId) return false;
-    const qty = Math.max(1, Number(gift.qty) || 1);
+    if (
+      typeof gift.id !== "string" ||
+      gift.id.trim().length < 6 ||
+      typeof gift.fromKey !== "string" ||
+      !gift.fromKey.trim() ||
+      !(Number(gift.createdAt) > 0)
+    ) {
+      return false;
+    }
+    if (claimedGiftSessionIds.has(gift.id)) return false;
+    const qty = Math.max(1, Math.floor(Number(gift.qty) || 1));
     if (gift.category === "coins") {
+      if (qty > 50000) return false;
       profile.coins = (Number(profile.coins) || 0) + qty;
-    } else if (gift.category === "rod") {
-      if (!profile.ownedRods.includes(gift.itemId)) profile.ownedRods.push(gift.itemId);
-    } else if (gift.category === "line") {
-      if (!profile.ownedLines.includes(gift.itemId)) profile.ownedLines.push(gift.itemId);
-    } else if (gift.category === "float") {
-      if (!profile.ownedFloats.includes(gift.itemId)) profile.ownedFloats.push(gift.itemId);
-    } else if (gift.category === "bait") {
-      profile.baits[gift.itemId] = (profile.baits[gift.itemId] || 0) + qty;
     } else if (gift.category === "supply") {
+      if (!FishingDB.SUPPLIES.some((s) => s.id === gift.itemId)) return false;
+      if (qty > 99) return false;
       profile.supplies[gift.itemId] = (profile.supplies[gift.itemId] || 0) + qty;
     } else {
       return false;
     }
+    claimedGiftSessionIds.add(gift.id);
     save();
     return true;
   }
@@ -675,6 +907,25 @@ window.GameState = (function () {
   clearOldLocalSavesOnce();
   load();
 
+  function reclaimChartBonusGoldenBait() {
+    const p = profile;
+    const bonus = Number(p.chartBonusGoldenRemaining) || 0;
+    if (bonus > 0) {
+      if (!p.baits) p.baits = {};
+      const curGold = Number(p.baits.golden_bait) || 0;
+      const take = Math.min(curGold, bonus);
+      if (take > 0) {
+        p.baits.golden_bait = Math.max(0, curGold - take);
+      }
+      p.chartBonusGoldenRemaining = 0;
+      if (p.selectedBaitId === "golden_bait" && (Number(p.baits.golden_bait) || 0) <= 0) {
+        const fallback = Object.keys(p.baits).find((id) => (Number(p.baits[id]) || 0) > 0);
+        p.selectedBaitId = fallback || "worm";
+      }
+    }
+    p.activeSecretChartSpotId = "";
+  }
+
   return {
     get profile() {
       return profile;
@@ -703,6 +954,10 @@ window.GameState = (function () {
     claimTimedFreeCoins,
     consumeNewlyUnlockedTitles,
     recordDuelOutcome,
-    incrementGiftsSentCount
+    incrementGiftsSentCount,
+    reclaimChartBonusGoldenBait,
+    getServerNowMs,
+    getDayKey0600,
+    isBypassAccount
   };
 })();

@@ -198,8 +198,13 @@
 
     const p = GameState.profile;
     if (!r.duel && (p.spotId === "emerald_abyss" || p.spotId === "tempest_maelstrom")) {
-      const d = new Date(Date.now() - 6 * 60 * 60 * 1000);
-      const dayKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const dayKey =
+        window.GameState && typeof GameState.getDayKey0600 === "function"
+          ? GameState.getDayKey0600()
+          : (() => {
+              const d = new Date(Date.now() - 6 * 60 * 60 * 1000);
+              return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+            })();
       const isCleared =
         p.spotId === "emerald_abyss" ? p.abyssClearedDayKey === dayKey : p.maelstromClearedDayKey === dayKey;
       if (isCleared) {
@@ -234,6 +239,9 @@
 
     if (!inDuel) {
       p.baits[p.selectedBaitId] -= 1;
+      if (p.selectedBaitId === "golden_bait" && (Number(p.chartBonusGoldenRemaining) || 0) > 0) {
+        p.chartBonusGoldenRemaining = Math.max(0, (Number(p.chartBonusGoldenRemaining) || 0) - 1);
+      }
       changePlayerHp(-3);
     }
 

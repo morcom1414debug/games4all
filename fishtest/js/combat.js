@@ -382,6 +382,9 @@ window.Combat = (function () {
   }
 
   function getAbyssDayKey0600() {
+    if (window.GameState && typeof GameState.getDayKey0600 === "function") {
+      return GameState.getDayKey0600();
+    }
     const d = new Date(Date.now() - 6 * 60 * 60 * 1000);
     const y = d.getFullYear();
     const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -427,7 +430,11 @@ window.Combat = (function () {
         const lostCoins = Math.floor(curCoins * coinLossRate);
         p.coins = Math.max(0, curCoins - lostCoins);
         p[lockDayProp] = dayKey;
-        p.activeSecretChartSpotId = "";
+        if (typeof GameState.reclaimChartBonusGoldenBait === "function") {
+          GameState.reclaimChartBonusGoldenBait();
+        } else {
+          p.activeSecretChartSpotId = "";
+        }
         let returnSpotId = "dock";
         if (window.Missions && typeof Missions.isSpotUnlocked === "function") {
           if (Missions.isSpotUnlocked("dam")) {
@@ -592,10 +599,12 @@ window.Combat = (function () {
         }
         if (fish.id === "emerald_leviathan" || fish.id === "abyss_gargoyle") {
           profile.abyssClearedDayKey = getAbyssDayKey0600();
-          profile.activeSecretChartSpotId = "";
+          if (typeof GameState.reclaimChartBonusGoldenBait === "function") GameState.reclaimChartBonusGoldenBait();
+          else profile.activeSecretChartSpotId = "";
         } else if (fish.id === "storm_leviathan" || fish.id === "thunder_shark") {
           profile.maelstromClearedDayKey = getAbyssDayKey0600();
-          profile.activeSecretChartSpotId = "";
+          if (typeof GameState.reclaimChartBonusGoldenBait === "function") GameState.reclaimChartBonusGoldenBait();
+          else profile.activeSecretChartSpotId = "";
         }
         Missions.onFishCaught(fish, weight, profile.selectedBaitId, r.castLevel);
         claimableMissions = Missions.getClaimableMissions();
