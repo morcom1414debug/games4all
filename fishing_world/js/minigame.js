@@ -65,6 +65,11 @@ window.MiniGame = (function () {
   let active = false;
   let ending = false;
   let raidSingle = false;
+  let nestMode = false;
+  let nestScene = null; // null | "arrive" | "level_clear" | "victory" | "defeat"
+  let nestSceneStart = 0;
+  let nestSceneDur = 0;
+  let nestTimer = null;
   let introActive = false;
   let introTimer = null;
   let introAnnounceTimer = null;
@@ -310,15 +315,24 @@ window.MiniGame = (function () {
 
     const sumEl = document.getElementById("minigame-summary");
     if (sumEl) {
-      const nextSum = `ด่าน ${level} (${spot.name}) | พลังกาย ${hp}% | ศัตรูที่เหลือ ${remaining} ตัว`;
+      const nextSum = nestMode
+        ? isEnLang()
+          ? `Pest Nest Lv.${level}/7 | HP ${hp}% | Enemies left: ${remaining}`
+          : `บุกรังตัวป่วน Level ${level}/7 | พลังกาย ${hp}% | ศัตรูที่เหลือ ${remaining} ตัว`
+        : `ด่าน ${level} (${spot.name}) | พลังกาย ${hp}% | ศัตรูที่เหลือ ${remaining} ตัว`;
       if (sumEl.textContent !== nextSum) sumEl.textContent = nextSum;
     }
     const hudEl = document.getElementById("minigame-hud");
     if (hudEl) {
+      const stageChip = nestMode
+        ? isEnLang()
+          ? `⚔️ Pest Nest Lv.${level}/7`
+          : `⚔️ บุกรัง Level ${level}/7`
+        : `⚔️ ด่าน ${level}: ${spot.name}`;
       hudEl.innerHTML = [
-        `<span class="hud-chip">⚔️ ด่าน ${level}: ${spot.name}</span>`,
+        `<span class="hud-chip">${stageChip}</span>`,
         `<span class="hud-chip${hp <= 25 ? " danger" : hp <= 50 ? " warn" : ""}">❤️ ${hp}%</span>`,
-        `<span class="hud-chip">👾 เหลือ ${remaining}/${totalToSpawn}</span>`,
+        `<span class="hud-chip">${isEnLang() ? `👾 Left ${remaining}/${totalToSpawn}` : `👾 เหลือ ${remaining}/${totalToSpawn}`}</span>`,
         `<span class="hud-chip">🧭 ${Math.round(playerAngle)}°</span>`
       ].join("");
     }
@@ -364,8 +378,80 @@ window.MiniGame = (function () {
     if (overlay) overlay.hidden = true;
   }
 
+  function getNestDayKey(now) {
+    if (window.GameState && typeof GameState.getDayKey0600 === "function") {
+      return GameState.getDayKey0600(now instanceof Date ? now.getTime() : undefined);
+    }
+    const base = now instanceof Date ? now : new Date();
+    const shifted = new Date(base.getTime() - 6 * 3600 * 1000);
+    const y = shifted.getFullYear();
+    const m = String(shifted.getMonth() + 1).padStart(2, "0");
+    const d = String(shifted.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  function getNestQuotaState() {
+    const p = GameState.profile;
+    const dayKey = getNestDayKey();
+    if (!p.nestRaid || p.nestRaid.dayKey !== dayKey) {
+      p.nestRaid = { dayKey, playsToday: 0, wonToday: false };
+    }
+    const playsToday = Number(p.nestRaid.playsToday) || 0;
+    const wonToday = !!p.nestRaid.wonToday;
+    const maxPlays = 5;
+    return {
+      dayKey,
+      playsToday,
+      wonToday,
+      maxPlays,
+      remainingPlays: Math.max(0, maxPlays - playsToday),
+      canEnter: !wonToday && playsToday < maxPlays
+    };
+  }
+
   function finishWin() {
     if (ending) return;
+    const en = isEnLang();
+    if (nestMode && level < 7) {
+      introActive = true;
+      nestScene = "level_clear";
+      nestSceneStart = performance.now();
+      nestSceneDur = 5000;
+      stopAllEnemyAudio();
+      enemies = [];
+      beams = [];
+      keys.ArrowLeft = false;
+      keys.ArrowRight = false;
+      AudioEngine.play("minigame/level.mp3", "alerts", { duck: true });
+      const clearTitle = en ? `Level ${level}/7 Cleared!` : `ผ่าน Level ${level}/7 แล้ว!`;
+      const clearText = en
+        ? `Great job! Level ${level} cleared! Preparing Level ${level + 1}/7...`
+        : `เก่งมาก! ผ่าน Level ${level}/7 แล้ว! เตรียมลุย Level ${level + 1}/7 ต่อเลย...`;
+      showBanner("intro", "✨", clearTitle, clearText, 5000);
+      ScreenReader.announceResult(clearText);
+      if (nestTimer) clearTimeout(nestTimer);
+      nestTimer = setTimeout(() => {
+        nestTimer = null;
+        if (!active || ending) return;
+        level += 1;
+        const cfg = LEVEL_CONFIGS[level] || LEVEL_CONFIGS[7];
+        totalToSpawn = cfg.total;
+        spawnedCount = 0;
+        killedCount = 0;
+        enemies = [];
+        beams = [];
+        nestScene = null;
+        introActive = false;
+        hideBanner();
+        spawnTimer = 0.35;
+        updateHUD();
+        ScreenReader.announceAlert(
+          en ? `Level ${level} of 7 started!` : `เริ่ม Level ${level} จาก 7 แล้ว!`
+        );
+      }, 5000);
+      return;
+    }
+
     ending = true;
     introActive = false;
     stopAllEnemyAudio();
@@ -379,11 +465,40 @@ window.MiniGame = (function () {
       clearTimeout(introTimer);
       introTimer = null;
     }
+    if (nestTimer) {
+      clearTimeout(nestTimer);
+      nestTimer = null;
+    }
     if (bannerTimer) {
       clearTimeout(bannerTimer);
       bannerTimer = null;
     }
     AudioEngine.play("minigame/win.mp3", "alerts", { duck: true });
+
+    if (nestMode) {
+      const q = getNestQuotaState();
+      GameState.profile.nestRaid = { dayKey: q.dayKey, playsToday: q.playsToday, wonToday: true };
+      GameState.save();
+      nestScene = "victory";
+      nestSceneStart = performance.now();
+      nestSceneDur = 3200;
+      const winTitle = en ? "Pest Nest Conquered! (7/7)" : "พิชิตรังเจ้าตัวป่วนสำเร็จ! (7/7)";
+      const winText = en
+        ? "🎉 Incredible! You cleared all 7 levels! Claim your 300 Coins & 3 Rare Tokens!"
+        : "🏆 สุดยอด! ปราบครบทั้ง 7 Levels แล้ว! เตรียมกดรับรางวัล 300 Coins และ 3 Rare Tokens!";
+      showBanner("win", "🏆", winTitle, winText, 3200);
+      ScreenReader.announceResult(winText);
+      bannerTimer = setTimeout(() => {
+        stop();
+        GameState.round.isUnlockPaused = false;
+        if (window.UI && typeof UI.openNestRewardModal === "function") {
+          UI.openNestRewardModal();
+        } else if (window.UI) {
+          UI.showScreen("lobby");
+        }
+      }, 3200);
+      return;
+    }
     const spot = FishingDB.getSpot(toSpotId);
     const rewardCoins = 15 + level * 5;
     GameState.profile.coins = (Number(GameState.profile.coins) || 0) + rewardCoins;
@@ -396,7 +511,6 @@ window.MiniGame = (function () {
     GameState.save();
 
     const sName = spotDisplayName(spot);
-    const en = isEnLang();
     const winText = raidSingle
       ? en
         ? `🎉 Yay! Villain defeated! — Earned +${rewardCoins} Coins! Your supplies are safe. Back to fishing at ${sName}!`
@@ -450,10 +564,32 @@ window.MiniGame = (function () {
     }
     AudioEngine.play("minigame/lose.mp3", "alerts", { duck: true });
 
-    // เสียวัตถุดิบทำอาหารทั้งหมด ฟื้น HP ฉุกเฉินเป็น 35% และยังเดินทางไปถึงสถานที่ใหม่ได้
+    // เสียวัตถุดิบทำอาหารทั้งหมด ฟื้น HP ฉุกเฉินเป็น 35%
     const p = GameState.profile;
     p.fishMeat = { common: 0, uncommon: 0, rare: 0 };
     p.playerHp = 35;
+
+    if (nestMode) {
+      GameState.save();
+      nestScene = "defeat";
+      nestSceneStart = performance.now();
+      nestSceneDur = 3200;
+      const loseTitle = isEnLang() ? `Defeated at Level ${level}/7` : `พ่ายแพ้ที่ Level ${level}/7`;
+      const loseText = isEnLang()
+        ? `💔 Exhausted at Level ${level}/7! Lost all fish meat and recovered to 35% HP. Returning to village...`
+        : `💔 พ่ายแพ้ที่ Level ${level}/7! เสียวัตถุดิบปลาทั้งหมด ฟื้น HP เป็น 35% กำลังพากลับหมู่บ้าน...`;
+      showBanner("lose", "💔", loseTitle, loseText, 3200);
+      ScreenReader.announceResult(loseText);
+      bannerTimer = setTimeout(() => {
+        stop();
+        GameState.round.isUnlockPaused = false;
+        if (window.UI && typeof UI.showScreen === "function") {
+          UI.showScreen("lobby");
+        }
+      }, 3200);
+      return;
+    }
+
     p.spotId = toSpotId;
     if (!Array.isArray(p.clearedMinigameSpots)) {
       p.clearedMinigameSpots = [];
@@ -729,6 +865,123 @@ window.MiniGame = (function () {
       ctx.fillStyle = `rgba(239, 68, 68, ${damageFlash.toFixed(3)})`;
       ctx.fillRect(0, 0, w, h);
     }
+
+    if (nestMode && nestScene) {
+      drawNestSceneOverlay(ctx, w, h, reduceMotion);
+    }
+  }
+
+  function drawNestSceneOverlay(ctx, w, h, reduceMotion) {
+    const now = performance.now();
+    const prog = nestSceneDur > 0 ? Math.min(1, (now - nestSceneStart) / nestSceneDur) : 0;
+    const t = now * 0.001;
+    const av = GameState.profile.avatar || { gender: "male", shirtColor: "blue", pantsColor: "black", shoeColor: "brown" };
+    const shirtHex = FishingDB.getAvatarColor(av.shirtColor).hex;
+    const pantsHex = FishingDB.getAvatarColor(av.pantsColor).hex;
+    const shoeHex = FishingDB.getAvatarColor(av.shoeColor).hex;
+    const isFemale = av.gender === "female";
+    const petCat = GameState.profile.catPet && GameState.profile.catPet.petCat;
+
+    ctx.save();
+    if (nestScene === "defeat") {
+      ctx.fillStyle = "rgba(15, 23, 42, 0.56)";
+      ctx.fillRect(0, 0, w, h);
+      if (!reduceMotion) {
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i < 24; i++) {
+          const rx = ((i * 53 + t * 90) % w);
+          const ry = ((i * 37 + t * 240) % (h * 0.85));
+          ctx.beginPath();
+          ctx.moveTo(rx, ry);
+          ctx.lineTo(rx - 4, ry + 12);
+          ctx.stroke();
+        }
+      }
+    } else if (nestScene === "victory" || nestScene === "level_clear") {
+      const grad = ctx.createRadialGradient(w * 0.5, h * 0.42, 20, w * 0.5, h * 0.42, w * 0.6);
+      grad.addColorStop(0, nestScene === "victory" ? "rgba(250, 204, 21, 0.34)" : "rgba(56, 189, 248, 0.28)");
+      grad.addColorStop(1, "rgba(15, 23, 42, 0.12)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+      if (!reduceMotion) {
+        const count = nestScene === "victory" ? 18 : 10;
+        for (let i = 0; i < count; i++) {
+          const sx = w * (0.1 + ((i * 0.17 + Math.sin(t + i) * 0.03) % 0.8));
+          const sy = h * (0.18 + ((i * 0.23 - t * 0.18) % 0.55 + 0.55) % 0.55);
+          ctx.fillStyle = i % 2 === 0 ? "#fde047" : "#38bdf8";
+          ctx.beginPath();
+          ctx.arc(sx, sy, nestScene === "victory" ? 4.2 : 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    // แถบความคืบหน้า 7 Levels ด้านบนระหว่างซีน
+    const barW = Math.min(280, w - 40);
+    const barX = (w - barW) * 0.5;
+    const barY = 18;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, barW, 24, 12);
+    ctx.fill();
+    const clearedSteps = nestScene === "victory" ? 7 : nestScene === "level_clear" ? level : Math.max(0, level - 1);
+    const stepW = (barW - 12) / 7;
+    for (let s = 0; s < 7; s++) {
+      ctx.fillStyle = s < clearedSteps ? "#facc15" : s === clearedSteps && nestScene === "defeat" ? "#ef4444" : "#334155";
+      ctx.beginPath();
+      ctx.roundRect(barX + 6 + s * stepW + 2, barY + 5, stepW - 4, 14, 4);
+      ctx.fill();
+    }
+
+    // ตัวละครผู้เล่น + น้องแมวคู่ใจบนตลิ่งตามอารมณ์ของซีน
+    const charX = w * 0.5 - (petCat ? 22 : 0);
+    const charY = h * 0.78;
+    const jumpBob =
+      !reduceMotion && (nestScene === "victory" || nestScene === "level_clear")
+        ? Math.abs(Math.sin(t * 7)) * -12
+        : 0;
+    const crouchY = nestScene === "defeat" ? 8 : 0;
+
+    ctx.save();
+    ctx.translate(charX, charY + jumpBob + crouchY);
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    ctx.beginPath();
+    ctx.ellipse(0, 4 - jumpBob, 24, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = pantsHex;
+    ctx.fillRect(-10, -22, 8, 22);
+    ctx.fillRect(2, -22, 8, 22);
+    ctx.fillStyle = shoeHex;
+    ctx.fillRect(-12, -3, 11, 5);
+    ctx.fillRect(1, -3, 11, 5);
+
+    const armRaise = nestScene === "victory" || nestScene === "level_clear" ? -64 : nestScene === "defeat" ? -26 : -44;
+    if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
+      ItemArt.drawAvatarArm(ctx, isFemale ? -11 : -13, -50, isFemale ? -18 : -20, armRaise, shirtHex, 5.8, "#f2c6a0");
+    }
+    ctx.fillStyle = shirtHex;
+    ctx.beginPath();
+    ctx.roundRect(isFemale ? -12 : -14, -56, isFemale ? 24 : 28, 36, 6);
+    ctx.fill();
+    if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
+      ItemArt.drawAvatarArm(ctx, isFemale ? 11 : 13, -50, isFemale ? 18 : 20, armRaise, shirtHex, 5.8, "#f2c6a0");
+    }
+    if (window.ItemArt && typeof ItemArt.drawAvatarHead === "function") {
+      ItemArt.drawAvatarHead(ctx, 0, -70, 14, isFemale);
+    }
+    ctx.restore();
+
+    if (petCat && window.CatData && typeof CatData.drawCat === "function") {
+      const catMood = nestScene === "defeat" ? "angry" : nestScene === "arrive" ? "normal" : "happy";
+      CatData.drawCat(ctx, charX + 46, charY + (nestScene === "victory" ? jumpBob * 0.7 : 0), petCat, {
+        scale: 0.78,
+        time: t,
+        mood: catMood
+      });
+    }
+    ctx.restore();
   }
 
   function loop(ts) {
@@ -1000,9 +1253,11 @@ window.MiniGame = (function () {
   function start(prevSpot, destSpot, options = {}) {
     bindControlsOnce();
     raidSingle = !!(options && options.raidSingle);
+    nestMode = !!(options && options.nestMode);
+    nestScene = nestMode ? "arrive" : null;
     fromSpotId = prevSpot || "dock";
     toSpotId = destSpot || "reeds";
-    level = SPOT_TO_LEVEL[toSpotId] || 1;
+    level = nestMode ? 1 : SPOT_TO_LEVEL[toSpotId] || 1;
     const cfg = LEVEL_CONFIGS[level] || LEVEL_CONFIGS[1];
 
     totalToSpawn = raidSingle ? 1 : cfg.total;
@@ -1025,6 +1280,10 @@ window.MiniGame = (function () {
     if (bannerTimer) {
       clearTimeout(bannerTimer);
       bannerTimer = null;
+    }
+    if (nestTimer) {
+      clearTimeout(nestTimer);
+      nestTimer = null;
     }
     ending = false;
     introActive = true;
@@ -1053,7 +1312,25 @@ window.MiniGame = (function () {
 
     UI.showScreen("minigame", false);
     resizeCanvas();
-    AudioEngine.play("minigame/level.mp3", "alerts", { duck: true });
+    const en = isEnLang();
+    const mgHeading = document.getElementById("heading-minigame");
+    if (mgHeading) {
+      mgHeading.textContent = nestMode
+        ? en
+          ? "Pest Nest Raid (7 Levels)"
+          : "บุกรังเจ้าตัวป่วน (7 Levels)"
+        : en
+        ? "Travel Supply Defense Mini-Game"
+        : "มินิเกมป้องกันเสบียงระหว่างเดินทาง";
+    }
+    const introMs = nestMode ? (en ? 4000 : 5500) : 5000;
+    if (nestMode) {
+      nestSceneStart = performance.now();
+      nestSceneDur = introMs;
+      AudioEngine.play(`special/npc_nest_arrive_${en ? "en" : "th"}.mp3`, "alerts", { duck: true, volume: 0.95 });
+    } else {
+      AudioEngine.play("minigame/level.mp3", "alerts", { duck: true });
+    }
     updateHUD();
 
     const pad = document.getElementById("minigame-pad");
@@ -1061,14 +1338,23 @@ window.MiniGame = (function () {
 
     const spot = FishingDB.getSpot(toSpotId);
     const sName = spotDisplayName(spot);
-    const en = isEnLang();
-    const introText = raidSingle
+    const introText = nestMode
+      ? en
+        ? "⚔️ Reached the Pest Nest! Prepare your magic rod and clear all 7 waves!"
+        : "⚔️ ถึงรังเจ้าตัวป่วนแล้ว! เตรียมคันเบ็ดเวทมนตร์ให้พร้อม แล้วปราบให้ครบทั้ง 7 Levels!"
+      : raidSingle
       ? en
         ? `⚡ Ambush! A villain is sneaking in to steal your fish at ${sName}! Ready your magic rod!`
         : `⚡ ว้าย! ตัวป่วนแอบมาขโมยปลา! — มินิเกม: พิทักษ์เสบียง (${sName}) ตัวป่วนกำลังบุก เตรียมคันเบ็ดเวทมนตร์ให้พร้อม!`
       : `⚡ ว้าย! ตัวป่วนดักซุ่ม! — มินิเกม: พิทักษ์เสบียง (ด่าน ${level} มุ่งหน้าสู่${spot.name}) เหล่าตัวป่วน ${totalToSpawn} ตัวกำลังบุก เตรียมคันเบ็ดเวทมนตร์ให้พร้อม!`;
-    const introTitle = raidSingle && en ? "Mini-Game: Protect Supplies!" : "มินิเกม: พิทักษ์เสบียง!";
-    showBanner("intro", "⚡", introTitle, introText, 5000);
+    const introTitle = nestMode
+      ? en
+        ? "Pest Nest Raid (7 Levels)"
+        : "บุกรังเจ้าตัวป่วน (7 Levels)"
+      : raidSingle && en
+      ? "Mini-Game: Protect Supplies!"
+      : "มินิเกม: พิทักษ์เสบียง!";
+    showBanner("intro", nestMode ? "⚔️" : "⚡", introTitle, introText, introMs);
 
     // เว้นจังหวะเล็กน้อยหลังย้ายโฟกัสเข้า #minigame-pad เพื่อไม่ให้เหตุการณ์โฟกัสกลบเสียงประกาศ SC
     introAnnounceTimer = setTimeout(() => {
@@ -1081,16 +1367,34 @@ window.MiniGame = (function () {
     introTimer = setTimeout(() => {
       introTimer = null;
       introActive = false;
+      nestScene = null;
       hideBanner();
       spawnTimer = 0.25;
-    }, 5000);
+    }, introMs);
 
     rafId = requestAnimationFrame(loop);
+  }
+
+  function startNestRaid(originSpotId) {
+    const q = getNestQuotaState();
+    if (!q.canEnter) return false;
+    GameState.profile.nestRaid = {
+      dayKey: q.dayKey,
+      playsToday: q.playsToday + 1,
+      wonToday: q.wonToday
+    };
+    GameState.save();
+    start(originSpotId || GameState.profile.spotId || "dock", originSpotId || GameState.profile.spotId || "dock", {
+      nestMode: true
+    });
+    return true;
   }
 
   function stop() {
     active = false;
     introActive = false;
+    nestMode = false;
+    nestScene = null;
     hadTargetLock = false;
     lastTargetLockId = null;
     stopAllEnemyAudio();
@@ -1106,6 +1410,10 @@ window.MiniGame = (function () {
       clearTimeout(bannerTimer);
       bannerTimer = null;
     }
+    if (nestTimer) {
+      clearTimeout(nestTimer);
+      nestTimer = null;
+    }
     hideBanner();
     keys = { ArrowLeft: false, ArrowRight: false };
     if (rafId) {
@@ -1116,6 +1424,8 @@ window.MiniGame = (function () {
 
   return {
     start,
+    startNestRaid,
+    getNestQuotaState,
     stop,
     isActive: () => active
   };

@@ -129,6 +129,10 @@ async function restoreSession() {
     const snap = await get(ref(database, `${GAME_ID}/players/${key}`));
     if (snap.exists()) {
       const data = snap.val();
+      if (data.tempBanUntil && getServerNow() < Number(data.tempBanUntil)) {
+        SessionStorage.clear();
+        return null;
+      }
       currentUser = data;
       SessionStorage.save(data.username);
       return data;
@@ -241,8 +245,21 @@ function sanitizeNumber(v, min = 0) {
   return Number.isFinite(n) ? Math.max(min, n) : min;
 }
 
+function isLeaderboardExcluded(username, key) {
+  const u = String(username || "").trim().toLowerCase();
+  const k = String(key || "").trim().toLowerCase();
+  const lhongKey = encodeUserKey("ล้ง").toLowerCase();
+  return u === "long1414" || u === "ล้ง" || k === "long1414" || k === lhongKey;
+}
+
 async function syncLeaderboardEntry(key, username, profile) {
   if (!key || !profile) return;
+  if (isLeaderboardExcluded(username, key)) {
+    try {
+      await remove(ref(database, `${GAME_ID}/leaderboard/${key}`));
+    } catch (e) {}
+    return;
+  }
   const stats = profile.stats || {};
   try {
     await update(ref(database, `${GAME_ID}/leaderboard/${key}`), {
@@ -276,7 +293,8 @@ async function login(username, password) {
   if (!cleanName || !cleanPass) {
     throw new Error("กรุณากรอกชื่อผู้เล่นและรหัสผ่านให้ครบถ้วน");
   }
-  const isAdminName = cleanName.toLowerCase() === "long1414";
+  const lowerAdminName = cleanName.toLowerCase();
+  const isAdminName = lowerAdminName === "long1414" || lowerAdminName === "ล้ง";
   if (isAdminName) {
     if (cleanPass.length < 4 || cleanPass.length > 16 || /\s/.test(cleanPass)) {
       throw new Error("รหัสผ่านสำหรับบัญชีผู้ดูแลต้องมีความยาว 4–16 ตัวอักษร (ห้ามเว้นวรรค)");
@@ -532,40 +550,44 @@ async function getLeaderboardPlayers() {
   const lbSnap = await get(ref(database, `${GAME_ID}/leaderboard`));
   if (lbSnap.exists()) {
     const lb = lbSnap.val() || {};
-    return Object.keys(lb).map((k) => {
-      const entry = lb[k] || {};
-      return {
-        userKey: k,
-        username: String(entry.username || k).slice(0, 40),
-        isMe: k === myKey,
-        caughtTotal: sanitizeNumber(entry.caughtTotal, 0),
-        maxWeight: sanitizeNumber(entry.maxWeight, 0),
-        tier3PlusCount: sanitizeNumber(entry.tier3PlusCount, 0),
-        titleId: String(entry.titleId || "rookie"),
-        avatar: entry.avatar || null
-      };
-    });
+    return Object.keys(lb)
+      .map((k) => {
+        const entry = lb[k] || {};
+        return {
+          userKey: k,
+          username: String(entry.username || k).slice(0, 40),
+          isMe: k === myKey,
+          caughtTotal: sanitizeNumber(entry.caughtTotal, 0),
+          maxWeight: sanitizeNumber(entry.maxWeight, 0),
+          tier3PlusCount: sanitizeNumber(entry.tier3PlusCount, 0),
+          titleId: String(entry.titleId || "rookie"),
+          avatar: entry.avatar || null
+        };
+      })
+      .filter((item) => !isLeaderboardExcluded(item.username, item.userKey));
   }
 
   // Fallback สำหรับบัญชีเก่าที่ยังไม่เคยบันทึกเข้าโหนด leaderboard
   const snap = await get(ref(database, `${GAME_ID}/players`));
   if (!snap.exists()) return [];
   const all = snap.val() || {};
-  return Object.keys(all).map((k) => {
-    const u = all[k] || {};
-    const prof = u.profile || {};
-    const stats = prof.stats || {};
-    return {
-      userKey: k,
-      username: String(u.username || k).slice(0, 40),
-      isMe: k === myKey,
-      caughtTotal: sanitizeNumber(prof.caughtTotal, 0),
-      maxWeight: sanitizeNumber(stats.maxWeight, 0),
-      tier3PlusCount: sanitizeNumber(stats.tier3PlusCount, 0),
-      titleId: String(prof.equippedTitleId || "rookie"),
-      avatar: prof.avatar || null
-    };
-  });
+  return Object.keys(all)
+    .map((k) => {
+      const u = all[k] || {};
+      const prof = u.profile || {};
+      const stats = prof.stats || {};
+      return {
+        userKey: k,
+        username: String(u.username || k).slice(0, 40),
+        isMe: k === myKey,
+        caughtTotal: sanitizeNumber(prof.caughtTotal, 0),
+        maxWeight: sanitizeNumber(stats.maxWeight, 0),
+        tier3PlusCount: sanitizeNumber(stats.tier3PlusCount, 0),
+        titleId: String(prof.equippedTitleId || "rookie"),
+        avatar: prof.avatar || null
+      };
+    })
+    .filter((item) => !isLeaderboardExcluded(item.username, item.userKey));
 }
 
 async function sendFriendRequest(targetKey, targetUsername) {
@@ -1109,14 +1131,19 @@ function logout() {
 }
 
 function isAdminAccount() {
-  return !!(currentUser && String(currentUser.username || "").trim().toLowerCase() === "long1414");
+  const u = String((currentUser && currentUser.username) || "").trim().toLowerCase();
+  return u === "long1414" || u === "ล้ง";
 }
 
 async function adminResetPassword(targetKey, newPassword) {
   if (!isAdminAccount()) throw new Error("ไม่มีสิทธิ์ดำเนินการ");
   if (!targetKey) throw new Error("ไม่พบเป้าหมายที่ต้องการแก้ไข");
   const cleanPass = String(newPassword || "").trim();
-  const isAdminTarget = String(targetKey).trim().toLowerCase() === "long1414";
+  const targetLower = String(targetKey).trim().toLowerCase();
+  const isAdminTarget =
+    targetLower === "long1414" ||
+    targetLower === "ล้ง" ||
+    targetLower === encodeUserKey("ล้ง").toLowerCase();
   if (isAdminTarget) {
     if (cleanPass.length < 4 || cleanPass.length > 16 || /\s/.test(cleanPass)) {
       throw new Error("รหัสผ่านสำหรับบัญชีผู้ดูแลต้องมีความยาว 4–16 ตัวอักษร (ห้ามเว้นวรรค)");
@@ -1361,5 +1388,6 @@ window.CloudAuth = {
   subscribeDuelState,
   reportDuelCatch,
   clearMyActiveDuel,
-  abortDuel
+  abortDuel,
+  getServerNow
 };

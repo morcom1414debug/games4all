@@ -637,6 +637,10 @@ window.I18N = (function () {
       "Defeat and catch the Emerald Leviathan boss in the Emerald Abyss Sanctum",
     "ปราบรองบอสอสุรีแห่งห้วงลึกในวังมรกตใต้บาดาลได้สำเร็จ":
       "Defeat the Abyssal Gargoyle sub-boss in the Emerald Abyss Sanctum",
+    "ปราบรองบอสฉลามอสุนีบาตในวังวนอสนีบาทได้สำเร็จ":
+      "Defeat the Tempest Thunder Shark sub-boss in the Tempest Maelstrom",
+    "ปราบและจับบอสราชันย์มังกรสมุทรในวังวนอสนีบาทได้สำเร็จ":
+      "Defeat and catch the Storm Dragon Leviathan boss in the Tempest Maelstrom",
     "ชนะการดวลตกปลา 1 ครั้ง": "Win 1 fishing duel",
     "ชนะการดวลตกปลาครบ 5 ครั้ง": "Win 5 fishing duels",
     "ส่งของขวัญหรือ Coins ให้เพื่อนครบ 5 ครั้ง": "Send gifts or Coins to friends 5 times",
@@ -802,6 +806,9 @@ window.I18N = (function () {
     "🌌 วังมรกตใต้บาดาล": "🌌 Emerald Abyss Sanctum",
     "ถ้ำลับเรืองแสงใต้เขื่อน ที่พำนักของบอสพญามัจฉามรกต":
       "Glowing secret cavern beneath the dam — Lair of the Emerald Leviathan",
+    "⚡ วังวนอสนีบาท": "⚡ Tempest Maelstrom",
+    "ใจกลางพายุสายฟ้าและน้ำวนโบราณ สมรภูมิของราชันย์มังกรสมุทร":
+      "Heart of the ancient thunder maelstrom — Lair of the Storm Dragon Leviathan",
     "น้ำค่อนข้างนิ่ง": "Calm waters",
     "มีพืชน้ำ": "Lush aquatic weeds",
     "มีเงาร่ม": "Cool shaded waters",
@@ -825,6 +832,8 @@ window.I18N = (function () {
     "ปลาบึกยักษ์": "Giant Mekong Catfish",
     "อสุรีแห่งห้วงลึก": "Abyssal Gargoyle",
     "พญามัจฉามรกต": "Emerald Leviathan",
+    "ฉลามอสุนีบาต": "Tempest Thunder Shark",
+    "ราชันย์มังกรสมุทร": "Storm Dragon Leviathan",
     "รองบอส": "Sub-Boss",
     "บอสตำนาน": "Mythic Boss",
     "ปลายักษ์ลึกลับ": "Mystic Leviathan",
@@ -848,6 +857,8 @@ window.I18N = (function () {
     "ปลาดุก": "Walking Catfish",
 
     // Gear & Baits & Bags
+    "คันเบ็ดราชันย์อสนีบาต": "Thunder King Rod",
+    "คันเบ็ดมรกตบาดาล": "Emerald Abyss Rod",
     "คันเบ็ดจ้าวเขื่อนยักษ์": "Titan Dam Rod",
     "คันเบ็ดทองคำแห่งตำนาน": "Legendary Golden Rod",
     "คันเบ็ดเรซิ่นคาร์บอน (พิเศษ)": "Resin Carbon Rod (Special)",
@@ -861,6 +872,8 @@ window.I18N = (function () {
     "คันเบ็ดไฟเบอร์กลาส (สปีด)": "Fiberglass Rod (Speed)",
     "คันเบ็ดไฟเบอร์กลาส (คุมสาย)": "Fiberglass Rod (Control)",
     "คันเบ็ดไม้ไผ่": "Bamboo Rod",
+    "สายเคฟลาร์นาโนอสนี": "Thunder Nano Kevlar Line",
+    "สายถักเกล็ดมังกร": "Dragonscale Braided Line",
     "สายเคฟลาร์ถักพิเศษ": "Braided Kevlar Line",
     "สายไหมจักรพรรดิ": "Emperor Silk Line",
     "สายถักไทเทเนียม (พิเศษ)": "Titanium Braid (Special)",
@@ -875,6 +888,8 @@ window.I18N = (function () {
     "สายเอ็นเหนียวพิเศษ (เหนียว)": "Heavy Nylon Line (Tough)",
     "สายเอ็นมาตรฐาน": "Standard Nylon Line",
     "ทุ่นทองคำนำโชค (พิเศษ)": "Lucky Golden Float (Special)",
+    "ทุ่นวายุสลาตัน": "Tempest Storm Float",
+    "ทุ่นผลึกมรกต": "Emerald Crystal Float",
     "ทุ่นไทเทเนียมน้ำลึก": "Deep Titanium Float",
     "ทุ่นน้ำลึกแม่นยำ": "Precision Deep Float",
     "ทุ่นเรืองแสง": "Glowing Float",
@@ -950,6 +965,8 @@ window.I18N = (function () {
     "ผู้พิชิตปลาบึกยักษ์": "Giant Catfish Slayer",
     "👑 ผู้พิชิตวังมรกต": "👑 Conqueror of the Emerald Abyss",
     "⚔️ ผู้ปราบอสุรีห้วงลึก": "⚔️ Slayer of the Abyssal Gargoyle",
+    "⚡ ผู้สยบฉลามอสุนี": "⚡ Slayer of the Thunder Shark",
+    "🔱 จอมราชันย์แห่งพายุ": "🔱 Sovereign of the Storm",
     "นักประลองมือใหม่": "Duel Challenger",
     "เจ้าแห่งลานประลอง": "Arena Champion",
     "สายเปย์ใจดี": "Generous Friend",
@@ -1053,6 +1070,7 @@ window.I18N = (function () {
     [/^กำลังเดินออกจากหมู่บ้านไปยัง(.+?)\.\.\.$/, (_, spot) => `Walking from village to ${tEntity(spot)}...`],
     [/^กำลังเดินกลับหมู่บ้าน\.\.\.$/, () => "Walking back to the village..."],
     [/^กำลังเดินเข้าร้านค้า\.\.\.$/, () => "Walking to the tackle shop..."],
+    [/^กำลังเดินทางจาก(.+?) ไปยังรังเจ้าตัวป่วน\.\.\.$/, (_, spot) => `Walking from ${tEntity(spot)} to the Pest Nest...`],
     [/^กำลังเดินทางไปยัง(.+?)\.\.\.$/, (_, spot) => `Traveling to ${tEntity(spot)}...`],
     [/^ถึง(.+?) \((.+?)\) แล้ว เข้าสู่ Focus Mode พร้อมตกปลา$/, (_, spot, desc) => `Arrived at ${tEntity(spot)} (${tEntity(desc)}). Entered Focus Mode — ready to fish!`],
     [/^ถึง(.+?) \((.+?)\) แล้ว พร้อมตกปลา$/, (_, spot, desc) => `Arrived at ${tEntity(spot)} (${tEntity(desc)}). Ready to fish!`],

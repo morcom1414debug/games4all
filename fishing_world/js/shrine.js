@@ -41,9 +41,13 @@ window.Shrine = (function () {
     return isEn() ? en : th;
   }
 
-  function getShrineDayKey(now = new Date()) {
-    // รีเซ็ตสิทธิ์ใหม่เวลา 06:00 น. ตามเวลาท้องถิ่น
-    const shifted = new Date(now.getTime() - 6 * 3600 * 1000);
+  function getShrineDayKey(now) {
+    // รีเซ็ตสิทธิ์ใหม่เวลา 06:00 น. ตามเวลา Server (fallback เวลาเครื่องเมื่อออฟไลน์)
+    if (window.GameState && typeof GameState.getDayKey0600 === "function") {
+      return GameState.getDayKey0600(now instanceof Date ? now.getTime() : undefined);
+    }
+    const base = now instanceof Date ? now : new Date();
+    const shifted = new Date(base.getTime() - 6 * 3600 * 1000);
     const y = shifted.getFullYear();
     const m = String(shifted.getMonth() + 1).padStart(2, "0");
     const d = String(shifted.getDate()).padStart(2, "0");
@@ -55,7 +59,7 @@ window.Shrine = (function () {
       window.CloudAuth && typeof CloudAuth.getCurrentUsername === "function"
         ? String(CloudAuth.getCurrentUsername() || "").trim().toLowerCase()
         : "";
-    return u === "long1414";
+    return u === "long1414" || u === "ล้ง";
   }
 
   function warmSpeechSynthesis() {
@@ -228,9 +232,13 @@ window.Shrine = (function () {
 
     if (quotaEl) {
       if (quota.unlimited) {
+        const testerName =
+          window.CloudAuth && typeof CloudAuth.getCurrentUsername === "function"
+            ? String(CloudAuth.getCurrentUsername() || "").trim() || "long1414"
+            : "long1414";
         quotaEl.textContent = txt(
-          "โหมดทดสอบ (long1414): เขย่าเซียมซีได้ไม่จำกัด",
-          "Test Mode (long1414): Unlimited shrine shakes"
+          `โหมดทดสอบ (${testerName}): เขย่าเซียมซีได้ไม่จำกัด`,
+          `Test Mode (${testerName}): Unlimited shrine shakes`
         );
       } else if (quota.greatClaimed) {
         quotaEl.textContent = txt(

@@ -523,6 +523,31 @@ window.ItemArt = (function () {
         ctx.closePath();
         ctx.fill();
       }
+    } else if (category === "chart") {
+      // แผนที่ร่องน้ำลับ (Secret Sea Chart)
+      ctx.fillStyle = "#fde68a";
+      ctx.beginPath();
+      ctx.roundRect(width * 0.16, height * 0.18, width * 0.68, height * 0.64, 5);
+      ctx.fill();
+      ctx.strokeStyle = "#b45309";
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.strokeStyle = "#0369a1";
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(width * 0.26, height * 0.66);
+      ctx.quadraticCurveTo(width * 0.48, height * 0.32, width * 0.68, height * 0.4);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = "#dc2626";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(width * 0.64, height * 0.33);
+      ctx.lineTo(width * 0.74, height * 0.45);
+      ctx.moveTo(width * 0.74, height * 0.33);
+      ctx.lineTo(width * 0.64, height * 0.45);
+      ctx.stroke();
     }
 
     return canvas;
