@@ -225,18 +225,27 @@ window.DriftingWreck = (function () {
       if (r < 0.6) return "medium";
       return "small";
     };
-    const trapTemplate = pick(TRAPS);
-    const trapClone = Object.assign({}, trapTemplate);
-    if (trapClone.dynamicSteal) {
-      const stealAmt = randInt(10, 15);
-      trapClone.coinDelta = -stealAmt;
-      trapClone.descTh = `นกนางนวลโฉบจิกหัว (-5 HP) แล้วคาบ ${stealAmt} Coins หนีไป!`;
-      trapClone.descEn = `A chubby seagull pecked you (-5 HP) and flew off with ${stealAmt} Coins!`;
+    const makeTrapOutcome = (tpl) => {
+      const trapClone = Object.assign({ kind: "trap" }, tpl);
+      if (trapClone.dynamicSteal) {
+        const stealAmt = randInt(10, 15);
+        trapClone.coinDelta = -stealAmt;
+        trapClone.descTh = `นกนางนวลโฉบจิกหัว (-5 HP) แล้วคาบ ${stealAmt} Coins หนีไป!`;
+        trapClone.descEn = `A chubby seagull pecked you (-5 HP) and flew off with ${stealAmt} Coins!`;
+      }
+      return trapClone;
+    };
+    const trapPool = TRAPS.slice();
+    for (let i = trapPool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = trapPool[i];
+      trapPool[i] = trapPool[j];
+      trapPool[j] = tmp;
     }
     const outcomes = [
       createGoodOutcome(rollTier()),
-      createGoodOutcome(rollTier()),
-      Object.assign({ kind: "trap" }, trapClone)
+      makeTrapOutcome(trapPool[0]),
+      makeTrapOutcome(trapPool[1])
     ];
     for (let i = outcomes.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -904,8 +913,8 @@ window.DriftingWreck = (function () {
     const desc = document.createElement("p");
     desc.className = "intro-text shrine-intro-text";
     desc.textContent = txt(
-      "คลื่นซัดซากเรือเก่ามาเกยตื้นตรงหน้า มีหีบสมบัติ 3 ใบ (2 ใบมีรางวัล, 1 ใบเป็นกับดักฮาๆ) เลือกเปิด 1 ใบได้เลย!",
-      "An old shipwreck washed ashore with 3 chests (2 treasures, 1 funny trap). Pick 1 chest to open!"
+      "คลื่นซัดซากเรือเก่ามาเกยตื้นตรงหน้า มีหีบสมบัติ 3 ใบ (1 ใบมีรางวัล, 2 ใบเป็นกับดักฮาๆ) เลือกเปิด 1 ใบได้เลย!",
+      "An old shipwreck washed ashore with 3 chests (1 treasure, 2 funny traps). Pick 1 chest to open!"
     );
     bodyEl.appendChild(desc);
 
