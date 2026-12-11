@@ -644,7 +644,12 @@ window.Combat = (function () {
       if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
         try { navigator.vibrate([50, 35, 90]); } catch (e) {}
       }
-      if (!inDuel && window.CloudAuth && CloudAuth.getCurrentUsername()) {
+      const isSecretBossOrMiniBoss =
+        fish.id === "abyss_gargoyle" ||
+        fish.id === "emerald_leviathan" ||
+        fish.id === "thunder_shark" ||
+        fish.id === "storm_leviathan";
+      if (!inDuel && isSecretBossOrMiniBoss && window.CloudAuth && CloudAuth.getCurrentUsername()) {
         CloudAuth.broadcastRareCatch(profile.spotId, fish.name, weight);
       }
     } else {
