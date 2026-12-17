@@ -809,6 +809,9 @@ window.I18N = (function () {
     "⚡ วังวนอสนีบาท": "⚡ Tempest Maelstrom",
     "ใจกลางพายุสายฟ้าและน้ำวนโบราณ สมรภูมิของราชันย์มังกรสมุทร":
       "Heart of the ancient thunder maelstrom — Lair of the Storm Dragon Leviathan",
+    "🌑 ห้วงสมุทรสุริยคราส": "🌑 Eclipse Abyssal Trench",
+    "ก้นบึ้งสุริยคราส ดินแดนต้องห้ามของมหาเทพมังกรสุริยัน":
+      "Forbidden solar-eclipse abyss — Lair of the Solaris Abyssal Emperor",
     "น้ำค่อนข้างนิ่ง": "Calm waters",
     "มีพืชน้ำ": "Lush aquatic weeds",
     "มีเงาร่ม": "Cool shaded waters",
@@ -834,6 +837,8 @@ window.I18N = (function () {
     "พญามัจฉามรกต": "Emerald Leviathan",
     "ฉลามอสุนีบาต": "Tempest Thunder Shark",
     "ราชันย์มังกรสมุทร": "Storm Dragon Leviathan",
+    "มหาเทพมังกรสุริยัน": "Solaris Abyssal Emperor",
+    "มหาบอสสุริยคราส": "Eclipse Sovereign Boss",
     "รองบอส": "Sub-Boss",
     "บอสตำนาน": "Mythic Boss",
     "ปลายักษ์ลึกลับ": "Mystic Leviathan",

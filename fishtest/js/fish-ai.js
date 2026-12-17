@@ -24,14 +24,24 @@ window.FishAI = (function () {
       ? FishingDB.FISH.filter((f) => f.id === "abyss_gargoyle" || f.id === "emerald_leviathan")
       : spotId === "tempest_maelstrom"
       ? FishingDB.FISH.filter((f) => f.id === "thunder_shark" || f.id === "storm_leviathan")
+      : spotId === "eclipse_trench"
+      ? FishingDB.FISH.filter(
+          (f) =>
+            !f.isNuisance &&
+            f.id !== "abyss_gargoyle" &&
+            f.id !== "emerald_leviathan" &&
+            f.id !== "thunder_shark" &&
+            (lv < 3 ? f.id !== "solaris_emperor" && f.rarityTier <= 3 : f.rarityTier >= 3 || f.id === "solaris_emperor")
+        )
       : FishingDB.FISH.filter(
           (f) =>
             f.id !== "abyss_gargoyle" &&
             f.id !== "emerald_leviathan" &&
             f.id !== "thunder_shark" &&
-            f.id !== "storm_leviathan"
+            f.id !== "storm_leviathan" &&
+            f.id !== "solaris_emperor"
         );
-    if (!duelFishIds && spotId !== "emerald_abyss" && spotId !== "tempest_maelstrom" && baitId !== "golden_bait") {
+    if (!duelFishIds && spotId !== "emerald_abyss" && spotId !== "tempest_maelstrom" && spotId !== "eclipse_trench" && baitId !== "golden_bait") {
       const nuisancePool = pool.filter((f) => f.isNuisance && f.spots.includes(spotId));
       if (nuisancePool.length > 0) {
         if (options && options.forCatch) {
@@ -57,6 +67,9 @@ window.FishAI = (function () {
       if (f.preferredTime.includes(timeId)) weight *= 1.45;
       if (bait.targets.includes(f.id)) weight *= 2.1 * bait.attraction;
       if (bait.id === "golden_bait" && f.rarityTier >= 3) weight *= 4.0;
+      if (f.id === "solaris_emperor") {
+        weight = lv === 3 ? (bait.id === "golden_bait" ? 1.8 : 0.45) : 0;
+      }
       if (flt.rareBonus > 1 && f.rarityTier >= 3) {
         if (!flt.nightBonus || timeId === "evening" || timeId === "night") {
           weight *= flt.rareBonus;

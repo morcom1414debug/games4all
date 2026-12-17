@@ -22,13 +22,16 @@ window.FishArt = (function () {
     abyss_gargoyle: { body: "#4c1d95", belly: "#a78bfa", fin: "#312e81", stripe: "#38bdf8", shape: "giant" },
     emerald_leviathan: { body: "#065f46", belly: "#6ee7b7", fin: "#047857", stripe: "#fde047", shape: "giant" },
     thunder_shark: { body: "#0c4a6e", belly: "#e0f2fe", fin: "#0284c7", stripe: "#facc15", shape: "predator" },
-    storm_leviathan: { body: "#1e3a8a", belly: "#93c5fd", fin: "#0369a1", stripe: "#fde047", shape: "giant" }
+    storm_leviathan: { body: "#1e3a8a", belly: "#93c5fd", fin: "#0369a1", stripe: "#fde047", shape: "giant" },
+    solaris_emperor: { body: "#29120b", belly: "#fbbf24", fin: "#b91c1c", stripe: "#fef08a", shape: "giant" }
   };
 
   function drawFish(ctx, fishOrId, x, y, scale = 1, options = {}) {
     const id = typeof fishOrId === "string" ? fishOrId : (fishOrId && fishOrId.id) || "tilapia";
     const bossBoost =
-      id === "storm_leviathan"
+      id === "solaris_emperor"
+        ? 1.62
+        : id === "storm_leviathan"
         ? 1.44
         : id === "emerald_leviathan"
         ? 1.35
@@ -303,6 +306,44 @@ window.FishArt = (function () {
           ctx.closePath();
           ctx.fill();
         }
+      } else if (id === "solaris_emperor") {
+        // ออร่าสุริยคราส + เกล็ดทองเพลิง + เขามังกรสุริยันคู่ + แผงครีบเพลิง
+        ctx.save();
+        ctx.strokeStyle = "rgba(251, 191, 36, 0.55)";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 26, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        [-16, -9, -2, 5, 12].forEach((px, idx) => {
+          ctx.fillStyle = idx % 2 === 0 ? "#fef08a" : "#f97316";
+          ctx.beginPath();
+          ctx.arc(px, idx % 2 === 0 ? -4.5 : 2.5, 3.0, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.moveTo(8, -11);
+        ctx.lineTo(23, -27);
+        ctx.lineTo(15, -10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.moveTo(2, -12);
+        ctx.lineTo(13, -25);
+        ctx.lineTo(10, -11);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#f97316";
+        for (let sx = -15; sx <= 1; sx += 6) {
+          ctx.beginPath();
+          ctx.moveTo(sx - 2.5, -11);
+          ctx.lineTo(sx, -21);
+          ctx.lineTo(sx + 3, -11);
+          ctx.closePath();
+          ctx.fill();
+        }
       } else if (id === "golden") {
         ctx.fillStyle = "#ffffff";
         ctx.globalAlpha = 0.65;
@@ -366,10 +407,10 @@ window.FishArt = (function () {
     ctx.fill();
 
     // หนวด (ปลาดุก, ปลากดคัง, ปลาบึกยักษ์, ปลาคาร์ป, ปลาซัคเกอร์, บอสพญามัจฉา, บอสมังกรสมุทร)
-    if (pal.shape === "catfish" || id === "mekong" || id === "carp" || id === "suckermouth" || id === "emerald_leviathan" || id === "storm_leviathan") {
+    if (pal.shape === "catfish" || id === "mekong" || id === "carp" || id === "suckermouth" || id === "emerald_leviathan" || id === "storm_leviathan" || id === "solaris_emperor") {
       ctx.strokeStyle = sil ? "#2f4763" : pal.stripe;
-      ctx.lineWidth = id === "emerald_leviathan" || id === "storm_leviathan" ? 1.9 : 1.4;
-      const wLen = id === "carp" || id === "suckermouth" ? 5 : id === "emerald_leviathan" || id === "storm_leviathan" ? 16 : 11;
+      ctx.lineWidth = id === "emerald_leviathan" || id === "storm_leviathan" || id === "solaris_emperor" ? 1.9 : 1.4;
+      const wLen = id === "carp" || id === "suckermouth" ? 5 : id === "emerald_leviathan" || id === "storm_leviathan" || id === "solaris_emperor" ? 17 : 11;
       ctx.beginPath();
       ctx.moveTo(20, 2);
       ctx.quadraticCurveTo(25, 6, 20 + wLen, 9);

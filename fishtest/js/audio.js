@@ -108,7 +108,8 @@
     "social/gift_receive.mp3": "social/gift_receive_en.mp3",
     "social/spot_rare_catch.mp3": "social/spot_rare_catch_en.mp3",
     "social/abyss_boss_broadcast.mp3": "social/abyss_boss_broadcast_en.mp3",
-    "social/maelstrom_boss_broadcast.mp3": "social/maelstrom_boss_broadcast_en.mp3"
+    "social/maelstrom_boss_broadcast.mp3": "social/maelstrom_boss_broadcast_en.mp3",
+    "social/eclipse_boss_broadcast.mp3": "social/eclipse_boss_broadcast_en.mp3"
   };
 
   function resolveLocalizedPath(relPath) {
@@ -118,6 +119,9 @@
     }
     if (relPath === "social/maelstrom_boss_broadcast.mp3") {
       return isEn ? "social/maelstrom_boss_broadcast_en.mp3" : "social/maelstrom_boss_broadcast_th.mp3";
+    }
+    if (relPath === "social/eclipse_boss_broadcast.mp3") {
+      return isEn ? "social/eclipse_boss_broadcast_en.mp3" : "social/eclipse_boss_broadcast_th.mp3";
     }
     if (isEn && EN_SOCIAL_VOICE_MAP[relPath]) {
       return EN_SOCIAL_VOICE_MAP[relPath];
@@ -270,6 +274,7 @@
     const spotId = GameState.profile.spotId || "dock";
     if (spotId === "emerald_abyss") return "environment/bgm_abyss.mp3";
     if (spotId === "tempest_maelstrom") return "environment/bgm_maelstrom.mp3";
+    if (spotId === "eclipse_trench") return "environment/bgm_eclipse.mp3";
     return `environment/bgm_${spotId}.mp3`;
   }
 
@@ -468,6 +473,14 @@
       "social/maelstrom_boss_broadcast_th.mp3",
       "social/maelstrom_boss_broadcast_en.mp3",
       "environment/bgm_maelstrom.mp3",
+      "system/eclipse_story_th.mp3",
+      "system/eclipse_story_en.mp3",
+      "system/eclipse_eject_th.mp3",
+      "system/eclipse_eject_en.mp3",
+      "social/eclipse_boss_broadcast_th.mp3",
+      "social/eclipse_boss_broadcast_en.mp3",
+      "environment/bgm_eclipse.mp3",
+      "fish/fish_solaris_emperor.mp3",
       "system/select.mp3",
       "system/back.mp3",
       "system/success.mp3",

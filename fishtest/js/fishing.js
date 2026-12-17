@@ -165,6 +165,21 @@
             : "ระยะใกล้ตื้นเกินไป! บอสไม่กินเบ็ด ต้องเหวี่ยงระยะกลางหรือไกลเท่านั้น"
         );
       }
+    } else if (p.spotId === "eclipse_trench") {
+      const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+      if (r.castLevel < 3) {
+        ScreenReader.announceStatus(
+          isEn
+            ? "Casting at Near/Medium range — the Solaris Emperor only lurks at Far distance (3) with Golden Bait."
+            : "เหวี่ยงระยะใกล้–กลาง: มหาเทพมังกรสุริยันจะปรากฏตัวเฉพาะระยะไกลสุด (3) และกินเฉพาะเหยื่อทองคำเท่านั้น"
+        );
+      } else if (p.selectedBaitId !== "golden_bait") {
+        ScreenReader.announceStatus(
+          isEn
+            ? "At Far distance! Switch to Golden Bait if you want to lure the Solaris Emperor."
+            : "ถึงระยะไกลสุดแล้ว! หากต้องการล่อมหาเทพมังกรสุริยัน ต้องใช้เหยื่อทองคำเท่านั้น"
+        );
+      }
     }
     const interest = r.activeFish.behavior.baitInterest;
     const flt = FishingDB.getFloat(p.equippedFloatId);
@@ -361,10 +376,15 @@
       const p = GameState.profile;
       const bait = FishingDB.getBait(p.selectedBaitId);
       const isAbyss = p.spotId === "emerald_abyss" || p.spotId === "tempest_maelstrom";
-      const likesBait = isAbyss
+      const isEclipseBoss = p.spotId === "eclipse_trench" && r.activeFish.id === "solaris_emperor";
+      const likesBait = isAbyss || isEclipseBoss
         ? bait.id === "golden_bait"
         : bait.targets.includes(r.activeFish.id) || bait.id === "golden_bait";
-      const passChance = isAbyss
+      const passChance = isEclipseBoss
+        ? bait.id !== "golden_bait" || r.castLevel < 3
+          ? 1.0
+          : 0.80
+        : isAbyss
         ? bait.id !== "golden_bait" || r.castLevel === 1
           ? 1.0
           : r.castLevel === 2

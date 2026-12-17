@@ -782,7 +782,7 @@
     const curSpot = GameState.profile.spotId;
     if (curSpot === "duel_arena") return "dock";
     if (
-      (curSpot === "emerald_abyss" || curSpot === "tempest_maelstrom") &&
+      (curSpot === "emerald_abyss" || curSpot === "tempest_maelstrom" || curSpot === "eclipse_trench") &&
       (GameState.profile.activeSecretChartSpotId === curSpot || !getAbyssGateState(curSpot).canEnterByNormal)
     ) {
       if (typeof GameState.reclaimChartBonusGoldenBait === "function") GameState.reclaimChartBonusGoldenBait();
@@ -1459,28 +1459,34 @@
               if (GameState.round.duel) return;
               const isAbyssBoss = catchData.spotId === "emerald_abyss";
               const isMaelstromBoss = catchData.spotId === "tempest_maelstrom";
-              const isSecretBoss = isAbyssBoss || isMaelstromBoss;
+              const isEclipseBoss = catchData.spotId === "eclipse_trench";
+              const isSecretBoss = isAbyssBoss || isMaelstromBoss || isEclipseBoss;
               const mySpotId = GameState.profile.spotId || "dock";
               if (!isSecretBoss) {
                 if (currentScreen !== "fishing" || mySpotId === "duel_arena" || (catchData.spotId || "dock") !== mySpotId) return;
               }
               announcedRareCatchIds.add(catchData.id);
               const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
-              const soundPath = isMaelstromBoss
+              const soundPath = isEclipseBoss
+                ? "social/eclipse_boss_broadcast.mp3"
+                : isMaelstromBoss
                 ? "social/maelstrom_boss_broadcast.mp3"
                 : isAbyssBoss
                 ? "social/abyss_boss_broadcast.mp3"
                 : "social/spot_rare_catch.mp3";
-              const spotLabel = isMaelstromBoss
+              const spotLabel = isEclipseBoss
+                ? isEn ? "Eclipse Abyssal Trench" : "ห้วงสมุทรสุริยคราส"
+                : isMaelstromBoss
                 ? isEn ? "Tempest Maelstrom" : "วังวนอสนีบาท"
                 : isEn ? "Emerald Abyss Sanctum" : "วังมรกตใต้บาดาล";
+              const bossIcon = isEclipseBoss ? "🌑" : isMaelstromBoss ? "⚡" : "🌌";
               const alertText = isSecretBoss
                 ? isEn
-                  ? `${isMaelstromBoss ? "⚡" : "🌌"} ${catchData.username} defeated ${catchData.fishName} (${catchData.weightKg} kg) in the ${spotLabel}!`
-                  : `${isMaelstromBoss ? "⚡" : "🌌"} ${catchData.username} พิชิต ${catchData.fishName} (${catchData.weightKg} กก.) ใน${spotLabel}ได้สำเร็จ!`
+                  ? `${bossIcon} ${catchData.username} defeated ${catchData.fishName} (${catchData.weightKg} kg) in the ${spotLabel}!`
+                  : `${bossIcon} ${catchData.username} พิชิต ${catchData.fishName} (${catchData.weightKg} กก.) ใน${spotLabel}ได้สำเร็จ!`
                 : `${catchData.username} ตก ${catchData.fishName} ${catchData.weightKg} กก. ได้ที่จุดนี้!`;
               const catchShort = `${catchData.username}: ${catchData.fishName} ${catchData.weightKg} กก.`;
-              if (!notifySocialRealtime(alertText, soundPath, isMaelstromBoss ? "🔱" : isAbyssBoss ? "👑" : "🐟", { volume: 0.9, srShort: catchShort })) {
+              if (!notifySocialRealtime(alertText, soundPath, isEclipseBoss ? "🌑" : isMaelstromBoss ? "🔱" : isAbyssBoss ? "👑" : "🐟", { volume: 0.9, srShort: catchShort })) {
                 pendingSocialAlerts.push({ text: alertText, srShort: catchShort, isRare: true });
                 scheduleGiftFlush(400);
               }
@@ -2002,7 +2008,7 @@
       }
       const curP = GameState.profile;
       if (
-        (curP.spotId === "emerald_abyss" || curP.spotId === "tempest_maelstrom") &&
+        (curP.spotId === "emerald_abyss" || curP.spotId === "tempest_maelstrom" || curP.spotId === "eclipse_trench") &&
         (curP.activeSecretChartSpotId === curP.spotId || !getAbyssGateState(curP.spotId).canEnterByNormal)
       ) {
         if (typeof GameState.reclaimChartBonusGoldenBait === "function") GameState.reclaimChartBonusGoldenBait();
@@ -2235,7 +2241,45 @@
   function getAbyssGateState(spotId = "emerald_abyss") {
     const p = GameState.profile;
     const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const isEclipse = spotId === "eclipse_trench";
     const isMaelstrom = spotId === "tempest_maelstrom";
+    const isBypass = typeof GameState.isBypassAccount === "function" && GameState.isBypassAccount();
+    if (isEclipse) {
+      const reedsUnlocked = Missions.isSpotUnlocked("reeds");
+      const hasStormLeviathan = !!(p.dex && p.dex.storm_leviathan && Number(p.dex.storm_leviathan.count) >= 1);
+      const hasCat = !!(p.catPet && p.catPet.petCat);
+      const hasRod8 = p.equippedRodId === "rod_8";
+      const hasLine8 = p.equippedLineId === "line_8";
+      const hasFloat8 = p.equippedFloatId === "float_8" || p.equippedFloatId === "float_token_gold";
+      const dayKey = getAbyssDayKey0600();
+      const lockedToday = p.eclipseLockDayKey === dayKey;
+      const clearedToday = p.eclipseClearedDayKey === dayKey;
+      const missing = [];
+      if (!hasStormLeviathan) missing.push(isEn ? "Catch Storm Dragon Leviathan in Dex (1+)" : "มีราชันย์มังกรสมุทรในสมุดภาพอย่างน้อย 1 ตัว");
+      if (!hasCat) missing.push(isEn ? "Cat Partner (7-day quest)" : "น้องแมวคู่หูนำทาง (ภารกิจ 7 วัน)");
+      if (!hasRod8 || !hasLine8 || !hasFloat8) missing.push(isEn ? "Full Lv.8 Gear Set (Rod, Line & Top Float)" : "สวมอุปกรณ์ครบชุดระดับ 8 (เบ็ด Lv.8, สาย Lv.8, ทุ่นสูงสุด)");
+      if (clearedToday) missing.push(isEn ? "Boss already caught today (1/day, resets 06:00)" : "วันนี้ปราบบอสไปแล้ว (จำกัดวันละ 1 ตัว รีเซ็ต 06:00 น.)");
+      if (lockedToday) missing.push(isEn ? "Locked until 06:00 tomorrow (2 failures today)" : "ติดล็อกถึงพรุ่งนี้ 06:00 น. (พลาดครบ 2 ครั้งแล้ววันนี้)");
+      const canEnterByNormal = isBypass ? true : reedsUnlocked && missing.length === 0;
+      return {
+        reedsUnlocked,
+        damUnlocked: reedsUnlocked,
+        hasCat,
+        hasRod6: hasRod8,
+        hasLine6: hasLine8,
+        hasFloatTop: hasFloat8,
+        lockedToday,
+        clearedToday,
+        hasChart: false,
+        chartUsedToday: false,
+        chartGearOk: false,
+        canEnterByNormal,
+        canEnterByChart: false,
+        canEnter: canEnterByNormal,
+        missing,
+        missingText: missing.join(isEn ? ", " : " • ")
+      };
+    }
     const damUnlocked = Missions.isSpotUnlocked("dam");
     const hasCat = !!(p.catPet && p.catPet.petCat);
     const hasRod6 = p.equippedRodId === "rod_6" || p.equippedRodId === "rod_7" || p.equippedRodId === "rod_8";
@@ -3744,21 +3788,32 @@
         const isHere = sp.id === currentId;
         if (sp.secret) {
           const gate = getAbyssGateState(sp.id);
-          if (!gate.damUnlocked && !gate.hasChart && !isHere) return;
+          const isEclipse = sp.id === "eclipse_trench";
+          if (isEclipse) {
+            if (!gate.reedsUnlocked && !isHere) return;
+          } else if (!gate.damUnlocked && !gate.hasChart && !isHere) {
+            return;
+          }
           const isEnLang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
           const isMaelstrom = sp.id === "tempest_maelstrom";
           const sName = isEnLang
-            ? isMaelstrom
+            ? isEclipse
+              ? "🌑 Eclipse Abyssal Trench"
+              : isMaelstrom
               ? "⚡ Tempest Maelstrom"
               : "🌌 Emerald Abyss Sanctum"
             : sp.name;
           const sDesc = isEnLang
-            ? isMaelstrom
+            ? isEclipse
+              ? "Forbidden solar-eclipse abyss — Lair of the Solaris Abyssal Emperor"
+              : isMaelstrom
               ? "Roaring electric vortex in the open sea — Lair of the Storm Leviathan"
               : "Glowing cavern beneath the dam — Lair of the Abyssal Bosses"
             : sp.desc;
           const bossLabel = isEnLang
-            ? isMaelstrom
+            ? isEclipse
+              ? "Boss: Solaris Abyssal Emperor"
+              : isMaelstrom
               ? "Boss: Storm Leviathan"
               : "Boss: Emerald Leviathan"
             : `ปลาเด่น: ${sp.featuredFish}`;
@@ -3843,6 +3898,8 @@
       fromSpotId === "emerald_abyss" ||
       toSpotId === "tempest_maelstrom" ||
       fromSpotId === "tempest_maelstrom" ||
+      toSpotId === "eclipse_trench" ||
+      fromSpotId === "eclipse_trench" ||
       fromSpotId === toSpotId
     ) {
       return null;
@@ -3877,7 +3934,7 @@
     const r = GameState.round;
     r.travelFromSpotId = GameState.profile.spotId || "dock";
     r.travelToSpotId = spot.id;
-    if (r.travelFromSpotId === "emerald_abyss" || r.travelFromSpotId === "tempest_maelstrom") {
+    if (r.travelFromSpotId === "emerald_abyss" || r.travelFromSpotId === "tempest_maelstrom" || r.travelFromSpotId === "eclipse_trench") {
       if (typeof GameState.reclaimChartBonusGoldenBait === "function") GameState.reclaimChartBonusGoldenBait();
       else GameState.profile.activeSecretChartSpotId = "";
       refreshBaitSelector();
@@ -8307,16 +8364,19 @@
 
   function openAbyssConfirmAndStory(spot) {
     const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const isEclipse = spot && spot.id === "eclipse_trench";
     const isMaelstrom = spot && spot.id === "tempest_maelstrom";
     const gate = getAbyssGateState(spot && spot.id);
     const useChart = !!gate.canEnterByChart;
-    const spotNameEn = isMaelstrom ? "Tempest Maelstrom" : "Emerald Abyss Sanctum";
-    const spotNameTh = spot && spot.name ? spot.name : (isMaelstrom ? "วังวนอสนีบาท" : "วังมรกตใต้บาดาล");
+    const spotNameEn = isEclipse ? "Eclipse Abyssal Trench" : isMaelstrom ? "Tempest Maelstrom" : "Emerald Abyss Sanctum";
+    const spotNameTh = spot && spot.name ? spot.name : (isEclipse ? "ห้วงสมุทรสุริยคราส" : isMaelstrom ? "วังวนอสนีบาท" : "วังมรกตใต้บาดาล");
     openModal(
       useChart
         ? isEn
           ? `🗺️ Use Secret Sea Chart — ${spotNameEn}?`
           : `🗺️ ยืนยันใช้แผนที่ร่องน้ำลับ — ${spotNameTh}`
+        : isEclipse
+        ? isEn ? "🌑 Enter Eclipse Abyssal Trench?" : "🌑 ยืนยันเข้าสู่ห้วงสมุทรสุริยคราส"
         : isMaelstrom
         ? isEn ? "⚡ Enter Tempest Maelstrom?" : "⚡ ยืนยันเข้าสู่วังวนอสนีบาท"
         : isEn ? "⚠️ Enter Emerald Abyss?" : "⚠️ ยืนยันเข้าสู่วังมรกตใต้บาดาล",
@@ -8329,7 +8389,11 @@
             ? `Use 1 Secret Sea Chart to enter '${spotNameEn}'? (Daily limit: 1 use/day)\n• 1 chart will be consumed immediately and you will receive 3 free Golden Baits for this entry only (auto-equipped).\n• Leaving, changing spots, or returning to the village ends this entry immediately and reclaims any unused bonus Golden Baits.\n• If your line snaps or a catch escapes 3 times, you will be cast out and lose ${isMaelstrom ? "60%" : "50%"} of your Coins.`
             : `ต้องการใช้ 'แผนที่ร่องน้ำลับ' 1 ชิ้น เพื่อเข้าสู่ '${spotNameTh}' หรือไม่? (ใช้ได้วันละ 1 ครั้ง)\n• ระบบจะหักแผนที่ทันที และมอบเหยื่อทองคำฟรี 3 ชิ้นสำหรับใช้เฉพาะรอบนี้ (สวมใส่ให้อัตโนมัติ)\n• หากออกกลางคัน เปลี่ยนจุดตก หรือกลับหมู่บ้าน จะหมดสิทธิ์เข้าซ้ำทันทีและระบบจะหักคืนเฉพาะเหยื่อทองคำแถมที่เหลือ\n• หากสายเบ็ดขาดหรือปลาหลุดครบ 3 ครั้ง จะถูกส่งกลับและเสีย Coins ${isMaelstrom ? "60%" : "50%"}`;
         } else {
-          warn.textContent = isMaelstrom
+          warn.textContent = isEclipse
+            ? isEn
+              ? "Your cat partner is ready to guide you into the Eclipse Abyssal Trench! Warning: Solaris Abyssal Emperor appears ONLY at Far distance (3) and bites ONLY Golden Bait. If you fail 2 times, the eclipse surge casts you out (lose 60% Coins) and locks until 06:00 tomorrow."
+              : "น้องแมวคู่หูพร้อมนำทางท่านสู่ 'ห้วงสมุทรสุริยคราส' แล้ว! คำเตือน: มหาเทพมังกรสุริยันปรากฏตัวเฉพาะระยะไกลสุด (3) และกินเฉพาะเหยื่อทองคำเท่านั้น หากพลาดครบ 2 ครั้ง จะถูกคลื่นสุริยคราสซัดกลับ เสีย Coins 60% และล็อกจนถึง 06:00 น. วันถัดไป"
+            : isMaelstrom
             ? isEn
               ? "Your cat partner is ready to lead you through the storm mist to Tempest Maelstrom! Warning: If your line snaps or a catch escapes 3 times, the thunder vortex will cast you out, you will lose 60% of your Coins, and the maelstrom will lock until 06:00 tomorrow."
               : "น้องแมวคู่หูพร้อมนำทางท่านฝ่าหมอกพายุเข้าสู่ 'วังวนอสนีบาท' แล้ว! คำเตือน: หากสายเบ็ดขาดหรือปลาหลุดครบ 3 ครั้ง จะถูกพลังพายุผลักกลับ เสีย Coins 60% และห้ามเข้าสถานที่นี้อีกจนถึง 06:00 น. วันถัดไป"
@@ -8350,6 +8414,8 @@
         enterBtn.className = "btn btn-primary btn-large";
         enterBtn.textContent = useChart
           ? isEn ? "🗺️ Use Secret Sea Chart & Enter" : "🗺️ ยืนยันใช้แผนที่ร่องน้ำลับ"
+          : isEclipse
+          ? isEn ? "🌑 Follow Cat Partner into the Eclipse" : "🌑 ให้น้องแมวนำทางสู่ห้วงสุริยคราส"
           : isMaelstrom
           ? isEn ? "⚡ Follow Cat Partner into the Storm" : "⚡ ให้น้องแมวนำทางฝ่าพายุ"
           : isEn ? "🌌 Follow Cat Partner (Start Story)" : "🌌 ให้น้องแมวนำทางเข้าสู่ถ้ำ";
@@ -8367,7 +8433,11 @@
             p.secretChartUseDayKey = dayKey;
             p.secretChartUsedToday = 1;
             p.activeSecretChartSpotId = spot.id;
-            if (isMaelstrom) {
+            if (isEclipse) {
+            bg.addColorStop(0, "#140407");
+            bg.addColorStop(0.55, "#450a0a");
+            bg.addColorStop(1, "#9a3412");
+          } else if (isMaelstrom) {
               p.maelstromFailsDayKey = dayKey;
               p.maelstromFails = 0;
             } else {
@@ -8405,9 +8475,14 @@
     AudioEngine.preloadCore();
     const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
     const lang = isEn ? "en" : "th";
+    const isEclipse = spot && spot.id === "eclipse_trench";
     const isMaelstrom = spot && spot.id === "tempest_maelstrom";
-    const storyDurMs = isMaelstrom ? (isEn ? 29000 : 30900) : (isEn ? 24800 : 30200);
-    const canSkip = isMaelstrom ? !!GameState.profile.maelstromStorySeen : !!GameState.profile.abyssStorySeen;
+    const storyDurMs = isEclipse ? 18000 : isMaelstrom ? (isEn ? 29000 : 30900) : (isEn ? 24800 : 30200);
+    const canSkip = isEclipse
+      ? !!GameState.profile.eclipseStorySeen
+      : isMaelstrom
+      ? !!GameState.profile.maelstromStorySeen
+      : !!GameState.profile.abyssStorySeen;
     let finished = false;
     let endTimer = null;
     let storySrc = null;
@@ -8424,7 +8499,14 @@
       }
       const dayKey = getAbyssDayKey0600();
       let leftAttempts = 3;
-      if (isMaelstrom) {
+      if (isEclipse) {
+        if (GameState.profile.eclipseFailsDayKey !== dayKey) {
+          GameState.profile.eclipseFailsDayKey = dayKey;
+          GameState.profile.eclipseFails = 0;
+        }
+        leftAttempts = Math.max(1, 2 - (Number(GameState.profile.eclipseFails) || 0));
+        GameState.profile.eclipseStorySeen = true;
+      } else if (isMaelstrom) {
         if (GameState.profile.maelstromFailsDayKey !== dayKey) {
           GameState.profile.maelstromFailsDayKey = dayKey;
           GameState.profile.maelstromFails = 0;
@@ -8456,7 +8538,11 @@
         enterFocusMode(false);
       }
       ScreenReader.announceStatus(
-        isMaelstrom
+        isEclipse
+          ? isEn
+            ? `Arrived at Eclipse Abyssal Trench! ${leftAttempts} failures remaining today. Ready to fish!`
+            : `มาถึงห้วงสมุทรสุริยคราสแล้ว! วันนี้พลาดได้อีก ${leftAttempts} ครั้ง เตรียมพร้อมตกปลา!`
+          : isMaelstrom
           ? isEn
             ? `Arrived at Tempest Maelstrom! ${leftAttempts} failures remaining today. Ready to fish!`
             : `มาถึงวังวนอสนีบาทแล้ว! วันนี้พลาดได้อีก ${leftAttempts} ครั้ง เตรียมพร้อมตกปลา!`
@@ -8466,10 +8552,12 @@
       );
     };
 
-    AudioEngine.setBgmOverride(isMaelstrom ? "environment/bgm_maelstrom.mp3" : "environment/bgm_abyss.mp3");
+    AudioEngine.setBgmOverride(
+      isEclipse ? "environment/bgm_eclipse.mp3" : isMaelstrom ? "environment/bgm_maelstrom.mp3" : "environment/bgm_abyss.mp3"
+    );
     AudioEngine.duckMusic(storyDurMs / 1000);
     AudioEngine.play(
-      isMaelstrom ? `system/maelstrom_story_${lang}.mp3` : `system/abyss_story_${lang}.mp3`,
+      isEclipse ? `system/eclipse_story_${lang}.mp3` : isMaelstrom ? `system/maelstrom_story_${lang}.mp3` : `system/abyss_story_${lang}.mp3`,
       "alerts",
       { volume: 1.05 }
     ).then((src) => {
@@ -8477,13 +8565,19 @@
     });
 
     openModal(
-      isMaelstrom
+      isEclipse
+        ? isEn ? "🌑 Legend of the Eclipse Trench" : "🌑 ตำนานห้วงสมุทรสุริยคราส"
+        : isMaelstrom
         ? isEn ? "⚡ Legend of the Tempest Maelstrom" : "⚡ ตำนานแห่งวังวนอสนีบาท"
         : isEn ? "🌌 Journey to the Emerald Abyss" : "🌌 ตำนานวังมรกตใต้บาดาล",
       (body) => {
         const storyEl = document.createElement("p");
         storyEl.className = "intro-text shrine-intro-text";
-        storyEl.textContent = isMaelstrom
+        storyEl.textContent = isEclipse
+          ? isEn
+            ? "Your cat partner is leading you beneath the crimson solar eclipse into the Eclipse Abyssal Trench..."
+            : "น้องแมวคู่หูกำลังนำทางท่านดำดิ่งสู่ 'ห้วงสมุทรสุริยคราส' ใต้แสงสุริยันดับ..."
+          : isMaelstrom
           ? isEn
             ? "Your cat partner is dashing ahead through the roaring storm mist to Tempest Maelstrom..."
             : "น้องแมวคู่หูกำลังวิ่งนำทางฝ่าหมอกพายุคลั่งไปยัง 'วังวนอสนีบาท'..."
@@ -8519,7 +8613,11 @@
           const p = Math.min(1, elapsed / storyDurMs);
 
           const bg = ctx.createLinearGradient(0, 0, 0, h);
-          if (isMaelstrom) {
+          if (isEclipse) {
+            bg.addColorStop(0, "#140407");
+            bg.addColorStop(0.55, "#450a0a");
+            bg.addColorStop(1, "#9a3412");
+          } else if (isMaelstrom) {
             bg.addColorStop(0, "#090d24");
             bg.addColorStop(0.55, "#1e3a8a");
             bg.addColorStop(1, "#0284c7");
@@ -8531,7 +8629,11 @@
           ctx.fillStyle = bg;
           ctx.fillRect(0, 0, w, h);
 
-          if (isMaelstrom) {
+          if (isEclipse) {
+            bg.addColorStop(0, "#140407");
+            bg.addColorStop(0.55, "#450a0a");
+            bg.addColorStop(1, "#9a3412");
+          } else if (isMaelstrom) {
             // หมอกพายุลอยผ่าน + เสาหินสายฟ้าโบราณ + ฟ้าแลบกลางทะเล
             for (let i = 0; i < 5; i++) {
               const mx = ((w + 160) - ((elapsed * 0.045 + i * 130) % (w + 160)));
@@ -8652,7 +8754,7 @@
     if (typeof GameState.reclaimChartBonusGoldenBait === "function") GameState.reclaimChartBonusGoldenBait();
     else GameState.profile.activeSecretChartSpotId = "";
     refreshBaitSelector();
-    if (GameState.profile.spotId === "emerald_abyss" || GameState.profile.spotId === "tempest_maelstrom") {
+    if (GameState.profile.spotId === "emerald_abyss" || GameState.profile.spotId === "tempest_maelstrom" || GameState.profile.spotId === "eclipse_trench") {
       GameState.profile.spotId = returnSpotId;
       GameState.save();
     } else {
@@ -8679,24 +8781,33 @@
 
   function openAbyssVictoryModal(fish, weight, lengthCm, earnedCoins, earnedTokens, onAfter) {
     const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const isEclipse = !!(fish && fish.id === "solaris_emperor");
     const isMaelstrom = !!(fish && (fish.id === "storm_leviathan" || fish.id === "thunder_shark"));
-    const isMainBoss = !!(fish && (fish.id === "emerald_leviathan" || fish.id === "storm_leviathan"));
+    const isMainBoss = !!(fish && (fish.id === "emerald_leviathan" || fish.id === "storm_leviathan" || fish.id === "solaris_emperor"));
     const fishName = isEn && window.I18N ? I18N.tText(fish.name) : fish.name;
     AudioEngine.play("system/rare.mp3", "alerts", { duck: true, volume: 1.15 });
     setTimeout(() => {
-      const broadcastFile = isMaelstrom
+      const broadcastFile = isEclipse
+        ? `social/eclipse_boss_broadcast_${isEn ? "en" : "th"}.mp3`
+        : isMaelstrom
         ? `social/maelstrom_boss_broadcast_${isEn ? "en" : "th"}.mp3`
         : `social/abyss_boss_broadcast_${isEn ? "en" : "th"}.mp3`;
       AudioEngine.play(broadcastFile, "alerts", { duck: true, volume: 1.05 });
     }, 850);
-    const modalTitle = isMaelstrom
+    const modalTitle = isEclipse
+      ? isEn ? "🌑 SOLARIS EMPEROR CONQUERED!" : "🌑 ปราบมหาเทพมังกรสุริยันสำเร็จ!"
+      : isMaelstrom
       ? isMainBoss
         ? isEn ? "🔱 STORM LEVIATHAN CONQUERED!" : "🔱 ปราบบอสเทพเจ้ามังกรวายุสำเร็จ!"
         : isEn ? "⚡ THUNDER SHARK DEFEATED!" : "⚡ ปราบรองบอสฉลามอสุนีสำเร็จ!"
       : isMainBoss
       ? isEn ? "👑 LEGENDARY BOSS CONQUERED!" : "👑 ปราบบอสพญามัจฉามรกตสำเร็จ!"
       : isEn ? "⚔️ ABYSS SUB-BOSS DEFEATED!" : "⚔️ ปราบรองบอสแห่งห้วงลึกสำเร็จ!";
-    const titleSuffix = isMaelstrom
+    const titleSuffix = isEclipse
+      ? isEn
+        ? " Broadcasted to all players across the waters!"
+        : " • ประกาศก้องความสำเร็จให้ผู้เล่นทั่วคุ้งน้ำทราบแล้ว!"
+      : isMaelstrom
       ? isMainBoss
         ? isEn
           ? " Unlocked & equipped secret title: 🔱 Conqueror of the Tempest! Broadcasted to all players."
@@ -8746,24 +8857,35 @@
 
   function onSecretSpotEjected(spotId, lostCoins) {
     const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const isEclipse = spotId === "eclipse_trench";
     const isMaelstrom = spotId === "tempest_maelstrom";
     refreshSpotSelector();
     AudioEngine.setBgmForContext();
     AudioEngine.updateEnvironmentByTime();
     render();
     AudioEngine.play(
-      isMaelstrom ? `system/maelstrom_eject_${isEn ? "en" : "th"}.mp3` : `system/abyss_eject_${isEn ? "en" : "th"}.mp3`,
+      isEclipse
+        ? `system/eclipse_eject_${isEn ? "en" : "th"}.mp3`
+        : isMaelstrom
+        ? `system/maelstrom_eject_${isEn ? "en" : "th"}.mp3`
+        : `system/abyss_eject_${isEn ? "en" : "th"}.mp3`,
       "alerts",
       { duck: true, volume: 1.05 }
     );
     openModal(
-      isMaelstrom
+      isEclipse
+        ? isEn ? "🌑 Swept Back by the Eclipse Surge!" : "🌑 ถูกคลื่นสุริยคราสซัดกลับสู่ฝั่ง!"
+        : isMaelstrom
         ? isEn ? "⚡ Cast Out by the Tempest Maelstrom!" : "⚡ ถูกพลังพายุอสนีบาทผลักกลับเขื่อน!"
         : isEn ? "🌀 Cast Out by the Abyssal Whirlpool!" : "🌀 ถูกพลังน้ำวนผลักกลับเขื่อน!",
       (body) => {
         const msg = document.createElement("p");
         msg.className = "intro-text";
-        msg.textContent = isMaelstrom
+        msg.textContent = isEclipse
+          ? isEn
+            ? `You failed 2 times in the Eclipse Abyssal Trench. You lost ${lostCoins} Coins (60%) and cannot re-enter until 06:00 tomorrow.`
+            : `คุณพลาดครบ 2 ครั้งในห้วงสมุทรสุริยคราส จึงถูกซัดกลับสู่ฝั่ง เสีย ${lostCoins} Coins (60%) และเข้าใหม่ได้อีกทีพรุ่งนี้เวลา 06:00 น.`
+          : isMaelstrom
           ? isEn
             ? `You failed 3 times in Tempest Maelstrom. You lost ${lostCoins} Coins (60%) and cannot re-enter until 06:00 tomorrow.`
             : `คุณพลาดครบ 3 ครั้งในวังวนอสนีบาท จึงถูกส่งกลับมาที่เขื่อน เสีย ${lostCoins} Coins (60%) และเข้าใหม่ได้อีกทีพรุ่งนี้เวลา 06:00 น.`

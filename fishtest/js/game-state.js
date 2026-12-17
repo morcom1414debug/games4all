@@ -72,6 +72,11 @@ window.GameState = (function () {
     maelstromFails: 0,
     maelstromFailsDayKey: "",
     maelstromStorySeen: false,
+    eclipseLockDayKey: "",
+    eclipseClearedDayKey: "",
+    eclipseFails: 0,
+    eclipseFailsDayKey: "",
+    eclipseStorySeen: false,
     secretSeaCharts: 0,
     secretChartBuyDayKey: "",
     secretChartBoughtToday: 0,
@@ -337,7 +342,10 @@ window.GameState = (function () {
       equippedFloatId: profile.equippedFloatId || "float_1",
       equippedBagId: profile.equippedBagId || "bag_1",
       goldenBait: Math.max(0, Math.floor(Number(profile.baits && profile.baits.golden_bait) || 0)),
-      secretSeaCharts: Math.max(0, Math.floor(Number(profile.secretSeaCharts) || 0))
+      secretSeaCharts: Math.max(0, Math.floor(Number(profile.secretSeaCharts) || 0)),
+      stormLeviathanCount: Math.max(0, Math.floor(Number(profile.dex && profile.dex.storm_leviathan && profile.dex.storm_leviathan.count) || 0)),
+      hasPetCat: !!(profile.catPet && profile.catPet.petCat),
+      catStreakDays: Math.max(0, Math.floor(Number(profile.catPet && profile.catPet.streakDays) || 0))
     };
   }
 
@@ -455,6 +463,29 @@ window.GameState = (function () {
         profile[lvlKey] = getLvl(profile[eqKey]);
       }
     });
+
+    // Guard dex.storm_leviathan & catPet.petCat against console spoofing
+    if (profile.dex && profile.dex.storm_leviathan) {
+      const curStormCount = Math.max(0, Math.floor(Number(profile.dex.storm_leviathan.count) || 0));
+      if (curStormCount > verifiedEconomy.stormLeviathanCount) {
+        const validCatch =
+          profile.spotId === "tempest_maelstrom" &&
+          curStormCount - verifiedEconomy.stormLeviathanCount === 1 &&
+          profile.tokens > verifiedEconomy.tokens;
+        if (!validCatch) {
+          if (verifiedEconomy.stormLeviathanCount <= 0) {
+            delete profile.dex.storm_leviathan;
+          } else {
+            profile.dex.storm_leviathan.count = verifiedEconomy.stormLeviathanCount;
+          }
+        }
+      }
+    }
+    if (!verifiedEconomy.hasPetCat && profile.catPet && profile.catPet.petCat) {
+      if (verifiedEconomy.catStreakDays < 6) {
+        profile.catPet.petCat = null;
+      }
+    }
 
     syncVerifiedEconomy();
   }
