@@ -3835,7 +3835,11 @@
             : gate.canEnter
             ? isEnLang ? "Enter Secret Spot" : "เข้าสู่สถานที่ลึกลับ"
             : isEnLang ? "Locked" : "ยังไม่ครบเงื่อนไข";
-          btn.disabled = isHere || !gate.canEnter;
+          if (isHere) {
+            btn.disabled = true;
+          } else if (!gate.canEnter) {
+            btn.setAttribute("aria-disabled", "true");
+          }
           btn.setAttribute(
             "aria-label",
             isHere
@@ -3847,6 +3851,15 @@
           if (gate.canEnter && !isHere) {
             btn.addEventListener("click", () => {
               openAbyssConfirmAndStory(sp);
+            });
+          } else if (!isHere && !gate.canEnter) {
+            btn.addEventListener("click", () => {
+              AudioEngine.play("system/fail.mp3", "alerts", { volume: 0.75 });
+              const lockAlert = isEnLang
+                ? `Cannot enter ${sName} yet. Missing: ${gate.missingText}`
+                : `ยังไม่สามารถเข้า ${sName} ได้ — ขาด: ${gate.missingText}`;
+              showScreenToast(lockAlert, "🔒");
+              ScreenReader.announceAlert(lockAlert);
             });
           }
           card.appendChild(btn);

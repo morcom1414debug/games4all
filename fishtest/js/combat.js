@@ -21,7 +21,7 @@ window.Combat = (function () {
 
   function maybeTriggerFishingRaid(delayMs) {
     const r = GameState.round;
-    if (GameState.profile.spotId === "emerald_abyss" || GameState.profile.spotId === "tempest_maelstrom") return;
+    if (GameState.profile.spotId === "emerald_abyss" || GameState.profile.spotId === "tempest_maelstrom" || GameState.profile.spotId === "eclipse_trench") return;
     if (!window.MiniGame || typeof MiniGame.start !== "function") return;
     if (isRaidBlockedNow()) return;
     if (raidCooldownRounds > 0) {
@@ -438,6 +438,7 @@ window.Combat = (function () {
 
   function failEscape(reason) {
     const r = GameState.round;
+    const escapedFishId = r.activeFish ? r.activeFish.id : "";
     AudioEngine.play("combat/escape.mp3", "alerts", { duck: true });
     if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
       try { navigator.vibrate(110); } catch (e) {}
@@ -453,7 +454,11 @@ window.Combat = (function () {
 
     let abyssMsgSuffix = "";
     const curSpot = GameState.profile.spotId;
-    if (!r.duel && (curSpot === "emerald_abyss" || curSpot === "tempest_maelstrom" || curSpot === "eclipse_trench")) {
+    const countAsSecretBossFail =
+      curSpot === "emerald_abyss" ||
+      curSpot === "tempest_maelstrom" ||
+      (curSpot === "eclipse_trench" && escapedFishId === "solaris_emperor");
+    if (!r.duel && countAsSecretBossFail) {
       const p = GameState.profile;
       const dayKey = getAbyssDayKey0600();
       const isEclipse = curSpot === "eclipse_trench";

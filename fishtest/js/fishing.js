@@ -212,7 +212,7 @@
     }
 
     const p = GameState.profile;
-    if (!r.duel && (p.spotId === "emerald_abyss" || p.spotId === "tempest_maelstrom")) {
+    if (!r.duel && (p.spotId === "emerald_abyss" || p.spotId === "tempest_maelstrom" || p.spotId === "eclipse_trench")) {
       const dayKey =
         window.GameState && typeof GameState.getDayKey0600 === "function"
           ? GameState.getDayKey0600()
@@ -221,7 +221,11 @@
               return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
             })();
       const isCleared =
-        p.spotId === "emerald_abyss" ? p.abyssClearedDayKey === dayKey : p.maelstromClearedDayKey === dayKey;
+        p.spotId === "eclipse_trench"
+          ? p.eclipseClearedDayKey === dayKey
+          : p.spotId === "emerald_abyss"
+          ? p.abyssClearedDayKey === dayKey
+          : p.maelstromClearedDayKey === dayKey;
       if (isCleared) {
         const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
         AudioEngine.play("system/fail.mp3", "alerts");
@@ -269,7 +273,7 @@
     // โอกาสเจอของลอยน้ำ/กล่องสมบัติ (~12% ปกติ, ~18% ช่วงลมแรง/ฝน/พายุ) — ไม่เกิดระหว่างดวล และไม่เกิดในด่านบอสที่ 9
     const wId = r.weatherId || "clear";
     const treasureChance = wId === "windy" || wId === "rain" || wId === "storm" ? 0.18 : 0.12;
-    if (!inDuel && p.spotId !== "emerald_abyss" && p.spotId !== "tempest_maelstrom" && Math.random() < treasureChance) {
+    if (!inDuel && p.spotId !== "emerald_abyss" && p.spotId !== "tempest_maelstrom" && p.spotId !== "eclipse_trench" && Math.random() < treasureChance) {
       r.isTreasure = true;
       r.activeTreasure = FishingDB.pickTreasure();
       r.activeFish = null;
