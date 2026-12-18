@@ -3,6 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
     <title>Magical Garden โหมดฝึกฝน</title>
     <style>
         * {
@@ -987,7 +990,7 @@
 
         function goHome() {
             stopBGM();
-            window.location.href = 'magic_home.html';
+            window.location.href = 'magic_home.html?v=20261218_3';
         }
 
         window.addEventListener('beforeunload', () => {
@@ -2748,6 +2751,44 @@
         document.getElementById('btnStartPractice').addEventListener('click', startPracticeFlow);
         document.getElementById('btnPracticeAgain').addEventListener('click', startPracticeFlow);
         document.getElementById('btnBackToHome').addEventListener('click', goHome);
+
+        function resumeAudioIfNeeded() {
+            if (!audioCtx) return;
+            if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
+                try {
+                    const p = audioCtx.resume();
+                    if (p && typeof p.catch === 'function') p.catch(() => {});
+                } catch (e) {}
+            }
+        }
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) resumeAudioIfNeeded();
+        });
+        window.addEventListener('pageshow', resumeAudioIfNeeded);
+        window.addEventListener('focus', resumeAudioIfNeeded);
+        ['pointerdown', 'touchstart', 'keydown'].forEach((evt) => {
+            window.addEventListener(evt, resumeAudioIfNeeded, { passive: true, capture: true });
+        });
+
+        function recordPlayStatOnce() {
+            const STAT_KEY = "mg_sheet_logged";
+            try {
+                const nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
+                if (nav && nav.type === "reload") return;
+                if (sessionStorage.getItem(STAT_KEY) === "1") return;
+                sessionStorage.setItem(STAT_KEY, "1");
+            } catch (e) {}
+            try {
+                const url =
+                    "https://script.google.com/macros/s/AKfycbyXDJunIJPDA3oaMlLxQwvDkhsKMo4q7dC5qioccxAxTBJ_sJ-vBMnRrbXQlfZaD7Kt/exec" +
+                    "?game=" + encodeURIComponent("Magical Garden") +
+                    "&agent=" + encodeURIComponent(navigator.userAgent || "") +
+                    "&page=" + encodeURIComponent(window.location.href) +
+                    "&sheetname=" + encodeURIComponent("statistics");
+                fetch(url, { mode: "no-cors", keepalive: true }).catch(() => {});
+            } catch (e) {}
+        }
+        recordPlayStatOnce();
     </script>
 </body>
 </html>
