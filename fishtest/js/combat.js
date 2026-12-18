@@ -145,24 +145,25 @@ window.Combat = (function () {
     lastTensionTier = 0;
     tensionSoundTimer = 0;
 
+    let catBuffText = "";
     if (fishData.id === "solaris_emperor") {
-      const petId = GameState.profile.catPet && GameState.profile.catPet.petCat;
-      const catObj = petId && window.CatData && typeof CatData.getCatById === "function" ? CatData.getCatById(petId) : null;
-      if (catObj && catObj.meowSound && window.AudioEngine) {
-        setTimeout(() => AudioEngine.play(catObj.meowSound, "alerts", { volume: 0.9 }), 280);
-      }
-      if (petId && window.ScreenReader) {
+      const petObj = GameState.profile.catPet && GameState.profile.catPet.petCat;
+      if (petObj) {
+        const breed =
+          window.CatData && typeof CatData.getBreed === "function" ? CatData.getBreed(petObj.breedId) : null;
+        const meowPath = (breed && breed.meowSound) || "special/cat_meow_1.mp3";
+        if (window.AudioEngine) {
+          setTimeout(() => AudioEngine.play(meowPath, "alerts", { duck: true, volume: 1.05 }), 420);
+        }
         const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
-        ScreenReader.announceStatus(
-          isEn
-            ? "🐱 Your partner cat meows to brace the line! Line tension reduced by 18%."
-            : "🐱 น้องแมวคู่หูส่งเสียงช่วยรั้งสาย! ลดแรงตึงสายลง 18%"
-        );
+        catBuffText = isEn
+          ? " 🐱 Partner cat meows to brace the line (-18% tension)!"
+          : " 🐱 น้องแมวคู่หูร้องช่วยรั้งสาย (-18% แรงตึง)!";
       }
     }
     fishCueTimer = 1.5;
 
-    ScreenReader.announceAlert(`ติดปลาแล้ว! เริ่มต่อสู้ กดหมุนเก็บสาย และปรับแรงดึงให้เหมาะสม`);
+    ScreenReader.announceAlert(`ติดปลาแล้ว!${catBuffText} เริ่มต่อสู้ กดหมุนเก็บสาย และปรับแรงดึงให้เหมาะสม`);
   }
 
   function startTreasurePull(treasure) {
@@ -355,10 +356,14 @@ window.Combat = (function () {
     if (hasCatBuff && r.tension >= 88 && !r.catSavedThisRound) {
       r.catSavedThisRound = true;
       r.tension = Math.max(0, r.tension - 20);
-      const petId = GameState.profile.catPet && GameState.profile.catPet.petCat;
-      const catObj = petId && window.CatData && typeof CatData.getCatById === "function" ? CatData.getCatById(petId) : null;
-      if (catObj && catObj.meowSound && window.AudioEngine) {
-        AudioEngine.play(catObj.meowSound, "alerts", { duck: true, volume: 0.95 });
+      const petObj = GameState.profile.catPet && GameState.profile.catPet.petCat;
+      const breed =
+        petObj && window.CatData && typeof CatData.getBreed === "function"
+          ? CatData.getBreed(petObj.breedId)
+          : null;
+      const meowPath = (breed && breed.meowSound) || "special/cat_meow_1.mp3";
+      if (window.AudioEngine) {
+        AudioEngine.play(meowPath, "alerts", { duck: true, volume: 1.05 });
       }
       const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
       ScreenReader.announceAlert(

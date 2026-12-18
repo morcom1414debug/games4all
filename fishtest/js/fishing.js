@@ -399,7 +399,7 @@
         : bait.targets.includes(r.activeFish.id) || bait.id === "golden_bait";
       const passChance = isEclipseBait
         ? isEclipseBoss && r.castLevel === 3
-          ? 0.44
+          ? 0.65
           : 1.0
         : isEclipseBoss
         ? bait.id !== "golden_bait" || r.castLevel < 3

@@ -2266,7 +2266,8 @@
         missing.push(isEn ? "Boss already caught today (1/day, resets 06:00)" : "วันนี้ปราบบอสไปแล้ว (จำกัดวันละ 1 ตัว รีเซ็ต 06:00 น.)");
       }
       if (lockedToday) missing.push(isEn ? "Locked until 06:00 tomorrow (3 failures today)" : "ติดล็อกถึงพรุ่งนี้ 06:00 น. (พลาดครบ 3 ครั้งแล้ววันนี้)");
-      const canEnterByNormal = isBypass ? true : reedsUnlocked && missing.length === 0;
+      const hasAllPrereqs = reedsUnlocked && hasStormLeviathan && hasCat && hasRod8 && hasLine8 && hasFloat8;
+      const canEnterByNormal = (isBypass || hasAllPrereqs) && !lockedToday && !clearedToday;
       return {
         reedsUnlocked,
         damUnlocked: reedsUnlocked,
@@ -3540,8 +3541,8 @@
         ebInfo.className = "modal-card-info";
         ebInfo.setAttribute("aria-hidden", "true");
         ebInfo.innerHTML = isEnEclipseBait
-          ? `<h3>🔥 Solaris Eclipse Bait (Owned: ${ebQty})</h3><p>Lures ONLY the Solaris Abyssal Emperor (Stage 11, Far 3) with 2x bite chance (56%) — other fish only sniff and pass! | Cost: 2,500 Coins + 10 Rare Tokens</p>`
-          : `<h3>🔥 เหยื่อสุริยคราส (มีอยู่ ${ebQty})</h3><p>ล่อเฉพาะ 'มหาเทพมังกรสุริยัน' (ด่าน 11 ระยะ 3) โอกาสกัดเพิ่มขึ้นเท่าตัว (56%) — ปลาตัวอื่นแค่มาดมแล้วว่ายผ่าน ไม่แย่งกิน! | ราคา: 2,500 Coins + 10 Rare Tokens</p>`;
+          ? `<h3>🔥 Solaris Eclipse Bait (Owned: ${ebQty})</h3><p>Lures ONLY the Solaris Abyssal Emperor (Stage 11, Far 3) with higher bite chance (35%) — other fish only sniff and pass! | Cost: 2,500 Coins + 10 Rare Tokens</p>`
+          : `<h3>🔥 เหยื่อสุริยคราส (มีอยู่ ${ebQty})</h3><p>ล่อเฉพาะ 'มหาเทพมังกรสุริยัน' (ด่าน 11 ระยะ 3) โอกาสกัดสูงกว่าเหยื่อทองคำ (35%) — ปลาตัวอื่นแค่มาดมแล้วว่ายผ่าน ไม่แย่งกิน! | ราคา: 2,500 Coins + 10 Rare Tokens</p>`;
         ebCard.appendChild(ebInfo);
         const ebBtn = document.createElement("button");
         ebBtn.type = "button";
