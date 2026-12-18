@@ -127,6 +127,22 @@ window.FishingDB = (function () {
         minTier3Plus: 13,
         label: "ต้องปลดล็อกด่านเขื่อน, มีน้องแมวคู่หู และสวมใส่อุปกรณ์ระดับสูงสุดครบชุด"
       }
+    },
+    {
+      id: "eclipse_trench",
+      name: "🌑 ห้วงสมุทรสุริยคราส",
+      desc: "ก้นบึ้งสุริยคราส ดินแดนต้องห้ามของมหาเทพมังกรสุริยัน",
+      featuredFish: "มหาเทพมังกรสุริยัน",
+      depthBonus: 2.8,
+      secret: true,
+      requiresSpot: "reeds",
+      requiresStormLeviathan: true,
+      unlock: {
+        minCaught: 20,
+        minMaxWeight: 2.0,
+        minTier3Plus: 0,
+        label: "ต้องปลดล็อกด่าน 3, จับบอสพญามัจฉามรกตหรือราชันย์มังกรสมุทร ≥ 1 ตัว, มีน้องแมวคู่หู และสวมเบ็ด+สาย Lv.8 ครบชุด"
+      }
     }
   ];
 
@@ -202,6 +218,16 @@ window.FishingDB = (function () {
       price: 120,
       packSize: 1,
       targets: ["legendary", "golden", "chado", "kang", "mekong"]
+    },
+    {
+      id: "eclipse_bait",
+      name: "เหยื่อสุริยคราส",
+      suitable: "มหาเทพมังกรสุริยันเท่านั้น (ด่าน 11 ระยะ 3)",
+      attraction: 2.2,
+      price: 2500,
+      tokenPrice: 10,
+      packSize: 1,
+      targets: ["solaris_emperor"]
     }
   ];
 
@@ -585,6 +611,22 @@ window.FishingDB = (function () {
       tokens: 30,
       color: "#1d4ed8",
       behavior: { swimSpeed: 2.35, baitInterest: 0.24, biteChance: 0.18, maxPull: 560, stamina: 940, directionChangeFreq: 0.96 }
+    },
+    {
+      id: "solaris_emperor",
+      name: "มหาเทพมังกรสุริยัน",
+      rarity: "มหาบอสสุริยคราส",
+      rarityTier: 4,
+      minWeight: 600.0,
+      maxWeight: 900.0,
+      sound: "fish_solaris_emperor",
+      spots: ["eclipse_trench"],
+      preferredTime: ["day", "evening", "night"],
+      preferredRanges: [3],
+      baseCoins: 8500,
+      tokens: 50,
+      color: "#f59e0b",
+      behavior: { swimSpeed: 2.75, baitInterest: 0.16, biteChance: 0.12, maxPull: 840, stamina: 1410, directionChangeFreq: 0.98 }
     }
   ];
 
@@ -830,6 +872,31 @@ window.FishingDB = (function () {
     { id: "maelstrom_conqueror", name: "🔱 จอมราชันย์แห่งพายุ", desc: "ปราบและจับบอสราชันย์มังกรสมุทรในวังวนอสนีบาทได้สำเร็จ" }
   ];
 
+  const CHARMS = [
+    {
+      id: "charm_1",
+      level: 1,
+      name: "ผ้าคาดศีรษะนักตกปลา",
+      nameEn: "Angler's Stamina Headband",
+      desc: "ลดการเสีย HP จากการตกปลาลง 25%",
+      descEn: "Reduces fishing HP drain by 25%",
+      hpDrainMult: 0.75,
+      price: 2500,
+      tokenPrice: 3
+    },
+    {
+      id: "charm_2",
+      level: 2,
+      name: "ผ้าคาดศีรษะมังกรทอง",
+      nameEn: "Golden Dragon Crown Band",
+      desc: "ลดการเสีย HP จากการตกปลาลง 50% (ครึ่งหนึ่ง)",
+      descEn: "Reduces fishing HP drain by 50% (half)",
+      hpDrainMult: 0.5,
+      price: 12000,
+      tokenPrice: 15
+    }
+  ];
+
   function pickTreasure() {
     const total = TREASURES.reduce((s, t) => s + t.weight, 0);
     let r = Math.random() * total;
@@ -848,6 +915,7 @@ window.FishingDB = (function () {
     LINES,
     FLOATS,
     BAGS,
+    CHARMS,
     SUPPLIES,
     COOK_RECIPES,
     TREASURES,
@@ -877,6 +945,7 @@ window.FishingDB = (function () {
     getRod: (idOrLv) => RODS.find((r) => r.id === idOrLv || r.level === idOrLv) || RODS[0],
     getLine: (idOrLv) => LINES.find((l) => l.id === idOrLv || l.level === idOrLv) || LINES[0],
     getFloat: (id) => FLOATS.find((f) => f.id === id) || FLOATS[0],
-    getBag: (id) => BAGS.find((b) => b.id === id) || BAGS[0]
+    getBag: (id) => BAGS.find((b) => b.id === id) || BAGS[0],
+    getCharm: (id) => CHARMS.find((c) => c.id === id) || null
   };
 })();

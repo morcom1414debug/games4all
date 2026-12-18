@@ -57,6 +57,8 @@ window.GameState = (function () {
     ownedFloats: ["float_1"],
     equippedBagId: "bag_1",
     ownedBags: ["bag_1"],
+    equippedCharmId: "",
+    ownedCharms: [],
     trashBag: {},
     shrineDaily: { dateKey: "", count: 0, greatClaimed: false },
     templeDaily: { dateKey: "", count: 0, wonToday: false },
@@ -64,14 +66,27 @@ window.GameState = (function () {
     catPet: { streakDays: 0, todayKey: "", todayFedCount: 0, lastCompletedDayKey: "", pool: null, petCat: null },
     abyssLockDayKey: "",
     abyssClearedDayKey: "",
+    abyssClearCount: 0,
+    abyssClearCountDayKey: "",
     abyssFails: 0,
     abyssFailsDayKey: "",
     abyssStorySeen: false,
     maelstromLockDayKey: "",
     maelstromClearedDayKey: "",
+    maelstromClearCount: 0,
+    maelstromClearCountDayKey: "",
     maelstromFails: 0,
     maelstromFailsDayKey: "",
     maelstromStorySeen: false,
+    eclipseLockDayKey: "",
+    eclipseClearedDayKey: "",
+    eclipseBossClearCount: 0,
+    eclipseBossClearCountDayKey: "",
+    eclipseFishCount: 0,
+    eclipseFishCountDayKey: "",
+    eclipseFails: 0,
+    eclipseFailsDayKey: "",
+    eclipseStorySeen: false,
     secretSeaCharts: 0,
     secretChartBuyDayKey: "",
     secretChartBoughtToday: 0,
@@ -104,7 +119,8 @@ window.GameState = (function () {
       lure: 2,
       spinner_bait: 0,
       chum_bait: 0,
-      golden_bait: 0
+      golden_bait: 0,
+      eclipse_bait: 0
     },
     dex: {},
     missions: {},
@@ -247,6 +263,12 @@ window.GameState = (function () {
     if (!next.ownedBags.includes(next.equippedBagId)) {
       next.equippedBagId = next.ownedBags[0];
     }
+    if (!Array.isArray(next.ownedCharms)) {
+      next.ownedCharms = [];
+    }
+    if (next.equippedCharmId && !next.ownedCharms.includes(next.equippedCharmId)) {
+      next.equippedCharmId = next.ownedCharms[0] || "";
+    }
     next.trashBag = Object.assign({}, parsed.trashBag || {});
     next.shrineDaily =
       parsed.shrineDaily && typeof parsed.shrineDaily === "object"
@@ -280,6 +302,14 @@ window.GameState = (function () {
       pool: Array.isArray(cp.pool) ? cp.pool : null,
       petCat: cp.petCat && typeof cp.petCat === "object" ? cp.petCat : null
     };
+    next.abyssClearCount = Math.max(0, Math.min(3, Math.floor(Number(parsed.abyssClearCount) || 0)));
+    next.abyssClearCountDayKey = String(parsed.abyssClearCountDayKey || "");
+    next.maelstromClearCount = Math.max(0, Math.min(3, Math.floor(Number(parsed.maelstromClearCount) || 0)));
+    next.maelstromClearCountDayKey = String(parsed.maelstromClearCountDayKey || "");
+    next.eclipseBossClearCount = Math.max(0, Math.min(3, Math.floor(Number(parsed.eclipseBossClearCount) || 0)));
+    next.eclipseBossClearCountDayKey = String(parsed.eclipseBossClearCountDayKey || "");
+    next.eclipseFishCount = Math.max(0, Math.min(90, Math.floor(Number(parsed.eclipseFishCount) || 0)));
+    next.eclipseFishCountDayKey = String(parsed.eclipseFishCountDayKey || "");
     next.rodLevel = FishingDB.getRod(next.equippedRodId).level;
     next.lineLevel = FishingDB.getLine(next.equippedLineId).level;
     return next;
@@ -332,12 +362,47 @@ window.GameState = (function () {
       ownedLines: (Array.isArray(profile.ownedLines) ? profile.ownedLines : ["line_1"]).slice(),
       ownedFloats: (Array.isArray(profile.ownedFloats) ? profile.ownedFloats : ["float_1"]).slice(),
       ownedBags: (Array.isArray(profile.ownedBags) ? profile.ownedBags : ["bag_1"]).slice(),
+      ownedCharms: (Array.isArray(profile.ownedCharms) ? profile.ownedCharms : []).slice(),
       equippedRodId: profile.equippedRodId || "rod_1",
       equippedLineId: profile.equippedLineId || "line_1",
       equippedFloatId: profile.equippedFloatId || "float_1",
       equippedBagId: profile.equippedBagId || "bag_1",
+      equippedCharmId: profile.equippedCharmId || "",
       goldenBait: Math.max(0, Math.floor(Number(profile.baits && profile.baits.golden_bait) || 0)),
-      secretSeaCharts: Math.max(0, Math.floor(Number(profile.secretSeaCharts) || 0))
+      eclipseBait: Math.max(0, Math.floor(Number(profile.baits && profile.baits.eclipse_bait) || 0)),
+      secretSeaCharts: Math.max(0, Math.floor(Number(profile.secretSeaCharts) || 0)),
+      emeraldLeviathanCount: Math.max(0, Math.floor(Number(profile.dex && profile.dex.emerald_leviathan && profile.dex.emerald_leviathan.count) || 0)),
+      stormLeviathanCount: Math.max(0, Math.floor(Number(profile.dex && profile.dex.storm_leviathan && profile.dex.storm_leviathan.count) || 0)),
+      hasPetCat: !!(profile.catPet && profile.catPet.petCat),
+      catStreakDays: Math.max(0, Math.floor(Number(profile.catPet && profile.catPet.streakDays) || 0)),
+      abyssClearCount: Math.max(0, Math.floor(Number(profile.abyssClearCount) || 0)),
+      abyssClearCountDayKey: String(profile.abyssClearCountDayKey || ""),
+      maelstromClearCount: Math.max(0, Math.floor(Number(profile.maelstromClearCount) || 0)),
+      maelstromClearCountDayKey: String(profile.maelstromClearCountDayKey || ""),
+      eclipseFishCount: Math.max(0, Math.floor(Number(profile.eclipseFishCount) || 0)),
+      eclipseFishCountDayKey: String(profile.eclipseFishCountDayKey || ""),
+      abyssLockDayKey: String(profile.abyssLockDayKey || ""),
+      maelstromLockDayKey: String(profile.maelstromLockDayKey || ""),
+      eclipseLockDayKey: String(profile.eclipseLockDayKey || ""),
+      abyssClearedDayKey: String(profile.abyssClearedDayKey || ""),
+      maelstromClearedDayKey: String(profile.maelstromClearedDayKey || ""),
+      eclipseClearedDayKey: String(profile.eclipseClearedDayKey || ""),
+      eclipseFails: Math.max(0, Math.floor(Number(profile.eclipseFails) || 0)),
+      eclipseFailsDayKey: String(profile.eclipseFailsDayKey || ""),
+      coinGiftCountsToday: (() => {
+        const out = {};
+        const today = getTodayDateKey();
+        const log = profile.coinGiftLog && typeof profile.coinGiftLog === "object" ? profile.coinGiftLog : {};
+        Object.keys(log).forEach((fk) => {
+          const e = log[fk];
+          if (typeof e === "string" && e === today) out[fk] = 1;
+          else if (e && typeof e === "object" && e.dateKey === today) {
+            out[fk] = Math.max(0, Math.min(3, Math.floor(Number(e.count) || 0)));
+          }
+        });
+        return out;
+      })(),
+      coinGiftDayKey: getTodayDateKey()
     };
   }
 
@@ -352,6 +417,8 @@ window.GameState = (function () {
         ? FishingDB.FLOATS
         : ownedKey === "ownedBags"
         ? FishingDB.BAGS
+        : ownedKey === "ownedCharms"
+        ? FishingDB.CHARMS
         : null;
     return Array.isArray(list) ? list.find((it) => it.id === itemId) || null : null;
   }
@@ -419,11 +486,26 @@ window.GameState = (function () {
       profile.baits.golden_bait = Math.floor(rawGold);
     }
 
+    const rawEclipseBait = Number(profile.baits.eclipse_bait);
+    const eclipseBaitDiff = Number.isFinite(rawEclipseBait) ? Math.floor(rawEclipseBait) - verifiedEconomy.eclipseBait : 0;
+    if (!Number.isFinite(rawEclipseBait) || rawEclipseBait < 0) {
+      profile.baits.eclipse_bait = verifiedEconomy.eclipseBait;
+    } else if (eclipseBaitDiff > 0) {
+      if (eclipseBaitDiff === 1 && spentCoins >= 2500 && spentTokens >= 10) {
+        profile.baits.eclipse_bait = Math.floor(rawEclipseBait);
+      } else {
+        profile.baits.eclipse_bait = verifiedEconomy.eclipseBait;
+      }
+    } else {
+      profile.baits.eclipse_bait = Math.floor(rawEclipseBait);
+    }
+
     [
       ["ownedRods", "equippedRodId", "rod_1", "rodLevel", (id) => FishingDB.getRod(id).level],
       ["ownedLines", "equippedLineId", "line_1", "lineLevel", (id) => FishingDB.getLine(id).level],
       ["ownedFloats", "equippedFloatId", "float_1", null, null],
-      ["ownedBags", "equippedBagId", "bag_1", null, null]
+      ["ownedBags", "equippedBagId", "bag_1", null, null],
+      ["ownedCharms", "equippedCharmId", "", null, null]
     ].forEach(([ownedKey, eqKey, fallbackId, lvlKey, getLvl]) => {
       const baseList = verifiedEconomy[ownedKey].slice();
       const curList = Array.isArray(profile[ownedKey]) ? profile[ownedKey] : baseList.slice();
@@ -433,7 +515,7 @@ window.GameState = (function () {
           const dbItem = lookupGearItem(ownedKey, extra[0]);
           if (dbItem) {
             const minCoin =
-              (dbItem.price || 0) > 0 && shopDiscount > 0
+              (dbItem.price || 0) > 0 && shopDiscount > 0 && ownedKey !== "ownedCharms"
                 ? Math.max(1, Math.round(dbItem.price * (1 - shopDiscount)))
                 : (dbItem.price || 0);
             const minTok = dbItem.tokenPrice || 0;
@@ -444,9 +526,9 @@ window.GameState = (function () {
         }
         profile[ownedKey] = baseList;
       } else {
-        profile[ownedKey] = curList.length ? curList : [fallbackId];
+        profile[ownedKey] = curList.length ? curList : fallbackId ? [fallbackId] : [];
       }
-      if (!profile[ownedKey].includes(profile[eqKey])) {
+      if (profile[eqKey] && !profile[ownedKey].includes(profile[eqKey])) {
         profile[eqKey] = profile[ownedKey].includes(verifiedEconomy[eqKey])
           ? verifiedEconomy[eqKey]
           : profile[ownedKey][0] || fallbackId;
@@ -455,6 +537,119 @@ window.GameState = (function () {
         profile[lvlKey] = getLvl(profile[eqKey]);
       }
     });
+
+    // Guard dex.emerald_leviathan, dex.storm_leviathan & catPet.petCat against console spoofing
+    if (profile.dex && profile.dex.emerald_leviathan) {
+      const curEmCount = Math.max(0, Math.floor(Number(profile.dex.emerald_leviathan.count) || 0));
+      if (curEmCount > verifiedEconomy.emeraldLeviathanCount) {
+        const validCatch =
+          profile.spotId === "emerald_abyss" &&
+          curEmCount - verifiedEconomy.emeraldLeviathanCount === 1 &&
+          profile.tokens > verifiedEconomy.tokens;
+        if (!validCatch) {
+          if (verifiedEconomy.emeraldLeviathanCount <= 0) {
+            delete profile.dex.emerald_leviathan;
+          } else {
+            profile.dex.emerald_leviathan.count = verifiedEconomy.emeraldLeviathanCount;
+          }
+        }
+      }
+    }
+    if (profile.dex && profile.dex.storm_leviathan) {
+      const curStormCount = Math.max(0, Math.floor(Number(profile.dex.storm_leviathan.count) || 0));
+      if (curStormCount > verifiedEconomy.stormLeviathanCount) {
+        const validCatch =
+          profile.spotId === "tempest_maelstrom" &&
+          curStormCount - verifiedEconomy.stormLeviathanCount === 1 &&
+          profile.tokens > verifiedEconomy.tokens;
+        if (!validCatch) {
+          if (verifiedEconomy.stormLeviathanCount <= 0) {
+            delete profile.dex.storm_leviathan;
+          } else {
+            profile.dex.storm_leviathan.count = verifiedEconomy.stormLeviathanCount;
+          }
+        }
+      }
+    }
+    if (!verifiedEconomy.hasPetCat && profile.catPet && profile.catPet.petCat) {
+      if (verifiedEconomy.catStreakDays < 6) {
+        profile.catPet.petCat = null;
+      }
+    }
+
+    // Guard Stage 9-11 daily boss quotas & lockouts against console resets
+    const curDayKeyGuard = getDayKey0600();
+    if (verifiedEconomy.abyssClearCountDayKey === curDayKeyGuard) {
+      if (profile.abyssClearCountDayKey !== curDayKeyGuard) {
+        profile.abyssClearCountDayKey = curDayKeyGuard;
+        profile.abyssClearCount = verifiedEconomy.abyssClearCount;
+      } else if ((Number(profile.abyssClearCount) || 0) < verifiedEconomy.abyssClearCount) {
+        profile.abyssClearCount = verifiedEconomy.abyssClearCount;
+      }
+    }
+    if (verifiedEconomy.maelstromClearCountDayKey === curDayKeyGuard) {
+      if (profile.maelstromClearCountDayKey !== curDayKeyGuard) {
+        profile.maelstromClearCountDayKey = curDayKeyGuard;
+        profile.maelstromClearCount = verifiedEconomy.maelstromClearCount;
+      } else if ((Number(profile.maelstromClearCount) || 0) < verifiedEconomy.maelstromClearCount) {
+        profile.maelstromClearCount = verifiedEconomy.maelstromClearCount;
+      }
+    }
+    if (verifiedEconomy.eclipseFishCountDayKey === curDayKeyGuard) {
+      if (profile.eclipseFishCountDayKey !== curDayKeyGuard) {
+        profile.eclipseFishCountDayKey = curDayKeyGuard;
+        profile.eclipseFishCount = verifiedEconomy.eclipseFishCount;
+      } else if ((Number(profile.eclipseFishCount) || 0) < verifiedEconomy.eclipseFishCount) {
+        profile.eclipseFishCount = verifiedEconomy.eclipseFishCount;
+      }
+    }
+    if (verifiedEconomy.abyssLockDayKey === curDayKeyGuard && profile.abyssLockDayKey !== curDayKeyGuard) {
+      profile.abyssLockDayKey = curDayKeyGuard;
+    }
+    if (verifiedEconomy.maelstromLockDayKey === curDayKeyGuard && profile.maelstromLockDayKey !== curDayKeyGuard) {
+      profile.maelstromLockDayKey = curDayKeyGuard;
+    }
+    if (verifiedEconomy.eclipseLockDayKey === curDayKeyGuard && profile.eclipseLockDayKey !== curDayKeyGuard) {
+      profile.eclipseLockDayKey = curDayKeyGuard;
+    }
+    if (verifiedEconomy.abyssClearedDayKey === curDayKeyGuard && profile.abyssClearedDayKey !== curDayKeyGuard) {
+      profile.abyssClearedDayKey = curDayKeyGuard;
+    }
+    if (verifiedEconomy.maelstromClearedDayKey === curDayKeyGuard && profile.maelstromClearedDayKey !== curDayKeyGuard) {
+      profile.maelstromClearedDayKey = curDayKeyGuard;
+    }
+    if (verifiedEconomy.eclipseClearedDayKey === curDayKeyGuard && profile.eclipseClearedDayKey !== curDayKeyGuard) {
+      profile.eclipseClearedDayKey = curDayKeyGuard;
+    }
+    if (
+      verifiedEconomy.eclipseFailsDayKey === curDayKeyGuard &&
+      profile.eclipseLockDayKey !== curDayKeyGuard
+    ) {
+      if (profile.eclipseFailsDayKey !== curDayKeyGuard) {
+        profile.eclipseFailsDayKey = curDayKeyGuard;
+        profile.eclipseFails = verifiedEconomy.eclipseFails;
+      } else if ((Number(profile.eclipseFails) || 0) < verifiedEconomy.eclipseFails) {
+        profile.eclipseFails = verifiedEconomy.eclipseFails;
+      }
+    }
+    const todayCoinKey = getTodayDateKey();
+    if (verifiedEconomy.coinGiftDayKey === todayCoinKey && verifiedEconomy.coinGiftCountsToday) {
+      if (!profile.coinGiftLog || typeof profile.coinGiftLog !== "object") profile.coinGiftLog = {};
+      Object.keys(verifiedEconomy.coinGiftCountsToday).forEach((fk) => {
+        const minC = verifiedEconomy.coinGiftCountsToday[fk] || 0;
+        if (minC <= 0) return;
+        const curE = profile.coinGiftLog[fk];
+        const curC =
+          typeof curE === "string"
+            ? curE === todayCoinKey ? 1 : 0
+            : curE && typeof curE === "object" && curE.dateKey === todayCoinKey
+            ? Math.max(0, Math.min(3, Math.floor(Number(curE.count) || 0)))
+            : 0;
+        if (curC < minC) {
+          profile.coinGiftLog[fk] = { dateKey: todayCoinKey, count: minC };
+        }
+      });
+    }
 
     syncVerifiedEconomy();
   }
@@ -559,6 +754,9 @@ window.GameState = (function () {
 
   function save() {
     guardEconomyIntegrity();
+    if (profile.avatar && typeof profile.avatar === "object") {
+      profile.avatar.charmId = profile.equippedCharmId || "";
+    }
     syncUnlockedTitles();
     saveLocalOnly();
     if (window.CloudAuth && CloudAuth.getCurrentUsername()) {
@@ -574,6 +772,52 @@ window.GameState = (function () {
       if (!profile.ownedFloats.includes(profile.equippedFloatId)) profile.equippedFloatId = profile.ownedFloats[0] || "float_1";
       profile.rodLevel = FishingDB.getRod(profile.equippedRodId).level;
       profile.lineLevel = FishingDB.getLine(profile.equippedLineId).level;
+    } else {
+      let adminGranted = false;
+      if (!profile.dex || typeof profile.dex !== "object") profile.dex = {};
+      [
+        { id: "emerald_leviathan", w: 235.5, len: 205 },
+        { id: "storm_leviathan", w: 312.8, len: 227 },
+        { id: "solaris_emperor", w: 745.0, len: 308 }
+      ].forEach((b) => {
+        if (!profile.dex[b.id] || (Number(profile.dex[b.id].count) || 0) < 1) {
+          profile.dex[b.id] = { count: 1, maxWeight: b.w, maxLengthCm: b.len };
+          adminGranted = true;
+        }
+      });
+      const curAdminUser =
+        window.CloudAuth && typeof CloudAuth.getCurrentUsername === "function"
+          ? String(CloudAuth.getCurrentUsername() || "").trim().toLowerCase()
+          : "";
+      if (curAdminUser === "long1414") {
+        if (!Array.isArray(profile.unlockedSpots)) profile.unlockedSpots = ["dock"];
+        if (window.FishingDB && Array.isArray(FishingDB.SPOTS)) {
+          FishingDB.SPOTS.forEach((sp) => {
+            if (!sp.secret && !profile.unlockedSpots.includes(sp.id)) {
+              profile.unlockedSpots.push(sp.id);
+              adminGranted = true;
+            }
+          });
+        }
+        if (!profile.catPet || typeof profile.catPet !== "object") {
+          profile.catPet = { streakDays: 7, todayKey: "", todayFedCount: 0, lastCompletedDayKey: "", pool: null, petCat: null };
+        }
+        if (!profile.catPet.petCat) {
+          profile.catPet.streakDays = Math.max(7, Number(profile.catPet.streakDays) || 0);
+          profile.catPet.petCat = {
+            id: "admin_pet_siamese",
+            breedId: "siamese",
+            colorId: "cream_seal",
+            nameTh: "นำโชค",
+            nameEn: "Lucky",
+            personality: "friendly"
+          };
+          adminGranted = true;
+        }
+      }
+      if (adminGranted && window.CloudAuth && typeof CloudAuth.saveProfile === "function") {
+        CloudAuth.saveProfile(profile);
+      }
     }
     syncVerifiedEconomy();
     round.phase = "idle";
@@ -646,20 +890,34 @@ window.GameState = (function () {
     return `${y}-${m}-${d}`;
   }
 
+  const ALLOWED_COIN_GIFT_AMOUNTS = [100, 500, 1000, 5000];
+
+  function getCoinGiftCountToday(friendKey) {
+    if (!friendKey || !profile.coinGiftLog || typeof profile.coinGiftLog !== "object") return 0;
+    const today = getTodayDateKey();
+    const entry = profile.coinGiftLog[friendKey];
+    if (typeof entry === "string") return entry === today ? 1 : 0;
+    if (entry && typeof entry === "object" && entry.dateKey === today) {
+      return Math.max(0, Math.min(3, Math.floor(Number(entry.count) || 0)));
+    }
+    return 0;
+  }
+
   function hasSentCoinsToday(friendKey) {
-    if (!friendKey) return false;
-    if (!profile.coinGiftLog || typeof profile.coinGiftLog !== "object") return false;
-    return profile.coinGiftLog[friendKey] === getTodayDateKey();
+    return getCoinGiftCountToday(friendKey) >= 3;
   }
 
   function recordCoinGiftSent(friendKey, amount) {
-    const qty = Math.max(1, Number(amount) || 0);
-    if (!friendKey || hasSentCoinsToday(friendKey) || profile.coins < qty) return false;
+    const qty = Math.floor(Number(amount) || 0);
+    const curCount = getCoinGiftCountToday(friendKey);
+    if (!friendKey || !ALLOWED_COIN_GIFT_AMOUNTS.includes(qty) || curCount >= 3 || profile.coins < qty) {
+      return false;
+    }
     if (!profile.coinGiftLog || typeof profile.coinGiftLog !== "object") {
       profile.coinGiftLog = {};
     }
     profile.coins -= qty;
-    profile.coinGiftLog[friendKey] = getTodayDateKey();
+    profile.coinGiftLog[friendKey] = { dateKey: getTodayDateKey(), count: curCount + 1 };
     save();
     return true;
   }
@@ -678,7 +936,7 @@ window.GameState = (function () {
     if (claimedGiftSessionIds.has(gift.id)) return false;
     const qty = Math.max(1, Math.floor(Number(gift.qty) || 1));
     if (gift.category === "coins") {
-      if (qty > 50000) return false;
+      if (qty > 5000) return false;
       profile.coins = (Number(profile.coins) || 0) + qty;
     } else if (gift.category === "supply") {
       if (!FishingDB.SUPPLIES.some((s) => s.id === gift.itemId)) return false;
@@ -938,6 +1196,7 @@ window.GameState = (function () {
     applyCloudProfile,
     canGiftItem,
     consumeGiftableItem,
+    getCoinGiftCountToday,
     hasSentCoinsToday,
     recordCoinGiftSent,
     receiveGiftItem,

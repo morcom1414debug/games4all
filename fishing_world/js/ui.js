@@ -782,7 +782,7 @@
     const curSpot = GameState.profile.spotId;
     if (curSpot === "duel_arena") return "dock";
     if (
-      (curSpot === "emerald_abyss" || curSpot === "tempest_maelstrom") &&
+      (curSpot === "emerald_abyss" || curSpot === "tempest_maelstrom" || curSpot === "eclipse_trench") &&
       (GameState.profile.activeSecretChartSpotId === curSpot || !getAbyssGateState(curSpot).canEnterByNormal)
     ) {
       if (typeof GameState.reclaimChartBonusGoldenBait === "function") GameState.reclaimChartBonusGoldenBait();
@@ -1459,28 +1459,34 @@
               if (GameState.round.duel) return;
               const isAbyssBoss = catchData.spotId === "emerald_abyss";
               const isMaelstromBoss = catchData.spotId === "tempest_maelstrom";
-              const isSecretBoss = isAbyssBoss || isMaelstromBoss;
+              const isEclipseBoss = catchData.spotId === "eclipse_trench";
+              const isSecretBoss = isAbyssBoss || isMaelstromBoss || isEclipseBoss;
               const mySpotId = GameState.profile.spotId || "dock";
               if (!isSecretBoss) {
                 if (currentScreen !== "fishing" || mySpotId === "duel_arena" || (catchData.spotId || "dock") !== mySpotId) return;
               }
               announcedRareCatchIds.add(catchData.id);
               const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
-              const soundPath = isMaelstromBoss
+              const soundPath = isEclipseBoss
+                ? "social/eclipse_boss_broadcast.mp3"
+                : isMaelstromBoss
                 ? "social/maelstrom_boss_broadcast.mp3"
                 : isAbyssBoss
                 ? "social/abyss_boss_broadcast.mp3"
                 : "social/spot_rare_catch.mp3";
-              const spotLabel = isMaelstromBoss
+              const spotLabel = isEclipseBoss
+                ? isEn ? "Eclipse Abyssal Trench" : "ห้วงสมุทรสุริยคราส"
+                : isMaelstromBoss
                 ? isEn ? "Tempest Maelstrom" : "วังวนอสนีบาท"
                 : isEn ? "Emerald Abyss Sanctum" : "วังมรกตใต้บาดาล";
+              const bossIcon = isEclipseBoss ? "🌑" : isMaelstromBoss ? "⚡" : "🌌";
               const alertText = isSecretBoss
                 ? isEn
-                  ? `${isMaelstromBoss ? "⚡" : "🌌"} ${catchData.username} defeated ${catchData.fishName} (${catchData.weightKg} kg) in the ${spotLabel}!`
-                  : `${isMaelstromBoss ? "⚡" : "🌌"} ${catchData.username} พิชิต ${catchData.fishName} (${catchData.weightKg} กก.) ใน${spotLabel}ได้สำเร็จ!`
+                  ? `${bossIcon} ${catchData.username} defeated ${catchData.fishName} (${catchData.weightKg} kg) in the ${spotLabel}!`
+                  : `${bossIcon} ${catchData.username} พิชิต ${catchData.fishName} (${catchData.weightKg} กก.) ใน${spotLabel}ได้สำเร็จ!`
                 : `${catchData.username} ตก ${catchData.fishName} ${catchData.weightKg} กก. ได้ที่จุดนี้!`;
               const catchShort = `${catchData.username}: ${catchData.fishName} ${catchData.weightKg} กก.`;
-              if (!notifySocialRealtime(alertText, soundPath, isMaelstromBoss ? "🔱" : isAbyssBoss ? "👑" : "🐟", { volume: 0.9, srShort: catchShort })) {
+              if (!notifySocialRealtime(alertText, soundPath, isEclipseBoss ? "🌑" : isMaelstromBoss ? "🔱" : isAbyssBoss ? "👑" : "🐟", { volume: 0.9, srShort: catchShort })) {
                 pendingSocialAlerts.push({ text: alertText, srShort: catchShort, isRare: true });
                 scheduleGiftFlush(400);
               }
@@ -2002,7 +2008,7 @@
       }
       const curP = GameState.profile;
       if (
-        (curP.spotId === "emerald_abyss" || curP.spotId === "tempest_maelstrom") &&
+        (curP.spotId === "emerald_abyss" || curP.spotId === "tempest_maelstrom" || curP.spotId === "eclipse_trench") &&
         (curP.activeSecretChartSpotId === curP.spotId || !getAbyssGateState(curP.spotId).canEnterByNormal)
       ) {
         if (typeof GameState.reclaimChartBonusGoldenBait === "function") GameState.reclaimChartBonusGoldenBait();
@@ -2235,7 +2241,85 @@
   function getAbyssGateState(spotId = "emerald_abyss") {
     const p = GameState.profile;
     const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const isEclipse = spotId === "eclipse_trench";
     const isMaelstrom = spotId === "tempest_maelstrom";
+    const isBypass = typeof GameState.isBypassAccount === "function" && GameState.isBypassAccount();
+    if (isEclipse) {
+      const reedsUnlocked = Missions.isSpotUnlocked("reeds");
+      const hasMainBoss9Or10 = !!(
+        (p.dex && p.dex.emerald_leviathan && Number(p.dex.emerald_leviathan.count) >= 1) ||
+        (p.dex && p.dex.storm_leviathan && Number(p.dex.storm_leviathan.count) >= 1)
+      );
+      const hasCat = !!(p.catPet && p.catPet.petCat);
+      const hasRod8 = p.equippedRodId === "rod_8";
+      const hasLine8 = p.equippedLineId === "line_8";
+      const hasFloat8 = p.equippedFloatId === "float_8" || p.equippedFloatId === "float_token_gold";
+      const dayKey = getAbyssDayKey0600();
+      const lockedToday = p.eclipseLockDayKey === dayKey;
+      const maxEclipseFish = isBypass ? 90 : 30;
+      const maxEclipseBoss = isBypass ? 3 : 1;
+      const maxEclipseFails = isBypass ? 9 : 3;
+      const eclipseFishCount = p.eclipseFishCountDayKey === dayKey ? Math.max(0, Number(p.eclipseFishCount) || 0) : 0;
+      const eclipseBossCount = p.eclipseBossClearCountDayKey === dayKey ? Math.max(0, Number(p.eclipseBossClearCount) || 0) : 0;
+      const eclipseQuotaFull = eclipseFishCount >= maxEclipseFish;
+      const clearedToday = p.eclipseClearedDayKey === dayKey || eclipseQuotaFull || eclipseBossCount >= maxEclipseBoss;
+      const missing = [];
+      if (!hasMainBoss9Or10) {
+        missing.push(
+          isEn
+            ? "Catch Emerald Leviathan (Stage 9) or Storm Dragon (Stage 10) in Dex (1+)"
+            : "มีบอสพญามัจฉามรกต (ด่าน 9) หรือ ราชันย์มังกรสมุทร (ด่าน 10) ในสมุดภาพอย่างน้อย 1 ตัว"
+        );
+      }
+      if (!hasCat) missing.push(isEn ? "Cat Partner (7-day quest)" : "น้องแมวคู่หูนำทาง (ภารกิจ 7 วัน)");
+      if (!hasRod8 || !hasLine8 || !hasFloat8) missing.push(isEn ? "Full Lv.8 Gear Set (Rod, Line & Top Float)" : "สวมอุปกรณ์ครบชุดระดับ 8 (เบ็ด Lv.8, สาย Lv.8, ทุ่นสูงสุด)");
+      if (eclipseQuotaFull) {
+        missing.push(
+          isEn
+            ? `${maxEclipseFish}/${maxEclipseFish} regular fish quota reached today (resets 06:00)`
+            : `วันนี้จับปลาทั่วไปครบ ${maxEclipseFish}/${maxEclipseFish} ตัวแล้ว (รีเซ็ต 06:00 น.)`
+        );
+      } else if (clearedToday) {
+        missing.push(
+          isEn
+            ? `Boss already caught today (${maxEclipseBoss}/day, resets 06:00)`
+            : `วันนี้ปราบบอสครบแล้ว (จำกัดวันละ ${maxEclipseBoss} ตัว รีเซ็ต 06:00 น.)`
+        );
+      }
+      if (lockedToday) {
+        missing.push(
+          isEn
+            ? `Locked until 06:00 tomorrow (${maxEclipseFails} failures today)`
+            : `ติดล็อกถึงพรุ่งนี้ 06:00 น. (พลาดครบ ${maxEclipseFails} ครั้งแล้ววันนี้)`
+        );
+      }
+      const hasAllPrereqs = reedsUnlocked && hasMainBoss9Or10 && hasCat && hasRod8 && hasLine8 && hasFloat8;
+      const canEnterByNormal = (isBypass || hasAllPrereqs) && !lockedToday && !clearedToday;
+      return {
+        reedsUnlocked,
+        damUnlocked: reedsUnlocked,
+        hasCat,
+        hasRod6: hasRod8,
+        hasLine6: hasLine8,
+        hasFloatTop: hasFloat8,
+        lockedToday,
+        clearedToday,
+        eclipseFishCount,
+        maxEclipseFish,
+        eclipseFishRemaining: Math.max(0, maxEclipseFish - eclipseFishCount),
+        eclipseBossCount,
+        maxEclipseBoss,
+        maxEclipseFails,
+        hasChart: false,
+        chartUsedToday: false,
+        chartGearOk: false,
+        canEnterByNormal,
+        canEnterByChart: false,
+        canEnter: canEnterByNormal,
+        missing,
+        missingText: missing.join(isEn ? ", " : " • ")
+      };
+    }
     const damUnlocked = Missions.isSpotUnlocked("dam");
     const hasCat = !!(p.catPet && p.catPet.petCat);
     const hasRod6 = p.equippedRodId === "rod_6" || p.equippedRodId === "rod_7" || p.equippedRodId === "rod_8";
@@ -2247,7 +2331,15 @@
       p.equippedFloatId === "float_token_gold";
     const dayKey = getAbyssDayKey0600();
     const lockedToday = (isMaelstrom ? p.maelstromLockDayKey : p.abyssLockDayKey) === dayKey;
-    const clearedToday = (isMaelstrom ? p.maelstromClearedDayKey : p.abyssClearedDayKey) === dayKey;
+    const clearCount = isMaelstrom
+      ? p.maelstromClearCountDayKey === dayKey
+        ? Number(p.maelstromClearCount) || 0
+        : 0
+      : p.abyssClearCountDayKey === dayKey
+      ? Number(p.abyssClearCount) || 0
+      : 0;
+    const clearedToday =
+      (isMaelstrom ? p.maelstromClearedDayKey : p.abyssClearedDayKey) === dayKey || clearCount >= 3;
     const hasChart = (Number(p.secretSeaCharts) || 0) > 0;
     const chartUsedToday = p.secretChartUseDayKey === dayKey && (Number(p.secretChartUsedToday) || 0) >= 1;
     const rodLv = (FishingDB.getRod(p.equippedRodId).level || 1);
@@ -2258,7 +2350,13 @@
     if (!hasRod6) missing.push(isEn ? "Equip Dam Titan Rod (Lv.6)" : "สวมใส่คันเบ็ดจ้าวเขื่อนยักษ์");
     if (!hasLine6) missing.push(isEn ? "Equip Special Kevlar Line (Lv.6)" : "สวมใส่สายเคฟลาร์ถักพิเศษ");
     if (!hasFloatTop) missing.push(isEn ? "Equip Deep Titanium or Gold Lucky Float" : "สวมใส่ทุ่นไทเทเนียมน้ำลึก หรือ ทุ่นทองคำนำโชค");
-    if (clearedToday) missing.push(isEn ? "Boss already caught today (1/day, resets 06:00)" : "วันนี้ปราบบอสไปแล้ว (จำกัดวันละ 1 ตัว รีเซ็ต 06:00 น.)");
+    if (clearedToday) {
+      missing.push(
+        isEn
+          ? "Daily boss limit reached (3/day, resets 06:00)"
+          : "วันนี้ปราบบอสครบโควตาแล้ว (3 ตัว/วัน รีเซ็ต 06:00 น.)"
+      );
+    }
     if (lockedToday) missing.push(isEn ? "Locked until 06:00 tomorrow (3 failures today)" : "ติดล็อกถึงพรุ่งนี้ 06:00 น. (พลาดครบ 3 ครั้งแล้ววันนี้)");
     const canEnterByNormal = damUnlocked && missing.length === 0;
     const canEnterByChart = !canEnterByNormal && hasChart && chartGearOk && !chartUsedToday && !clearedToday && !lockedToday;
@@ -2280,6 +2378,8 @@
       hasFloatTop,
       lockedToday,
       clearedToday,
+      clearCount,
+      remainingCatches: Math.max(0, 3 - clearCount),
       hasChart,
       chartUsedToday,
       canEnterByNormal,
@@ -3270,11 +3370,15 @@
           const card = document.createElement("div");
           card.className = "modal-card";
           if (window.ItemArt) card.appendChild(ItemArt.createItemCanvas("bait", b, 64, 52));
-          const bPrice = getCoinPrice(b.price);
+          const tokCost = Number(b.tokenPrice) || 0;
+          const bPrice = tokCost > 0 ? b.price : getCoinPrice(b.price);
           const bInfo = document.createElement("div");
           bInfo.className = "modal-card-info";
           bInfo.setAttribute("aria-hidden", "true");
-          bInfo.innerHTML = `<h3>${b.name} (มีอยู่ ${qty})${isSelected ? " [กำลังใช้]" : ""}</h3><p>เหมาะกับ: ${b.suitable} | ความน่าดึงดูด: ${b.attraction}x | ชุดละ ${b.packSize} ชิ้น (${bPrice} Coins${bPrice < b.price ? ` ปกติ ${b.price}` : ""})</p>`;
+          bInfo.innerHTML =
+            tokCost > 0
+              ? `<h3>${b.name} (มีอยู่ ${qty})${isSelected ? " [กำลังใช้]" : ""}</h3><p>เหมาะกับ: ${b.suitable} | ความน่าดึงดูด: ${b.attraction}x | ชุดละ ${b.packSize} ชิ้น (${bPrice} Coins + ${tokCost} Rare Tokens)</p>`
+              : `<h3>${b.name} (มีอยู่ ${qty})${isSelected ? " [กำลังใช้]" : ""}</h3><p>เหมาะกับ: ${b.suitable} | ความน่าดึงดูด: ${b.attraction}x | ชุดละ ${b.packSize} ชิ้น (${bPrice} Coins${bPrice < b.price ? ` ปกติ ${b.price}` : ""})</p>`;
           card.appendChild(bInfo);
           if (!isSelected && qty > 0) {
             const useBtn = document.createElement("button");
@@ -3296,15 +3400,21 @@
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "btn btn-secondary";
-          btn.textContent = `ซื้อ ${b.packSize} ชิ้น (${bPrice} Coins)`;
-          btn.disabled = p.coins < bPrice;
+          btn.textContent =
+            tokCost > 0
+              ? `แลก ${b.packSize} ชิ้น (${bPrice} Coins + ${tokCost} Tokens)`
+              : `ซื้อ ${b.packSize} ชิ้น (${bPrice} Coins)`;
+          btn.disabled = p.coins < bPrice || (tokCost > 0 && p.tokens < tokCost);
           btn.setAttribute(
             "aria-label",
-            `${b.name}, มีอยู่ ${qty} ชิ้น${isSelected ? ", กำลังใช้" : ""}, เหมาะกับ ${b.suitable}, ความน่าดึงดูด ${b.attraction}x, ซื้อ ${b.packSize} ชิ้น ราคา ${bPrice} Coins`
+            tokCost > 0
+              ? `${b.name}, มีอยู่ ${qty} ชิ้น${isSelected ? ", กำลังใช้" : ""}, เหมาะกับ ${b.suitable}, ความน่าดึงดูด ${b.attraction}x, แลก ${b.packSize} ชิ้น ราคา ${bPrice} Coins และ ${tokCost} Rare Tokens`
+              : `${b.name}, มีอยู่ ${qty} ชิ้น${isSelected ? ", กำลังใช้" : ""}, เหมาะกับ ${b.suitable}, ความน่าดึงดูด ${b.attraction}x, ซื้อ ${b.packSize} ชิ้น ราคา ${bPrice} Coins`
           );
           btn.addEventListener("click", () => {
-            if (p.coins >= bPrice) {
+            if (p.coins >= bPrice && (tokCost <= 0 || p.tokens >= tokCost)) {
               p.coins -= bPrice;
+              if (tokCost > 0) p.tokens -= tokCost;
               p.baits[b.id] = (p.baits[b.id] || 0) + b.packSize;
               GameState.save();
               refreshBaitSelector();
@@ -3449,6 +3559,138 @@
         });
         gCard.appendChild(gBtn);
         body.appendChild(gCard);
+
+        // แลกเหยื่อสุริยคราส (Stage 11 Exclusive): 2,500 Coins + 10 Rare Tokens ต่อ 1 ชิ้น
+        const isEnEclipseBait = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+        const eclipseBait = FishingDB.getBait("eclipse_bait");
+        const ebQty = (p.baits && p.baits.eclipse_bait) || 0;
+        const ebAffordable = p.coins >= 2500 && p.tokens >= 10;
+        const ebCard = document.createElement("div");
+        ebCard.className = "modal-card";
+        if (window.ItemArt) ebCard.appendChild(ItemArt.createItemCanvas("bait", eclipseBait, 64, 52));
+        const ebInfo = document.createElement("div");
+        ebInfo.className = "modal-card-info";
+        ebInfo.setAttribute("aria-hidden", "true");
+        ebInfo.innerHTML = isEnEclipseBait
+          ? `<h3>🔥 Solaris Eclipse Bait (Owned: ${ebQty})</h3><p>Lures ONLY the Solaris Abyssal Emperor (Stage 11, Far 3) with higher bite chance (35%) — other fish only sniff and pass! | Cost: 2,500 Coins + 10 Rare Tokens</p>`
+          : `<h3>🔥 เหยื่อสุริยคราส (มีอยู่ ${ebQty})</h3><p>ล่อเฉพาะ 'มหาเทพมังกรสุริยัน' (ด่าน 11 ระยะ 3) โอกาสกัดสูงกว่าเหยื่อทองคำ (35%) — ปลาตัวอื่นแค่มาดมแล้วว่ายผ่าน ไม่แย่งกิน! | ราคา: 2,500 Coins + 10 Rare Tokens</p>`;
+        ebCard.appendChild(ebInfo);
+        const ebBtn = document.createElement("button");
+        ebBtn.type = "button";
+        ebBtn.className = "btn btn-primary";
+        ebBtn.textContent = isEnEclipseBait
+          ? "Buy 1 (2,500 Coins + 10 Tokens)"
+          : "แลก 1 ชิ้น (2,500 Coins + 10 Rare Tokens)";
+        ebBtn.disabled = !ebAffordable;
+        ebBtn.setAttribute(
+          "aria-label",
+          isEnEclipseBait
+            ? `Solaris Eclipse Bait, owned ${ebQty}, lures only Solaris Emperor in Stage 11 Far 3 with double bite chance, cost 2500 Coins and 10 Rare Tokens`
+            : `เหยื่อสุริยคราส, มีอยู่ ${ebQty} ชิ้น, ล่อเฉพาะมหาเทพมังกรสุริยัน ด่าน 11 ระยะ 3 โอกาสกัดเพิ่มขึ้นเท่าตัว ปลาอื่นไม่กิน, ราคา 2500 Coins และ 10 Rare Tokens`
+        );
+        ebBtn.addEventListener("click", () => {
+          if (p.coins >= 2500 && p.tokens >= 10) {
+            p.coins -= 2500;
+            p.tokens -= 10;
+            if (!p.baits) p.baits = {};
+            p.baits.eclipse_bait = (Number(p.baits.eclipse_bait) || 0) + 1;
+            GameState.save();
+            refreshBaitSelector();
+            AudioEngine.play("equipment/buy.mp3", "ui");
+            ScreenReader.announceResult(
+              isEnEclipseBait
+                ? "Purchased 1 Solaris Eclipse Bait successfully."
+                : "แลกเหยื่อสุริยคราส 1 ชิ้น สำเร็จ"
+            );
+            render();
+            openShop("tokens");
+          }
+        });
+        ebCard.appendChild(ebBtn);
+        body.appendChild(ebCard);
+
+        // อุปกรณ์เพิ่มพลังกาย (Stamina Charms): ซื้อได้ทั้งคู่, สวมใส่ได้ทีละ 1 ชิ้น
+        const charmList = Array.isArray(FishingDB.CHARMS) ? FishingDB.CHARMS : [];
+        const ownedCharms = Array.isArray(p.ownedCharms) ? p.ownedCharms : [];
+        charmList.forEach((ch) => {
+          const isOwned = ownedCharms.includes(ch.id);
+          const isEquipped = p.equippedCharmId === ch.id;
+          const chName = isEnEclipseBait ? ch.nameEn : ch.name;
+          const chDesc = isEnEclipseBait ? ch.descEn : ch.desc;
+          const chCard = document.createElement("div");
+          chCard.className = "modal-card";
+          if (window.ItemArt) chCard.appendChild(ItemArt.createItemCanvas("charm", ch, 64, 52));
+          const chInfo = document.createElement("div");
+          chInfo.className = "modal-card-info";
+          chInfo.setAttribute("aria-hidden", "true");
+          const statusBadge = isEquipped
+            ? isEnEclipseBait ? " [Equipped]" : " [กำลังสวมใส่]"
+            : isOwned
+            ? isEnEclipseBait ? " [Owned]" : " [มีในคลัง]"
+            : "";
+          chInfo.innerHTML = isEnEclipseBait
+            ? `<h3>${chName}${statusBadge}</h3><p>${chDesc} | Cost: ${ch.price.toLocaleString()} Coins + ${ch.tokenPrice} Rare Tokens</p>`
+            : `<h3>${chName}${statusBadge}</h3><p>${chDesc} | ราคา: ${ch.price.toLocaleString()} Coins + ${ch.tokenPrice} Rare Tokens</p>`;
+          chCard.appendChild(chInfo);
+
+          const chBtn = document.createElement("button");
+          chBtn.type = "button";
+          if (isOwned) {
+            chBtn.className = isEquipped ? "btn btn-secondary" : "btn btn-primary";
+            chBtn.textContent = isEquipped
+              ? isEnEclipseBait ? "Unequip" : "ถอดออก"
+              : isEnEclipseBait ? "Equip" : "สวมใส่";
+            chBtn.setAttribute(
+              "aria-label",
+              isEquipped
+                ? isEnEclipseBait ? `Unequip ${chName}` : `ถอด${chName}ออก`
+                : isEnEclipseBait ? `Equip ${chName}, ${chDesc}` : `สวมใส่${chName}, ${chDesc}`
+            );
+            chBtn.addEventListener("click", () => {
+              p.equippedCharmId = isEquipped ? "" : ch.id;
+              GameState.save();
+              AudioEngine.play("equipment/equip.mp3", "ui");
+              ScreenReader.announceResult(
+                isEquipped
+                  ? isEnEclipseBait ? `Unequipped ${chName}.` : `ถอด${chName}ออกแล้ว`
+                  : isEnEclipseBait ? `Equipped ${chName}!` : `สวมใส่${chName}แล้ว`
+              );
+              render();
+              openShop("tokens");
+            });
+          } else {
+            const canBuyCharm = p.coins >= ch.price && p.tokens >= ch.tokenPrice;
+            chBtn.className = "btn btn-primary";
+            chBtn.textContent = isEnEclipseBait
+              ? `Buy (${ch.price.toLocaleString()} Coins + ${ch.tokenPrice} Tokens)`
+              : `แลกซื้อ (${ch.price.toLocaleString()} Coins + ${ch.tokenPrice} Tokens)`;
+            chBtn.disabled = !canBuyCharm;
+            chBtn.setAttribute(
+              "aria-label",
+              isEnEclipseBait
+                ? `${chName}, ${chDesc}, cost ${ch.price} Coins and ${ch.tokenPrice} Rare Tokens`
+                : `${chName}, ${chDesc}, ราคา ${ch.price} Coins และ ${ch.tokenPrice} Rare Tokens`
+            );
+            chBtn.addEventListener("click", () => {
+              if (p.coins >= ch.price && p.tokens >= ch.tokenPrice) {
+                p.coins -= ch.price;
+                p.tokens -= ch.tokenPrice;
+                if (!Array.isArray(p.ownedCharms)) p.ownedCharms = [];
+                if (!p.ownedCharms.includes(ch.id)) p.ownedCharms.push(ch.id);
+                p.equippedCharmId = ch.id;
+                GameState.save();
+                AudioEngine.play("equipment/upgrade.mp3", "ui");
+                ScreenReader.announceResult(
+                  isEnEclipseBait ? `Purchased and equipped ${chName}!` : `แลกซื้อและสวมใส่${chName}สำเร็จ`
+                );
+                render();
+                openShop("tokens");
+              }
+            });
+          }
+          chCard.appendChild(chBtn);
+          body.appendChild(chCard);
+        });
 
         // แลกแผนที่ร่องน้ำลับ (Secret Sea Chart): 10 Rare Tokens + 2,500 Coins (จำกัดซื้อวันละ 1 ชิ้น รีเซ็ต 06:00 น.)
         const isEnTok = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
@@ -3744,31 +3986,52 @@
         const isHere = sp.id === currentId;
         if (sp.secret) {
           const gate = getAbyssGateState(sp.id);
-          if (!gate.damUnlocked && !gate.hasChart && !isHere) return;
+          const isEclipse = sp.id === "eclipse_trench";
+          if (isEclipse) {
+            if (!gate.reedsUnlocked && !isHere) return;
+          } else if (!gate.damUnlocked && !gate.hasChart && !isHere) {
+            return;
+          }
           const isEnLang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
           const isMaelstrom = sp.id === "tempest_maelstrom";
           const sName = isEnLang
-            ? isMaelstrom
+            ? isEclipse
+              ? "🌑 Eclipse Abyssal Trench"
+              : isMaelstrom
               ? "⚡ Tempest Maelstrom"
               : "🌌 Emerald Abyss Sanctum"
             : sp.name;
           const sDesc = isEnLang
-            ? isMaelstrom
+            ? isEclipse
+              ? "Forbidden solar-eclipse abyss — Lair of the Solaris Abyssal Emperor"
+              : isMaelstrom
               ? "Roaring electric vortex in the open sea — Lair of the Storm Leviathan"
               : "Glowing cavern beneath the dam — Lair of the Abyssal Bosses"
             : sp.desc;
           const bossLabel = isEnLang
-            ? isMaelstrom
+            ? isEclipse
+              ? "Boss: Solaris Abyssal Emperor"
+              : isMaelstrom
               ? "Boss: Storm Leviathan"
               : "Boss: Emerald Leviathan"
             : `ปลาเด่น: ${sp.featuredFish}`;
           const card = document.createElement("div");
           card.className = gate.canEnter || isHere ? "modal-card" : "modal-card modal-card-locked";
+          const quotaTag =
+            isEclipse && gate.canEnterByNormal
+              ? isEnLang
+                ? ` | Fish: ${gate.eclipseFishCount || 0}/${gate.maxEclipseFish || 30} (${gate.eclipseFishRemaining ?? 30} left) | Boss: ${gate.eclipseBossCount || 0}/${gate.maxEclipseBoss || 1}`
+                : ` | โควตาปลา: ${gate.eclipseFishCount || 0}/${gate.maxEclipseFish || 30} (เหลือ ${gate.eclipseFishRemaining ?? 30}) | บอส: ${gate.eclipseBossCount || 0}/${gate.maxEclipseBoss || 1}`
+              : !isEclipse && gate.canEnterByNormal
+              ? isEnLang
+                ? ` | Today: ${gate.clearCount}/3 (${gate.remainingCatches} left)`
+                : ` | โควตาวันนี้: จับแล้ว ${gate.clearCount}/3 (เหลือ ${gate.remainingCatches} ครั้ง)`
+              : "";
           card.innerHTML = `<div class="modal-card-info" aria-hidden="true">
             <h3>${sName}${isHere ? (isEnLang ? " [Current]" : " [อยู่ที่นี่]") : gate.canEnter ? (isEnLang ? " [Secret Boss]" : " [ด่านลับ]") : (isEnLang ? " [Locked]" : " [ล็อค]")}</h3>
             <p>${
               gate.canEnter || isHere
-                ? `${sDesc} | ${bossLabel}`
+                ? `${sDesc} | ${bossLabel}${quotaTag}`
                 : `${isEnLang ? "Requirements: " : "เงื่อนไขเข้าสู่ด่านลับ: "}${gate.missingText}`
             }</p>
           </div>`;
@@ -3780,7 +4043,11 @@
             : gate.canEnter
             ? isEnLang ? "Enter Secret Spot" : "เข้าสู่สถานที่ลึกลับ"
             : isEnLang ? "Locked" : "ยังไม่ครบเงื่อนไข";
-          btn.disabled = isHere || !gate.canEnter;
+          if (isHere) {
+            btn.disabled = true;
+          } else if (!gate.canEnter) {
+            btn.setAttribute("aria-disabled", "true");
+          }
           btn.setAttribute(
             "aria-label",
             isHere
@@ -3792,6 +4059,15 @@
           if (gate.canEnter && !isHere) {
             btn.addEventListener("click", () => {
               openAbyssConfirmAndStory(sp);
+            });
+          } else if (!isHere && !gate.canEnter) {
+            btn.addEventListener("click", () => {
+              AudioEngine.play("system/fail.mp3", "alerts", { volume: 0.75 });
+              const lockAlert = isEnLang
+                ? `Cannot enter ${sName} yet. Missing: ${gate.missingText}`
+                : `ยังไม่สามารถเข้า ${sName} ได้ — ขาด: ${gate.missingText}`;
+              showScreenToast(lockAlert, "🔒");
+              ScreenReader.announceAlert(lockAlert);
             });
           }
           card.appendChild(btn);
@@ -3843,6 +4119,8 @@
       fromSpotId === "emerald_abyss" ||
       toSpotId === "tempest_maelstrom" ||
       fromSpotId === "tempest_maelstrom" ||
+      toSpotId === "eclipse_trench" ||
+      fromSpotId === "eclipse_trench" ||
       fromSpotId === toSpotId
     ) {
       return null;
@@ -3877,7 +4155,7 @@
     const r = GameState.round;
     r.travelFromSpotId = GameState.profile.spotId || "dock";
     r.travelToSpotId = spot.id;
-    if (r.travelFromSpotId === "emerald_abyss" || r.travelFromSpotId === "tempest_maelstrom") {
+    if (r.travelFromSpotId === "emerald_abyss" || r.travelFromSpotId === "tempest_maelstrom" || r.travelFromSpotId === "eclipse_trench") {
       if (typeof GameState.reclaimChartBonusGoldenBait === "function") GameState.reclaimChartBonusGoldenBait();
       else GameState.profile.activeSecretChartSpotId = "";
       refreshBaitSelector();
@@ -8042,16 +8320,24 @@
   function openSendCoins(friendObj) {
     stopChatListener();
     const p = GameState.profile;
-    const sentToday = GameState.hasSentCoinsToday(friendObj.userKey);
+    const isEnCoin = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const sentCount =
+      typeof GameState.getCoinGiftCountToday === "function"
+        ? GameState.getCoinGiftCountToday(friendObj.userKey)
+        : GameState.hasSentCoinsToday(friendObj.userKey)
+        ? 3
+        : 0;
+    const remainingCount = Math.max(0, 3 - sentCount);
+    const limitReached = remainingCount <= 0;
 
-    openModal(`ส่ง Coins ให้ ${friendObj.username}`, (body) => {
+    openModal(isEnCoin ? `Send Coins to ${friendObj.username}` : `ส่ง Coins ให้ ${friendObj.username}`, (body) => {
       const backBar = document.createElement("div");
       backBar.className = "screen-nav-actions";
       backBar.style.marginTop = "0";
       const backBtn = document.createElement("button");
       backBtn.type = "button";
       backBtn.className = "btn btn-secondary btn-sm";
-      backBtn.textContent = "กลับ";
+      backBtn.textContent = isEnCoin ? "Back" : "กลับ";
       backBtn.addEventListener("click", () => openFriendActions(friendObj));
       backBar.appendChild(backBtn);
       body.appendChild(backBar);
@@ -8059,46 +8345,63 @@
       const infoCard = document.createElement("div");
       infoCard.className = "modal-card";
       infoCard.innerHTML = `<div class="modal-card-info">
-        <h3>เงินของคุณ: ${p.coins.toLocaleString()} Coins</h3>
+        <h3>${isEnCoin ? `Your Coins: ${p.coins.toLocaleString()}` : `เงินของคุณ: ${p.coins.toLocaleString()} Coins`}</h3>
         <p>${
-          sentToday
-            ? `วันนี้คุณส่ง Coins ให้ ${friendObj.username} ไปแล้ว ส่งได้อีกครั้งหลังเที่ยงคืน`
-            : "ส่งได้วันละ 1 ครั้งต่อเพื่อน 1 คน (รีเซ็ตหลังเที่ยงคืน 00:00 น.)"
+          limitReached
+            ? isEnCoin
+              ? `Daily limit reached for ${friendObj.username} (3/3 today). Resets after midnight.`
+              : `วันนี้คุณส่ง Coins ให้ ${friendObj.username} ครบ 3/3 ครั้งแล้ว ส่งได้อีกครั้งหลังเที่ยงคืน`
+            : isEnCoin
+            ? `Sent today: ${sentCount}/3 (${remainingCount} left for this friend, resets at 00:00)`
+            : `ส่งได้วันละ 3 ครั้งต่อเพื่อน 1 คน — วันนี้ส่งแล้ว ${sentCount}/3 ครั้ง (เหลือ ${remainingCount} ครั้ง, รีเซ็ต 00:00 น.)`
         }</p>
       </div>`;
       body.appendChild(infoCard);
 
-      [50, 100].forEach((amount) => {
+      [100, 500, 1000, 5000].forEach((amount) => {
         const enough = p.coins >= amount;
-        const disabled = sentToday || !enough;
+        const disabled = limitReached || !enough;
         const card = document.createElement("div");
         card.className = "modal-card";
         card.innerHTML = `<div class="modal-card-info" aria-hidden="true">
-          <h3>ส่ง ${amount} Coins</h3>
+          <h3>${isEnCoin ? `Send ${amount.toLocaleString()} Coins` : `ส่ง ${amount.toLocaleString()} Coins`}</h3>
           <p>${
-            sentToday
-              ? "วันนี้ส่งให้เพื่อนคนนี้แล้ว"
+            limitReached
+              ? isEnCoin ? "Daily limit reached (3/3)" : "วันนี้ส่งครบ 3/3 ครั้งแล้ว"
               : enough
-              ? `กดปุ่มเพื่อส่ง ${amount} Coins ให้ ${friendObj.username} ทันที`
-              : `เงินไม่พอ (ต้องการ ${amount} Coins)`
+              ? isEnCoin
+                ? `Click to send ${amount.toLocaleString()} Coins to ${friendObj.username}`
+                : `กดปุ่มเพื่อส่ง ${amount.toLocaleString()} Coins ให้ ${friendObj.username} ทันที`
+              : isEnCoin
+              ? `Not enough Coins (needs ${amount.toLocaleString()})`
+              : `เงินไม่พอ (ต้องการ ${amount.toLocaleString()} Coins)`
           }</p>
         </div>`;
 
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = disabled ? "btn btn-secondary btn-sm" : "btn btn-primary btn-sm";
-        btn.textContent = sentToday ? "ส่งแล้ววันนี้" : `ส่ง ${amount} Coins`;
+        btn.textContent = limitReached
+          ? isEnCoin ? "Limit Reached (3/3)" : "ครบ 3/3 วันนี้"
+          : isEnCoin ? `Send ${amount.toLocaleString()}` : `ส่ง ${amount.toLocaleString()} Coins`;
         btn.disabled = disabled;
         btn.setAttribute(
           "aria-label",
-          sentToday
-            ? `ส่ง ${amount} Coins, วันนี้ส่งให้ ${friendObj.username} ไปแล้ว`
+          limitReached
+            ? isEnCoin
+              ? `Send ${amount} Coins, daily limit 3 of 3 reached`
+              : `ส่ง ${amount} Coins, วันนี้ส่งให้ ${friendObj.username} ครบ 3 ครั้งแล้ว`
             : enough
-            ? `ส่ง ${amount} Coins ให้ ${friendObj.username} ทันที`
+            ? isEnCoin
+              ? `Send ${amount} Coins to ${friendObj.username}, ${remainingCount} gifts remaining today`
+              : `ส่ง ${amount} Coins ให้ ${friendObj.username} ทันที (เหลือสิทธิ์วันนี้ ${remainingCount} ครั้ง)`
+            : isEnCoin
+            ? `Send ${amount} Coins, not enough coins`
             : `ส่ง ${amount} Coins, เงินไม่พอ`
         );
         if (!disabled) {
           btn.addEventListener("click", async () => {
+            if (p.coins < amount || GameState.hasSentCoinsToday(friendObj.userKey)) return;
             btn.disabled = true;
             try {
               await CloudAuth.sendGift(friendObj.userKey, {
@@ -8111,10 +8414,14 @@
               GameState.incrementGiftsSentCount();
               render();
               AudioEngine.play("social/gift_send.mp3", "ui", { volume: 0.85 });
-              ScreenReader.announceResult(`ส่ง ${amount} Coins ให้ ${friendObj.username} เรียบร้อยแล้ว`);
+              ScreenReader.announceResult(
+                isEnCoin
+                  ? `Sent ${amount.toLocaleString()} Coins to ${friendObj.username}!`
+                  : `ส่ง ${amount.toLocaleString()} Coins ให้ ${friendObj.username} เรียบร้อยแล้ว`
+              );
               openSendCoins(friendObj);
             } catch (err) {
-              ScreenReader.announceAlert((err && err.message) || "ส่ง Coins ไม่สำเร็จ");
+              ScreenReader.announceAlert((err && err.message) || (isEnCoin ? "Failed to send Coins" : "ส่ง Coins ไม่สำเร็จ"));
               btn.disabled = false;
             }
           });
@@ -8202,10 +8509,19 @@
     }
 
     stopChatListener();
+    const isEnLb = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
     const categories = [
-      { id: "rare", label: "หายาก & ตำนาน", metricLabel: (u) => `ปลาหายาก/ตำนาน ${u.tier3PlusCount} ตัว` },
-      { id: "weight", label: "ปลาใหญ่สุด", metricLabel: (u) => `หนักสุด ${u.maxWeight.toFixed(1)} กก.` },
-      { id: "caught", label: "จับเยอะสุด", metricLabel: (u) => `จับทั้งหมด ${u.caughtTotal} ตัว` }
+      { id: "rare", label: isEnLb ? "Rare & Mythic" : "หายาก & ตำนาน", metricLabel: (u) => `ปลาหายาก/ตำนาน ${u.tier3PlusCount} ตัว` },
+      { id: "weight", label: isEnLb ? "Heaviest" : "ปลาใหญ่สุด", metricLabel: (u) => `หนักสุด ${u.maxWeight.toFixed(1)} กก.` },
+      { id: "caught", label: isEnLb ? "Most Caught" : "จับเยอะสุด", metricLabel: (u) => `จับทั้งหมด ${u.caughtTotal} ตัว` },
+      {
+        id: "boss",
+        label: isEnLb ? "Boss Slayers" : "ปราบบอส",
+        metricLabel: (u) =>
+          isEnLb
+            ? `Bosses: ${u.bossCount || 0} (9: ${u.boss9Count || 0} | 10: ${u.boss10Count || 0} | 11: ${u.boss11Count || 0})`
+            : `ปราบบอส ${u.bossCount || 0} ตัว (มรกต: ${u.boss9Count || 0} | วารี: ${u.boss10Count || 0} | สุริยัน: ${u.boss11Count || 0})`
+      }
     ];
     const activeCat = categories.find((c) => c.id === category) || categories[0];
 
@@ -8236,8 +8552,29 @@
 
       CloudAuth.getLeaderboardPlayers()
         .then((players) => {
-          const sorted = players.slice().sort((a, b) => {
-            if (activeCat.id === "rare") {
+          const baseList =
+            activeCat.id === "boss"
+              ? players.filter((u) => (Number(u.bossCount) || 0) > 0)
+              : players.slice();
+          if (activeCat.id === "boss" && baseList.length === 0) {
+            listWrap.innerHTML = "";
+            const empty = document.createElement("div");
+            empty.className = "modal-card";
+            empty.innerHTML = `<div class="modal-card-info"><p>${
+              isEnLb
+                ? "No boss slayers yet."
+                : "ยังไม่มีผู้ปราบบอสในขณะนี้"
+            }</p></div>`;
+            listWrap.appendChild(empty);
+            return;
+          }
+          const sorted = baseList.slice().sort((a, b) => {
+            if (activeCat.id === "boss") {
+              if ((b.bossCount || 0) !== (a.bossCount || 0)) return (b.bossCount || 0) - (a.bossCount || 0);
+              if ((b.boss11Count || 0) !== (a.boss11Count || 0)) return (b.boss11Count || 0) - (a.boss11Count || 0);
+              if ((b.boss10Count || 0) !== (a.boss10Count || 0)) return (b.boss10Count || 0) - (a.boss10Count || 0);
+              if (b.maxWeight !== a.maxWeight) return b.maxWeight - a.maxWeight;
+            } else if (activeCat.id === "rare") {
               if (b.tier3PlusCount !== a.tier3PlusCount) return b.tier3PlusCount - a.tier3PlusCount;
               if (b.maxWeight !== a.maxWeight) return b.maxWeight - a.maxWeight;
             } else if (activeCat.id === "weight") {
@@ -8265,13 +8602,19 @@
             const myCard = document.createElement("div");
             myCard.className = "modal-card";
             myCard.innerHTML = `<div class="modal-card-info">
-              <h3>อันดับของคุณ: ที่ ${myIndex + 1} จาก ${sorted.length} คน</h3>
-              <p>${activeCat.metricLabel(me)} | จับทั้งหมด ${me.caughtTotal} ตัว</p>
+              <h3>${isEnLb ? `Your Rank: #${myIndex + 1} of ${sorted.length}` : `อันดับของคุณ: ที่ ${myIndex + 1} จาก ${sorted.length} คน`}</h3>
+              <p>${activeCat.metricLabel(me)} | ${isEnLb ? `Total Caught: ${me.caughtTotal}` : `จับทั้งหมด ${me.caughtTotal} ตัว`}</p>
             </div>`;
             listWrap.appendChild(myCard);
 
             const myScore =
-              activeCat.id === "rare" ? me.tier3PlusCount : activeCat.id === "weight" ? me.maxWeight : me.caughtTotal;
+              activeCat.id === "boss"
+                ? me.bossCount || 0
+                : activeCat.id === "rare"
+                ? me.tier3PlusCount
+                : activeCat.id === "weight"
+                ? me.maxWeight
+                : me.caughtTotal;
             if (myIndex === 0 && myScore > 0) {
               AudioEngine.play("multiplayer/rank.mp3", "ui", { volume: 0.75 });
             }
@@ -8280,21 +8623,39 @@
           sorted.slice(0, 20).forEach((u, idx) => {
             const rank = idx + 1;
             const isFriend = !u.isMe && !!(socialFriends && socialFriends[u.userKey]);
-            const tag = u.isMe ? " (คุณ)" : isFriend ? " (เพื่อน)" : "";
-            const uTitle = FishingDB.getTitle(u.titleId || "rookie").name;
-            const detail = `หายาก/ตำนาน ${u.tier3PlusCount} ตัว | หนักสุด ${u.maxWeight.toFixed(1)} กก. | ทั้งหมด ${u.caughtTotal} ตัว`;
+            const tag = u.isMe ? (isEnLb ? " (You)" : " (คุณ)") : isFriend ? (isEnLb ? " (Friend)" : " (เพื่อน)") : "";
+            const rawTitle = FishingDB.getTitle(u.titleId || "rookie").name;
+            const uTitle = isEnLb && window.I18N ? I18N.tText(rawTitle) : rawTitle;
+            const catLabel = isEnLb
+              ? u.petCatNameEn || u.petCatNameTh
+              : u.petCatNameTh
+              ? `น้อง${u.petCatNameTh}`
+              : u.petCatNameEn || "";
+            const catBadge = catLabel ? ` • 🐱 ${catLabel}` : "";
+            const catAria = catLabel ? (isEnLb ? `, Partner: ${catLabel}` : `, คู่หู: ${catLabel}`) : "";
+            const detail =
+              activeCat.id === "boss"
+                ? activeCat.metricLabel(u)
+                : isEnLb
+                ? `Rare/Mythic: ${u.tier3PlusCount} | Heaviest: ${u.maxWeight.toFixed(1)} kg | Total: ${u.caughtTotal}`
+                : `หายาก/ตำนาน ${u.tier3PlusCount} ตัว | หนักสุด ${u.maxWeight.toFixed(1)} กก. | ทั้งหมด ${u.caughtTotal} ตัว`;
 
             const card = document.createElement("div");
             card.className = "modal-card";
             card.setAttribute("tabindex", "0");
-            card.setAttribute("aria-label", `อันดับ ${rank}: ${u.username} [${uTitle}]${tag}, ${activeCat.metricLabel(u)}`);
+            card.setAttribute(
+              "aria-label",
+              isEnLb
+                ? `Rank ${rank}: ${u.username} [${uTitle}]${tag}${catAria}, ${activeCat.metricLabel(u)}`
+                : `อันดับ ${rank}: ${u.username} [${uTitle}]${tag}${catAria}, ${activeCat.metricLabel(u)}`
+            );
             if (window.ItemArt && typeof ItemArt.createAvatarCanvas === "function") {
               card.appendChild(ItemArt.createAvatarCanvas(u.avatar, 48, 48));
             }
             const lbInfo = document.createElement("div");
             lbInfo.className = "modal-card-info";
             lbInfo.setAttribute("aria-hidden", "true");
-            lbInfo.innerHTML = `<h3>อันดับ ${rank}: ${escapeHtml(u.username)} [${escapeHtml(uTitle)}]${tag}</h3><p>${escapeHtml(detail)}</p>`;
+            lbInfo.innerHTML = `<h3>${isEnLb ? "Rank" : "อันดับ"} ${rank}: ${escapeHtml(u.username)} [${escapeHtml(uTitle)}]${tag}${escapeHtml(catBadge)}</h3><p>${escapeHtml(detail)}</p>`;
             card.appendChild(lbInfo);
             listWrap.appendChild(card);
           });
@@ -8307,16 +8668,19 @@
 
   function openAbyssConfirmAndStory(spot) {
     const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const isEclipse = spot && spot.id === "eclipse_trench";
     const isMaelstrom = spot && spot.id === "tempest_maelstrom";
     const gate = getAbyssGateState(spot && spot.id);
     const useChart = !!gate.canEnterByChart;
-    const spotNameEn = isMaelstrom ? "Tempest Maelstrom" : "Emerald Abyss Sanctum";
-    const spotNameTh = spot && spot.name ? spot.name : (isMaelstrom ? "วังวนอสนีบาท" : "วังมรกตใต้บาดาล");
+    const spotNameEn = isEclipse ? "Eclipse Abyssal Trench" : isMaelstrom ? "Tempest Maelstrom" : "Emerald Abyss Sanctum";
+    const spotNameTh = spot && spot.name ? spot.name : (isEclipse ? "ห้วงสมุทรสุริยคราส" : isMaelstrom ? "วังวนอสนีบาท" : "วังมรกตใต้บาดาล");
     openModal(
       useChart
         ? isEn
           ? `🗺️ Use Secret Sea Chart — ${spotNameEn}?`
           : `🗺️ ยืนยันใช้แผนที่ร่องน้ำลับ — ${spotNameTh}`
+        : isEclipse
+        ? isEn ? "🌑 Enter Eclipse Abyssal Trench?" : "🌑 ยืนยันเข้าสู่ห้วงสมุทรสุริยคราส"
         : isMaelstrom
         ? isEn ? "⚡ Enter Tempest Maelstrom?" : "⚡ ยืนยันเข้าสู่วังวนอสนีบาท"
         : isEn ? "⚠️ Enter Emerald Abyss?" : "⚠️ ยืนยันเข้าสู่วังมรกตใต้บาดาล",
@@ -8329,13 +8693,23 @@
             ? `Use 1 Secret Sea Chart to enter '${spotNameEn}'? (Daily limit: 1 use/day)\n• 1 chart will be consumed immediately and you will receive 3 free Golden Baits for this entry only (auto-equipped).\n• Leaving, changing spots, or returning to the village ends this entry immediately and reclaims any unused bonus Golden Baits.\n• If your line snaps or a catch escapes 3 times, you will be cast out and lose ${isMaelstrom ? "60%" : "50%"} of your Coins.`
             : `ต้องการใช้ 'แผนที่ร่องน้ำลับ' 1 ชิ้น เพื่อเข้าสู่ '${spotNameTh}' หรือไม่? (ใช้ได้วันละ 1 ครั้ง)\n• ระบบจะหักแผนที่ทันที และมอบเหยื่อทองคำฟรี 3 ชิ้นสำหรับใช้เฉพาะรอบนี้ (สวมใส่ให้อัตโนมัติ)\n• หากออกกลางคัน เปลี่ยนจุดตก หรือกลับหมู่บ้าน จะหมดสิทธิ์เข้าซ้ำทันทีและระบบจะหักคืนเฉพาะเหยื่อทองคำแถมที่เหลือ\n• หากสายเบ็ดขาดหรือปลาหลุดครบ 3 ครั้ง จะถูกส่งกลับและเสีย Coins ${isMaelstrom ? "60%" : "50%"}`;
         } else {
-          warn.textContent = isMaelstrom
+          const quotaInfoEn = ` (Today's boss catches: ${gate.clearCount || 0}/3 — ${gate.remainingCatches ?? 3} left)`;
+          const quotaInfoTh = ` (วันนี้จับไปแล้ว ${gate.clearCount || 0}/3 ตัว — เหลืออีก ${gate.remainingCatches ?? 3} ครั้ง)`;
+          const maxEF = gate.maxEclipseFish || 30;
+          const maxEFails = gate.maxEclipseFails || 3;
+          const eclipseFishInfoEn = ` (Regular fish caught today: ${gate.eclipseFishCount || 0}/${maxEF} — ${gate.eclipseFishRemaining ?? maxEF} left before daily exit | Boss catches: ${gate.eclipseBossCount || 0}/${gate.maxEclipseBoss || 1})`;
+          const eclipseFishInfoTh = ` (วันนี้จับปลาทั่วไปไปแล้ว ${gate.eclipseFishCount || 0}/${maxEF} ตัว — เหลืออีก ${gate.eclipseFishRemaining ?? maxEF} ตัว | ปราบบอส ${gate.eclipseBossCount || 0}/${gate.maxEclipseBoss || 1} ตัว)`;
+          warn.textContent = isEclipse
             ? isEn
-              ? "Your cat partner is ready to lead you through the storm mist to Tempest Maelstrom! Warning: If your line snaps or a catch escapes 3 times, the thunder vortex will cast you out, you will lose 60% of your Coins, and the maelstrom will lock until 06:00 tomorrow."
-              : "น้องแมวคู่หูพร้อมนำทางท่านฝ่าหมอกพายุเข้าสู่ 'วังวนอสนีบาท' แล้ว! คำเตือน: หากสายเบ็ดขาดหรือปลาหลุดครบ 3 ครั้ง จะถูกพลังพายุผลักกลับ เสีย Coins 60% และห้ามเข้าสถานที่นี้อีกจนถึง 06:00 น. วันถัดไป"
+              ? `Your cat partner is ready to guide you into the Eclipse Abyssal Trench!${eclipseFishInfoEn} Warning: Solaris Abyssal Emperor appears ONLY at Far distance (3) and bites ONLY Golden or Eclipse Bait. If you fail ${maxEFails} times, the eclipse surge casts you out (lose 60% Coins) and locks until 06:00 tomorrow.`
+              : `น้องแมวคู่หูพร้อมนำทางท่านสู่ 'ห้วงสมุทรสุริยคราส' แล้ว!${eclipseFishInfoTh} คำเตือน: มหาเทพมังกรสุริยันปรากฏตัวเฉพาะระยะไกลสุด (3) และกินเฉพาะเหยื่อทองคำหรือเหยื่อสุริยคราสเท่านั้น หากพลาดครบ ${maxEFails} ครั้ง จะถูกคลื่นสุริยคราสซัดกลับ เสีย Coins 60% และล็อกจนถึง 06:00 น. วันถัดไป`
+            : isMaelstrom
+            ? isEn
+              ? `Your cat partner is ready to lead you through the storm mist to Tempest Maelstrom!${quotaInfoEn} Warning: If your line snaps or a catch escapes 3 times, the thunder vortex will cast you out, you will lose 60% of your Coins, and the maelstrom will lock until 06:00 tomorrow.`
+              : `น้องแมวคู่หูพร้อมนำทางท่านฝ่าหมอกพายุเข้าสู่ 'วังวนอสนีบาท' แล้ว!${quotaInfoTh} คำเตือน: หากสายเบ็ดขาดหรือปลาหลุดครบ 3 ครั้ง จะถูกพลังพายุผลักกลับ เสีย Coins 60% และห้ามเข้าสถานที่นี้อีกจนถึง 06:00 น. วันถัดไป`
             : isEn
-            ? "Your cat partner is ready to guide you to the secret cavern! Warning: If your line snaps or a catch escapes 3 times, the whirlpool will cast you out, you will lose 50% of your Coins, and the cavern will lock until 06:00 tomorrow."
-            : "น้องแมวคู่หูพร้อมนำทางท่านเข้าสู่ถ้ำลับแล้ว! คำเตือน: หากสายเบ็ดขาดหรือปลาหลุดครบ 3 ครั้ง จะถูกพลังน้ำวนผลักกลับ เสีย Coins 50% และห้ามเข้าสถานที่นี้อีกจนถึง 06:00 น. วันถัดไป";
+            ? `Your cat partner is ready to guide you to the secret cavern!${quotaInfoEn} Warning: If your line snaps or a catch escapes 3 times, the whirlpool will cast you out, you will lose 50% of your Coins, and the cavern will lock until 06:00 tomorrow.`
+            : `น้องแมวคู่หูพร้อมนำทางท่านเข้าสู่ถ้ำลับแล้ว!${quotaInfoTh} คำเตือน: หากสายเบ็ดขาดหรือปลาหลุดครบ 3 ครั้ง จะถูกพลังน้ำวนผลักกลับ เสีย Coins 50% และห้ามเข้าสถานที่นี้อีกจนถึง 06:00 น. วันถัดไป`;
         }
         body.appendChild(warn);
 
@@ -8350,6 +8724,8 @@
         enterBtn.className = "btn btn-primary btn-large";
         enterBtn.textContent = useChart
           ? isEn ? "🗺️ Use Secret Sea Chart & Enter" : "🗺️ ยืนยันใช้แผนที่ร่องน้ำลับ"
+          : isEclipse
+          ? isEn ? "🌑 Follow Cat Partner into the Eclipse" : "🌑 ให้น้องแมวนำทางสู่ห้วงสุริยคราส"
           : isMaelstrom
           ? isEn ? "⚡ Follow Cat Partner into the Storm" : "⚡ ให้น้องแมวนำทางฝ่าพายุ"
           : isEn ? "🌌 Follow Cat Partner (Start Story)" : "🌌 ให้น้องแมวนำทางเข้าสู่ถ้ำ";
@@ -8367,7 +8743,11 @@
             p.secretChartUseDayKey = dayKey;
             p.secretChartUsedToday = 1;
             p.activeSecretChartSpotId = spot.id;
-            if (isMaelstrom) {
+            if (isEclipse) {
+            bg.addColorStop(0, "#140407");
+            bg.addColorStop(0.55, "#450a0a");
+            bg.addColorStop(1, "#9a3412");
+          } else if (isMaelstrom) {
               p.maelstromFailsDayKey = dayKey;
               p.maelstromFails = 0;
             } else {
@@ -8405,9 +8785,14 @@
     AudioEngine.preloadCore();
     const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
     const lang = isEn ? "en" : "th";
+    const isEclipse = spot && spot.id === "eclipse_trench";
     const isMaelstrom = spot && spot.id === "tempest_maelstrom";
-    const storyDurMs = isMaelstrom ? (isEn ? 29000 : 30900) : (isEn ? 24800 : 30200);
-    const canSkip = isMaelstrom ? !!GameState.profile.maelstromStorySeen : !!GameState.profile.abyssStorySeen;
+    const storyDurMs = isEclipse ? 18000 : isMaelstrom ? (isEn ? 29000 : 30900) : (isEn ? 24800 : 30200);
+    const canSkip = isEclipse
+      ? !!GameState.profile.eclipseStorySeen
+      : isMaelstrom
+      ? !!GameState.profile.maelstromStorySeen
+      : !!GameState.profile.abyssStorySeen;
     let finished = false;
     let endTimer = null;
     let storySrc = null;
@@ -8424,7 +8809,16 @@
       }
       const dayKey = getAbyssDayKey0600();
       let leftAttempts = 3;
-      if (isMaelstrom) {
+      if (isEclipse) {
+        if (GameState.profile.eclipseFailsDayKey !== dayKey) {
+          GameState.profile.eclipseFailsDayKey = dayKey;
+          GameState.profile.eclipseFails = 0;
+        }
+        const maxEFails =
+          typeof GameState.isBypassAccount === "function" && GameState.isBypassAccount() ? 9 : 3;
+        leftAttempts = Math.max(1, maxEFails - (Number(GameState.profile.eclipseFails) || 0));
+        GameState.profile.eclipseStorySeen = true;
+      } else if (isMaelstrom) {
         if (GameState.profile.maelstromFailsDayKey !== dayKey) {
           GameState.profile.maelstromFailsDayKey = dayKey;
           GameState.profile.maelstromFails = 0;
@@ -8456,7 +8850,11 @@
         enterFocusMode(false);
       }
       ScreenReader.announceStatus(
-        isMaelstrom
+        isEclipse
+          ? isEn
+            ? `Arrived at Eclipse Abyssal Trench! ${leftAttempts} failures remaining today. Ready to fish!`
+            : `มาถึงห้วงสมุทรสุริยคราสแล้ว! วันนี้พลาดได้อีก ${leftAttempts} ครั้ง เตรียมพร้อมตกปลา!`
+          : isMaelstrom
           ? isEn
             ? `Arrived at Tempest Maelstrom! ${leftAttempts} failures remaining today. Ready to fish!`
             : `มาถึงวังวนอสนีบาทแล้ว! วันนี้พลาดได้อีก ${leftAttempts} ครั้ง เตรียมพร้อมตกปลา!`
@@ -8466,10 +8864,12 @@
       );
     };
 
-    AudioEngine.setBgmOverride(isMaelstrom ? "environment/bgm_maelstrom.mp3" : "environment/bgm_abyss.mp3");
+    AudioEngine.setBgmOverride(
+      isEclipse ? "environment/bgm_eclipse.mp3" : isMaelstrom ? "environment/bgm_maelstrom.mp3" : "environment/bgm_abyss.mp3"
+    );
     AudioEngine.duckMusic(storyDurMs / 1000);
     AudioEngine.play(
-      isMaelstrom ? `system/maelstrom_story_${lang}.mp3` : `system/abyss_story_${lang}.mp3`,
+      isEclipse ? `system/eclipse_story_${lang}.mp3` : isMaelstrom ? `system/maelstrom_story_${lang}.mp3` : `system/abyss_story_${lang}.mp3`,
       "alerts",
       { volume: 1.05 }
     ).then((src) => {
@@ -8477,13 +8877,19 @@
     });
 
     openModal(
-      isMaelstrom
+      isEclipse
+        ? isEn ? "🌑 Legend of the Eclipse Trench" : "🌑 ตำนานห้วงสมุทรสุริยคราส"
+        : isMaelstrom
         ? isEn ? "⚡ Legend of the Tempest Maelstrom" : "⚡ ตำนานแห่งวังวนอสนีบาท"
         : isEn ? "🌌 Journey to the Emerald Abyss" : "🌌 ตำนานวังมรกตใต้บาดาล",
       (body) => {
         const storyEl = document.createElement("p");
         storyEl.className = "intro-text shrine-intro-text";
-        storyEl.textContent = isMaelstrom
+        storyEl.textContent = isEclipse
+          ? isEn
+            ? "Your cat partner is leading you beneath the crimson solar eclipse into the Eclipse Abyssal Trench..."
+            : "น้องแมวคู่หูกำลังนำทางท่านดำดิ่งสู่ 'ห้วงสมุทรสุริยคราส' ใต้แสงสุริยันดับ..."
+          : isMaelstrom
           ? isEn
             ? "Your cat partner is dashing ahead through the roaring storm mist to Tempest Maelstrom..."
             : "น้องแมวคู่หูกำลังวิ่งนำทางฝ่าหมอกพายุคลั่งไปยัง 'วังวนอสนีบาท'..."
@@ -8519,7 +8925,11 @@
           const p = Math.min(1, elapsed / storyDurMs);
 
           const bg = ctx.createLinearGradient(0, 0, 0, h);
-          if (isMaelstrom) {
+          if (isEclipse) {
+            bg.addColorStop(0, "#140407");
+            bg.addColorStop(0.55, "#450a0a");
+            bg.addColorStop(1, "#9a3412");
+          } else if (isMaelstrom) {
             bg.addColorStop(0, "#090d24");
             bg.addColorStop(0.55, "#1e3a8a");
             bg.addColorStop(1, "#0284c7");
@@ -8531,7 +8941,11 @@
           ctx.fillStyle = bg;
           ctx.fillRect(0, 0, w, h);
 
-          if (isMaelstrom) {
+          if (isEclipse) {
+            bg.addColorStop(0, "#140407");
+            bg.addColorStop(0.55, "#450a0a");
+            bg.addColorStop(1, "#9a3412");
+          } else if (isMaelstrom) {
             // หมอกพายุลอยผ่าน + เสาหินสายฟ้าโบราณ + ฟ้าแลบกลางทะเล
             for (let i = 0; i < 5; i++) {
               const mx = ((w + 160) - ((elapsed * 0.045 + i * 130) % (w + 160)));
@@ -8652,7 +9066,7 @@
     if (typeof GameState.reclaimChartBonusGoldenBait === "function") GameState.reclaimChartBonusGoldenBait();
     else GameState.profile.activeSecretChartSpotId = "";
     refreshBaitSelector();
-    if (GameState.profile.spotId === "emerald_abyss" || GameState.profile.spotId === "tempest_maelstrom") {
+    if (GameState.profile.spotId === "emerald_abyss" || GameState.profile.spotId === "tempest_maelstrom" || GameState.profile.spotId === "eclipse_trench") {
       GameState.profile.spotId = returnSpotId;
       GameState.save();
     } else {
@@ -8677,26 +9091,68 @@
     }, 220);
   }
 
+  function openEclipseFishQuotaModal(onAfter) {
+    const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const maxEF = typeof GameState.isBypassAccount === "function" && GameState.isBypassAccount() ? 90 : 30;
+    openModal(
+      isEn ? `🌑 Stage 11 Daily Quota Reached (${maxEF}/${maxEF})` : `🌑 ครบโควตาด่าน 11 ประจำวันนี้ (${maxEF}/${maxEF} ตัว)`,
+      (body) => {
+        const msg = document.createElement("p");
+        msg.className = "intro-text";
+        msg.textContent = isEn
+          ? `You have caught ${maxEF} regular fish in the Eclipse Abyssal Trench today without landing the Solaris Abyssal Emperor. Your daily quota is now complete—you cannot challenge the dragon again today (no penalty applied). Return tomorrow at 06:00!`
+          : `คุณจับปลาทั่วไปในห้วงสมุทรสุริยคราสครบโควตา ${maxEF} ตัวสำหรับวันนี้แล้ว โดยยังไม่พบมหาเทพมังกรสุริยัน วันนี้จะไม่สามารถเข้ามาล่ามังกรได้อีก (ไม่เสียบทลงโทษใดๆ) กรุณากลับมาล่าใหม่พรุ่งนี้เวลา 06:00 น.`;
+        body.appendChild(msg);
+
+        const okBtn = document.createElement("button");
+        okBtn.type = "button";
+        okBtn.className = "btn btn-primary btn-large";
+        okBtn.textContent = isEn ? "OK" : "ตกลง";
+        okBtn.addEventListener("click", () => {
+          GameState.round.isUnlockPaused = false;
+          closeModal(true);
+          if (typeof onAfter === "function") onAfter();
+          returnFromAbyssToDam(
+            "ครบโควตา 30 ตัวในห้วงสมุทรสุริยคราสแล้ว กลับมายังเขื่อนหินน้ำลึก",
+            "Stage 11 daily 30-fish quota reached. Returned to Deep Stone Dam."
+          );
+        });
+        body.appendChild(okBtn);
+        setTimeout(() => okBtn.focus(), 70);
+      },
+      { hideClose: true, showBottomClose: false }
+    );
+  }
+
   function openAbyssVictoryModal(fish, weight, lengthCm, earnedCoins, earnedTokens, onAfter) {
     const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const isEclipse = !!(fish && fish.id === "solaris_emperor");
     const isMaelstrom = !!(fish && (fish.id === "storm_leviathan" || fish.id === "thunder_shark"));
-    const isMainBoss = !!(fish && (fish.id === "emerald_leviathan" || fish.id === "storm_leviathan"));
+    const isMainBoss = !!(fish && (fish.id === "emerald_leviathan" || fish.id === "storm_leviathan" || fish.id === "solaris_emperor"));
     const fishName = isEn && window.I18N ? I18N.tText(fish.name) : fish.name;
     AudioEngine.play("system/rare.mp3", "alerts", { duck: true, volume: 1.15 });
     setTimeout(() => {
-      const broadcastFile = isMaelstrom
+      const broadcastFile = isEclipse
+        ? `social/eclipse_boss_broadcast_${isEn ? "en" : "th"}.mp3`
+        : isMaelstrom
         ? `social/maelstrom_boss_broadcast_${isEn ? "en" : "th"}.mp3`
         : `social/abyss_boss_broadcast_${isEn ? "en" : "th"}.mp3`;
       AudioEngine.play(broadcastFile, "alerts", { duck: true, volume: 1.05 });
     }, 850);
-    const modalTitle = isMaelstrom
+    const modalTitle = isEclipse
+      ? isEn ? "🌑 SOLARIS EMPEROR CONQUERED!" : "🌑 ปราบมหาเทพมังกรสุริยันสำเร็จ!"
+      : isMaelstrom
       ? isMainBoss
         ? isEn ? "🔱 STORM LEVIATHAN CONQUERED!" : "🔱 ปราบบอสเทพเจ้ามังกรวายุสำเร็จ!"
         : isEn ? "⚡ THUNDER SHARK DEFEATED!" : "⚡ ปราบรองบอสฉลามอสุนีสำเร็จ!"
       : isMainBoss
       ? isEn ? "👑 LEGENDARY BOSS CONQUERED!" : "👑 ปราบบอสพญามัจฉามรกตสำเร็จ!"
       : isEn ? "⚔️ ABYSS SUB-BOSS DEFEATED!" : "⚔️ ปราบรองบอสแห่งห้วงลึกสำเร็จ!";
-    const titleSuffix = isMaelstrom
+    const titleSuffix = isEclipse
+      ? isEn
+        ? " Broadcasted to all players across the waters!"
+        : " • ประกาศก้องความสำเร็จให้ผู้เล่นทั่วคุ้งน้ำทราบแล้ว!"
+      : isMaelstrom
       ? isMainBoss
         ? isEn
           ? " Unlocked & equipped secret title: 🔱 Conqueror of the Tempest! Broadcasted to all players."
@@ -8719,9 +9175,24 @@
         }
         const msg = document.createElement("p");
         msg.className = "intro-text";
+        const p = GameState.profile;
+        const dayKey = getAbyssDayKey0600();
+        const normalCount = isMaelstrom
+          ? p.maelstromClearCountDayKey === dayKey ? Number(p.maelstromClearCount) || 0 : 0
+          : !isEclipse
+          ? p.abyssClearCountDayKey === dayKey ? Number(p.abyssClearCount) || 0 : 0
+          : 0;
+        const quotaNoteEn =
+          !isEclipse && normalCount > 0 && normalCount < 3
+            ? ` (Today's quota: ${normalCount}/3 — you may re-enter until 3 catches)`
+            : " (Daily boss limit reached — resets at 06:00)";
+        const quotaNoteTh =
+          !isEclipse && normalCount > 0 && normalCount < 3
+            ? ` (โควตาวันนี้ ${normalCount}/3 ตัว — เข้ามาตกต่อได้อีก)`
+            : " (ครบโควตาบอสวันนี้แล้ว รีเซ็ตพรุ่งนี้ 06:00 น.)";
         msg.textContent = isEn
-          ? `Caught ${fishName} (${weight} kg, ${lengthCm} cm)! Rewards: +${earnedCoins} Coins & +${earnedTokens} Rare Tokens.${titleSuffix} (Daily boss limit reached — resets at 06:00)`
-          : `จับ ${fishName} (${weight} กก., ยาว ${lengthCm} ซม.) สำเร็จ! ได้รับ +${earnedCoins} Coins และ +${earnedTokens} Rare Tokens${titleSuffix} (ครบโควตาบอสวันนี้แล้ว รีเซ็ตพรุ่งนี้ 06:00 น.)`;
+          ? `Caught ${fishName} (${weight} kg, ${lengthCm} cm)! Rewards: +${earnedCoins} Coins & +${earnedTokens} Rare Tokens.${titleSuffix}${quotaNoteEn}`
+          : `จับ ${fishName} (${weight} กก., ยาว ${lengthCm} ซม.) สำเร็จ! ได้รับ +${earnedCoins} Coins และ +${earnedTokens} Rare Tokens${titleSuffix}${quotaNoteTh}`;
         body.appendChild(msg);
 
         const okBtn = document.createElement("button");
@@ -8746,24 +9217,37 @@
 
   function onSecretSpotEjected(spotId, lostCoins) {
     const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const isEclipse = spotId === "eclipse_trench";
     const isMaelstrom = spotId === "tempest_maelstrom";
     refreshSpotSelector();
     AudioEngine.setBgmForContext();
     AudioEngine.updateEnvironmentByTime();
     render();
     AudioEngine.play(
-      isMaelstrom ? `system/maelstrom_eject_${isEn ? "en" : "th"}.mp3` : `system/abyss_eject_${isEn ? "en" : "th"}.mp3`,
+      isEclipse
+        ? `system/eclipse_eject_${isEn ? "en" : "th"}.mp3`
+        : isMaelstrom
+        ? `system/maelstrom_eject_${isEn ? "en" : "th"}.mp3`
+        : `system/abyss_eject_${isEn ? "en" : "th"}.mp3`,
       "alerts",
       { duck: true, volume: 1.05 }
     );
     openModal(
-      isMaelstrom
+      isEclipse
+        ? isEn ? "🌑 Swept Back by the Eclipse Surge!" : "🌑 ถูกคลื่นสุริยคราสซัดกลับสู่ฝั่ง!"
+        : isMaelstrom
         ? isEn ? "⚡ Cast Out by the Tempest Maelstrom!" : "⚡ ถูกพลังพายุอสนีบาทผลักกลับเขื่อน!"
         : isEn ? "🌀 Cast Out by the Abyssal Whirlpool!" : "🌀 ถูกพลังน้ำวนผลักกลับเขื่อน!",
       (body) => {
         const msg = document.createElement("p");
         msg.className = "intro-text";
-        msg.textContent = isMaelstrom
+        const maxEFailsEject =
+          typeof GameState.isBypassAccount === "function" && GameState.isBypassAccount() ? 9 : 3;
+        msg.textContent = isEclipse
+          ? isEn
+            ? `You failed ${maxEFailsEject} times in the Eclipse Abyssal Trench. You lost ${lostCoins} Coins (60%) and cannot re-enter until 06:00 tomorrow.`
+            : `คุณพลาดครบ ${maxEFailsEject} ครั้งในห้วงสมุทรสุริยคราส จึงถูกซัดกลับสู่ฝั่ง เสีย ${lostCoins} Coins (60%) และเข้าใหม่ได้อีกทีพรุ่งนี้เวลา 06:00 น.`
+          : isMaelstrom
           ? isEn
             ? `You failed 3 times in Tempest Maelstrom. You lost ${lostCoins} Coins (60%) and cannot re-enter until 06:00 tomorrow.`
             : `คุณพลาดครบ 3 ครั้งในวังวนอสนีบาท จึงถูกส่งกลับมาที่เขื่อน เสีย ${lostCoins} Coins (60%) และเข้าใหม่ได้อีกทีพรุ่งนี้เวลา 06:00 น.`
@@ -8806,6 +9290,7 @@
     openMissionCompletePrompt,
     openSpotUnlockPrompt,
     openAbyssVictoryModal,
+    openEclipseFishQuotaModal,
     openNestRewardModal,
     onSecretSpotEjected,
     onAbyssEjected,

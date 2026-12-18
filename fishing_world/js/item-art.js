@@ -104,6 +104,53 @@ window.ItemArt = (function () {
         ctx.arc(cx + dx, cy - 2 + idx * 3, 2, 0, Math.PI * 2);
         ctx.fill();
       });
+    } else if (id === "eclipse_bait") {
+      // เหยื่อสุริยคราส: อัญมณีสุริยันดับขอบเพลิงทอง + ตะขอทองคำเรืองแสง
+      const corona = ctx.createRadialGradient(cx, cy, 4, cx, cy, 22);
+      corona.addColorStop(0, "rgba(253, 224, 71, 0.95)");
+      corona.addColorStop(0.5, "rgba(234, 88, 12, 0.78)");
+      corona.addColorStop(1, "rgba(153, 27, 27, 0)");
+      ctx.fillStyle = corona;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      // เปลวเพลิงสุริยันรอบตัวเหยื่อ
+      ctx.fillStyle = "#f97316";
+      for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a - 0.18) * 10, cy + Math.sin(a - 0.18) * 10);
+        ctx.lineTo(cx + Math.cos(a) * 18, cy + Math.sin(a) * 18);
+        ctx.lineTo(cx + Math.cos(a + 0.18) * 10, cy + Math.sin(a + 0.18) * 10);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // วงแหวนทองคำสุริยคราส
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath();
+      ctx.arc(cx, cy, 11.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // แกนกลางนิลสุริยคราส
+      ctx.fillStyle = "#1c0907";
+      ctx.beginPath();
+      ctx.arc(cx - 1.2, cy - 0.5, 8.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // ประกายอัญมณี + ตะขอทอง
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath();
+      ctx.arc(cx + 5.5, cy - 4.5, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + 10);
+      ctx.lineTo(cx, cy + 15);
+      ctx.arc(cx + 3.5, cy + 15, 3.5, Math.PI, 0, true);
+      ctx.stroke();
     } else {
       // golden_bait
       ctx.fillStyle = "#facc15";
@@ -465,6 +512,86 @@ window.ItemArt = (function () {
     ctx.restore();
   }
 
+  function drawCharmIcon(ctx, id, w, h) {
+    const cx = w * 0.5;
+    const cy = h * 0.52;
+    const isLv2 = id === "charm_2";
+
+    ctx.save();
+    if (isLv2) {
+      const aura = ctx.createRadialGradient(cx, cy, 4, cx, cy, 24);
+      aura.addColorStop(0, "rgba(253, 224, 71, 0.55)");
+      aura.addColorStop(1, "rgba(234, 88, 12, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // ชายผ้าพริ้วด้านหลัง
+    ctx.fillStyle = isLv2 ? "#991b1b" : "#c2410c";
+    ctx.beginPath();
+    ctx.moveTo(cx + 12, cy - 3);
+    ctx.quadraticCurveTo(cx + 23, cy - 9, cx + 26, cy - 2);
+    ctx.lineTo(cx + 18, cy + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(cx + 11, cy + 1);
+    ctx.quadraticCurveTo(cx + 22, cy + 4, cx + 24, cy + 11);
+    ctx.lineTo(cx + 15, cy + 8);
+    ctx.closePath();
+    ctx.fill();
+
+    // ตัวผ้าคาดศีรษะโค้งมีมิติ
+    ctx.fillStyle = isLv2 ? "#b91c1c" : "#ea580c";
+    ctx.beginPath();
+    ctx.ellipse(cx - 2, cy, 17, 7.5, -0.08, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = isLv2 ? "#fde047" : "#fed7aa";
+    ctx.lineWidth = isLv2 ? 2.2 : 1.5;
+    ctx.stroke();
+
+    // แถบกลาง
+    ctx.fillStyle = isLv2 ? "#450a0a" : "#7c2d12";
+    ctx.beginPath();
+    ctx.ellipse(cx - 2, cy + 1.2, 13.5, 4.2, -0.08, 0, Math.PI * 2);
+    ctx.fill();
+
+    // ตรากลางหน้าผาก
+    if (isLv2) {
+      // ปีกทองคู่ + อัญมณีมังกร
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath();
+      ctx.moveTo(cx - 12, cy - 2);
+      ctx.lineTo(cx - 7, cy - 11);
+      ctx.lineTo(cx - 3, cy - 3);
+      ctx.moveTo(cx + 8, cy - 2);
+      ctx.lineTo(cx + 3, cy - 11);
+      ctx.lineTo(cx - 1, cy - 3);
+      ctx.fill();
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.arc(cx - 2, cy - 2, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath();
+      ctx.arc(cx - 2, cy - 2, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // ตราเพชรเงินนักตกปลา
+      ctx.fillStyle = "#e2e8f0";
+      ctx.beginPath();
+      ctx.moveTo(cx - 2, cy - 6);
+      ctx.lineTo(cx + 3, cy - 1);
+      ctx.lineTo(cx - 2, cy + 4);
+      ctx.lineTo(cx - 7, cy - 1);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function createItemCanvas(category, item, width = 64, height = 52) {
     const canvas = document.createElement("canvas");
     canvas.width = width;
@@ -484,6 +611,8 @@ window.ItemArt = (function () {
       drawFoodIcon(ctx, id, null, width, height);
     } else if (category === "cook") {
       drawFoodIcon(ctx, id, item && item.style, width, height);
+    } else if (category === "charm") {
+      drawCharmIcon(ctx, id, width, height);
     } else if (category === "bag") {
       drawRecycleBag(ctx, id, width * 0.5, height * 0.52, 1.15);
     } else if (category === "junk") {
@@ -735,6 +864,81 @@ window.ItemArt = (function () {
     activeRaf = requestAnimationFrame(frame);
   }
 
+  function drawAvatarHeadband(ctx, r, facing, opts) {
+    const charmId =
+      opts && opts.charmId !== undefined
+        ? opts.charmId
+        : (window.GameState && GameState.profile && GameState.profile.equippedCharmId) || "";
+    if (charmId !== "charm_1" && charmId !== "charm_2") return;
+    const isLv2 = charmId === "charm_2";
+    const bandY = -r * 0.34;
+    const bandH = Math.max(2.4, r * 0.24);
+    if (facing === "side") {
+      ctx.fillStyle = isLv2 ? "#991b1b" : "#c2410c";
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.82, bandY);
+      ctx.lineTo(-r * 1.45, bandY - r * 0.16);
+      ctx.lineTo(-r * 1.28, bandY + bandH * 0.9);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = isLv2 ? "#dc2626" : "#ea580c";
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.86, bandY - bandH * 0.5, r * 1.72, bandH, bandH * 0.45);
+      ctx.fill();
+      if (isLv2) {
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = Math.max(1, r * 0.08);
+        ctx.stroke();
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.arc(r * 0.56, bandY, Math.max(1.8, r * 0.18), 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = "#e2e8f0";
+        ctx.beginPath();
+        ctx.arc(r * 0.56, bandY, Math.max(1.4, r * 0.14), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      ctx.fillStyle = isLv2 ? "#dc2626" : "#ea580c";
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.88, bandY - bandH * 0.5, r * 1.76, bandH, bandH * 0.45);
+      ctx.fill();
+      if (isLv2) {
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = Math.max(1, r * 0.08);
+        ctx.stroke();
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.34, bandY - bandH * 0.4);
+        ctx.lineTo(-r * 0.2, bandY - r * 0.38);
+        ctx.lineTo(-r * 0.06, bandY - bandH * 0.4);
+        ctx.moveTo(r * 0.34, bandY - bandH * 0.4);
+        ctx.lineTo(r * 0.2, bandY - r * 0.38);
+        ctx.lineTo(r * 0.06, bandY - bandH * 0.4);
+        ctx.fill();
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath();
+        ctx.arc(0, bandY, Math.max(2.0, r * 0.21), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath();
+        ctx.arc(0, bandY, Math.max(0.9, r * 0.09), 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = "#e2e8f0";
+        ctx.beginPath();
+        ctx.moveTo(0, bandY - r * 0.16);
+        ctx.lineTo(r * 0.16, bandY);
+        ctx.lineTo(0, bandY + r * 0.16);
+        ctx.lineTo(-r * 0.16, bandY);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  }
+
   function drawAvatarHead(ctx, x, y, r, isFemale, opts = {}) {
     if (!ctx) return;
     const facing = opts.facing || "front";
@@ -814,6 +1018,7 @@ window.ItemArt = (function () {
       ctx.moveTo(r * 0.24, r * 0.44);
       ctx.quadraticCurveTo(r * 0.52, r * 0.56, r * 0.74, r * 0.38);
       ctx.stroke();
+      drawAvatarHeadband(ctx, r, "side", opts);
       ctx.restore();
       return;
     }
@@ -914,6 +1119,8 @@ window.ItemArt = (function () {
     ctx.quadraticCurveTo(0, r * 0.59, r * 0.24, r * 0.41);
     ctx.stroke();
 
+    drawAvatarHeadband(ctx, r, "front", opts);
+
     ctx.restore();
   }
 
@@ -971,7 +1178,9 @@ window.ItemArt = (function () {
     ctx.fill();
 
     // ใบหน้า + ทรงผมตามเพศ (เรียวสมส่วน)
-    drawAvatarHead(ctx, 0, -16, 10.5, isFemale);
+    drawAvatarHead(ctx, 0, -16, 10.5, isFemale, {
+      charmId: avatar && avatar.charmId !== undefined ? avatar.charmId : undefined
+    });
 
     ctx.restore();
   }

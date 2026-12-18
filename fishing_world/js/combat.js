@@ -21,7 +21,7 @@ window.Combat = (function () {
 
   function maybeTriggerFishingRaid(delayMs) {
     const r = GameState.round;
-    if (GameState.profile.spotId === "emerald_abyss" || GameState.profile.spotId === "tempest_maelstrom") return;
+    if (GameState.profile.spotId === "emerald_abyss" || GameState.profile.spotId === "tempest_maelstrom" || GameState.profile.spotId === "eclipse_trench") return;
     if (!window.MiniGame || typeof MiniGame.start !== "function") return;
     if (isRaidBlockedNow()) return;
     if (raidCooldownRounds > 0) {
@@ -140,12 +140,30 @@ window.Combat = (function () {
     r.pullLevel = 2;
     r.isFishRunning = false;
     r.fishRunTimer = 2.0 + Math.random() * 2.5;
+    r.catSavedThisRound = false;
     tiredAnnounced = false;
     lastTensionTier = 0;
     tensionSoundTimer = 0;
+
+    let catBuffText = "";
+    if (fishData.id === "solaris_emperor") {
+      const petObj = GameState.profile.catPet && GameState.profile.catPet.petCat;
+      if (petObj) {
+        const breed =
+          window.CatData && typeof CatData.getBreed === "function" ? CatData.getBreed(petObj.breedId) : null;
+        const meowPath = (breed && breed.meowSound) || "special/cat_meow_1.mp3";
+        if (window.AudioEngine) {
+          setTimeout(() => AudioEngine.play(meowPath, "alerts", { duck: true, volume: 1.05 }), 420);
+        }
+        const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+        catBuffText = isEn
+          ? " 🐱 Partner cat meows to brace the line (-18% tension)!"
+          : " 🐱 น้องแมวคู่หูร้องช่วยรั้งสาย (-18% แรงตึง)!";
+      }
+    }
     fishCueTimer = 1.5;
 
-    ScreenReader.announceAlert(`ติดปลาแล้ว! เริ่มต่อสู้ กดหมุนเก็บสาย และปรับแรงดึงให้เหมาะสม`);
+    ScreenReader.announceAlert(`ติดปลาแล้ว!${catBuffText} เริ่มต่อสู้ กดหมุนเก็บสาย และปรับแรงดึงให้เหมาะสม`);
   }
 
   function startTreasurePull(treasure) {
@@ -245,7 +263,9 @@ window.Combat = (function () {
     const tiredBonus = r.fishStamina < r.fishMaxStamina * 0.35 ? 1.45 : 1.0;
     const runSlowdown = r.isFishRunning ? 0.45 : 1.0;
     const bossResist =
-      r.activeFish.id === "storm_leviathan"
+      r.activeFish.id === "solaris_emperor"
+        ? 6.2
+        : r.activeFish.id === "storm_leviathan"
         ? 4.2
         : r.activeFish.id === "emerald_leviathan"
         ? 3.6
@@ -316,22 +336,51 @@ window.Combat = (function () {
     // คำนวณความตึงสายต่อเนื่อง (อิงขนาดตัวปลา ระยะเหวี่ยง และสภาพอากาศ)
     const effectivePull = beh.maxPull * (r.fishSizeScale || 1.0);
     const weatherTension = FishingDB.getWeather(r.weatherId).tensionMult || 1.0;
+    const hasCatBuff =
+      r.activeFish.id === "solaris_emperor" &&
+      !!(GameState.profile.catPet && GameState.profile.catPet.petCat);
+    const catTensionMult = hasCatBuff ? 0.82 : 1.0;
     const pullStress =
       (r.isFishRunning
         ? (effectivePull * 0.16 + r.pullLevel * 1.6) / line.maxTensionResist
         : (r.pullLevel * 1.0) / line.maxTensionResist) *
       cfg.tensionScale *
       (rod.tensionFactor || 1.0) *
-      weatherTension;
+      weatherTension *
+      catTensionMult;
 
     // ถ้าผู้เล่นลดแรงดึง (1-2) สายจะคลายตัวได้จริงแม้สู้กับปลาใหญ่
     const relax = r.pullLevel === 1 ? 15.0 : r.pullLevel === 2 ? 11.0 : r.pullLevel === 3 ? 5.5 : 1.5;
     r.tension = Math.max(0, Math.min(100, r.tension + (pullStress - relax) * dt));
 
+    if (hasCatBuff && r.tension >= 88 && !r.catSavedThisRound) {
+      r.catSavedThisRound = true;
+      r.tension = Math.max(0, r.tension - 20);
+      const petObj = GameState.profile.catPet && GameState.profile.catPet.petCat;
+      const breed =
+        petObj && window.CatData && typeof CatData.getBreed === "function"
+          ? CatData.getBreed(petObj.breedId)
+          : null;
+      const meowPath = (breed && breed.meowSound) || "special/cat_meow_1.mp3";
+      if (window.AudioEngine) {
+        AudioEngine.play(meowPath, "alerts", { duck: true, volume: 1.05 });
+      }
+      const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+      ScreenReader.announceAlert(
+        isEn
+          ? "🐱 Emergency cat rescue! Line tension dropped by 20%."
+          : "🐱 น้องแมวร้องช่วยชีวิต! คลายสายตึงลง 20%",
+        800
+      );
+    }
+
     // ถ้าปลาพุ่งหนีแล้วแรงดึงต่ำ ปลาอาจว่ายห่างออกเล็กน้อย
     if (r.isFishRunning && r.pullLevel <= 2) {
       const isSecretBossSpot =
-        !r.duel && (GameState.profile.spotId === "emerald_abyss" || GameState.profile.spotId === "tempest_maelstrom");
+        !r.duel &&
+        (GameState.profile.spotId === "emerald_abyss" ||
+          GameState.profile.spotId === "tempest_maelstrom" ||
+          GameState.profile.spotId === "eclipse_trench");
       const runPullbackMult = isSecretBossSpot ? 1.4 : 1.6;
       r.reelProgress = Math.max(0, r.reelProgress - beh.swimSpeed * runPullbackMult * dt);
       r.fishDistance = Math.min(95, r.floatDistance * (1 - r.reelProgress / 100));
@@ -394,6 +443,7 @@ window.Combat = (function () {
 
   function failEscape(reason) {
     const r = GameState.round;
+    const escapedFishId = r.activeFish ? r.activeFish.id : "";
     AudioEngine.play("combat/escape.mp3", "alerts", { duck: true });
     if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
       try { navigator.vibrate(110); } catch (e) {}
@@ -403,28 +453,36 @@ window.Combat = (function () {
     r.tension = 0;
     r.reelProgress = 0;
     r.lockoutUntil = Date.now() + 2900;
-    if (!r.duel && window.Fishing && typeof Fishing.changePlayerHp === "function") {
-      Fishing.changePlayerHp(-6);
+    if (!r.duel && window.Fishing) {
+      if (typeof Fishing.applyFishingHpDrain === "function") Fishing.applyFishingHpDrain(6);
+      else if (typeof Fishing.changePlayerHp === "function") Fishing.changePlayerHp(-6);
     }
 
     let abyssMsgSuffix = "";
     const curSpot = GameState.profile.spotId;
-    if (!r.duel && (curSpot === "emerald_abyss" || curSpot === "tempest_maelstrom")) {
+    const countAsSecretBossFail =
+      curSpot === "emerald_abyss" ||
+      curSpot === "tempest_maelstrom" ||
+      (curSpot === "eclipse_trench" && escapedFishId === "solaris_emperor");
+    if (!r.duel && countAsSecretBossFail) {
       const p = GameState.profile;
       const dayKey = getAbyssDayKey0600();
+      const isEclipse = curSpot === "eclipse_trench";
       const isMaelstrom = curSpot === "tempest_maelstrom";
-      const failsKey = isMaelstrom ? "maelstromFails" : "abyssFails";
-      const failsDayProp = isMaelstrom ? "maelstromFailsDayKey" : "abyssFailsDayKey";
-      const lockDayProp = isMaelstrom ? "maelstromLockDayKey" : "abyssLockDayKey";
-      const coinLossRate = isMaelstrom ? 0.6 : 0.5;
-      const coinLossPct = isMaelstrom ? 60 : 50;
+      const failsKey = isEclipse ? "eclipseFails" : isMaelstrom ? "maelstromFails" : "abyssFails";
+      const failsDayProp = isEclipse ? "eclipseFailsDayKey" : isMaelstrom ? "maelstromFailsDayKey" : "abyssFailsDayKey";
+      const lockDayProp = isEclipse ? "eclipseLockDayKey" : isMaelstrom ? "maelstromLockDayKey" : "abyssLockDayKey";
+      const isTesterEclipse = typeof GameState.isBypassAccount === "function" && GameState.isBypassAccount();
+      const maxFails = isEclipse && isTesterEclipse ? 9 : 3;
+      const coinLossRate = isEclipse || isMaelstrom ? 0.6 : 0.5;
+      const coinLossPct = isEclipse || isMaelstrom ? 60 : 50;
 
       if (p[failsDayProp] !== dayKey) {
         p[failsDayProp] = dayKey;
         p[failsKey] = 0;
       }
       p[failsKey] = (Number(p[failsKey]) || 0) + 1;
-      if (p[failsKey] >= 3) {
+      if (p[failsKey] >= maxFails) {
         p[failsKey] = 0;
         const curCoins = Number(p.coins) || 0;
         const lostCoins = Math.floor(curCoins * coinLossRate);
@@ -455,8 +513,8 @@ window.Combat = (function () {
         GameState.save();
         const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
         const ejectMsg = isEn
-          ? `${reason} — 3 failures reached! Cast out, losing ${lostCoins} Coins (${coinLossPct}%). Reopens tomorrow at 06:00.`
-          : `${reason} — พลาดครบ 3 ครั้ง! ถูกซัดกลับออกมา เสีย ${lostCoins} Coins (${coinLossPct}%) และเข้าใหม่ได้พรุ่งนี้ 06:00 น.`;
+          ? `${reason} — ${maxFails} failures reached! Cast out, losing ${lostCoins} Coins (${coinLossPct}%). Reopens tomorrow at 06:00.`
+          : `${reason} — พลาดครบ ${maxFails} ครั้ง! ถูกซัดกลับออกมา เสีย ${lostCoins} Coins (${coinLossPct}%) และเข้าใหม่ได้พรุ่งนี้ 06:00 น.`;
         ScreenReader.announceResult(ejectMsg);
         setTimeout(() => {
           if (window.UI && typeof UI.onSecretSpotEjected === "function") {
@@ -469,7 +527,7 @@ window.Combat = (function () {
         }, 2300);
         return;
       }
-      const left = 3 - p[failsKey];
+      const left = maxFails - p[failsKey];
       const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
       abyssMsgSuffix = isEn ? ` (${left} attempts left)` : ` (พลาดได้อีก ${left} ครั้ง)`;
     }
@@ -598,20 +656,71 @@ window.Combat = (function () {
           }
         }
         if (fish.id === "emerald_leviathan" || fish.id === "abyss_gargoyle") {
-          profile.abyssClearedDayKey = getAbyssDayKey0600();
-          if (typeof GameState.reclaimChartBonusGoldenBait === "function") GameState.reclaimChartBonusGoldenBait();
-          else profile.activeSecretChartSpotId = "";
+          const dayKey = getAbyssDayKey0600();
+          if (profile.activeSecretChartSpotId === "emerald_abyss") {
+            profile.abyssClearedDayKey = dayKey;
+            if (typeof GameState.reclaimChartBonusGoldenBait === "function") GameState.reclaimChartBonusGoldenBait();
+            else profile.activeSecretChartSpotId = "";
+          } else {
+            if (profile.abyssClearCountDayKey !== dayKey) {
+              profile.abyssClearCountDayKey = dayKey;
+              profile.abyssClearCount = 0;
+            }
+            profile.abyssClearCount = Math.min(3, (Number(profile.abyssClearCount) || 0) + 1);
+            if (profile.abyssClearCount >= 3) {
+              profile.abyssClearedDayKey = dayKey;
+            }
+          }
         } else if (fish.id === "storm_leviathan" || fish.id === "thunder_shark") {
-          profile.maelstromClearedDayKey = getAbyssDayKey0600();
+          const dayKey = getAbyssDayKey0600();
+          if (profile.activeSecretChartSpotId === "tempest_maelstrom") {
+            profile.maelstromClearedDayKey = dayKey;
+            if (typeof GameState.reclaimChartBonusGoldenBait === "function") GameState.reclaimChartBonusGoldenBait();
+            else profile.activeSecretChartSpotId = "";
+          } else {
+            if (profile.maelstromClearCountDayKey !== dayKey) {
+              profile.maelstromClearCountDayKey = dayKey;
+              profile.maelstromClearCount = 0;
+            }
+            profile.maelstromClearCount = Math.min(3, (Number(profile.maelstromClearCount) || 0) + 1);
+            if (profile.maelstromClearCount >= 3) {
+              profile.maelstromClearedDayKey = dayKey;
+            }
+          }
+        } else if (fish.id === "solaris_emperor") {
+          const dayKey = getAbyssDayKey0600();
+          const isTesterEclipse = typeof GameState.isBypassAccount === "function" && GameState.isBypassAccount();
+          const maxEclipseBoss = isTesterEclipse ? 3 : 1;
+          if (profile.eclipseBossClearCountDayKey !== dayKey) {
+            profile.eclipseBossClearCountDayKey = dayKey;
+            profile.eclipseBossClearCount = 0;
+          }
+          profile.eclipseBossClearCount = Math.min(maxEclipseBoss, (Number(profile.eclipseBossClearCount) || 0) + 1);
+          if (profile.eclipseBossClearCount >= maxEclipseBoss) {
+            profile.eclipseClearedDayKey = dayKey;
+          }
           if (typeof GameState.reclaimChartBonusGoldenBait === "function") GameState.reclaimChartBonusGoldenBait();
           else profile.activeSecretChartSpotId = "";
+        } else if (profile.spotId === "eclipse_trench") {
+          const dayKey = getAbyssDayKey0600();
+          const isTesterEclipse = typeof GameState.isBypassAccount === "function" && GameState.isBypassAccount();
+          const maxEclipseFish = isTesterEclipse ? 90 : 30;
+          if (profile.eclipseFishCountDayKey !== dayKey) {
+            profile.eclipseFishCountDayKey = dayKey;
+            profile.eclipseFishCount = 0;
+          }
+          profile.eclipseFishCount = Math.min(maxEclipseFish, (Number(profile.eclipseFishCount) || 0) + 1);
+          if (profile.eclipseFishCount >= maxEclipseFish) {
+            profile.eclipseClearedDayKey = dayKey;
+          }
         }
         Missions.onFishCaught(fish, weight, profile.selectedBaitId, r.castLevel);
         claimableMissions = Missions.getClaimableMissions();
         newlyUnlockedSpots = Missions.checkSpotUnlocks();
-        if (window.Fishing && typeof Fishing.changePlayerHp === "function") {
+        if (window.Fishing) {
           const fightDrain = Math.min(12, 4 + (fish.rarityTier || 1) * 2);
-          Fishing.changePlayerHp(-fightDrain);
+          if (typeof Fishing.applyFishingHpDrain === "function") Fishing.applyFishingHpDrain(fightDrain);
+          else if (typeof Fishing.changePlayerHp === "function") Fishing.changePlayerHp(-fightDrain);
         }
         GameState.save();
       }
@@ -648,7 +757,8 @@ window.Combat = (function () {
         fish.id === "abyss_gargoyle" ||
         fish.id === "emerald_leviathan" ||
         fish.id === "thunder_shark" ||
-        fish.id === "storm_leviathan";
+        fish.id === "storm_leviathan" ||
+        fish.id === "solaris_emperor";
       if (!inDuel && isSecretBossOrMiniBoss && window.CloudAuth && CloudAuth.getCurrentUsername()) {
         CloudAuth.broadcastRareCatch(profile.spotId, fish.name, weight);
       }
@@ -691,8 +801,17 @@ window.Combat = (function () {
       (fish.id === "emerald_leviathan" ||
         fish.id === "abyss_gargoyle" ||
         fish.id === "storm_leviathan" ||
-        fish.id === "thunder_shark");
-    const hasCelebration = isAbyssBossCatch || claimableMissions.length > 0 || newlyUnlockedSpots.length > 0;
+        fish.id === "thunder_shark" ||
+        fish.id === "solaris_emperor");
+    const maxEclipseFishLimit = typeof GameState.isBypassAccount === "function" && GameState.isBypassAccount() ? 90 : 30;
+    const isEclipseQuotaReached =
+      !inDuel &&
+      !isNuisance &&
+      fish.id !== "solaris_emperor" &&
+      profile.spotId === "eclipse_trench" &&
+      profile.eclipseFishCountDayKey === getAbyssDayKey0600() &&
+      (Number(profile.eclipseFishCount) || 0) >= maxEclipseFishLimit;
+    const hasCelebration = isAbyssBossCatch || isEclipseQuotaReached || claimableMissions.length > 0 || newlyUnlockedSpots.length > 0;
     r.lockoutUntil = Date.now() + (hasCelebration ? 4500 : 2900);
     FishAI.populateSpot();
 
@@ -713,6 +832,8 @@ window.Combat = (function () {
         };
         if (isAbyssBossCatch && typeof UI.openAbyssVictoryModal === "function") {
           UI.openAbyssVictoryModal(fish, weight, lengthCm, earnedCoins, earnedTokens, afterBoss);
+        } else if (isEclipseQuotaReached && typeof UI.openEclipseFishQuotaModal === "function") {
+          UI.openEclipseFishQuotaModal(afterBoss);
         } else {
           afterBoss();
         }
@@ -768,8 +889,9 @@ window.Combat = (function () {
       msg = `เปิด${tr.name}! ได้รับ ${coins} Coins และ ${tokens} Rare Tokens${gotGold ? " พร้อมเหยื่อทองคำ 1 ชิ้น" : ""}`;
     }
 
-    if (!r.duel && window.Fishing && typeof Fishing.changePlayerHp === "function") {
-      Fishing.changePlayerHp(-3);
+    if (!r.duel && window.Fishing) {
+      if (typeof Fishing.applyFishingHpDrain === "function") Fishing.applyFishingHpDrain(3);
+      else if (typeof Fishing.changePlayerHp === "function") Fishing.changePlayerHp(-3);
     }
     GameState.save();
     setTimeout(() => ScreenReader.announceResult(msg), 180);
