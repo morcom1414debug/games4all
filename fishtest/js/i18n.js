@@ -905,6 +905,8 @@ window.I18N = (function () {
     "เหยื่อทองคำ": "Golden Bait",
     "เหยื่อสุริยคราส": "Solaris Eclipse Bait",
     "มหาเทพมังกรสุริยันเท่านั้น (ด่าน 11 ระยะ 3)": "Solaris Abyssal Emperor only (Stage 11, Far 3)",
+    "ผ้าคาดศีรษะนักตกปลา": "Angler's Stamina Headband",
+    "ผ้าคาดศีรษะมังกรทอง": "Golden Dragon Crown Band",
     "เหยื่อปลอม": "Artificial Lure",
     "ไส้เดือน": "Earthworm",
     "ขนมปัง": "Bread Dough",

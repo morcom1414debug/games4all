@@ -4,6 +4,24 @@
   const HOOK_WINDOWS = { 1: 4.2, 2: 2.8, 3: 1.9 };
   let lastHpWarnTier = 0; // 0=ปกติ, 1=เริ่มล้า(<=55%), 2=วิกฤต(<=38%)
 
+  let hpDrainCarry = 0;
+
+  function getHpDrainMult() {
+    const id = GameState.profile && GameState.profile.equippedCharmId;
+    const ch = id && window.FishingDB && typeof FishingDB.getCharm === "function" ? FishingDB.getCharm(id) : null;
+    return ch && ch.hpDrainMult ? ch.hpDrainMult : 1.0;
+  }
+
+  function applyFishingHpDrain(baseLoss, silent = false) {
+    const loss = Math.max(0, Number(baseLoss) || 0) * getHpDrainMult() + hpDrainCarry;
+    const intLoss = Math.floor(loss);
+    hpDrainCarry = loss - intLoss;
+    if (intLoss > 0) {
+      return changePlayerHp(-intLoss, silent);
+    }
+    return typeof GameState.profile.playerHp === "number" ? GameState.profile.playerHp : 100;
+  }
+
   function changePlayerHp(delta, silent = false) {
     const p = GameState.profile;
     const prev = typeof p.playerHp === "number" ? p.playerHp : 100;
@@ -227,10 +245,12 @@
               const d = new Date(Date.now() - 6 * 60 * 60 * 1000);
               return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
             })();
+      const maxEclipseFish =
+        typeof GameState.isBypassAccount === "function" && GameState.isBypassAccount() ? 90 : 30;
       const isCleared =
         p.spotId === "eclipse_trench"
           ? p.eclipseClearedDayKey === dayKey ||
-            (p.eclipseFishCountDayKey === dayKey && (Number(p.eclipseFishCount) || 0) >= 30)
+            (p.eclipseFishCountDayKey === dayKey && (Number(p.eclipseFishCount) || 0) >= maxEclipseFish)
           : p.spotId === "emerald_abyss"
           ? p.abyssClearedDayKey === dayKey ||
             (p.abyssClearCountDayKey === dayKey && (Number(p.abyssClearCount) || 0) >= 3)
@@ -271,7 +291,7 @@
       if (p.selectedBaitId === "golden_bait" && (Number(p.chartBonusGoldenRemaining) || 0) > 0) {
         p.chartBonusGoldenRemaining = Math.max(0, (Number(p.chartBonusGoldenRemaining) || 0) - 1);
       }
-      changePlayerHp(-3);
+      applyFishingHpDrain(3);
     }
 
     r.phase = "cast_waiting";
@@ -506,6 +526,8 @@
   return {
     CAST_LABELS,
     changePlayerHp,
+    applyFishingHpDrain,
+    getHpDrainMult,
     setRodAngle,
     turnRod,
     setCastLevel,

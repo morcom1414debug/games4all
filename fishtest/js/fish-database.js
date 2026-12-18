@@ -141,7 +141,7 @@ window.FishingDB = (function () {
         minCaught: 20,
         minMaxWeight: 2.0,
         minTier3Plus: 0,
-        label: "ต้องปลดล็อกด่าน 3, จับราชันย์มังกรสมุทร ≥ 1 ตัว, มีน้องแมวคู่หู และสวมเบ็ด+สาย Lv.8 ครบชุด"
+        label: "ต้องปลดล็อกด่าน 3, จับบอสพญามัจฉามรกตหรือราชันย์มังกรสมุทร ≥ 1 ตัว, มีน้องแมวคู่หู และสวมเบ็ด+สาย Lv.8 ครบชุด"
       }
     }
   ];
@@ -872,6 +872,31 @@ window.FishingDB = (function () {
     { id: "maelstrom_conqueror", name: "🔱 จอมราชันย์แห่งพายุ", desc: "ปราบและจับบอสราชันย์มังกรสมุทรในวังวนอสนีบาทได้สำเร็จ" }
   ];
 
+  const CHARMS = [
+    {
+      id: "charm_1",
+      level: 1,
+      name: "ผ้าคาดศีรษะนักตกปลา",
+      nameEn: "Angler's Stamina Headband",
+      desc: "ลดการเสีย HP จากการตกปลาลง 25%",
+      descEn: "Reduces fishing HP drain by 25%",
+      hpDrainMult: 0.75,
+      price: 2500,
+      tokenPrice: 3
+    },
+    {
+      id: "charm_2",
+      level: 2,
+      name: "ผ้าคาดศีรษะมังกรทอง",
+      nameEn: "Golden Dragon Crown Band",
+      desc: "ลดการเสีย HP จากการตกปลาลง 50% (ครึ่งหนึ่ง)",
+      descEn: "Reduces fishing HP drain by 50% (half)",
+      hpDrainMult: 0.5,
+      price: 12000,
+      tokenPrice: 15
+    }
+  ];
+
   function pickTreasure() {
     const total = TREASURES.reduce((s, t) => s + t.weight, 0);
     let r = Math.random() * total;
@@ -890,6 +915,7 @@ window.FishingDB = (function () {
     LINES,
     FLOATS,
     BAGS,
+    CHARMS,
     SUPPLIES,
     COOK_RECIPES,
     TREASURES,
@@ -919,6 +945,7 @@ window.FishingDB = (function () {
     getRod: (idOrLv) => RODS.find((r) => r.id === idOrLv || r.level === idOrLv) || RODS[0],
     getLine: (idOrLv) => LINES.find((l) => l.id === idOrLv || l.level === idOrLv) || LINES[0],
     getFloat: (id) => FLOATS.find((f) => f.id === id) || FLOATS[0],
-    getBag: (id) => BAGS.find((b) => b.id === id) || BAGS[0]
+    getBag: (id) => BAGS.find((b) => b.id === id) || BAGS[0],
+    getCharm: (id) => CHARMS.find((c) => c.id === id) || null
   };
 })();
