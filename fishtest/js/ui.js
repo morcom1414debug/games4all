@@ -8412,14 +8412,14 @@
             activeCat.id === "boss"
               ? players.filter((u) => (Number(u.bossCount) || 0) > 0)
               : players.slice();
-          if (activeCat.id === "boss" && baseList.length <= 1) {
+          if (activeCat.id === "boss" && baseList.length === 0) {
             listWrap.innerHTML = "";
             const empty = document.createElement("div");
             empty.className = "modal-card";
             empty.innerHTML = `<div class="modal-card-info"><p>${
               isEnLb
-                ? "No boss rankings yet (at least 2 boss slayers required)."
-                : "ยังไม่มีอันดับผู้ปราบบอส (ต้องมีผู้ปราบบอสอย่างน้อย 2 คนขึ้นไป)"
+                ? "No boss slayers yet."
+                : "ยังไม่มีผู้ปราบบอสในขณะนี้"
             }</p></div>`;
             listWrap.appendChild(empty);
             return;
