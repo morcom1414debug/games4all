@@ -64,16 +64,22 @@ window.GameState = (function () {
     catPet: { streakDays: 0, todayKey: "", todayFedCount: 0, lastCompletedDayKey: "", pool: null, petCat: null },
     abyssLockDayKey: "",
     abyssClearedDayKey: "",
+    abyssClearCount: 0,
+    abyssClearCountDayKey: "",
     abyssFails: 0,
     abyssFailsDayKey: "",
     abyssStorySeen: false,
     maelstromLockDayKey: "",
     maelstromClearedDayKey: "",
+    maelstromClearCount: 0,
+    maelstromClearCountDayKey: "",
     maelstromFails: 0,
     maelstromFailsDayKey: "",
     maelstromStorySeen: false,
     eclipseLockDayKey: "",
     eclipseClearedDayKey: "",
+    eclipseFishCount: 0,
+    eclipseFishCountDayKey: "",
     eclipseFails: 0,
     eclipseFailsDayKey: "",
     eclipseStorySeen: false,
@@ -109,7 +115,8 @@ window.GameState = (function () {
       lure: 2,
       spinner_bait: 0,
       chum_bait: 0,
-      golden_bait: 0
+      golden_bait: 0,
+      eclipse_bait: 0
     },
     dex: {},
     missions: {},
@@ -285,6 +292,12 @@ window.GameState = (function () {
       pool: Array.isArray(cp.pool) ? cp.pool : null,
       petCat: cp.petCat && typeof cp.petCat === "object" ? cp.petCat : null
     };
+    next.abyssClearCount = Math.max(0, Math.min(3, Math.floor(Number(parsed.abyssClearCount) || 0)));
+    next.abyssClearCountDayKey = String(parsed.abyssClearCountDayKey || "");
+    next.maelstromClearCount = Math.max(0, Math.min(3, Math.floor(Number(parsed.maelstromClearCount) || 0)));
+    next.maelstromClearCountDayKey = String(parsed.maelstromClearCountDayKey || "");
+    next.eclipseFishCount = Math.max(0, Math.min(30, Math.floor(Number(parsed.eclipseFishCount) || 0)));
+    next.eclipseFishCountDayKey = String(parsed.eclipseFishCountDayKey || "");
     next.rodLevel = FishingDB.getRod(next.equippedRodId).level;
     next.lineLevel = FishingDB.getLine(next.equippedLineId).level;
     return next;
@@ -342,10 +355,25 @@ window.GameState = (function () {
       equippedFloatId: profile.equippedFloatId || "float_1",
       equippedBagId: profile.equippedBagId || "bag_1",
       goldenBait: Math.max(0, Math.floor(Number(profile.baits && profile.baits.golden_bait) || 0)),
+      eclipseBait: Math.max(0, Math.floor(Number(profile.baits && profile.baits.eclipse_bait) || 0)),
       secretSeaCharts: Math.max(0, Math.floor(Number(profile.secretSeaCharts) || 0)),
       stormLeviathanCount: Math.max(0, Math.floor(Number(profile.dex && profile.dex.storm_leviathan && profile.dex.storm_leviathan.count) || 0)),
       hasPetCat: !!(profile.catPet && profile.catPet.petCat),
-      catStreakDays: Math.max(0, Math.floor(Number(profile.catPet && profile.catPet.streakDays) || 0))
+      catStreakDays: Math.max(0, Math.floor(Number(profile.catPet && profile.catPet.streakDays) || 0)),
+      abyssClearCount: Math.max(0, Math.floor(Number(profile.abyssClearCount) || 0)),
+      abyssClearCountDayKey: String(profile.abyssClearCountDayKey || ""),
+      maelstromClearCount: Math.max(0, Math.floor(Number(profile.maelstromClearCount) || 0)),
+      maelstromClearCountDayKey: String(profile.maelstromClearCountDayKey || ""),
+      eclipseFishCount: Math.max(0, Math.floor(Number(profile.eclipseFishCount) || 0)),
+      eclipseFishCountDayKey: String(profile.eclipseFishCountDayKey || ""),
+      abyssLockDayKey: String(profile.abyssLockDayKey || ""),
+      maelstromLockDayKey: String(profile.maelstromLockDayKey || ""),
+      eclipseLockDayKey: String(profile.eclipseLockDayKey || ""),
+      abyssClearedDayKey: String(profile.abyssClearedDayKey || ""),
+      maelstromClearedDayKey: String(profile.maelstromClearedDayKey || ""),
+      eclipseClearedDayKey: String(profile.eclipseClearedDayKey || ""),
+      eclipseFails: Math.max(0, Math.floor(Number(profile.eclipseFails) || 0)),
+      eclipseFailsDayKey: String(profile.eclipseFailsDayKey || "")
     };
   }
 
@@ -427,6 +455,20 @@ window.GameState = (function () {
       profile.baits.golden_bait = Math.floor(rawGold);
     }
 
+    const rawEclipseBait = Number(profile.baits.eclipse_bait);
+    const eclipseBaitDiff = Number.isFinite(rawEclipseBait) ? Math.floor(rawEclipseBait) - verifiedEconomy.eclipseBait : 0;
+    if (!Number.isFinite(rawEclipseBait) || rawEclipseBait < 0) {
+      profile.baits.eclipse_bait = verifiedEconomy.eclipseBait;
+    } else if (eclipseBaitDiff > 0) {
+      if (eclipseBaitDiff === 1 && spentCoins >= 2500 && spentTokens >= 10) {
+        profile.baits.eclipse_bait = Math.floor(rawEclipseBait);
+      } else {
+        profile.baits.eclipse_bait = verifiedEconomy.eclipseBait;
+      }
+    } else {
+      profile.baits.eclipse_bait = Math.floor(rawEclipseBait);
+    }
+
     [
       ["ownedRods", "equippedRodId", "rod_1", "rodLevel", (id) => FishingDB.getRod(id).level],
       ["ownedLines", "equippedLineId", "line_1", "lineLevel", (id) => FishingDB.getLine(id).level],
@@ -484,6 +526,62 @@ window.GameState = (function () {
     if (!verifiedEconomy.hasPetCat && profile.catPet && profile.catPet.petCat) {
       if (verifiedEconomy.catStreakDays < 6) {
         profile.catPet.petCat = null;
+      }
+    }
+
+    // Guard Stage 9-11 daily boss quotas & lockouts against console resets
+    const curDayKeyGuard = getDayKey0600();
+    if (verifiedEconomy.abyssClearCountDayKey === curDayKeyGuard) {
+      if (profile.abyssClearCountDayKey !== curDayKeyGuard) {
+        profile.abyssClearCountDayKey = curDayKeyGuard;
+        profile.abyssClearCount = verifiedEconomy.abyssClearCount;
+      } else if ((Number(profile.abyssClearCount) || 0) < verifiedEconomy.abyssClearCount) {
+        profile.abyssClearCount = verifiedEconomy.abyssClearCount;
+      }
+    }
+    if (verifiedEconomy.maelstromClearCountDayKey === curDayKeyGuard) {
+      if (profile.maelstromClearCountDayKey !== curDayKeyGuard) {
+        profile.maelstromClearCountDayKey = curDayKeyGuard;
+        profile.maelstromClearCount = verifiedEconomy.maelstromClearCount;
+      } else if ((Number(profile.maelstromClearCount) || 0) < verifiedEconomy.maelstromClearCount) {
+        profile.maelstromClearCount = verifiedEconomy.maelstromClearCount;
+      }
+    }
+    if (verifiedEconomy.eclipseFishCountDayKey === curDayKeyGuard) {
+      if (profile.eclipseFishCountDayKey !== curDayKeyGuard) {
+        profile.eclipseFishCountDayKey = curDayKeyGuard;
+        profile.eclipseFishCount = verifiedEconomy.eclipseFishCount;
+      } else if ((Number(profile.eclipseFishCount) || 0) < verifiedEconomy.eclipseFishCount) {
+        profile.eclipseFishCount = verifiedEconomy.eclipseFishCount;
+      }
+    }
+    if (verifiedEconomy.abyssLockDayKey === curDayKeyGuard && profile.abyssLockDayKey !== curDayKeyGuard) {
+      profile.abyssLockDayKey = curDayKeyGuard;
+    }
+    if (verifiedEconomy.maelstromLockDayKey === curDayKeyGuard && profile.maelstromLockDayKey !== curDayKeyGuard) {
+      profile.maelstromLockDayKey = curDayKeyGuard;
+    }
+    if (verifiedEconomy.eclipseLockDayKey === curDayKeyGuard && profile.eclipseLockDayKey !== curDayKeyGuard) {
+      profile.eclipseLockDayKey = curDayKeyGuard;
+    }
+    if (verifiedEconomy.abyssClearedDayKey === curDayKeyGuard && profile.abyssClearedDayKey !== curDayKeyGuard) {
+      profile.abyssClearedDayKey = curDayKeyGuard;
+    }
+    if (verifiedEconomy.maelstromClearedDayKey === curDayKeyGuard && profile.maelstromClearedDayKey !== curDayKeyGuard) {
+      profile.maelstromClearedDayKey = curDayKeyGuard;
+    }
+    if (verifiedEconomy.eclipseClearedDayKey === curDayKeyGuard && profile.eclipseClearedDayKey !== curDayKeyGuard) {
+      profile.eclipseClearedDayKey = curDayKeyGuard;
+    }
+    if (
+      verifiedEconomy.eclipseFailsDayKey === curDayKeyGuard &&
+      profile.eclipseLockDayKey !== curDayKeyGuard
+    ) {
+      if (profile.eclipseFailsDayKey !== curDayKeyGuard) {
+        profile.eclipseFailsDayKey = curDayKeyGuard;
+        profile.eclipseFails = verifiedEconomy.eclipseFails;
+      } else if ((Number(profile.eclipseFails) || 0) < verifiedEconomy.eclipseFails) {
+        profile.eclipseFails = verifiedEconomy.eclipseFails;
       }
     }
 

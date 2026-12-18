@@ -218,6 +218,16 @@ window.FishingDB = (function () {
       price: 120,
       packSize: 1,
       targets: ["legendary", "golden", "chado", "kang", "mekong"]
+    },
+    {
+      id: "eclipse_bait",
+      name: "เหยื่อสุริยคราส",
+      suitable: "มหาเทพมังกรสุริยันเท่านั้น (ด่าน 11 ระยะ 3)",
+      attraction: 2.2,
+      price: 2500,
+      tokenPrice: 10,
+      packSize: 1,
+      targets: ["solaris_emperor"]
     }
   ];
 

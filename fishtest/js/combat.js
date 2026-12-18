@@ -466,7 +466,7 @@ window.Combat = (function () {
       const failsKey = isEclipse ? "eclipseFails" : isMaelstrom ? "maelstromFails" : "abyssFails";
       const failsDayProp = isEclipse ? "eclipseFailsDayKey" : isMaelstrom ? "maelstromFailsDayKey" : "abyssFailsDayKey";
       const lockDayProp = isEclipse ? "eclipseLockDayKey" : isMaelstrom ? "maelstromLockDayKey" : "abyssLockDayKey";
-      const maxFails = isEclipse ? 2 : 3;
+      const maxFails = 3;
       const coinLossRate = isEclipse || isMaelstrom ? 0.6 : 0.5;
       const coinLossPct = isEclipse || isMaelstrom ? 60 : 50;
 
@@ -649,17 +649,51 @@ window.Combat = (function () {
           }
         }
         if (fish.id === "emerald_leviathan" || fish.id === "abyss_gargoyle") {
-          profile.abyssClearedDayKey = getAbyssDayKey0600();
-          if (typeof GameState.reclaimChartBonusGoldenBait === "function") GameState.reclaimChartBonusGoldenBait();
-          else profile.activeSecretChartSpotId = "";
+          const dayKey = getAbyssDayKey0600();
+          if (profile.activeSecretChartSpotId === "emerald_abyss") {
+            profile.abyssClearedDayKey = dayKey;
+            if (typeof GameState.reclaimChartBonusGoldenBait === "function") GameState.reclaimChartBonusGoldenBait();
+            else profile.activeSecretChartSpotId = "";
+          } else {
+            if (profile.abyssClearCountDayKey !== dayKey) {
+              profile.abyssClearCountDayKey = dayKey;
+              profile.abyssClearCount = 0;
+            }
+            profile.abyssClearCount = Math.min(3, (Number(profile.abyssClearCount) || 0) + 1);
+            if (profile.abyssClearCount >= 3) {
+              profile.abyssClearedDayKey = dayKey;
+            }
+          }
         } else if (fish.id === "storm_leviathan" || fish.id === "thunder_shark") {
-          profile.maelstromClearedDayKey = getAbyssDayKey0600();
-          if (typeof GameState.reclaimChartBonusGoldenBait === "function") GameState.reclaimChartBonusGoldenBait();
-          else profile.activeSecretChartSpotId = "";
+          const dayKey = getAbyssDayKey0600();
+          if (profile.activeSecretChartSpotId === "tempest_maelstrom") {
+            profile.maelstromClearedDayKey = dayKey;
+            if (typeof GameState.reclaimChartBonusGoldenBait === "function") GameState.reclaimChartBonusGoldenBait();
+            else profile.activeSecretChartSpotId = "";
+          } else {
+            if (profile.maelstromClearCountDayKey !== dayKey) {
+              profile.maelstromClearCountDayKey = dayKey;
+              profile.maelstromClearCount = 0;
+            }
+            profile.maelstromClearCount = Math.min(3, (Number(profile.maelstromClearCount) || 0) + 1);
+            if (profile.maelstromClearCount >= 3) {
+              profile.maelstromClearedDayKey = dayKey;
+            }
+          }
         } else if (fish.id === "solaris_emperor") {
           profile.eclipseClearedDayKey = getAbyssDayKey0600();
           if (typeof GameState.reclaimChartBonusGoldenBait === "function") GameState.reclaimChartBonusGoldenBait();
           else profile.activeSecretChartSpotId = "";
+        } else if (profile.spotId === "eclipse_trench") {
+          const dayKey = getAbyssDayKey0600();
+          if (profile.eclipseFishCountDayKey !== dayKey) {
+            profile.eclipseFishCountDayKey = dayKey;
+            profile.eclipseFishCount = 0;
+          }
+          profile.eclipseFishCount = Math.min(30, (Number(profile.eclipseFishCount) || 0) + 1);
+          if (profile.eclipseFishCount >= 30) {
+            profile.eclipseClearedDayKey = dayKey;
+          }
         }
         Missions.onFishCaught(fish, weight, profile.selectedBaitId, r.castLevel);
         claimableMissions = Missions.getClaimableMissions();
@@ -749,7 +783,14 @@ window.Combat = (function () {
         fish.id === "storm_leviathan" ||
         fish.id === "thunder_shark" ||
         fish.id === "solaris_emperor");
-    const hasCelebration = isAbyssBossCatch || claimableMissions.length > 0 || newlyUnlockedSpots.length > 0;
+    const isEclipseQuotaReached =
+      !inDuel &&
+      !isNuisance &&
+      fish.id !== "solaris_emperor" &&
+      profile.spotId === "eclipse_trench" &&
+      profile.eclipseFishCountDayKey === getAbyssDayKey0600() &&
+      (Number(profile.eclipseFishCount) || 0) >= 30;
+    const hasCelebration = isAbyssBossCatch || isEclipseQuotaReached || claimableMissions.length > 0 || newlyUnlockedSpots.length > 0;
     r.lockoutUntil = Date.now() + (hasCelebration ? 4500 : 2900);
     FishAI.populateSpot();
 
@@ -770,6 +811,8 @@ window.Combat = (function () {
         };
         if (isAbyssBossCatch && typeof UI.openAbyssVictoryModal === "function") {
           UI.openAbyssVictoryModal(fish, weight, lengthCm, earnedCoins, earnedTokens, afterBoss);
+        } else if (isEclipseQuotaReached && typeof UI.openEclipseFishQuotaModal === "function") {
+          UI.openEclipseFishQuotaModal(afterBoss);
         } else {
           afterBoss();
         }

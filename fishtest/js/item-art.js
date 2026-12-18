@@ -104,6 +104,53 @@ window.ItemArt = (function () {
         ctx.arc(cx + dx, cy - 2 + idx * 3, 2, 0, Math.PI * 2);
         ctx.fill();
       });
+    } else if (id === "eclipse_bait") {
+      // เหยื่อสุริยคราส: อัญมณีสุริยันดับขอบเพลิงทอง + ตะขอทองคำเรืองแสง
+      const corona = ctx.createRadialGradient(cx, cy, 4, cx, cy, 22);
+      corona.addColorStop(0, "rgba(253, 224, 71, 0.95)");
+      corona.addColorStop(0.5, "rgba(234, 88, 12, 0.78)");
+      corona.addColorStop(1, "rgba(153, 27, 27, 0)");
+      ctx.fillStyle = corona;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      // เปลวเพลิงสุริยันรอบตัวเหยื่อ
+      ctx.fillStyle = "#f97316";
+      for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a - 0.18) * 10, cy + Math.sin(a - 0.18) * 10);
+        ctx.lineTo(cx + Math.cos(a) * 18, cy + Math.sin(a) * 18);
+        ctx.lineTo(cx + Math.cos(a + 0.18) * 10, cy + Math.sin(a + 0.18) * 10);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // วงแหวนทองคำสุริยคราส
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath();
+      ctx.arc(cx, cy, 11.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // แกนกลางนิลสุริยคราส
+      ctx.fillStyle = "#1c0907";
+      ctx.beginPath();
+      ctx.arc(cx - 1.2, cy - 0.5, 8.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // ประกายอัญมณี + ตะขอทอง
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath();
+      ctx.arc(cx + 5.5, cy - 4.5, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + 10);
+      ctx.lineTo(cx, cy + 15);
+      ctx.arc(cx + 3.5, cy + 15, 3.5, Math.PI, 0, true);
+      ctx.stroke();
     } else {
       // golden_bait
       ctx.fillStyle = "#facc15";

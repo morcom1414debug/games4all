@@ -170,16 +170,23 @@
       if (r.castLevel < 3) {
         ScreenReader.announceStatus(
           isEn
-            ? "Casting at Near/Medium range — the Solaris Emperor only lurks at Far distance (3) with Golden Bait."
-            : "เหวี่ยงระยะใกล้–กลาง: มหาเทพมังกรสุริยันจะปรากฏตัวเฉพาะระยะไกลสุด (3) และกินเฉพาะเหยื่อทองคำเท่านั้น"
+            ? "Casting at Near/Medium range — the Solaris Emperor only lurks at Far distance (3) with Golden or Eclipse Bait."
+            : "เหวี่ยงระยะใกล้–กลาง: มหาเทพมังกรสุริยันจะปรากฏตัวเฉพาะระยะไกลสุด (3) และกินเฉพาะเหยื่อทองคำหรือเหยื่อสุริยคราสเท่านั้น"
         );
-      } else if (p.selectedBaitId !== "golden_bait") {
+      } else if (p.selectedBaitId !== "golden_bait" && p.selectedBaitId !== "eclipse_bait") {
         ScreenReader.announceStatus(
           isEn
-            ? "At Far distance! Switch to Golden Bait if you want to lure the Solaris Emperor."
-            : "ถึงระยะไกลสุดแล้ว! หากต้องการล่อมหาเทพมังกรสุริยัน ต้องใช้เหยื่อทองคำเท่านั้น"
+            ? "At Far distance! Switch to Golden Bait or Solaris Eclipse Bait to lure the Solaris Emperor."
+            : "ถึงระยะไกลสุดแล้ว! หากต้องการล่อมหาเทพมังกรสุริยัน ต้องใช้เหยื่อทองคำหรือเหยื่อสุริยคราสเท่านั้น"
         );
       }
+    } else if (p.selectedBaitId === "eclipse_bait") {
+      const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+      ScreenReader.announceStatus(
+        isEn
+          ? "Solaris Eclipse Bait only lures the Solaris Emperor in Stage 11! Other fish will only sniff and swim past."
+          : "เหยื่อสุริยคราสล่อได้เฉพาะมหาเทพมังกรสุริยันในด่าน 11 เท่านั้น! ปลาตัวอื่นจะแค่มาดมแล้วว่ายผ่านไป"
+      );
     }
     const interest = r.activeFish.behavior.baitInterest;
     const flt = FishingDB.getFloat(p.equippedFloatId);
@@ -222,17 +229,20 @@
             })();
       const isCleared =
         p.spotId === "eclipse_trench"
-          ? p.eclipseClearedDayKey === dayKey
+          ? p.eclipseClearedDayKey === dayKey ||
+            (p.eclipseFishCountDayKey === dayKey && (Number(p.eclipseFishCount) || 0) >= 30)
           : p.spotId === "emerald_abyss"
-          ? p.abyssClearedDayKey === dayKey
-          : p.maelstromClearedDayKey === dayKey;
+          ? p.abyssClearedDayKey === dayKey ||
+            (p.abyssClearCountDayKey === dayKey && (Number(p.abyssClearCount) || 0) >= 3)
+          : p.maelstromClearedDayKey === dayKey ||
+            (p.maelstromClearCountDayKey === dayKey && (Number(p.maelstromClearCount) || 0) >= 3);
       if (isCleared) {
         const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
         AudioEngine.play("system/fail.mp3", "alerts");
         ScreenReader.announceAlert(
           isEn
-            ? "You have already caught today's Boss here (1 per day)! Change spot or return tomorrow at 06:00."
-            : "วันนี้คุณตกบอสในด่านนี้ครบโควตาแล้ว (จำกัดวันละ 1 ตัว) กรุณาเปลี่ยนจุดหรือกลับมาใหม่พรุ่งนี้ 06:00 น."
+            ? "You have already reached today's Boss limit here! Change spot or return tomorrow at 06:00."
+            : "วันนี้คุณตกบอสในด่านนี้ครบโควตาแล้ว กรุณาเปลี่ยนจุดหรือกลับมาใหม่พรุ่งนี้ 06:00 น."
         );
         return;
       }
@@ -380,14 +390,21 @@
       const p = GameState.profile;
       const bait = FishingDB.getBait(p.selectedBaitId);
       const isAbyss = p.spotId === "emerald_abyss" || p.spotId === "tempest_maelstrom";
+      const isEclipseBait = bait.id === "eclipse_bait";
       const isEclipseBoss = p.spotId === "eclipse_trench" && r.activeFish.id === "solaris_emperor";
-      const likesBait = isAbyss || isEclipseBoss
+      const likesBait = isEclipseBait
+        ? isEclipseBoss && r.castLevel === 3
+        : isAbyss || isEclipseBoss
         ? bait.id === "golden_bait"
         : bait.targets.includes(r.activeFish.id) || bait.id === "golden_bait";
-      const passChance = isEclipseBoss
+      const passChance = isEclipseBait
+        ? isEclipseBoss && r.castLevel === 3
+          ? 0.44
+          : 1.0
+        : isEclipseBoss
         ? bait.id !== "golden_bait" || r.castLevel < 3
           ? 1.0
-          : 0.80
+          : 0.72
         : isAbyss
         ? bait.id !== "golden_bait" || r.castLevel === 1
           ? 1.0
@@ -409,7 +426,7 @@
         : likesBait
         ? 0.12
         : 0.6;
-      const allowSkip = isAbyss || (r.baitSkipCount || 0) < 2;
+      const allowSkip = isAbyss || isEclipseBait || (r.baitSkipCount || 0) < 2;
 
       if (allowSkip && Math.random() < passChance) {
         r.baitSkipCount = (r.baitSkipCount || 0) + 1;

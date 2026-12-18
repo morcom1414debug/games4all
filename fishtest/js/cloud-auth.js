@@ -252,6 +252,28 @@ function isLeaderboardExcluded(username, key) {
   return u === "long1414" || u === "ล้ง" || k === "long1414" || k === lhongKey;
 }
 
+function extractBossCounts(prof) {
+  const dex = (prof && prof.dex) || {};
+  const b9 = sanitizeNumber(dex.emerald_leviathan && dex.emerald_leviathan.count, 0);
+  const b10 = sanitizeNumber(dex.storm_leviathan && dex.storm_leviathan.count, 0);
+  const b11 = sanitizeNumber(dex.solaris_emperor && dex.solaris_emperor.count, 0);
+  return {
+    boss9Count: b9,
+    boss10Count: b10,
+    boss11Count: b11,
+    bossCount: b9 + b10 + b11
+  };
+}
+
+function extractPetCatNames(prof) {
+  const pet = prof && prof.catPet && prof.catPet.petCat;
+  if (!pet || typeof pet !== "object") return { petCatNameTh: "", petCatNameEn: "" };
+  return {
+    petCatNameTh: String(pet.nameTh || "").slice(0, 30),
+    petCatNameEn: String(pet.nameEn || "").slice(0, 30)
+  };
+}
+
 async function syncLeaderboardEntry(key, username, profile) {
   if (!key || !profile) return;
   if (isLeaderboardExcluded(username, key)) {
@@ -261,12 +283,20 @@ async function syncLeaderboardEntry(key, username, profile) {
     return;
   }
   const stats = profile.stats || {};
+  const bossStats = extractBossCounts(profile);
+  const petNames = extractPetCatNames(profile);
   try {
     await update(ref(database, `${GAME_ID}/leaderboard/${key}`), {
       username: String(username || key).slice(0, 40),
       caughtTotal: sanitizeNumber(profile.caughtTotal, 0),
       maxWeight: sanitizeNumber(stats.maxWeight, 0),
       tier3PlusCount: sanitizeNumber(stats.tier3PlusCount, 0),
+      bossCount: bossStats.bossCount,
+      boss9Count: bossStats.boss9Count,
+      boss10Count: bossStats.boss10Count,
+      boss11Count: bossStats.boss11Count,
+      petCatNameTh: petNames.petCatNameTh,
+      petCatNameEn: petNames.petCatNameEn,
       titleId: String(profile.equippedTitleId || "rookie").slice(0, 40),
       spotId: String(profile.spotId || "dock").slice(0, 30),
       avatar: profile.avatar || null,
@@ -550,9 +580,38 @@ async function getLeaderboardPlayers() {
   const lbSnap = await get(ref(database, `${GAME_ID}/leaderboard`));
   if (lbSnap.exists()) {
     const lb = lbSnap.val() || {};
-    return Object.keys(lb)
+    const keys = Object.keys(lb);
+    const needsBossBackfill = keys.some((k) => {
+      const e = lb[k];
+      return e && (e.bossCount === undefined || e.petCatNameTh === undefined) && !isLeaderboardExcluded(e.username, k);
+    });
+    let playersFallback = null;
+    if (needsBossBackfill) {
+      try {
+        const pSnap = await get(ref(database, `${GAME_ID}/players`));
+        if (pSnap.exists()) playersFallback = pSnap.val() || {};
+      } catch (e) {}
+    }
+    return keys
       .map((k) => {
         const entry = lb[k] || {};
+        const fbProf = playersFallback && playersFallback[k] && playersFallback[k].profile;
+        const bossStats =
+          entry.bossCount !== undefined
+            ? {
+                bossCount: sanitizeNumber(entry.bossCount, 0),
+                boss9Count: sanitizeNumber(entry.boss9Count, 0),
+                boss10Count: sanitizeNumber(entry.boss10Count, 0),
+                boss11Count: sanitizeNumber(entry.boss11Count, 0)
+              }
+            : extractBossCounts(fbProf);
+        const petNames =
+          entry.petCatNameTh !== undefined
+            ? {
+                petCatNameTh: String(entry.petCatNameTh || "").slice(0, 30),
+                petCatNameEn: String(entry.petCatNameEn || "").slice(0, 30)
+              }
+            : extractPetCatNames(fbProf);
         return {
           userKey: k,
           username: String(entry.username || k).slice(0, 40),
@@ -560,6 +619,8 @@ async function getLeaderboardPlayers() {
           caughtTotal: sanitizeNumber(entry.caughtTotal, 0),
           maxWeight: sanitizeNumber(entry.maxWeight, 0),
           tier3PlusCount: sanitizeNumber(entry.tier3PlusCount, 0),
+          ...bossStats,
+          ...petNames,
           titleId: String(entry.titleId || "rookie"),
           avatar: entry.avatar || null
         };
@@ -583,6 +644,8 @@ async function getLeaderboardPlayers() {
         caughtTotal: sanitizeNumber(prof.caughtTotal, 0),
         maxWeight: sanitizeNumber(stats.maxWeight, 0),
         tier3PlusCount: sanitizeNumber(stats.tier3PlusCount, 0),
+        ...extractBossCounts(prof),
+        ...extractPetCatNames(prof),
         titleId: String(prof.equippedTitleId || "rookie"),
         avatar: prof.avatar || null
       };

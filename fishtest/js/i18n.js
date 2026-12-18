@@ -903,6 +903,8 @@ window.I18N = (function () {
     "เหยื่อสปินเนอร์น้ำเชี่ยว": "Rapid Spinner Bait",
     "รำหอมสูตรเขื่อน": "Fragrant Dam Groundbait",
     "เหยื่อทองคำ": "Golden Bait",
+    "เหยื่อสุริยคราส": "Solaris Eclipse Bait",
+    "มหาเทพมังกรสุริยันเท่านั้น (ด่าน 11 ระยะ 3)": "Solaris Abyssal Emperor only (Stage 11, Far 3)",
     "เหยื่อปลอม": "Artificial Lure",
     "ไส้เดือน": "Earthworm",
     "ขนมปัง": "Bread Dough",

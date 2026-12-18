@@ -22,17 +22,258 @@ window.FishArt = (function () {
     abyss_gargoyle: { body: "#4c1d95", belly: "#a78bfa", fin: "#312e81", stripe: "#38bdf8", shape: "giant" },
     emerald_leviathan: { body: "#065f46", belly: "#6ee7b7", fin: "#047857", stripe: "#fde047", shape: "giant" },
     thunder_shark: { body: "#0c4a6e", belly: "#e0f2fe", fin: "#0284c7", stripe: "#facc15", shape: "predator" },
-    storm_leviathan: { body: "#1e3a8a", belly: "#93c5fd", fin: "#0369a1", stripe: "#fde047", shape: "giant" },
-    solaris_emperor: { body: "#29120b", belly: "#fbbf24", fin: "#b91c1c", stripe: "#fef08a", shape: "giant" }
+    storm_leviathan: { body: "#1e3a8a", belly: "#93c5fd", fin: "#0369a1", stripe: "#fde047", shape: "dragon" },
+    solaris_emperor: { body: "#29120b", belly: "#fbbf24", fin: "#b91c1c", stripe: "#fef08a", shape: "dragon" }
   };
+
+  function drawEasternDragon(ctx, id, sil, tailWag, phase) {
+    const isStorm = id === "storm_leviathan";
+    const bodyCol = sil ? "#182534" : isStorm ? "#1e3a8a" : "#2b0d08";
+    const scaleCol = sil ? "#1f2f42" : isStorm ? "#1d4ed8" : "#7c1d13";
+    const bellyCol = sil ? "#182534" : isStorm ? "#93c5fd" : "#f59e0b";
+    const finCol = sil ? "#111b26" : isStorm ? "#0284c7" : "#dc2626";
+    const goldCol = sil ? "#111b26" : "#fde047";
+    const eyeIris = isStorm ? "#1e40af" : "#991b1b";
+
+    // 1. รัศมีพลัง (สายฟ้า / สุริยคราส)
+    if (!sil) {
+      const aura = ctx.createRadialGradient(3, -2, 6, 3, -2, 27);
+      if (isStorm) {
+        aura.addColorStop(0, "rgba(56, 189, 248, 0.36)");
+        aura.addColorStop(0.55, "rgba(37, 99, 235, 0.24)");
+        aura.addColorStop(1, "rgba(37, 99, 235, 0)");
+      } else {
+        aura.addColorStop(0, "rgba(251, 191, 36, 0.35)");
+        aura.addColorStop(0.55, "rgba(234, 88, 12, 0.25)");
+        aura.addColorStop(1, "rgba(234, 88, 12, 0)");
+      }
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(3, -2, 27, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = isStorm ? "rgba(125, 211, 252, 0.72)" : "rgba(253, 224, 71, 0.72)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(3, -2, 19, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // คำนวณแนวกระดูกสันหลังมังกรแบบ S-curve (หัว -> หาง)
+    const pts = [];
+    const steps = 16;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const sx = 17 - t * 49;
+      const wave = Math.sin(t * Math.PI * 2.1 + phase * 0.7) * (2.6 + t * 2.8) + tailWag * t * 0.85;
+      const sy = -2 + wave;
+      const r = 8.4 * Math.pow(1 - t * 0.78, 0.85);
+      pts.push({ x: sx, y: sy, r });
+    }
+
+    // 2. หางพู่เพลิงมังกร
+    const tail = pts[pts.length - 1];
+    ctx.fillStyle = finCol;
+    ctx.beginPath();
+    ctx.moveTo(tail.x + 2, tail.y);
+    ctx.quadraticCurveTo(tail.x - 9, tail.y - 10 + tailWag * 0.5, tail.x - 14, tail.y - 6 + tailWag * 0.6);
+    ctx.quadraticCurveTo(tail.x - 9, tail.y - 1, tail.x - 15, tail.y + tailWag * 0.7);
+    ctx.quadraticCurveTo(tail.x - 9, tail.y + 4, tail.x - 13, tail.y + 8 + tailWag * 0.6);
+    ctx.quadraticCurveTo(tail.x - 5, tail.y + 7, tail.x + 2, tail.y);
+    ctx.closePath();
+    ctx.fill();
+    if (!sil) {
+      ctx.fillStyle = goldCol;
+      ctx.beginPath();
+      ctx.moveTo(tail.x, tail.y);
+      ctx.lineTo(tail.x - 10, tail.y + tailWag * 0.5);
+      ctx.lineTo(tail.x - 5, tail.y + 3 + tailWag * 0.3);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 3. แผงหนามเพลิงตลอดแนวสันหลัง
+    for (let i = 1; i < pts.length - 1; i += 2) {
+      const p = pts[i];
+      const spH = 6.5 * (1 - i / (pts.length * 1.3)) + 2.5;
+      ctx.fillStyle = i % 4 === 1 ? goldCol : finCol;
+      ctx.beginPath();
+      ctx.moveTo(p.x + 2.5, p.y - p.r * 0.75);
+      ctx.lineTo(p.x - 2.5, p.y - p.r - spH);
+      ctx.lineTo(p.x - 3.5, p.y - p.r * 0.7);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 4. ลำตัวมังกรเลื้อย (บน + ท้อง)
+    ctx.fillStyle = bodyCol;
+    ctx.beginPath();
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      if (i === 0) ctx.moveTo(p.x, p.y - p.r);
+      else ctx.lineTo(p.x, p.y - p.r);
+    }
+    for (let i = pts.length - 1; i >= 0; i--) {
+      const p = pts[i];
+      ctx.lineTo(p.x, p.y + p.r);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // เกราะท้องสีทองเพลิงเป็นปล้อง
+    ctx.fillStyle = bellyCol;
+    ctx.beginPath();
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p = pts[i];
+      if (i === 0) ctx.moveTo(p.x, p.y + p.r * 0.2);
+      else ctx.lineTo(p.x, p.y + p.r * 0.2);
+    }
+    for (let i = pts.length - 2; i >= 0; i--) {
+      const p = pts[i];
+      ctx.lineTo(p.x, p.y + p.r);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    if (!sil) {
+      ctx.strokeStyle = scaleCol;
+      ctx.lineWidth = 1.2;
+      for (let i = 1; i < pts.length - 2; i += 2) {
+        const p = pts[i];
+        ctx.beginPath();
+        ctx.arc(p.x, p.y - p.r * 0.15, p.r * 0.45, -Math.PI * 0.6, Math.PI * 0.6);
+        ctx.stroke();
+      }
+    }
+
+    // 5. ขาและกรงเล็บมังกร (หน้า-หลัง)
+    const drawClaw = (bx, by, sc) => {
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.scale(sc, sc);
+      ctx.strokeStyle = bodyCol;
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-3, 5);
+      ctx.lineTo(2, 8);
+      ctx.stroke();
+      ctx.strokeStyle = goldCol;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(2, 8);
+      ctx.lineTo(5, 9.5);
+      ctx.moveTo(2, 8);
+      ctx.lineTo(4, 11);
+      ctx.moveTo(2, 8);
+      ctx.lineTo(1, 11);
+      ctx.stroke();
+      ctx.restore();
+    };
+    drawClaw(pts[3].x, pts[3].y + pts[3].r * 0.7, 1.0);
+    drawClaw(pts[10].x, pts[10].y + pts[10].r * 0.7, 0.85);
+
+    // 6. หัวมังกรแท้ (กรามล่าง + จมูกเชิด + เขี้ยว + เขากิ่งคู่ + หนวดมังกร + ดวงตาเพลิง)
+    const head = pts[0];
+    ctx.save();
+    ctx.translate(head.x, head.y);
+
+    // เขามังกรกิ่งคู่โค้งไปด้านหลัง
+    ctx.strokeStyle = goldCol;
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(1, -6);
+    ctx.quadraticCurveTo(-5, -18, -14, -20);
+    ctx.moveTo(-6, -15);
+    ctx.lineTo(-4, -21);
+    ctx.stroke();
+    ctx.strokeStyle = finCol;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(4, -5);
+    ctx.quadraticCurveTo(0, -14, -7, -16);
+    ctx.stroke();
+
+    // แผงคอมังกร
+    ctx.fillStyle = finCol;
+    ctx.beginPath();
+    ctx.moveTo(1, -7);
+    ctx.lineTo(-5, -11);
+    ctx.lineTo(-3, -4);
+    ctx.lineTo(-8, -2);
+    ctx.lineTo(-2, 2);
+    ctx.closePath();
+    ctx.fill();
+
+    // กะโหลกและสันจมูกเชิด
+    ctx.fillStyle = bodyCol;
+    ctx.beginPath();
+    ctx.moveTo(-2, -7);
+    ctx.quadraticCurveTo(8, -9, 13, -4);
+    ctx.lineTo(15, -6);
+    ctx.lineTo(17, -1);
+    ctx.lineTo(6, 1);
+    ctx.lineTo(-2, 2);
+    ctx.closePath();
+    ctx.fill();
+
+    // กรามล่างอ้าเล็กน้อย
+    ctx.fillStyle = scaleCol;
+    ctx.beginPath();
+    ctx.moveTo(1, 2);
+    ctx.lineTo(14, 3.5);
+    ctx.lineTo(12, 6.2);
+    ctx.lineTo(0, 5.5);
+    ctx.closePath();
+    ctx.fill();
+
+    // เขี้ยวคม
+    if (!sil) {
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.moveTo(12, -0.5);
+      ctx.lineTo(13, 2.3);
+      ctx.lineTo(14, -0.5);
+      ctx.moveTo(8, -0.5);
+      ctx.lineTo(9, 1.8);
+      ctx.lineTo(10, -0.5);
+      ctx.fill();
+    }
+
+    // หนวดมังกรยาวพลิ้ว 2 คู่
+    ctx.strokeStyle = goldCol;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(13, -2);
+    ctx.quadraticCurveTo(21, -7, 26, -1 + tailWag * 0.35);
+    ctx.moveTo(13, 0);
+    ctx.quadraticCurveTo(20, 4, 24, 9 + tailWag * 0.25);
+    ctx.stroke();
+
+    // ดวงตาเพลิงมังกร
+    if (!sil) {
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath();
+      ctx.ellipse(6.5, -3.2, 2.6, 1.7, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = eyeIris;
+      ctx.beginPath();
+      ctx.ellipse(7.0, -3.2, 0.8, 1.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
 
   function drawFish(ctx, fishOrId, x, y, scale = 1, options = {}) {
     const id = typeof fishOrId === "string" ? fishOrId : (fishOrId && fishOrId.id) || "tilapia";
     const bossBoost =
       id === "solaris_emperor"
-        ? 1.62
+        ? 1.22
         : id === "storm_leviathan"
-        ? 1.44
+        ? 1.12
         : id === "emerald_leviathan"
         ? 1.35
         : id === "thunder_shark"
@@ -54,6 +295,12 @@ window.FishArt = (function () {
     ctx.translate(x, y);
     if (options.angle) ctx.rotate(options.angle);
     ctx.scale(dir * scale, scale);
+
+    if (pal.shape === "dragon") {
+      drawEasternDragon(ctx, id, sil, tailWag, options.tailPhase || 0);
+      ctx.restore();
+      return;
+    }
 
     // หางปลา (ต่างตามทรง)
     ctx.fillStyle = finCol;

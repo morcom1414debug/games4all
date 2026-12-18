@@ -41,7 +41,7 @@ window.FishAI = (function () {
             f.id !== "storm_leviathan" &&
             f.id !== "solaris_emperor"
         );
-    if (!duelFishIds && spotId !== "emerald_abyss" && spotId !== "tempest_maelstrom" && spotId !== "eclipse_trench" && baitId !== "golden_bait") {
+    if (!duelFishIds && spotId !== "emerald_abyss" && spotId !== "tempest_maelstrom" && spotId !== "eclipse_trench" && baitId !== "golden_bait" && baitId !== "eclipse_bait") {
       const nuisancePool = pool.filter((f) => f.isNuisance && f.spots.includes(spotId));
       if (nuisancePool.length > 0) {
         if (options && options.forCatch) {
@@ -68,7 +68,7 @@ window.FishAI = (function () {
       if (bait.targets.includes(f.id)) weight *= 2.1 * bait.attraction;
       if (bait.id === "golden_bait" && f.rarityTier >= 3) weight *= 4.0;
       if (f.id === "solaris_emperor") {
-        weight = lv === 3 ? (bait.id === "golden_bait" ? 1.8 : 0.45) : 0;
+        weight = lv === 3 ? (bait.id === "eclipse_bait" ? 160 : bait.id === "golden_bait" ? 55 : 12) : 0;
       }
       if (flt.rareBonus > 1 && f.rarityTier >= 3) {
         if (!flt.nightBonus || timeId === "evening" || timeId === "night") {
