@@ -564,20 +564,42 @@ window.MiniGame = (function () {
     }
     AudioEngine.play("minigame/lose.mp3", "alerts", { duck: true });
 
-    // เสียวัตถุดิบทำอาหารทั้งหมด ฟื้น HP ฉุกเฉินเป็น 35%
+    // เสียวัตถุดิบทำอาหาร 30% ของแต่ละชนิด (อย่างน้อย 1 ชิ้นถ้ามี) ฟื้น HP ฉุกเฉินเป็น 35%
     const p = GameState.profile;
-    p.fishMeat = { common: 0, uncommon: 0, rare: 0 };
+    const prevMeat = p.fishMeat || { common: 0, uncommon: 0, rare: 0 };
+    const calcLost30 = (qty) => {
+      const n = Math.max(0, Number(qty) || 0);
+      return n > 0 ? Math.min(n, Math.max(1, Math.round(n * 0.3))) : 0;
+    };
+    const lostCommon = calcLost30(prevMeat.common);
+    const lostUncommon = calcLost30(prevMeat.uncommon);
+    const lostRare = calcLost30(prevMeat.rare);
+    p.fishMeat = {
+      common: Math.max(0, (Number(prevMeat.common) || 0) - lostCommon),
+      uncommon: Math.max(0, (Number(prevMeat.uncommon) || 0) - lostUncommon),
+      rare: Math.max(0, (Number(prevMeat.rare) || 0) - lostRare)
+    };
     p.playerHp = 35;
+
+    const en = isEnLang();
+    const lostParts = [];
+    if (lostCommon > 0) lostParts.push(en ? `Common -${lostCommon}` : `ธรรมดา -${lostCommon}`);
+    if (lostUncommon > 0) lostParts.push(en ? `Uncommon -${lostUncommon}` : `หายาก -${lostUncommon}`);
+    if (lostRare > 0) lostParts.push(en ? `Rare -${lostRare}` : `แรร์ -${lostRare}`);
+    const lossSummaryTh =
+      lostParts.length > 0 ? `เสียวัตถุดิบปลา 30% (${lostParts.join(", ")})` : "ไม่เสียวัตถุดิบปลา";
+    const lossSummaryEn =
+      lostParts.length > 0 ? `lost 30% fish meat (${lostParts.join(", ")})` : "no fish meat lost";
 
     if (nestMode) {
       GameState.save();
       nestScene = "defeat";
       nestSceneStart = performance.now();
       nestSceneDur = 3200;
-      const loseTitle = isEnLang() ? `Defeated at Level ${level}/7` : `พ่ายแพ้ที่ Level ${level}/7`;
-      const loseText = isEnLang()
-        ? `💔 Exhausted at Level ${level}/7! Lost all fish meat and recovered to 35% HP. Returning to village...`
-        : `💔 พ่ายแพ้ที่ Level ${level}/7! เสียวัตถุดิบปลาทั้งหมด ฟื้น HP เป็น 35% กำลังพากลับหมู่บ้าน...`;
+      const loseTitle = en ? `Defeated at Level ${level}/7` : `พ่ายแพ้ที่ Level ${level}/7`;
+      const loseText = en
+        ? `💔 Exhausted at Level ${level}/7! ${lossSummaryEn.charAt(0).toUpperCase() + lossSummaryEn.slice(1)} and recovered to 35% HP. Returning to village...`
+        : `💔 พ่ายแพ้ที่ Level ${level}/7! ${lossSummaryTh} ฟื้น HP เป็น 35% กำลังพากลับหมู่บ้าน...`;
       showBanner("lose", "💔", loseTitle, loseText, 3200);
       ScreenReader.announceResult(loseText);
       bannerTimer = setTimeout(() => {
@@ -604,13 +626,20 @@ window.MiniGame = (function () {
 
     const destSpot = FishingDB.getSpot(toSpotId);
     const sName = spotDisplayName(destSpot);
-    const en = isEnLang();
     const loseText = raidSingle
       ? en
-        ? `💫 Exhausted! The villain stole all your fish supplies, leaving you with 35% HP.`
-        : `💫 หมดแรง! ตัวป่วนขโมยวัตถุดิบอาหารไปหมดเลย และเหลือพลังกาย 35%`
-      : `💫 หมดแรง! ถึง${destSpot.name}แล้ว แต่เสียวัตถุดิบอาหารทั้งหมด และเหลือพลังกาย 35%`;
-    const loseTitle = raidSingle && en ? "Exhausted! Supplies Stolen" : "หมดแรง! แต่เดินทางถึงปลายทางแล้ว";
+        ? `💫 Exhausted! The villain ${lostParts.length > 0 ? `stole 30% of your fish supplies (${lostParts.join(", ")})` : "found no fish supplies to steal"}, leaving you with 35% HP.`
+        : `💫 หมดแรง! ตัวป่วน${lostParts.length > 0 ? `ขโมยวัตถุดิบปลาไป 30% (${lostParts.join(", ")})` : "ไม่ได้วัตถุดิบปลาไปเลย"} และเหลือพลังกาย 35%`
+      : en
+      ? `💫 Exhausted! Arrived at ${sName}, ${lossSummaryEn}, leaving you with 35% HP.`
+      : `💫 หมดแรง! ถึง${destSpot.name}แล้ว แต่${lossSummaryTh} และเหลือพลังกาย 35%`;
+    const loseTitle = raidSingle
+      ? en
+        ? "Exhausted! Supplies Stolen"
+        : "หมดแรง! โดนตัวป่วนขโมยเสบียง"
+      : en
+      ? "Exhausted! Made It to the Spot"
+      : "หมดแรง! แต่เดินทางถึงปลายทางแล้ว";
     showBanner("lose", "💫", loseTitle, loseText, 3000);
     ScreenReader.announceResult(loseText);
 
