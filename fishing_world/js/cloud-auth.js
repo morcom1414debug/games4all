@@ -981,10 +981,14 @@ async function cancelSentDuelInvite(targetKey) {
 async function expireDuelInvite(fromKey) {
   const myKey = getCurrentUserKey();
   if (!myKey || !fromKey) return;
-  await remove(ref(database, `${GAME_ID}/duelInvites/${myKey}/${fromKey}`));
+  await remove(ref(database, `${GAME_ID}/duelInvites/${myKey}/${fromKey}`)).catch(() => {});
+  await remove(ref(database, `${GAME_ID}/groupDuelInvites/${myKey}/${fromKey}`)).catch(() => {});
 }
 
 async function respondDuelInvite(fromKey, accept, inviteData) {
+  if (inviteData && inviteData.isGroup) {
+    return respondGroupDuelInvite(fromKey, accept, inviteData);
+  }
   const myKey = getCurrentUserKey();
   if (!myKey || !currentUser) return null;
   await remove(ref(database, `${GAME_ID}/duelInvites/${myKey}/${fromKey}`));
@@ -1060,6 +1064,14 @@ function subscribeDuelState(handlers) {
     registeredDisconnectFor = null;
   };
 
+  let soloInvitesCache = {};
+  let groupInvitesCache = {};
+  const emitMergedInvites = () => {
+    if (typeof handlers.onInvites === "function") {
+      handlers.onInvites(Object.assign({}, soloInvitesCache, groupInvitesCache));
+    }
+  };
+
   const uInvites = onValue(ref(database, `${GAME_ID}/duelInvites/${myKey}`), (snap) => {
     const raw = snap.exists() ? snap.val() : {};
     const now = getServerNow();
@@ -1074,7 +1086,26 @@ function subscribeDuelState(handlers) {
         clean[fromK] = inv;
       }
     });
-    if (typeof handlers.onInvites === "function") handlers.onInvites(clean);
+    soloInvitesCache = clean;
+    emitMergedInvites();
+  });
+
+  const uGroupInvites = onValue(ref(database, `${GAME_ID}/groupDuelInvites/${myKey}`), (snap) => {
+    const raw = snap.exists() ? snap.val() : {};
+    const now = getServerNow();
+    const clean = {};
+    Object.keys(raw || {}).forEach((fromK) => {
+      const inv = raw[fromK];
+      if (!inv) return;
+      const exp = Number(inv.expiresAt) || 0;
+      if (exp > 0 && now > exp + 10000) {
+        remove(ref(database, `${GAME_ID}/groupDuelInvites/${myKey}/${fromK}`)).catch(() => {});
+      } else {
+        clean[fromK] = inv;
+      }
+    });
+    groupInvitesCache = clean;
+    emitMergedInvites();
   });
 
   const uDeclines = onValue(ref(database, `${GAME_ID}/duelDeclines/${myKey}`), (snap) => {
@@ -1157,6 +1188,9 @@ function subscribeDuelState(handlers) {
     clearDuelDisconnect();
     try {
       uInvites();
+    } catch (e) {}
+    try {
+      uGroupInvites();
     } catch (e) {}
     try {
       uDeclines();
@@ -1333,7 +1367,7 @@ async function createGroupDuelLobby(candidates, myCoins) {
 
   const writes = {};
   eligible.forEach((f) => {
-    writes[`${GAME_ID}/duelInvites/${f.userKey}/${myKey}`] = {
+    writes[`${GAME_ID}/groupDuelInvites/${f.userKey}/${myKey}`] = {
       isGroup: true,
       lobbyId,
       fromKey: myKey,
@@ -1391,7 +1425,7 @@ async function cancelGroupDuelLobby(lobbyId) {
     updates[`${GAME_ID}/duelLobbyActive/${aKey}`] = null;
   });
   Object.keys(lobby.invited || {}).forEach((tKey) => {
-    updates[`${GAME_ID}/duelInvites/${tKey}/${myKey}`] = null;
+    updates[`${GAME_ID}/groupDuelInvites/${tKey}/${myKey}`] = null;
   });
   await update(ref(database), updates).catch(() => {});
 }
@@ -1497,7 +1531,7 @@ async function startGroupDuelFromLobby(lobbyId) {
     updates[`${GAME_ID}/duelLobbyActive/${k}`] = null;
   });
   Object.keys(lobby.invited || {}).forEach((tKey) => {
-    updates[`${GAME_ID}/duelInvites/${tKey}/${lobby.hostKey}`] = null;
+    updates[`${GAME_ID}/groupDuelInvites/${tKey}/${lobby.hostKey}`] = null;
   });
   await update(ref(database), updates);
   try {
@@ -1510,7 +1544,7 @@ async function respondGroupDuelInvite(fromKey, accept, inviteData) {
   const myKey = getCurrentUserKey();
   if (!myKey || !currentUser) return null;
   const lobbyId = inviteData && inviteData.lobbyId;
-  await remove(ref(database, `${GAME_ID}/duelInvites/${myKey}/${fromKey}`)).catch(() => {});
+  await remove(ref(database, `${GAME_ID}/groupDuelInvites/${myKey}/${fromKey}`)).catch(() => {});
   if (!lobbyId) throw new Error("ไม่พบข้อมูลห้องดวลกลุ่ม");
 
   if (!accept) {
