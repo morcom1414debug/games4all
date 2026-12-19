@@ -1,4 +1,4 @@
-﻿window.AudioEngine = (function () {
+window.AudioEngine = (function () {
   let ctx = null;
   let masterGain = null;
   const buses = {};
@@ -94,7 +94,7 @@
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
-  const AUDIO_VERSION = "20261218a";
+  const AUDIO_VERSION = "20261219k";
 
   const EN_SOCIAL_VOICE_MAP = {
     "social/admin_broadcast.mp3": "social/admin_broadcast_en.mp3",

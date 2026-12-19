@@ -16,7 +16,8 @@ import {
   onDisconnect,
   serverTimestamp,
   query,
-  limitToLast
+  limitToLast,
+  runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
 const firebaseConfig = {
@@ -893,6 +894,25 @@ function isDuelStale(duelObj, now = getServerNow()) {
   return endAt > 0 && now > endAt + 120000;
 }
 
+async function isUserInActiveGroupLobby(targetKey, now = getServerNow()) {
+  if (!targetKey) return false;
+  const lockRef = ref(database, `${GAME_ID}/duelLobbyActive/${targetKey}`);
+  const snap = await get(lockRef).catch(() => null);
+  if (!snap || !snap.exists()) return false;
+  const val = snap.val();
+  if (!val || !val.lobbyId || (Number(val.expiresAt) || 0) <= now) {
+    await remove(lockRef).catch(() => {});
+    return false;
+  }
+  const lobbySnap = await get(ref(database, `${GAME_ID}/groupDuelLobbies/${val.lobbyId}/status`)).catch(() => null);
+  const st = lobbySnap && lobbySnap.exists() ? lobbySnap.val() : null;
+  if (st !== "waiting") {
+    await remove(lockRef).catch(() => {});
+    return false;
+  }
+  return true;
+}
+
 async function sendDuelInvite(targetKey, targetUsername, myCoins) {
   const myKey = getCurrentUserKey();
   if (!myKey || !currentUser) throw new Error("กรุณาเข้าสู่ระบบก่อน");
@@ -921,6 +941,9 @@ async function sendDuelInvite(targetKey, targetUsername, myCoins) {
     } else {
       throw new Error(`${targetUsername} กำลังอยู่ในการดวลอื่น`);
     }
+  }
+  if (await isUserInActiveGroupLobby(targetKey, getServerNow())) {
+    throw new Error(`${targetUsername} กำลังรออยู่ในห้องดวลอื่น`);
   }
 
   const targetCoinsSnap = await get(ref(database, `${GAME_ID}/players/${targetKey}/profile/coins`));
@@ -1101,14 +1124,26 @@ function subscribeDuelState(handlers) {
       if (duel && !duel.abortedBy && now < duel.endAt) {
         if (registeredDisconnectFor !== duelId) {
           registeredDisconnectFor = duelId;
-          duelDisconnectRef = duelRef;
+          const pCount = Object.keys(duel.players || {}).length;
+          const isGroupMulti = duel.mode === "group" && pCount > 2;
+          duelDisconnectRef = isGroupMulti
+            ? ref(database, `${GAME_ID}/duels/${duelId}/players/${myKey}`)
+            : duelRef;
           try {
-            onDisconnect(duelRef).update({
-              abortedBy: myKey,
-              abortedByName: currentUser ? currentUser.username : myKey,
-              abortReason: "disconnect",
-              abortedAt: Date.now()
-            }).catch(() => {});
+            if (isGroupMulti) {
+              onDisconnect(duelDisconnectRef).update({
+                left: true,
+                leftReason: "disconnect",
+                leftAt: Date.now()
+              }).catch(() => {});
+            } else {
+              onDisconnect(duelRef).update({
+                abortedBy: myKey,
+                abortedByName: currentUser ? currentUser.username : myKey,
+                abortReason: "disconnect",
+                abortedAt: Date.now()
+              }).catch(() => {});
+            }
           } catch (e) {}
         }
       } else {
@@ -1159,17 +1194,418 @@ async function abortDuel(duelId, reason = "leave") {
   if (!myKey) return;
   if (duelId) {
     const duelRef = ref(database, `${GAME_ID}/duels/${duelId}`);
-    try {
-      await onDisconnect(duelRef).cancel();
-    } catch (e) {}
-    await update(duelRef, {
-      abortedBy: myKey,
-      abortedByName: currentUser ? currentUser.username : myKey,
-      abortReason: reason,
-      abortedAt: Date.now()
-    });
+    const snap = await get(duelRef).catch(() => null);
+    const duel = snap && snap.exists() ? snap.val() : null;
+    const pCount = duel && duel.players ? Object.keys(duel.players).length : 0;
+    const isGroupMulti = !!(duel && duel.mode === "group" && pCount > 2);
+    if (isGroupMulti) {
+      const myPRef = ref(database, `${GAME_ID}/duels/${duelId}/players/${myKey}`);
+      try {
+        await onDisconnect(myPRef).cancel();
+      } catch (e) {}
+      await update(myPRef, {
+        left: true,
+        leftReason: reason,
+        leftAt: Date.now()
+      }).catch(() => {});
+    } else {
+      try {
+        await onDisconnect(duelRef).cancel();
+      } catch (e) {}
+      await update(duelRef, {
+        abortedBy: myKey,
+        abortedByName: currentUser ? currentUser.username : myKey,
+        abortReason: reason,
+        abortedAt: Date.now()
+      });
+    }
   }
   await remove(ref(database, `${GAME_ID}/duelActive/${myKey}`));
+}
+
+const GROUP_DUEL_MAX_PLAYERS = 10;
+const GROUP_DUEL_MAX_INVITES = 20;
+const GROUP_DUEL_INVITE_MS = 105000;
+
+async function createGroupDuelLobby(candidates, myCoins) {
+  const myKey = getCurrentUserKey();
+  if (!myKey || !currentUser) throw new Error("กรุณาเข้าสู่ระบบก่อน");
+  if ((Number(myCoins) || 0) < 50) {
+    throw new Error("คุณต้องมีอย่างน้อย 50 Coins จึงจะท้าดวลแบบกลุ่มได้");
+  }
+  const now = getServerNow();
+  const eligible = [];
+  let skippedLowCoins = 0;
+  let skippedBusy = 0;
+  let skippedDeclined = 0;
+
+  const list = Array.isArray(candidates) ? candidates : [];
+  for (const cand of list) {
+    if (!cand || !cand.userKey || cand.userKey === myKey) continue;
+    if (eligible.length >= GROUP_DUEL_MAX_INVITES) break;
+    const tKey = cand.userKey;
+
+    const decSnap = await get(ref(database, `${GAME_ID}/duelDeclines/${myKey}/${tKey}`)).catch(() => null);
+    if (decSnap && decSnap.exists()) {
+      const until = Number((decSnap.val() || {}).until) || 0;
+      if (now < until) {
+        skippedDeclined++;
+        continue;
+      }
+    }
+
+    const busySnap = await get(ref(database, `${GAME_ID}/duelActive/${tKey}`)).catch(() => null);
+    if (busySnap && busySnap.exists() && busySnap.val()) {
+      const busyDuelId = busySnap.val();
+      const dRoomSnap = await get(ref(database, `${GAME_ID}/duels/${busyDuelId}`)).catch(() => null);
+      const dRoom = dRoomSnap && dRoomSnap.exists() ? dRoomSnap.val() : null;
+      if (isDuelStale(dRoom, now)) {
+        await remove(ref(database, `${GAME_ID}/duelActive/${tKey}`)).catch(() => {});
+      } else {
+        skippedBusy++;
+        continue;
+      }
+    }
+    if (await isUserInActiveGroupLobby(tKey, now)) {
+      skippedBusy++;
+      continue;
+    }
+
+    const coinsSnap = await get(ref(database, `${GAME_ID}/players/${tKey}/profile/coins`)).catch(() => null);
+    const tCoins = coinsSnap && coinsSnap.exists() ? Number(coinsSnap.val()) || 0 : 0;
+    if (tCoins < 50) {
+      skippedLowCoins++;
+      continue;
+    }
+
+    eligible.push({ userKey: tKey, username: cand.username || tKey });
+  }
+
+  if (!eligible.length) {
+    const reasons = [];
+    if (skippedLowCoins) reasons.push(`Coins ไม่พอ ${skippedLowCoins} คน`);
+    if (skippedBusy) reasons.push(`กำลังดวลอยู่ ${skippedBusy} คน`);
+    if (skippedDeclined) reasons.push(`เพิ่งปฏิเสธ ${skippedDeclined} คน`);
+    throw new Error(
+      reasons.length
+        ? `ไม่มีเพื่อนที่พร้อมเข้าร่วมดวลกลุ่ม (${reasons.join(", ")})`
+        : "ไม่มีเพื่อนออนไลน์ที่พร้อมเข้าร่วมดวลกลุ่ม"
+    );
+  }
+
+  const arena = createRandomDuelArena();
+  const lobbyId = `gduel_${myKey}_${now}`;
+  const expiresAt = now + GROUP_DUEL_INVITE_MS;
+  const invitedMap = {};
+  eligible.forEach((f) => {
+    invitedMap[f.userKey] = { username: f.username, status: "pending" };
+  });
+
+  const lobbyObj = {
+    id: lobbyId,
+    hostKey: myKey,
+    hostUsername: currentUser.username,
+    hostAvatar: (window.GameState && GameState.profile && GameState.profile.avatar) || null,
+    arena,
+    status: "waiting",
+    maxPlayers: GROUP_DUEL_MAX_PLAYERS,
+    createdAt: now,
+    expiresAt,
+    invited: invitedMap,
+    accepted: {
+      [myKey]: {
+        username: currentUser.username,
+        avatar: (window.GameState && GameState.profile && GameState.profile.avatar) || null,
+        joinedAt: now
+      }
+    },
+    declined: {}
+  };
+
+  const lobbyRef = ref(database, `${GAME_ID}/groupDuelLobbies/${lobbyId}`);
+  const hostLockRef = ref(database, `${GAME_ID}/duelLobbyActive/${myKey}`);
+  await set(lobbyRef, lobbyObj);
+  await set(hostLockRef, { lobbyId, expiresAt });
+  try {
+    await onDisconnect(lobbyRef).update({ status: "cancelled", cancelledAt: Date.now() });
+    await onDisconnect(hostLockRef).remove();
+  } catch (e) {}
+
+  const writes = {};
+  eligible.forEach((f) => {
+    writes[`${GAME_ID}/duelInvites/${f.userKey}/${myKey}`] = {
+      isGroup: true,
+      lobbyId,
+      fromKey: myKey,
+      fromUsername: currentUser.username,
+      fromAvatar: (window.GameState && GameState.profile && GameState.profile.avatar) || null,
+      arena,
+      maxPlayers: GROUP_DUEL_MAX_PLAYERS,
+      invitedCount: eligible.length,
+      createdAt: now,
+      expiresAt
+    };
+  });
+  await update(ref(database), writes);
+
+  return {
+    lobbyId,
+    lobby: lobbyObj,
+    sentCount: eligible.length,
+    skippedLowCoins,
+    skippedBusy,
+    skippedDeclined
+  };
+}
+
+function subscribeGroupDuelLobby(lobbyId, onUpdate) {
+  if (!lobbyId || typeof onUpdate !== "function") return () => {};
+  const lobbyRef = ref(database, `${GAME_ID}/groupDuelLobbies/${lobbyId}`);
+  const unsub = onValue(lobbyRef, (snap) => {
+    onUpdate(snap.exists() ? snap.val() : null);
+  });
+  return unsub;
+}
+
+async function cancelGroupDuelLobby(lobbyId) {
+  const myKey = getCurrentUserKey();
+  if (!myKey || !lobbyId) return;
+  const lobbyRef = ref(database, `${GAME_ID}/groupDuelLobbies/${lobbyId}`);
+  const hostLockRef = ref(database, `${GAME_ID}/duelLobbyActive/${myKey}`);
+  try {
+    await onDisconnect(lobbyRef).cancel();
+    await onDisconnect(hostLockRef).cancel();
+  } catch (e) {}
+  const snap = await get(lobbyRef).catch(() => null);
+  const lobby = snap && snap.exists() ? snap.val() : null;
+  if (!lobby) {
+    await remove(hostLockRef).catch(() => {});
+    return;
+  }
+  const updates = {
+    [`${GAME_ID}/groupDuelLobbies/${lobbyId}/status`]: "cancelled",
+    [`${GAME_ID}/groupDuelLobbies/${lobbyId}/cancelledAt`]: Date.now(),
+    [`${GAME_ID}/duelLobbyActive/${myKey}`]: null
+  };
+  Object.keys(lobby.accepted || {}).forEach((aKey) => {
+    updates[`${GAME_ID}/duelLobbyActive/${aKey}`] = null;
+  });
+  Object.keys(lobby.invited || {}).forEach((tKey) => {
+    updates[`${GAME_ID}/duelInvites/${tKey}/${myKey}`] = null;
+  });
+  await update(ref(database), updates).catch(() => {});
+}
+
+async function leaveGroupDuelLobby(lobbyId) {
+  const myKey = getCurrentUserKey();
+  if (!myKey || !lobbyId) return;
+  const myLockRef = ref(database, `${GAME_ID}/duelLobbyActive/${myKey}`);
+  try {
+    await onDisconnect(myLockRef).cancel();
+  } catch (e) {}
+  await update(ref(database), {
+    [`${GAME_ID}/duelLobbyActive/${myKey}`]: null,
+    [`${GAME_ID}/groupDuelLobbies/${lobbyId}/accepted/${myKey}`]: null,
+    [`${GAME_ID}/groupDuelLobbies/${lobbyId}/declined/${myKey}`]: {
+      username: currentUser ? currentUser.username : myKey,
+      at: getServerNow()
+    }
+  }).catch(() => {});
+}
+
+async function startGroupDuelFromLobby(lobbyId) {
+  const lobbyRef = ref(database, `${GAME_ID}/groupDuelLobbies/${lobbyId}`);
+  const statusRef = ref(database, `${GAME_ID}/groupDuelLobbies/${lobbyId}/status`);
+  const snap = await get(lobbyRef).catch(() => null);
+  if (!snap || !snap.exists()) return null;
+  const preLobby = snap.val();
+  if (!preLobby || preLobby.status !== "waiting") return null;
+
+  const preAccepted = preLobby.accepted || {};
+  if (Object.keys(preAccepted).length < 2) {
+    await update(lobbyRef, {
+      status: "cancelled",
+      cancelReason: "not_enough_players",
+      cancelledAt: Date.now()
+    }).catch(() => {});
+    return null;
+  }
+
+  // Atomic lock: only ONE client can transition waiting -> starting
+  const tx = await runTransaction(statusRef, (cur) => {
+    if (cur === "waiting") return "starting";
+    return undefined;
+  }).catch(() => null);
+  if (!tx || !tx.committed) return null;
+
+  const freshSnap = await get(lobbyRef).catch(() => null);
+  const lobby = (freshSnap && freshSnap.exists() && freshSnap.val()) || preLobby;
+  const accepted = lobby.accepted || {};
+  const acceptedKeys = Object.keys(accepted);
+  if (acceptedKeys.length < 2) {
+    const cancelUpdates = {
+      [`${GAME_ID}/groupDuelLobbies/${lobbyId}/status`]: "cancelled",
+      [`${GAME_ID}/groupDuelLobbies/${lobbyId}/cancelReason`]: "not_enough_players",
+      [`${GAME_ID}/groupDuelLobbies/${lobbyId}/cancelledAt`]: Date.now(),
+      [`${GAME_ID}/duelLobbyActive/${lobby.hostKey}`]: null
+    };
+    acceptedKeys.forEach((k) => {
+      cancelUpdates[`${GAME_ID}/duelLobbyActive/${k}`] = null;
+    });
+    await update(ref(database), cancelUpdates).catch(() => {});
+    return null;
+  }
+
+  const now = getServerNow();
+  const duelId = `gduel_${lobby.hostKey}_${now}`;
+  const playersObj = {};
+  acceptedKeys.slice(0, GROUP_DUEL_MAX_PLAYERS).forEach((k) => {
+    const info = accepted[k] || {};
+    playersObj[k] = {
+      username: info.username || k,
+      avatar: info.avatar || null,
+      score: 0,
+      count: 0,
+      left: false
+    };
+  });
+
+  const duelObj = {
+    id: duelId,
+    mode: "group",
+    hostKey: lobby.hostKey,
+    status: "active",
+    maxPlayers: GROUP_DUEL_MAX_PLAYERS,
+    countdownStartAt: now,
+    startAt: now + 5000,
+    endAt: now + 5000 + 150000,
+    arena: lobby.arena || createRandomDuelArena(),
+    players: playersObj
+  };
+
+  await set(ref(database, `${GAME_ID}/duels/${duelId}`), duelObj);
+
+  const updates = {
+    [`${GAME_ID}/groupDuelLobbies/${lobbyId}/status`]: "started",
+    [`${GAME_ID}/groupDuelLobbies/${lobbyId}/duelId`]: duelId
+  };
+  Object.keys(playersObj).forEach((k) => {
+    updates[`${GAME_ID}/duelActive/${k}`] = duelId;
+    updates[`${GAME_ID}/duelLobbyActive/${k}`] = null;
+  });
+  Object.keys(lobby.accepted || {}).forEach((k) => {
+    updates[`${GAME_ID}/duelLobbyActive/${k}`] = null;
+  });
+  Object.keys(lobby.invited || {}).forEach((tKey) => {
+    updates[`${GAME_ID}/duelInvites/${tKey}/${lobby.hostKey}`] = null;
+  });
+  await update(ref(database), updates);
+  try {
+    await onDisconnect(lobbyRef).cancel();
+  } catch (e) {}
+  return duelObj;
+}
+
+async function respondGroupDuelInvite(fromKey, accept, inviteData) {
+  const myKey = getCurrentUserKey();
+  if (!myKey || !currentUser) return null;
+  const lobbyId = inviteData && inviteData.lobbyId;
+  await remove(ref(database, `${GAME_ID}/duelInvites/${myKey}/${fromKey}`)).catch(() => {});
+  if (!lobbyId) throw new Error("ไม่พบข้อมูลห้องดวลกลุ่ม");
+
+  if (!accept) {
+    const nowDecline = getServerNow();
+    await set(ref(database, `${GAME_ID}/duelDeclines/${fromKey}/${myKey}`), {
+      until: nowDecline + 3 * 60 * 1000,
+      byUsername: currentUser.username,
+      at: nowDecline
+    }).catch(() => {});
+    await update(ref(database), {
+      [`${GAME_ID}/groupDuelLobbies/${lobbyId}/declined/${myKey}`]: {
+        username: currentUser.username,
+        at: nowDecline
+      },
+      [`${GAME_ID}/groupDuelLobbies/${lobbyId}/invited/${myKey}/status`]: "declined"
+    }).catch(() => {});
+    const afterDecSnap = await get(ref(database, `${GAME_ID}/groupDuelLobbies/${lobbyId}`)).catch(() => null);
+    const afterDec = afterDecSnap && afterDecSnap.exists() ? afterDecSnap.val() : null;
+    if (afterDec && afterDec.status === "waiting") {
+      const accKeys = Object.keys(afterDec.accepted || {});
+      const decCount = Object.keys(afterDec.declined || {}).length;
+      const invCount = Object.keys(afterDec.invited || {}).length;
+      if (accKeys.length - 1 + decCount >= invCount) {
+        if (accKeys.length >= 2) {
+          await startGroupDuelFromLobby(lobbyId).catch(() => {});
+        } else {
+          const cancelUpdates = {
+            [`${GAME_ID}/groupDuelLobbies/${lobbyId}/status`]: "cancelled",
+            [`${GAME_ID}/groupDuelLobbies/${lobbyId}/cancelReason`]: "not_enough_players",
+            [`${GAME_ID}/groupDuelLobbies/${lobbyId}/cancelledAt`]: Date.now(),
+            [`${GAME_ID}/duelLobbyActive/${fromKey}`]: null
+          };
+          accKeys.forEach((k) => {
+            cancelUpdates[`${GAME_ID}/duelLobbyActive/${k}`] = null;
+          });
+          await update(ref(database), cancelUpdates).catch(() => {});
+        }
+      }
+    }
+    return { status: "declined", lobbyId };
+  }
+
+  const now = getServerNow();
+  if (inviteData && inviteData.expiresAt && now > Number(inviteData.expiresAt)) {
+    throw new Error("คำท้าดวลแบบกลุ่มหมดเวลาแล้ว");
+  }
+
+  const lobbyRef = ref(database, `${GAME_ID}/groupDuelLobbies/${lobbyId}`);
+  const snap = await get(lobbyRef).catch(() => null);
+  if (!snap || !snap.exists()) {
+    throw new Error("ห้องดวลกลุ่มถูกยกเลิกไปแล้ว");
+  }
+  const lobby = snap.val();
+  if (lobby.status !== "waiting") {
+    throw new Error(
+      lobby.status === "cancelled"
+        ? "ห้องดวลกลุ่มถูกยกเลิกไปแล้ว"
+        : "ห้องดวลกลุ่มนี้เริ่มแข่งขันไปแล้ว"
+    );
+  }
+  const acceptedKeys = Object.keys(lobby.accepted || {});
+  if (!acceptedKeys.includes(myKey) && acceptedKeys.length >= (lobby.maxPlayers || GROUP_DUEL_MAX_PLAYERS)) {
+    throw new Error("ห้องดวลกลุ่มนี้เต็มครบ 10 คนแล้ว");
+  }
+
+  const myLockRef = ref(database, `${GAME_ID}/duelLobbyActive/${myKey}`);
+  await update(ref(database), {
+    [`${GAME_ID}/duelLobbyActive/${myKey}`]: {
+      lobbyId,
+      expiresAt: Number(lobby.expiresAt) || now + GROUP_DUEL_INVITE_MS
+    },
+    [`${GAME_ID}/groupDuelLobbies/${lobbyId}/accepted/${myKey}`]: {
+      username: currentUser.username,
+      avatar: (window.GameState && GameState.profile && GameState.profile.avatar) || null,
+      joinedAt: now
+    },
+    [`${GAME_ID}/groupDuelLobbies/${lobbyId}/invited/${myKey}/status`]: "accepted"
+  });
+  try {
+    await onDisconnect(myLockRef).remove();
+  } catch (e) {}
+
+  // Check if room is full or everyone responded
+  const afterSnap = await get(lobbyRef).catch(() => null);
+  const after = afterSnap && afterSnap.exists() ? afterSnap.val() : null;
+  if (after && after.status === "waiting") {
+    const accCount = Object.keys(after.accepted || {}).length;
+    const decCount = Object.keys(after.declined || {}).length;
+    const invCount = Object.keys(after.invited || {}).length;
+    const maxP = after.maxPlayers || GROUP_DUEL_MAX_PLAYERS;
+    if (accCount >= maxP || accCount - 1 + decCount >= invCount) {
+      await startGroupDuelFromLobby(lobbyId).catch(() => {});
+    }
+  }
+  return { status: "accepted", lobbyId };
 }
 
 function logout() {
@@ -1448,6 +1884,14 @@ window.CloudAuth = {
   cancelSentDuelInvite,
   respondDuelInvite,
   expireDuelInvite,
+  createGroupDuelLobby,
+  subscribeGroupDuelLobby,
+  cancelGroupDuelLobby,
+  leaveGroupDuelLobby,
+  startGroupDuelFromLobby,
+  respondGroupDuelInvite,
+  GROUP_DUEL_MAX_PLAYERS,
+  GROUP_DUEL_INVITE_MS,
   subscribeDuelState,
   reportDuelCatch,
   clearMyActiveDuel,

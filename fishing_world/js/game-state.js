@@ -100,7 +100,13 @@ window.GameState = (function () {
     claimedBroadcastCoinsIds: [],
     duelStats: {
       total: { wins: 0, losses: 0, ties: 0 },
-      byFriend: {}
+      byFriend: {},
+      groupWins3Plus: 0,
+      groupWins4Plus: 0,
+      groupMaxPlayersWon: 0,
+      groupTokenBonusDayKey: "",
+      groupTokenBonusToday: 0,
+      claimedGroupMilestones: []
     },
     spotId: "dock",
     unlockedSpots: ["dock"],
@@ -221,7 +227,15 @@ window.GameState = (function () {
     const parsedDuel = parsed.duelStats || {};
     next.duelStats = {
       total: Object.assign({ wins: 0, losses: 0, ties: 0 }, parsedDuel.total || {}),
-      byFriend: Object.assign({}, parsedDuel.byFriend || {})
+      byFriend: Object.assign({}, parsedDuel.byFriend || {}),
+      groupWins3Plus: Number(parsedDuel.groupWins3Plus) || 0,
+      groupWins4Plus: Number(parsedDuel.groupWins4Plus) || 0,
+      groupMaxPlayersWon: Number(parsedDuel.groupMaxPlayersWon) || 0,
+      groupTokenBonusDayKey: String(parsedDuel.groupTokenBonusDayKey || ""),
+      groupTokenBonusToday: Number(parsedDuel.groupTokenBonusToday) || 0,
+      claimedGroupMilestones: Array.isArray(parsedDuel.claimedGroupMilestones)
+        ? parsedDuel.claimedGroupMilestones.map((x) => Number(x)).filter((x) => x > 0)
+        : []
     };
     if (!Array.isArray(next.unlockedSpots) || !next.unlockedSpots.length) {
       next.unlockedSpots = ["dock"];
@@ -701,6 +715,8 @@ window.GameState = (function () {
   function syncUnlockedTitles() {
     if (!Array.isArray(profile.unlockedTitles)) profile.unlockedTitles = ["rookie"];
     const dWins = (profile.duelStats && profile.duelStats.total && profile.duelStats.total.wins) || 0;
+    const gWins3 = (profile.duelStats && Number(profile.duelStats.groupWins3Plus)) || 0;
+    const gMaxWon = (profile.duelStats && Number(profile.duelStats.groupMaxPlayersWon)) || 0;
     const checks = {
       rookie: true,
       regular: (profile.caughtTotal || 0) >= 50,
@@ -708,6 +724,9 @@ window.GameState = (function () {
       legend_slayer: !!(profile.dex && profile.dex.mekong && profile.dex.mekong.count >= 1),
       duel_novice: dWins >= 1,
       duel_master: dWins >= 5,
+      group_duel_champ: gWins3 >= 1,
+      group_duel_king: gWins3 >= 5,
+      group_duel_legend: gMaxWon >= 6,
       generous_friend: (profile.giftsSentCount || 0) >= 5
     };
     Object.keys(checks).forEach((tid) => {
@@ -728,9 +747,9 @@ window.GameState = (function () {
     return out;
   }
 
-  function recordDuelOutcome(opponentKey, outcome) {
+  function recordDuelOutcome(opponentKey, outcome, meta) {
     if (!profile.duelStats) {
-      profile.duelStats = { total: { wins: 0, losses: 0, ties: 0 }, byFriend: {} };
+      profile.duelStats = { total: { wins: 0, losses: 0, ties: 0 }, byFriend: {}, groupWins3Plus: 0, groupMaxPlayersWon: 0 };
     }
     if (!profile.duelStats.total) profile.duelStats.total = { wins: 0, losses: 0, ties: 0 };
     if (!profile.duelStats.byFriend) profile.duelStats.byFriend = {};
@@ -743,8 +762,82 @@ window.GameState = (function () {
       profile.duelStats.byFriend[opponentKey][field] =
         (profile.duelStats.byFriend[opponentKey][field] || 0) + 1;
     }
+    if (meta && meta.isGroup && outcome === "win") {
+      const pCount = Number(meta.playerCount) || 0;
+      if (pCount >= 3) {
+        profile.duelStats.groupWins3Plus = (Number(profile.duelStats.groupWins3Plus) || 0) + 1;
+      }
+      if (pCount > (Number(profile.duelStats.groupMaxPlayersWon) || 0)) {
+        profile.duelStats.groupMaxPlayersWon = pCount;
+      }
+    }
+    syncUnlockedTitles();
     save();
     return opponentKey ? profile.duelStats.byFriend[opponentKey] : profile.duelStats.total;
+  }
+
+  const GROUP_DUEL_MILESTONES = [
+    { count: 3, tokens: 3, goldenBait: 3, coins: 0 },
+    { count: 10, tokens: 10, goldenBait: 8, coins: 300 },
+    { count: 20, tokens: 20, goldenBait: 15, coins: 1000 }
+  ];
+
+  function grantGroupDuel4PlusBonus(playerCount) {
+    if ((Number(playerCount) || 0) < 4) return null;
+    if (!profile.duelStats) {
+      profile.duelStats = {
+        total: { wins: 0, losses: 0, ties: 0 },
+        byFriend: {},
+        groupWins3Plus: 0,
+        groupWins4Plus: 0,
+        groupMaxPlayersWon: 0,
+        groupTokenBonusDayKey: "",
+        groupTokenBonusToday: 0,
+        claimedGroupMilestones: []
+      };
+    }
+    if (!Array.isArray(profile.duelStats.claimedGroupMilestones)) {
+      profile.duelStats.claimedGroupMilestones = [];
+    }
+    const dayKey = getDayKey0600();
+    if (profile.duelStats.groupTokenBonusDayKey !== dayKey) {
+      profile.duelStats.groupTokenBonusDayKey = dayKey;
+      profile.duelStats.groupTokenBonusToday = 0;
+    }
+
+    profile.duelStats.groupWins4Plus = (Number(profile.duelStats.groupWins4Plus) || 0) + 1;
+    const gWins4 = profile.duelStats.groupWins4Plus;
+
+    let bonusTokenAwarded = false;
+    if ((Number(profile.duelStats.groupTokenBonusToday) || 0) < 3) {
+      profile.duelStats.groupTokenBonusToday = (Number(profile.duelStats.groupTokenBonusToday) || 0) + 1;
+      profile.rareTokens = (Number(profile.rareTokens) || 0) + 1;
+      bonusTokenAwarded = true;
+    }
+
+    let unlockedMilestone = null;
+    for (const ms of GROUP_DUEL_MILESTONES) {
+      if (gWins4 >= ms.count && !profile.duelStats.claimedGroupMilestones.includes(ms.count)) {
+        profile.duelStats.claimedGroupMilestones.push(ms.count);
+        if (ms.tokens > 0) profile.rareTokens = (Number(profile.rareTokens) || 0) + ms.tokens;
+        if (ms.goldenBait > 0) {
+          if (!profile.baits) profile.baits = {};
+          profile.baits.golden_bait = (Number(profile.baits.golden_bait) || 0) + ms.goldenBait;
+        }
+        if (ms.coins > 0) profile.coins = (Number(profile.coins) || 0) + ms.coins;
+        unlockedMilestone = Object.assign({}, ms);
+        break;
+      }
+    }
+
+    save();
+    return {
+      bonusTokenAwarded,
+      dailyUsed: profile.duelStats.groupTokenBonusToday,
+      dailyMax: 3,
+      groupWins4Plus: gWins4,
+      unlockedMilestone
+    };
   }
 
   function incrementGiftsSentCount() {
@@ -1213,6 +1306,7 @@ window.GameState = (function () {
     claimTimedFreeCoins,
     consumeNewlyUnlockedTitles,
     recordDuelOutcome,
+    grantGroupDuel4PlusBonus,
     incrementGiftsSentCount,
     reclaimChartBonusGoldenBait,
     getServerNowMs,

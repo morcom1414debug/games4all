@@ -609,17 +609,62 @@ window.GameMain = (function () {
         ctx.fill();
       });
       const activeDuel = window.GameState && GameState.round && GameState.round.duel;
-      drawNearbyFriend(ctx, w * 0.72 + pMid, horY + 2, {
-        username:
-          (activeDuel && activeDuel.opponentName) ||
-          (window.I18N && I18N.getLang() === "en" ? "Opponent" : "คู่แข่ง"),
-        avatar:
-          (activeDuel && activeDuel.opponentAvatar) || {
-            gender: "male",
-            shirtColor: "red",
-            pantsColor: "navy"
+      const opps = activeDuel && Array.isArray(activeDuel.opponents) ? activeDuel.opponents : null;
+      if (activeDuel && activeDuel.mode === "group" && opps && opps.length > 0) {
+        const leaderKey =
+          activeDuel.leaderboard && activeDuel.leaderboard[0] && activeDuel.leaderboard[0].score > 0
+            ? activeDuel.leaderboard[0].userKey
+            : "";
+        const visibleOpps = opps.slice(0, 9);
+        const totalOpp = visibleOpps.length;
+        const scale = totalOpp >= 6 ? 0.68 : totalOpp >= 3 ? 0.8 : 0.95;
+        const drawSlot = (opp, fx, fy) => {
+          ctx.save();
+          ctx.translate(fx, fy);
+          ctx.scale(scale, scale);
+          if (opp.left) ctx.globalAlpha = 0.4;
+          drawNearbyFriend(ctx, 0, 0, {
+            username: (opp.username || "?").slice(0, 8),
+            avatar: opp.avatar || { gender: "male", shirtColor: "red", pantsColor: "navy" }
+          });
+          if (leaderKey && opp.userKey === leaderKey && !opp.left) {
+            ctx.font = "bold 16px sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText("👑", 0, -68);
           }
-      });
+          ctx.restore();
+        };
+        if (totalOpp <= 5) {
+          for (let i = 0; i < totalOpp; i++) {
+            const xr = totalOpp === 1 ? 0.72 : 0.24 + (i / (totalOpp - 1)) * 0.56;
+            drawSlot(visibleOpps[i], w * xr + pMid, horY + 2);
+          }
+        } else {
+          // 2 แถวซ้อน: หลัง 4 / หน้า 5 (รองรับสูงสุด 9 เพื่อน = ห้อง 10 คน)
+          const backCount = Math.floor(totalOpp / 2);
+          const frontCount = totalOpp - backCount;
+          for (let i = 0; i < backCount; i++) {
+            const xr = backCount === 1 ? 0.52 : 0.28 + (i / (backCount - 1)) * 0.48;
+            drawSlot(visibleOpps[i], w * xr + pMid, horY - 14);
+          }
+          for (let j = 0; j < frontCount; j++) {
+            const xr = frontCount === 1 ? 0.52 : 0.22 + (j / (frontCount - 1)) * 0.58;
+            drawSlot(visibleOpps[backCount + j], w * xr + pMid, horY + 4);
+          }
+        }
+      } else {
+        drawNearbyFriend(ctx, w * 0.72 + pMid, horY + 2, {
+          username:
+            (activeDuel && activeDuel.opponentName) ||
+            (window.I18N && I18N.getLang() === "en" ? "Opponent" : "คู่แข่ง"),
+          avatar:
+            (activeDuel && activeDuel.opponentAvatar) || {
+              gender: "male",
+              shirtColor: "red",
+              pantsColor: "navy"
+            }
+        });
+      }
     }
 
     // ผิวน้ำประจำสถานที่ (ผสานโทนมืดลงเมื่อเป็นตอนกลางคืน)
@@ -1449,18 +1494,42 @@ window.GameMain = (function () {
       ctx.stroke();
       ctx.font = "bold 13px sans-serif";
       ctx.textBaseline = "middle";
-      ctx.textAlign = "left";
-      ctx.fillStyle = "#fde047";
-      const myLbl = `คุณ ${mySc} กก.`;
-      ctx.fillText(window.I18N ? I18N.tText(myLbl) : myLbl, bx + 12, by + 17);
-      ctx.textAlign = "center";
-      ctx.fillStyle = remSec <= 30 ? "#fca5a5" : "#ffffff";
-      ctx.fillText(`⚔️ ${mm}:${ss}`, bx + bw * 0.5, by + 17);
-      ctx.textAlign = "right";
-      ctx.fillStyle = "#7dd3fc";
-      const oppName = (d.opponentName || (window.I18N && I18N.getLang() === "en" ? "Friend" : "เพื่อน")).slice(0, 10);
-      const opLbl = `${oppName} ${opSc} กก.`;
-      ctx.fillText(window.I18N ? I18N.tText(opLbl) : opLbl, bx + bw - 12, by + 17);
+      if (d.mode === "group" && Array.isArray(d.leaderboard) && d.leaderboard.length >= 2) {
+        const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+        const myKey = window.CloudAuth ? CloudAuth.getCurrentUserKey() : "";
+        const lb = d.leaderboard;
+        const myIdx = lb.findIndex((e) => e.userKey === myKey);
+        const top1 = lb[0];
+        const top2 = lb[1];
+        const shortName = (n) => String(n || "?").slice(0, 7);
+        const unit = isEn ? "kg" : "กก.";
+        const parts = [`1.${shortName(top1.username)} ${top1.score.toFixed(1)}${unit}`];
+        if (lb.length === 2 || myIdx <= 1) {
+          parts.push(`2.${shortName(top2.username)} ${top2.score.toFixed(1)}${unit}`);
+        } else {
+          parts.push(`#${myIdx + 1} ${isEn ? "You" : "คุณ"} ${Number(d.myScore || 0).toFixed(1)}${unit}`);
+        }
+        ctx.textAlign = "left";
+        ctx.fillStyle = remSec <= 30 ? "#fca5a5" : "#fde047";
+        ctx.fillText(`⚔️ ${mm}:${ss}`, bx + 10, by + 17);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "bold 11.5px sans-serif";
+        ctx.fillText(`${parts.join(" • ")} (${lb.length})`, bx + bw - 10, by + 17);
+      } else {
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#fde047";
+        const myLbl = `คุณ ${mySc} กก.`;
+        ctx.fillText(window.I18N ? I18N.tText(myLbl) : myLbl, bx + 12, by + 17);
+        ctx.textAlign = "center";
+        ctx.fillStyle = remSec <= 30 ? "#fca5a5" : "#ffffff";
+        ctx.fillText(`⚔️ ${mm}:${ss}`, bx + bw * 0.5, by + 17);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#7dd3fc";
+        const oppName = (d.opponentName || (window.I18N && I18N.getLang() === "en" ? "Friend" : "เพื่อน")).slice(0, 10);
+        const opLbl = `${oppName} ${opSc} กก.`;
+        ctx.fillText(window.I18N ? I18N.tText(opLbl) : opLbl, bx + bw - 12, by + 17);
+      }
       ctx.restore();
     }
 
