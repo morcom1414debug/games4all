@@ -8250,13 +8250,18 @@ window.UI = (function () {
     const line = FishingDB.getLine(p.equippedLineId || p.lineLevel);
     const floatObj = FishingDB.getFloat(p.equippedFloatId);
     const bagObj = FishingDB.getBag(p.equippedBagId);
-    const dexCount = Object.keys(p.fishDex || {}).length;
+    const dexObj = p.dex && typeof p.dex === "object" ? p.dex : {};
+    const dexCount = Object.keys(dexObj).filter((k) => dexObj[k] && Number(dexObj[k].count) > 0).length;
     const totalSpecies = (FishingDB.FISH || []).length;
     const unlockedSpotsCount = Array.isArray(p.unlockedSpots) ? p.unlockedSpots.length : 1;
     const totalSpotsCount = (FishingDB.SPOTS || []).length;
     const hp = Math.round(typeof p.playerHp === "number" ? p.playerHp : 100);
     const duelTotal = (p.duelStats && p.duelStats.total) || { wins: 0, losses: 0, ties: 0 };
-    const maxWeight = Number(p.maxWeightCaught || 0).toFixed(2);
+    const dexMaxWeight = Object.keys(dexObj).reduce((mx, k) => {
+      const w = Number(dexObj[k] && dexObj[k].maxWeight) || 0;
+      return w > mx ? w : mx;
+    }, 0);
+    const maxWeight = Math.max(Number(p.stats && p.stats.maxWeight) || 0, dexMaxWeight).toFixed(2);
     const cp =
       window.CatGarden && typeof CatGarden.ensureCatPetState === "function"
         ? CatGarden.ensureCatPetState()

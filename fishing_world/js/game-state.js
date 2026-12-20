@@ -887,6 +887,10 @@ window.GameState = (function () {
       regular: (profile.caughtTotal || 0) >= 50,
       rare_hunter: ((profile.stats && profile.stats.tier3PlusCount) || 0) >= 10,
       legend_slayer: !!(profile.dex && profile.dex.mekong && profile.dex.mekong.count >= 1),
+      abyss_challenger: !!(profile.dex && profile.dex.abyss_gargoyle && Number(profile.dex.abyss_gargoyle.count) >= 1),
+      abyss_conqueror: !!(profile.dex && profile.dex.emerald_leviathan && Number(profile.dex.emerald_leviathan.count) >= 1),
+      maelstrom_challenger: !!(profile.dex && profile.dex.thunder_shark && Number(profile.dex.thunder_shark.count) >= 1),
+      maelstrom_conqueror: !!(profile.dex && profile.dex.storm_leviathan && Number(profile.dex.storm_leviathan.count) >= 1),
       eclipse_conqueror: !!(profile.dex && profile.dex.solaris_emperor && Number(profile.dex.solaris_emperor.count) >= 1),
       duel_novice: dWins >= 1,
       duel_master: dWins >= 5,
@@ -1180,6 +1184,12 @@ window.GameState = (function () {
         profile.lonelyRestore20261220 = true;
         lonelyChanged = true;
       }
+      if (!profile.lonelyCompensate2_20261220) {
+        profile.coins = Math.max(0, Math.floor(Number(profile.coins) || 0)) + 100000;
+        profile.tokens = Math.max(0, Math.floor(Number(profile.tokens) || 0)) + 500;
+        profile.lonelyCompensate2_20261220 = true;
+        lonelyChanged = true;
+      }
       if (lonelyChanged) {
         syncUnlockedTitles();
         syncVerifiedEconomy();
@@ -1189,6 +1199,16 @@ window.GameState = (function () {
           CloudAuth.saveProfile(profile);
         }
       }
+    }
+    const prevTitleCount = Array.isArray(profile.unlockedTitles) ? profile.unlockedTitles.length : 0;
+    syncUnlockedTitles();
+    if (
+      Array.isArray(profile.unlockedTitles) &&
+      profile.unlockedTitles.length > prevTitleCount &&
+      window.CloudAuth &&
+      typeof CloudAuth.saveProfileNow === "function"
+    ) {
+      CloudAuth.saveProfileNow(profile);
     }
     syncVerifiedEconomy();
     round.phase = "idle";
