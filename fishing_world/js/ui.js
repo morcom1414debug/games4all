@@ -84,13 +84,26 @@ window.UI = (function () {
   let latestAdminBroadcasts = [];
   let isMaintenanceModalOpen = false;
   let activeMaintenanceId = null;
+  let isForceUpdateModalOpen = false;
+  let activeForceUpdateId = null;
   let maintenanceCheckTimer = null;
   let pendingMaintTimer = null;
   let pendingMaintOneMinTimer = null;
   let pendingMaintWarnedId = null;
   let pendingMaintOneMinId = null;
 
-  const APP_VERSION = "20261221c";
+  const APP_VERSION = "20261221d";
+
+  function reloadWithCacheBust() {
+    try {
+      if (window.location && window.location.protocol !== "file:") {
+        const base = window.location.origin + window.location.pathname;
+        window.location.replace(`${base}?u=${Date.now()}`);
+        return;
+      }
+    } catch (e) {}
+    window.location.reload();
+  }
   let pendingVersionUpdate = "";
   let versionCheckTimer = null;
   let versionRetryTimer = null;
@@ -135,7 +148,7 @@ window.UI = (function () {
         CloudAuth.saveProfileNow(GameState.profile).catch(() => {});
       }
       versionReloadTimer = setTimeout(() => {
-        window.location.reload();
+        reloadWithCacheBust();
       }, 3000);
       return;
     }
@@ -338,7 +351,17 @@ window.UI = (function () {
       isMaintenanceModalOpen = false;
       activeMaintenanceId = null;
       closeModal(true);
-      showScreenToast("ระบบเปิดให้บริการตามปกติแล้ว!", "✅");
+      const isEnM = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+      const backMsg = isEnM
+        ? "Service is back online! Reloading to the latest version..."
+        : "ระบบเปิดให้บริการตามปกติแล้ว กำลังรีเฟรชเพื่อรับเวอร์ชันล่าสุด...";
+      showScreenToast(backMsg, "✅");
+      if (window.ScreenReader && typeof ScreenReader.announceStatus === "function") {
+        ScreenReader.announceStatus(backMsg);
+      }
+      if (!versionReloadTimer) {
+        versionReloadTimer = setTimeout(reloadWithCacheBust, 1500);
+      }
     }
 
     clearPendingMaintTimers();
@@ -378,6 +401,136 @@ window.UI = (function () {
     } else {
       pendingMaintWarnedId = null;
       pendingMaintOneMinId = null;
+    }
+  }
+
+  function syncForceUpdateLock() {
+    const isLoggedIn = !!(
+      window.CloudAuth &&
+      typeof CloudAuth.getCurrentUsername === "function" &&
+      CloudAuth.getCurrentUsername()
+    );
+    const isAdmin = !!(window.CloudAuth && typeof CloudAuth.isAdmin === "function" && CloudAuth.isAdmin());
+    const hasMaint = !!(
+      window.GameState &&
+      typeof GameState.getActiveMaintenance === "function" &&
+      GameState.getActiveMaintenance()
+    );
+    if (hasMaint) return;
+
+    const fu =
+      window.GameState && typeof GameState.getActiveForceUpdate === "function"
+        ? GameState.getActiveForceUpdate()
+        : null;
+    let appliedId = "";
+    try {
+      appliedId = localStorage.getItem("fw_applied_update_bcast") || "";
+    } catch (e) {}
+
+    const needsUpdate = !!(
+      fu &&
+      isLoggedIn &&
+      !isAdmin &&
+      (!fu.targetVersion || fu.targetVersion !== APP_VERSION) &&
+      appliedId !== fu.broadcastId
+    );
+
+    if (needsUpdate) {
+      const r = GameState.round;
+      if (pendingSentDuel && window.CloudAuth && typeof CloudAuth.cancelSentDuelInvite === "function") {
+        CloudAuth.cancelSentDuelInvite(pendingSentDuel.targetKey).catch(() => {});
+      }
+      if (activeGroupLobbyId && window.CloudAuth && typeof CloudAuth.cancelGroupDuelLobby === "function") {
+        CloudAuth.cancelGroupDuelLobby(activeGroupLobbyId).catch(() => {});
+      }
+      clearActiveGroupLobby();
+      clearPendingSentDuel();
+      pendingDuelInvite = null;
+      stopDuelTimers();
+      if (r.duel) {
+        const activeDuel = r.duel;
+        duelResultOpenedId = activeDuel.id;
+        if (window.CloudAuth && typeof CloudAuth.abortDuel === "function") {
+          CloudAuth.abortDuel(activeDuel.id, "maintenance").catch(() => {});
+        }
+        const ret = duelReturnState || { screen: "lobby", spotId: "dock" };
+        if (GameState.profile.spotId === "duel_arena" || ret.spotId) {
+          GameState.profile.spotId = ret.spotId && ret.spotId !== "duel_arena" ? ret.spotId : "dock";
+        }
+        r.duel = null;
+        GameState.save();
+        FishAI.populateSpot();
+      }
+      if (r.phase !== "idle") {
+        r.phase = "idle";
+        r.activeFish = null;
+        r.isTreasure = false;
+        r.activeTreasure = null;
+        r.biteStage = 0;
+        r.tension = 0;
+        r.reelProgress = 0;
+        r.isFishRunning = false;
+      }
+      if (window.MiniGame && typeof MiniGame.isActive === "function" && MiniGame.isActive()) {
+        MiniGame.stop();
+      }
+      if (window.CatGarden && typeof CatGarden.isActive === "function" && CatGarden.isActive() && typeof CatGarden.stop === "function") {
+        CatGarden.stop();
+      }
+      const backdrop = document.getElementById("modal-backdrop");
+      const modalVisible = backdrop && !backdrop.hidden;
+      if (!isForceUpdateModalOpen || !modalVisible || activeForceUpdateId !== fu.broadcastId) {
+        isForceUpdateModalOpen = true;
+        activeForceUpdateId = fu.broadcastId;
+        const isEnFu = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+        openModal(
+          isEnFu ? "🔄 New Update Available" : "🔄 มีอัปเดตเวอร์ชันใหม่",
+          (body) => {
+            const card = document.createElement("div");
+            card.className = "modal-card";
+            card.style.flexDirection = "column";
+            card.style.alignItems = "stretch";
+            card.style.gap = "0.75rem";
+            card.innerHTML = `<div class="modal-card-info">
+              <h3>${escapeHtml(fu.title || (isEnFu ? "New Update Available" : "ประกาศอัปเดตเวอร์ชันใหม่"))}</h3>
+              <p>${escapeHtml(fu.text || "")}</p>
+              <p style="margin-top:0.5rem;opacity:0.9;">${escapeHtml(
+                isEnFu
+                  ? "Please tap the button below to update to the latest version, then tap OK on the Daily Missions screen to continue."
+                  : "กรุณากดปุ่มด้านล่างเพื่ออัปเดตเป็นเวอร์ชันล่าสุด จากนั้นกดตกลงที่หน้าภารกิจประจำวันเพื่อเล่นต่อ"
+              )}</p>
+            </div>`;
+            const updBtn = document.createElement("button");
+            updBtn.type = "button";
+            updBtn.className = "btn btn-primary btn-large";
+            updBtn.textContent = isEnFu ? "🔄 Update Now" : "🔄 อัปเดตเกมตอนนี้";
+            updBtn.addEventListener("click", async () => {
+              updBtn.disabled = true;
+              updBtn.textContent = isEnFu ? "Updating..." : "กำลังอัปเดตเกม...";
+              try {
+                localStorage.setItem("fw_applied_update_bcast", fu.broadcastId);
+              } catch (e) {}
+              if (window.CloudAuth && typeof CloudAuth.saveProfileNow === "function") {
+                await Promise.race([
+                  CloudAuth.saveProfileNow(GameState.profile).catch(() => {}),
+                  new Promise((resolve) => setTimeout(resolve, 1500))
+                ]);
+              }
+              reloadWithCacheBust();
+            });
+            card.appendChild(updBtn);
+            body.appendChild(card);
+          },
+          { hideClose: true, focusHeading: true }
+        );
+      }
+      return;
+    }
+
+    if (isForceUpdateModalOpen) {
+      isForceUpdateModalOpen = false;
+      activeForceUpdateId = null;
+      closeModal(true);
     }
   }
   const claimedGiftIds = new Set();
@@ -2140,6 +2293,8 @@ window.UI = (function () {
     lastSeenChatAtByFriend = {};
     activeChatFriendKey = null;
     announcedRareCatchIds.clear();
+    isForceUpdateModalOpen = false;
+    activeForceUpdateId = null;
     if (screenToastTimer) {
       clearTimeout(screenToastTimer);
       screenToastTimer = null;
@@ -2497,6 +2652,7 @@ window.UI = (function () {
           }
         }
         syncMaintenanceLock();
+        syncForceUpdateLock();
         checkTimedFreeCoinsClaim();
         if (awaitingDailyGate) renderDailyGateBroadcasts();
         if (currentScreen === "lobby") render();
@@ -6278,7 +6434,7 @@ window.UI = (function () {
     if (!container) return;
     const nowMs = getDuelNow();
     const active = (Array.isArray(latestAdminBroadcasts) ? latestAdminBroadcasts : []).filter(
-      (b) => b && b.id && !b.maintenanceMode && (!b.expiresAt || nowMs < Number(b.expiresAt))
+      (b) => b && b.id && !b.maintenanceMode && !b.forceUpdateMode && (!b.expiresAt || nowMs < Number(b.expiresAt))
     );
     container.innerHTML = "";
     if (!active.length) return;
@@ -6398,7 +6554,7 @@ window.UI = (function () {
               ScreenReader.announceStatus(updMsg);
             }
             setTimeout(() => {
-              window.location.reload();
+              reloadWithCacheBust();
             }, 600);
             return;
           }
@@ -8759,6 +8915,7 @@ window.UI = (function () {
         maintSel.className = "control-select";
         [
           { value: "false", label: "แจ้งข่าวอัปเดตอย่างเดียว (ยังเล่นได้ปกติ)" },
+          { value: "force_update", label: "🔄 บังคับอัปเดตเวอร์ชัน (ล็อกหน้าจอจนกว่าผู้เล่นจะกดอัปเดต)" },
           { value: "true", label: "🔒 ปิดปรับปรุงระบบชั่วคราว (ล็อกไม่ให้ผู้เล่นทั่วไปเข้าเล่น)" }
         ].forEach((m) => {
           const opt = document.createElement("option");
@@ -8855,6 +9012,7 @@ window.UI = (function () {
           const evId = catSel.value === "event" ? evSel.value || "none" : "none";
           const evObj = (window.GameState && GameState.EVENT_EFFECTS && GameState.EVENT_EFFECTS[evId]) || null;
           const isMaint = catSel.value === "update" && maintSel.value === "true";
+          const isForceUpdate = catSel.value === "update" && maintSel.value === "force_update";
           const maintDelayMins = isMaint ? Number(maintDelaySel.value) || 0 : 0;
           const isFreeCoins = catSel.value === "event" && evId === "free_coins";
           const fcAmt = isFreeCoins ? Number(amtSel.value) || 100 : 0;
@@ -8867,16 +9025,38 @@ window.UI = (function () {
             : "";
           sendBtn.disabled = true;
           try {
+            let targetVer = "";
+            if (isForceUpdate) {
+              targetVer = APP_VERSION;
+              try {
+                if (window.location && window.location.protocol !== "file:") {
+                  const res = await Promise.race([
+                    fetch(`./version.json?t=${Date.now()}`, { cache: "no-store" }),
+                    new Promise((resolve) => setTimeout(() => resolve(null), 1500))
+                  ]);
+                  if (res && res.ok) {
+                    const vj = await res.json();
+                    if (vj && vj.version) targetVer = String(vj.version).trim();
+                  }
+                }
+              } catch (e) {}
+            }
             await CloudAuth.sendAdminBroadcast({
               category: catObj.id,
-              icon: isMaint ? "🔒" : isFreeCoins ? "🪙" : catObj.icon,
-              label: isMaint ? "ปิดปรับปรุงระบบชั่วคราว" : catObj.label,
+              icon: isMaint ? "🔒" : isForceUpdate ? "🔄" : isFreeCoins ? "🪙" : catObj.icon,
+              label: isMaint
+                ? "ปิดปรับปรุงระบบชั่วคราว"
+                : isForceUpdate
+                ? "ประกาศอัปเดตเวอร์ชันใหม่"
+                : catObj.label,
               text,
               durationHours: durHours,
               eventEffect: evId,
               eventLabel: evLabelText,
               maintenanceMode: isMaint,
               maintenanceDelayMinutes: maintDelayMins,
+              forceUpdateMode: isForceUpdate,
+              targetVersion: isForceUpdate ? targetVer : "",
               freeCoinsAmount: fcAmt,
               freeCoinsStartHour: fcHour,
               freeCoinsRepeat: fcRepeat
@@ -8956,11 +9136,15 @@ window.UI = (function () {
           const maintBadge = b.maintenanceMode
             ? `<p style="color:#ff8f8f;font-weight:600;">🔒 โหมดปิดปรับปรุง (ล็อกผู้เล่นทั่วไป)</p>`
             : "";
+          const fuBadge = b.forceUpdateMode
+            ? `<p style="color:#7dd3fc;font-weight:600;">🔄 โหมดบังคับอัปเดต${b.targetVersion ? ` (v${escapeHtml(b.targetVersion)})` : ""}</p>`
+            : "";
           bCard.innerHTML = `<div class="modal-card-info">
             <h3>${escapeHtml(b.icon || "📢")} ${escapeHtml(b.label || "ประกาศจากผู้ดูแล")}</h3>
             <p>${escapeHtml(b.text || "")}</p>
             ${evBadge}
             ${maintBadge}
+            ${fuBadge}
             <p style="opacity:0.8;font-size:0.85em;">ส่งเมื่อ: ${escapeHtml(createdStr)} | สถานะ: ${escapeHtml(statusText)}</p>
           </div>`;
           const delBBtn = document.createElement("button");

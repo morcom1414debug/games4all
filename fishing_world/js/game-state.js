@@ -1473,6 +1473,29 @@ window.GameState = (function () {
     return null;
   }
 
+  function getActiveForceUpdate() {
+    if (!liveBroadcasts.length) return null;
+    const now =
+      window.CloudAuth && typeof CloudAuth.getServerNow === "function"
+        ? CloudAuth.getServerNow()
+        : Date.now();
+    const sorted = liveBroadcasts.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    for (const b of sorted) {
+      if (!b || !b.forceUpdateMode) continue;
+      const exp = Number(b.expiresAt) || 0;
+      if (exp > 0 && now >= exp) continue;
+      return {
+        broadcastId: b.id,
+        title: b.label || "ประกาศอัปเดตเวอร์ชันใหม่",
+        text: b.text || "",
+        targetVersion: String(b.targetVersion || ""),
+        expiresAt: exp,
+        createdAt: b.createdAt || 0
+      };
+    }
+    return null;
+  }
+
   function formatDateKey(ts) {
     const d = new Date(ts);
     const y = d.getFullYear();
@@ -1707,6 +1730,7 @@ window.GameState = (function () {
     getActiveEvent,
     getActiveMaintenance,
     getPendingMaintenance,
+    getActiveForceUpdate,
     getTimedFreeCoinsStatus,
     claimTimedFreeCoins,
     consumeNewlyUnlockedTitles,

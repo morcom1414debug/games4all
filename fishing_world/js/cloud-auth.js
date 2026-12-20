@@ -1817,6 +1817,8 @@ async function sendAdminBroadcast({
   eventLabel,
   maintenanceMode,
   maintenanceDelayMinutes,
+  forceUpdateMode,
+  targetVersion,
   freeCoinsAmount,
   freeCoinsStartHour,
   freeCoinsRepeat
@@ -1866,6 +1868,8 @@ async function sendAdminBroadcast({
     eventLabel: String(eventLabel || ""),
     maintenanceMode: !!maintenanceMode,
     maintenanceStartsAt,
+    forceUpdateMode: !!forceUpdateMode,
+    targetVersion: String(targetVersion || "").slice(0, 40),
     freeCoinsAmount: coinsAmt,
     freeCoinsStartHour: startHour,
     freeCoinsRepeat: repeatMode,
