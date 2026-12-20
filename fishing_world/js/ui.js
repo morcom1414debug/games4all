@@ -92,7 +92,20 @@ window.UI = (function () {
   let pendingMaintWarnedId = null;
   let pendingMaintOneMinId = null;
 
-  const APP_VERSION = "20261221d";
+  const APP_VERSION = "20261221f";
+
+  function compareAppVersion(a, b) {
+    const parse = (v) => {
+      const m = String(v || "").trim().match(/^(\d+)([a-z]*)$/i);
+      return m ? { num: Number(m[1]) || 0, suf: (m[2] || "").toLowerCase() } : { num: 0, suf: String(v || "") };
+    };
+    const pa = parse(a);
+    const pb = parse(b);
+    if (pa.num !== pb.num) return pa.num < pb.num ? -1 : 1;
+    if (pa.suf.length !== pb.suf.length) return pa.suf.length < pb.suf.length ? -1 : 1;
+    if (pa.suf !== pb.suf) return pa.suf < pb.suf ? -1 : 1;
+    return 0;
+  }
 
   function reloadWithCacheBust() {
     try {
@@ -431,7 +444,7 @@ window.UI = (function () {
       fu &&
       isLoggedIn &&
       !isAdmin &&
-      (!fu.targetVersion || fu.targetVersion !== APP_VERSION) &&
+      (!fu.targetVersion || compareAppVersion(APP_VERSION, fu.targetVersion) < 0) &&
       appliedId !== fu.broadcastId
     );
 
@@ -7257,6 +7270,51 @@ window.UI = (function () {
 
       resetCard.appendChild(resetBtn);
       dataGroup.appendChild(resetCard);
+
+      const isEnSet = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+      const verCard = document.createElement("div");
+      verCard.className = "modal-card";
+      verCard.innerHTML = `<div class="modal-card-info">
+        <h3>${isEnSet ? "Game Version & Update" : "เวอร์ชันเกมและการอัปเดต"}</h3>
+        <p>${
+          isEnSet
+            ? `Current version: ${escapeHtml(APP_VERSION)} — Save & reload to get the latest version.`
+            : `เวอร์ชันปัจจุบัน: ${escapeHtml(APP_VERSION)} — บันทึกข้อมูลและรีเฟรชเพื่อรับเวอร์ชันล่าสุด`
+        }</p>
+      </div>`;
+      const updateGameBtn = document.createElement("button");
+      updateGameBtn.type = "button";
+      updateGameBtn.className = "btn btn-primary";
+      updateGameBtn.textContent = isEnSet ? "🔄 Update / Reload Game" : "🔄 อัปเดต / รีเฟรชเกม";
+      updateGameBtn.setAttribute(
+        "aria-label",
+        isEnSet
+          ? `Save progress and reload game to latest version (current ${APP_VERSION})`
+          : `บันทึกข้อมูลและรีเฟรชเกมเพื่อรับเวอร์ชันล่าสุด (ปัจจุบัน ${APP_VERSION})`
+      );
+      updateGameBtn.addEventListener("click", async () => {
+        updateGameBtn.disabled = true;
+        updateGameBtn.textContent = isEnSet ? "Updating..." : "กำลังรีเฟรชเกม...";
+        if (window.ScreenReader && typeof ScreenReader.announceStatus === "function") {
+          ScreenReader.announceStatus(
+            isEnSet ? "Saving progress and reloading game..." : "กำลังบันทึกข้อมูลและรีเฟรชเกม..."
+          );
+        }
+        if (
+          window.CloudAuth &&
+          typeof CloudAuth.getCurrentUsername === "function" &&
+          CloudAuth.getCurrentUsername() &&
+          typeof CloudAuth.saveProfileNow === "function"
+        ) {
+          await Promise.race([
+            CloudAuth.saveProfileNow(GameState.profile).catch(() => {}),
+            new Promise((resolve) => setTimeout(resolve, 1500))
+          ]);
+        }
+        reloadWithCacheBust();
+      });
+      verCard.appendChild(updateGameBtn);
+      dataGroup.appendChild(verCard);
     });
   }
 
