@@ -257,7 +257,11 @@ window.Combat = (function () {
       angleTensionMult *
       (rod.tensionFactor || 1.0) *
       weatherTension;
-    r.tension = Math.min(100, r.tension + tensionGain);
+    const tensionMult =
+      window.GameState && typeof GameState.getAccessoryBuffs === "function"
+        ? GameState.getAccessoryBuffs().tensionGainMult
+        : 1.0;
+    r.tension = Math.min(100, r.tension + tensionGain * tensionMult);
 
     // ความคืบหน้าการเก็บสายขึ้นกับพลังคันเบ็ด แรงดึง ความเหนื่อย ขนาดตัวปลา ระยะเหวี่ยง มุม และสไตล์สายเบ็ด
     const tiredBonus = r.fishStamina < r.fishMaxStamina * 0.35 ? 1.45 : 1.0;
@@ -351,7 +355,11 @@ window.Combat = (function () {
 
     // ถ้าผู้เล่นลดแรงดึง (1-2) สายจะคลายตัวได้จริงแม้สู้กับปลาใหญ่
     const relax = r.pullLevel === 1 ? 15.0 : r.pullLevel === 2 ? 11.0 : r.pullLevel === 3 ? 5.5 : 1.5;
-    r.tension = Math.max(0, Math.min(100, r.tension + (pullStress - relax) * dt));
+    const stressMult =
+      window.GameState && typeof GameState.getAccessoryBuffs === "function"
+        ? GameState.getAccessoryBuffs().tensionGainMult
+        : 1.0;
+    r.tension = Math.max(0, Math.min(100, r.tension + (pullStress * stressMult - relax) * dt));
 
     if (hasCatBuff && r.tension >= 88 && !r.catSavedThisRound) {
       r.catSavedThisRound = true;
@@ -613,6 +621,13 @@ window.Combat = (function () {
           }
         }
 
+        const accBuffs =
+          window.GameState && typeof GameState.getAccessoryBuffs === "function"
+            ? GameState.getAccessoryBuffs()
+            : { coinsMult: 1.0 };
+        if (accBuffs.coinsMult > 1) {
+          earnedCoins = Math.round(earnedCoins * accBuffs.coinsMult);
+        }
         profile.coins += earnedCoins;
         profile.tokens += earnedTokens;
         profile.caughtTotal += 1;

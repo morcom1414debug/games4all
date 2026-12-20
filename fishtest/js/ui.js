@@ -1,4 +1,4 @@
-﻿window.UI = (function () {
+window.UI = (function () {
   function escapeHtml(str) {
     return String(str || "")
       .replace(/&/g, "&amp;")
@@ -93,6 +93,10 @@
       if (pendingSentDuel && window.CloudAuth && typeof CloudAuth.cancelSentDuelInvite === "function") {
         CloudAuth.cancelSentDuelInvite(pendingSentDuel.targetKey).catch(() => {});
       }
+      if (activeGroupLobbyId && window.CloudAuth && typeof CloudAuth.cancelGroupDuelLobby === "function") {
+        CloudAuth.cancelGroupDuelLobby(activeGroupLobbyId).catch(() => {});
+      }
+      clearActiveGroupLobby();
       clearPendingSentDuel();
       pendingDuelInvite = null;
       stopDuelTimers();
@@ -254,6 +258,65 @@
   let pendingSentDuel = null;
   let pendingSentDuelTimer = null;
   let pendingSentDuelInterval = null;
+  let activeGroupLobbyId = null;
+  let activeGroupLobbyUnsub = null;
+  let activeGroupLobbyTimer = null;
+  let activeGroupLobbyStartFired = false;
+
+  function clearActiveGroupLobby() {
+    if (activeGroupLobbyTimer) {
+      clearInterval(activeGroupLobbyTimer);
+      activeGroupLobbyTimer = null;
+    }
+    if (activeGroupLobbyUnsub) {
+      try {
+        activeGroupLobbyUnsub();
+      } catch (e) {}
+      activeGroupLobbyUnsub = null;
+    }
+    activeGroupLobbyId = null;
+    activeGroupLobbyStartFired = false;
+  }
+
+  function buildGroupDuelStateFromRoom(duel, myKey) {
+    const players = duel.players || {};
+    const myEntry = players[myKey] || { username: currentUserNameOrSelf(), score: 0, count: 0 };
+    const opps = Object.keys(players)
+      .filter((k) => k !== myKey)
+      .map((k) => ({
+        userKey: k,
+        username: (players[k] && players[k].username) || k,
+        avatar: (players[k] && players[k].avatar) || null,
+        score: Number((players[k] && players[k].score) || 0),
+        count: Number((players[k] && players[k].count) || 0),
+        left: !!(players[k] && players[k].left)
+      }));
+    const sortedTop = Object.keys(players)
+      .map((k) => ({
+        userKey: k,
+        username: (players[k] && players[k].username) || k,
+        score: Number((players[k] && players[k].score) || 0),
+        count: Number((players[k] && players[k].count) || 0),
+        left: !!(players[k] && players[k].left)
+      }))
+      .sort((a, b) => (a.left !== b.left ? (a.left ? 1 : -1) : b.score - a.score));
+    const oppKey = (opps[0] && opps[0].userKey) || "";
+    return {
+      mode: duel.mode === "group" ? "group" : "solo",
+      playersMap: players,
+      opponents: opps,
+      leaderboard: sortedTop,
+      opponentKey: oppKey,
+      opponentName: (opps[0] && opps[0].username) || "เพื่อน",
+      opponentAvatar: (opps[0] && opps[0].avatar) || null,
+      myScore: Number(myEntry.score) || 0,
+      oppScore: Number((opps[0] && opps[0].score) || 0)
+    };
+  }
+
+  function currentUserNameOrSelf() {
+    return (window.CloudAuth && CloudAuth.getCurrentUsername && CloudAuth.getCurrentUsername()) || "คุณ";
+  }
 
   function getDuelNow() {
     return window.CloudAuth && typeof CloudAuth.getServerNow === "function"
@@ -274,6 +337,7 @@
   }
   let duelReturnState = { screen: "lobby", spotId: "dock", wasFocusMode: false };
   let pendingDuelInvite = null;
+  let lastQueuedInviteSig = "";
   let pendingTitleQueue = [];
   let duelOneMinWarned = false;
   let duelResultOpenedId = null;
@@ -526,6 +590,7 @@
   function stopDuelSession() {
     stopDuelTimers();
     clearPendingSentDuel();
+    clearActiveGroupLobby();
     activeInviteModalFromKey = null;
     activeInviteModalFromName = "";
     if (duelUnsub) {
@@ -540,6 +605,222 @@
     duelResultOpenedId = null;
   }
 
+  function openGroupDuelLobbyModal(lobbyId, isHost, initialLobby, skippedDetails) {
+    if (!lobbyId || !window.CloudAuth) return;
+    clearActiveGroupLobby();
+    clearPendingSentDuel();
+    activeGroupLobbyId = lobbyId;
+    activeGroupLobbyStartFired = false;
+
+    const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const maxPlayers = (initialLobby && initialLobby.maxPlayers) || (CloudAuth.GROUP_DUEL_MAX_PLAYERS || 10);
+    const expiresAt = Number(initialLobby && initialLobby.expiresAt) || getDuelNow() + 105000;
+    let latestLobby = initialLobby || null;
+    const myKey = CloudAuth.getCurrentUserKey ? CloudAuth.getCurrentUserKey() : "";
+    let seenAcceptedKeys = isHost && myKey ? new Set([myKey]) : null;
+
+    const renderLobbyContent = (lobby, announceNew = false) => {
+      const listEl = document.getElementById("group-duel-lobby-list");
+      const metaEl = document.getElementById("group-duel-lobby-meta");
+      const startBtn = document.getElementById("btn-group-duel-start-now");
+      if (!lobby) return;
+      const accepted = lobby.accepted || {};
+      const accKeys = Object.keys(accepted);
+      if (announceNew) {
+        if (seenAcceptedKeys === null) {
+          seenAcceptedKeys = new Set(accKeys);
+        } else {
+          const joinedNow = [];
+          accKeys.forEach((k) => {
+            if (!seenAcceptedKeys.has(k)) {
+              seenAcceptedKeys.add(k);
+              if (k !== myKey) {
+                joinedNow.push((accepted[k] && accepted[k].username) || k);
+              }
+            }
+          });
+          if (joinedNow.length > 0) {
+            const totalNow = accKeys.length;
+            const joinMsg = joinedNow
+              .map((name) =>
+                isEn
+                  ? `${name} joined (${totalNow}/${maxPlayers})`
+                  : `${name} เข้าร่วมแล้ว (${totalNow}/${maxPlayers} คน)`
+              )
+              .join(", ");
+            AudioEngine.play("system/select.mp3", "ui", { volume: 0.7 });
+            showScreenToast(joinMsg, "✅");
+            ScreenReader.announceStatus(joinMsg);
+          }
+        }
+      }
+      const declined = lobby.declined || {};
+      const invited = lobby.invited || {};
+      const accNames = accKeys.map((k) => (accepted[k] && accepted[k].username) || "?");
+      const decCount = Object.keys(declined).length;
+      const invCount = Object.keys(invited).length;
+      const pendCount = Math.max(0, invCount - Math.max(0, accNames.length - 1) - decCount);
+      if (metaEl) {
+        metaEl.textContent = isEn
+          ? `Joined: ${accNames.length}/${maxPlayers} | Declined: ${decCount} | Waiting: ${pendCount}`
+          : `เข้าร่วมแล้ว: ${accNames.length}/${maxPlayers} คน | ปฏิเสธ: ${decCount} | รอตอบ: ${pendCount}`;
+      }
+      if (listEl) {
+        listEl.innerHTML = "";
+        accNames.forEach((name, idx) => {
+          const pill = document.createElement("span");
+          pill.className = "chip";
+          pill.style.margin = "0.2rem";
+          pill.textContent = `${idx === 0 ? "👑 " : "✅ "}${name}`;
+          listEl.appendChild(pill);
+        });
+      }
+      if (startBtn) {
+        startBtn.disabled = accNames.length < 2;
+      }
+    };
+
+    openModal(
+      isEn ? "⚔️ Group Duel Lobby (Up to 10)" : "⚔️ ห้องรอดวลแบบกลุ่ม (สูงสุด 10 คน)",
+      (body) => {
+        const infoCard = document.createElement("div");
+        infoCard.className = "modal-card";
+        const initSec = Math.max(1, Math.ceil((expiresAt - getDuelNow()) / 1000));
+        infoCard.innerHTML = `<div class="modal-card-info">
+          <h3>${isEn ? "Waiting for friends to accept..." : "กำลังรอเพื่อนตอบรับคำท้าดวลกลุ่ม..."}</h3>
+          <p>${
+            isEn
+              ? `2.30 min match | Winner: +50 × losers (min +100 Coins) | Each loser: -50 Coins | First 9 friends who accept join!`
+              : `แข่ง 2.30 นาที | ผู้ชนะได้ 50 × จำนวนผู้แพ้ (ขั้นต่ำ +100 Coins) | ผู้แพ้เสียคนละ -50 Coins | เพื่อน 9 คนแรกที่กดรับเข้าห้องได้เลย!`
+          }</p>
+          <p id="group-duel-lobby-meta" style="margin-top:0.35rem;font-weight:600;"></p>
+          <p id="group-duel-lobby-countdown" aria-hidden="true" style="margin-top:0.25rem;font-weight:700;color:#ffd166;">${
+            isEn ? `Time left: ${initSec}s` : `เหลือเวลาตอบรับ: ${initSec} วินาที`
+          }</p>
+          <div id="group-duel-lobby-list" style="margin-top:0.5rem;display:flex;flex-wrap:wrap;gap:0.2rem;"></div>
+          ${
+            isHost && Array.isArray(skippedDetails) && skippedDetails.length > 0
+              ? `<p id="group-duel-lobby-skipped" style="margin-top:0.45rem;font-size:0.86rem;color:#fca5a5;">${
+                  isEn ? "Skipped: " : "ไม่ได้ส่งให้: "
+                }${skippedDetails
+                  .map((s) => {
+                    const rTxt =
+                      s.reason === "low_coins"
+                        ? isEn ? "low Coins" : "Coins ไม่พอ"
+                        : s.reason === "busy"
+                        ? isEn ? "in duel" : "ติดดวลอยู่"
+                        : s.reason === "lobby"
+                        ? isEn ? "in another lobby" : "รอในห้องดวลอื่น"
+                        : isEn ? "cooldown" : "พักคูลดาวน์";
+                    return `${escapeHtml(s.username || "?")} (${rTxt})`;
+                  })
+                  .join(", ")}</p>`
+              : ""
+          }
+        </div>`;
+        body.appendChild(infoCard);
+
+        const actions = document.createElement("div");
+        actions.className = "modal-card";
+        actions.style.display = "flex";
+        actions.style.gap = "0.5rem";
+        actions.style.flexWrap = "wrap";
+
+        if (isHost) {
+          const startNowBtn = document.createElement("button");
+          startNowBtn.id = "btn-group-duel-start-now";
+          startNowBtn.type = "button";
+          startNowBtn.className = "btn btn-primary";
+          startNowBtn.disabled = true;
+          startNowBtn.textContent = isEn ? "Start Now" : "เริ่มดวลเลย";
+          startNowBtn.addEventListener("click", async () => {
+            if (activeGroupLobbyStartFired) return;
+            activeGroupLobbyStartFired = true;
+            startNowBtn.disabled = true;
+            try {
+              await CloudAuth.startGroupDuelFromLobby(lobbyId);
+            } catch (e) {
+              activeGroupLobbyStartFired = false;
+              showScreenToast((e && e.message) || (isEn ? "Cannot start duel" : "เริ่มดวลไม่สำเร็จ"), "⚠️");
+            }
+          });
+          actions.appendChild(startNowBtn);
+
+          const cancelBtn = document.createElement("button");
+          cancelBtn.type = "button";
+          cancelBtn.className = "btn btn-secondary";
+          cancelBtn.textContent = isEn ? "Cancel Lobby" : "ยกเลิกห้องดวล";
+          cancelBtn.addEventListener("click", async () => {
+            clearActiveGroupLobby();
+            await CloudAuth.cancelGroupDuelLobby(lobbyId).catch(() => {});
+            closeModal(true);
+            showScreenToast(isEn ? "Group duel lobby cancelled." : "ยกเลิกห้องดวลแบบกลุ่มแล้ว", "ℹ️");
+          });
+          actions.appendChild(cancelBtn);
+        } else {
+          const leaveBtn = document.createElement("button");
+          leaveBtn.type = "button";
+          leaveBtn.className = "btn btn-secondary";
+          leaveBtn.textContent = isEn ? "Leave Lobby" : "ออกจากห้องรอ";
+          leaveBtn.addEventListener("click", async () => {
+            clearActiveGroupLobby();
+            await CloudAuth.leaveGroupDuelLobby(lobbyId).catch(() => {});
+            closeModal(true);
+            showScreenToast(isEn ? "Left the group duel lobby." : "ออกจากห้องดวลแบบกลุ่มแล้ว", "ℹ️");
+          });
+          actions.appendChild(leaveBtn);
+        }
+        body.appendChild(actions);
+
+        renderLobbyContent(latestLobby);
+
+        activeGroupLobbyUnsub = CloudAuth.subscribeGroupDuelLobby(lobbyId, (lobby) => {
+          if (!lobby) {
+            clearActiveGroupLobby();
+            if (!GameState.round.duel) closeModal(true);
+            return;
+          }
+          latestLobby = lobby;
+          if (lobby.status === "cancelled") {
+            clearActiveGroupLobby();
+            if (!GameState.round.duel) {
+              closeModal(true);
+              const msg =
+                lobby.cancelReason === "not_enough_players"
+                  ? isEn ? "Not enough friends accepted the group duel." : "ไม่มีเพื่อนตอบรับเข้าดวลแบบกลุ่มทันเวลา"
+                  : isEn ? "Group duel lobby was cancelled." : "ห้องดวลแบบกลุ่มถูกยกเลิกแล้ว";
+              AudioEngine.playAlertQueued("social/duel_cancelled.mp3", { duck: true, volume: 0.85 });
+              showScreenToast(msg, "⚠️");
+              ScreenReader.announceStatus(msg);
+            }
+            return;
+          }
+          if (lobby.status === "started" || lobby.status === "starting") {
+            // Wait for onDuelUpdate to open countdown modal
+            return;
+          }
+          renderLobbyContent(lobby, true);
+        });
+
+        activeGroupLobbyTimer = setInterval(() => {
+          const targetExp = Number((latestLobby && latestLobby.expiresAt) || expiresAt);
+          const diffSec = Math.ceil((targetExp - getDuelNow()) / 1000);
+          const remSec = Math.max(0, diffSec);
+          const cdEl = document.getElementById("group-duel-lobby-countdown");
+          if (cdEl) {
+            cdEl.textContent = isEn ? `Time left: ${remSec}s` : `เหลือเวลาตอบรับ: ${remSec} วินาที`;
+          }
+          // Host triggers immediately at 0s; guest has -4s grace fallback if host stalled
+          if ((isHost ? diffSec <= 0 : diffSec <= -4) && !activeGroupLobbyStartFired) {
+            activeGroupLobbyStartFired = true;
+            CloudAuth.startGroupDuelFromLobby(lobbyId).catch(() => {});
+          }
+        }, 1000);
+      },
+      { hideClose: true, focusHeading: true }
+    );
+  }
+
   function openDuelInviteModal(inv) {
     if (!inv || !inv.fromKey || GameState.round.duel) return;
     stopChatListener();
@@ -552,16 +833,30 @@
     pendingDuelInvite = null;
     activeInviteModalFromKey = inv.fromKey;
     activeInviteModalFromName = inv.fromUsername || "เพื่อน";
+    const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const isGroup = !!inv.isGroup;
     const myCoins = Number(GameState.profile.coins) || 0;
     const canAfford = myCoins >= 50;
-    const expiresAt = Number(inv.expiresAt) || Date.now() + 90000;
+    const expiresAt = Number(inv.expiresAt) || Date.now() + (isGroup ? 105000 : 90000);
     const initialSec = Math.max(1, Math.ceil((expiresAt - Date.now()) / 1000));
 
     AudioEngine.playAlertQueued("multiplayer/room_start.mp3", { duck: true, volume: 0.95 });
-    AudioEngine.playAlertQueued("social/friend_rare.mp3", { volume: 0.85 });
-    logSocialNotification(`${inv.fromUsername} ส่งคำท้าดวล 2.30 นาทีถึงคุณ`, "⚔️");
+    AudioEngine.playAlertQueued(isGroup ? "social/group_duel_invite.mp3" : "social/friend_rare.mp3", {
+      duck: true,
+      volume: isGroup ? 1.0 : 0.95
+    });
+    logSocialNotification(
+      isGroup
+        ? isEn
+          ? `${inv.fromUsername} invited you to a Group Duel (up to 10)`
+          : `${inv.fromUsername} ส่งคำท้าดวลแบบกลุ่ม (สูงสุด 10 คน) ถึงคุณ`
+        : `${inv.fromUsername} ส่งคำท้าดวล 2.30 นาทีถึงคุณ`,
+      "⚔️"
+    );
     openModal(
-      `คำท้าดวลตกปลา 2.30 นาที`,
+      isGroup
+        ? isEn ? "⚔️ Group Duel Invite (2.30 min)" : "⚔️ คำท้าดวลแบบกลุ่ม 2.30 นาที"
+        : isEn ? "⚔️ Duel Invite (2.30 min)" : `คำท้าดวลตกปลา 2.30 นาที`,
       (body) => {
         if (window.ItemArt && typeof ItemArt.createCelebrationCanvas === "function") {
           body.appendChild(
@@ -571,9 +866,25 @@
         const infoCard = document.createElement("div");
         infoCard.className = "modal-card";
         infoCard.innerHTML = `<div class="modal-card-info">
-          <h3>${inv.fromUsername} ท้าคุณดวลตกปลา 2.30 นาที!</h3>
-          <p>สนามสุ่มพิเศษ (HP และเหยื่อไม่ลด) | เดิมพัน: ผู้ชนะ +100 Coins, ผู้แพ้ -50 Coins (ตอบรับภายใน ${initialSec} วินาที)</p>
-          <p id="duel-invite-countdown" aria-hidden="true" style="margin-top:0.35rem;font-weight:700;color:#ffd166;">เหลือเวลาตอบรับ: ${initialSec} วินาที</p>
+          <h3>${
+            isGroup
+              ? isEn
+                ? `${inv.fromUsername} invited friends to a Group Duel!`
+                : `${inv.fromUsername} ท้าดวลแบบกลุ่ม (สูงสุด 10 คน)!`
+              : isEn
+              ? `${inv.fromUsername} challenged you to a 2.30 min duel!`
+              : `${inv.fromUsername} ท้าคุณดวลตกปลา 2.30 นาที!`
+          }</h3>
+          <p>${
+            isGroup
+              ? isEn
+                ? `Random Arena (HP & bait preserved) | Winner: +50 × losers (min +100 Coins) | Losers: -50 Coins each | Reply within ${initialSec}s`
+                : `สนามสุ่มพิเศษ (HP และเหยื่อไม่ลด) | ผู้ชนะได้ 50 × จำนวนผู้แพ้ (ขั้นต่ำ +100 Coins) | ผู้แพ้เสียคนละ -50 Coins (ตอบรับภายใน ${initialSec} วินาที)`
+              : `สนามสุ่มพิเศษ (HP และเหยื่อไม่ลด) | เดิมพัน: ผู้ชนะ +100 Coins, ผู้แพ้ -50 Coins (ตอบรับภายใน ${initialSec} วินาที)`
+          }</p>
+          <p id="duel-invite-countdown" aria-hidden="true" style="margin-top:0.35rem;font-weight:700;color:#ffd166;">${
+            isEn ? `Time left to accept: ${initialSec}s` : `เหลือเวลาตอบรับ: ${initialSec} วินาที`
+          }</p>
         </div>`;
         body.appendChild(infoCard);
 
@@ -583,20 +894,29 @@
         const acceptBtn = document.createElement("button");
         acceptBtn.type = "button";
         acceptBtn.className = canAfford ? "btn btn-primary" : "btn btn-secondary";
-        acceptBtn.textContent = canAfford ? "ตกลงรับคำท้า" : "Coins ไม่พอ (ต้องมี 50)";
+        acceptBtn.textContent = canAfford
+          ? isEn ? "Accept Challenge" : "ตกลงรับคำท้า"
+          : isEn ? "Need 50 Coins" : "Coins ไม่พอ (ต้องมี 50)";
         acceptBtn.disabled = !canAfford;
         acceptBtn.setAttribute(
           "aria-label",
           canAfford
-            ? `ตกลงรับคำท้าดวลตกปลา 2.30 นาที จาก ${inv.fromUsername}, เดิมพันชนะ 100 แพ้เสีย 50 Coins`
-            : `Coins ไม่ถึง 50 ไม่สามารถรับคำท้าได้`
+            ? isGroup
+              ? isEn
+                ? `Accept group duel invite from ${inv.fromUsername}. Winner earns 50 times losers with minimum 100 Coins, losers lose 50 Coins.`
+                : `ตกลงรับคำท้าดวลแบบกลุ่มจาก ${inv.fromUsername}, ผู้ชนะได้ 50 คูณจำนวนผู้แพ้ขั้นต่ำ 100 แพ้เสีย 50 Coins`
+              : `ตกลงรับคำท้าดวลตกปลา 2.30 นาที จาก ${inv.fromUsername}, เดิมพันชนะ 100 แพ้เสีย 50 Coins`
+            : isEn ? "Not enough Coins (need at least 50)." : `Coins ไม่ถึง 50 ไม่สามารถรับคำท้าได้`
         );
 
         const declineBtn = document.createElement("button");
         declineBtn.type = "button";
         declineBtn.className = "btn btn-secondary";
-        declineBtn.textContent = "ปฏิเสธ";
-        declineBtn.setAttribute("aria-label", `ปฏิเสธคำท้าดวลจาก ${inv.fromUsername}`);
+        declineBtn.textContent = isEn ? "Decline" : "ปฏิเสธ";
+        declineBtn.setAttribute(
+          "aria-label",
+          isEn ? `Decline duel invite from ${inv.fromUsername}` : `ปฏิเสธคำท้าดวลจาก ${inv.fromUsername}`
+        );
 
         acceptBtn.addEventListener("click", async () => {
           if (duelInviteTimer) {
@@ -609,9 +929,20 @@
           declineBtn.disabled = true;
           try {
             await ensureIosMotionPermissionForDuel();
-            await CloudAuth.respondDuelInvite(inv.fromKey, true, inv);
+            if (isGroup) {
+              await CloudAuth.respondGroupDuelInvite(inv.fromKey, true, inv);
+              if (!GameState.round.duel) {
+                openGroupDuelLobbyModal(inv.lobbyId, false, {
+                  id: inv.lobbyId,
+                  maxPlayers: inv.maxPlayers || 10,
+                  expiresAt
+                });
+              }
+            } else {
+              await CloudAuth.respondDuelInvite(inv.fromKey, true, inv);
+            }
           } catch (err) {
-            const errMsg = (err && err.message) || "ไม่สามารถเริ่มดวลได้";
+            const errMsg = (err && err.message) || (isEn ? "Cannot join duel" : "ไม่สามารถเริ่มดวลได้");
             if (window.CloudAuth && CloudAuth.expireDuelInvite) {
               CloudAuth.expireDuelInvite(inv.fromKey).catch(() => {});
             }
@@ -631,7 +962,11 @@
           acceptBtn.disabled = true;
           declineBtn.disabled = true;
           try {
-            await CloudAuth.respondDuelInvite(inv.fromKey, false, inv);
+            if (isGroup) {
+              await CloudAuth.respondGroupDuelInvite(inv.fromKey, false, inv);
+            } else {
+              await CloudAuth.respondDuelInvite(inv.fromKey, false, inv);
+            }
           } catch (_) {}
           AudioEngine.play("system/back.mp3", "ui");
           closeModal(true);
@@ -645,10 +980,12 @@
         duelInviteTimer = setInterval(() => {
           const rem = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
           const cdEl = document.getElementById("duel-invite-countdown");
-          if (cdEl) cdEl.textContent = `เหลือเวลาตอบรับ: ${rem} วินาที`;
+          if (cdEl) cdEl.textContent = isEn ? `Time left to accept: ${rem}s` : `เหลือเวลาตอบรับ: ${rem} วินาที`;
           if (rem === 15 && !warned15) {
             warned15 = true;
-            ScreenReader.announceStatus("เหลือเวลาตอบรับคำท้าดวล 15 วินาที");
+            ScreenReader.announceStatus(
+              isEn ? "15 seconds left to accept the duel invite" : "เหลือเวลาตอบรับคำท้าดวล 15 วินาที"
+            );
           }
           if (rem <= 0) {
             clearInterval(duelInviteTimer);
@@ -658,7 +995,9 @@
             if (window.CloudAuth && CloudAuth.expireDuelInvite) {
               CloudAuth.expireDuelInvite(inv.fromKey).catch(() => {});
             }
-            const expMsg = `คำท้าดวลจาก ${inv.fromUsername} หมดเวลาแล้ว`;
+            const expMsg = isEn
+              ? `Duel invite from ${inv.fromUsername} expired`
+              : `คำท้าดวลจาก ${inv.fromUsername} หมดเวลาแล้ว`;
             closeModal(true);
             showScreenToast(expMsg, "⌛");
           }
@@ -797,8 +1136,12 @@
     stopDuelTimers();
     const myKey = CloudAuth.getCurrentUserKey();
     const players = duel.players || {};
-    const oppKey = Object.keys(players).find((k) => k !== myKey) || "";
-    const oppName = (players[oppKey] && players[oppKey].username) || "เพื่อน";
+    const isGroup = duel.mode === "group";
+    const groupState = buildGroupDuelStateFromRoom(duel, myKey);
+    const oppKey = groupState.opponentKey;
+    const oppName = groupState.opponentName;
+    const totalPlayers = Object.keys(players).length;
+    const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
 
     duelReturnState = {
       screen: currentScreen,
@@ -810,14 +1153,18 @@
 
     GameState.round.duel = {
       id: duel.id,
+      mode: groupState.mode,
+      playersMap: groupState.playersMap,
+      opponents: groupState.opponents,
+      leaderboard: groupState.leaderboard,
       opponentKey: oppKey,
       opponentName: oppName,
-      opponentAvatar: (players[oppKey] && players[oppKey].avatar) || null,
+      opponentAvatar: groupState.opponentAvatar,
       arena: duel.arena,
       startAt: duel.startAt,
       endAt: duel.endAt,
-      myScore: Number((players[myKey] && players[myKey].score) || 0),
-      oppScore: Number((players[oppKey] && players[oppKey].score) || 0),
+      myScore: groupState.myScore,
+      oppScore: groupState.oppScore,
       status: "countdown"
     };
 
@@ -827,13 +1174,23 @@
     const timeObj = FishingDB.TIMES_OF_DAY[duel.arena.timeIndex] || FishingDB.TIMES_OF_DAY[0];
 
     openModal(
-      `เตรียมตัวดวลกับ ${oppName}!`,
+      isGroup
+        ? isEn
+          ? `Group Duel Starting (${totalPlayers} Players)!`
+          : `เตรียมตัวดวลแบบกลุ่ม (${totalPlayers} คน)!`
+        : isEn
+        ? `Get ready to duel ${oppName}!`
+        : `เตรียมตัวดวลกับ ${oppName}!`,
       (body) => {
         const info = document.createElement("div");
         info.className = "modal-card";
         info.innerHTML = `<div class="modal-card-info">
-          <h3>ลานประลองน้ำใส (${timeObj.name} | ${weather.name})</h3>
-          <p>แข่งจับปลา 2.30 นาที (น้ำหนักรวมมากสุดชนะ) | HP และเหยื่อไม่ลด</p>
+          <h3>${isEn ? "Clearwater Arena" : "ลานประลองน้ำใส"} (${timeObj.name} | ${weather.name})</h3>
+          <p>${
+            isEn
+              ? "2.30 min match (highest total weight wins) | HP & bait preserved"
+              : "แข่งจับปลา 2.30 นาที (น้ำหนักรวมมากสุดชนะ) | HP และเหยื่อไม่ลด"
+          }</p>
         </div>`;
         body.appendChild(info);
 
@@ -854,7 +1211,7 @@
         const updateCount = () => {
           const leftMs = Math.max(0, duel.startAt - getDuelNow());
           const sec = Math.ceil(leftMs / 1000);
-          numEl.textContent = sec > 0 ? `${sec}` : "เริ่ม!";
+          numEl.textContent = sec > 0 ? `${sec}` : (isEn ? "GO!" : "เริ่ม!");
           barEl.value = Math.min(5000, 5000 - leftMs);
 
           if (leftMs <= 0) {
@@ -872,7 +1229,15 @@
             AudioEngine.setBgmForContext();
             AudioEngine.updateEnvironmentByTime();
             startDuelTimer();
-            ScreenReader.announceResult(`เริ่มดวลกับ ${oppName} แล้ว เหวี่ยงเบ็ดได้เลย!`);
+            ScreenReader.announceResult(
+              isGroup
+                ? isEn
+                  ? `Group duel (${totalPlayers} players) started — cast your line!`
+                  : `เริ่มดวลแบบกลุ่ม ${totalPlayers} คนแล้ว เหวี่ยงเบ็ดได้เลย!`
+                : isEn
+                ? `Duel with ${oppName} started — cast your line!`
+                : `เริ่มดวลกับ ${oppName} แล้ว เหวี่ยงเบ็ดได้เลย!`
+            );
             if (!MotionControls.isMobileDevice() || duelReturnState.wasFocusMode) {
               enterFocusMode(true);
             }
@@ -891,6 +1256,256 @@
     if (!d || duelResultOpenedId === d.id) return;
     duelResultOpenedId = d.id;
 
+    const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    if (d.mode === "group" && d.playersMap && Object.keys(d.playersMap).length >= 2) {
+      const myKey = window.CloudAuth ? CloudAuth.getCurrentUserKey() : "";
+      const entries = Object.keys(d.playersMap).map((k) => {
+        const p = d.playersMap[k] || {};
+        return {
+          userKey: k,
+          username: p.username || k,
+          score: Number(p.score) || 0,
+          count: Number(p.count) || 0,
+          left: !!p.left
+        };
+      });
+      entries.sort((a, b) => {
+        if (a.left !== b.left) return a.left ? 1 : -1;
+        if (Math.abs(b.score - a.score) > 0.001) return b.score - a.score;
+        return b.count - a.count;
+      });
+      const ds = GameState.profile.duelStats || (GameState.profile.duelStats = { total: { wins: 0, losses: 0, ties: 0 }, byFriend: {} });
+      if (!Array.isArray(ds.claimedDuelIds)) ds.claimedDuelIds = [];
+      const alreadyClaimedDuel = ds.claimedDuelIds.includes(d.id);
+      if (!alreadyClaimedDuel) {
+        ds.claimedDuelIds.push(d.id);
+        if (ds.claimedDuelIds.length > 30) ds.claimedDuelIds = ds.claimedDuelIds.slice(-30);
+      }
+
+      const activeEntries = entries.filter((e) => !e.left).slice(0, 10);
+      const isNoContest = activeEntries.length < 2;
+      const topScore = activeEntries.length ? activeEntries[0].score : 0;
+      const topWinners = activeEntries.filter((e) => Math.abs(e.score - topScore) <= 0.001);
+      const isTopTie = !isNoContest && topWinners.length > 1;
+      const isMyWin = !isNoContest && !isTopTie && topWinners.length === 1 && topWinners[0].userKey === myKey;
+      const meEntry = entries.find((e) => e.userKey === myKey);
+      const isMyLose = !isNoContest && !isTopTie && !isMyWin && !(meEntry && meEntry.left);
+      const loserCount = Math.min(9, Math.max(0, activeEntries.length - 1));
+      const winReward = isNoContest || isTopTie ? 0 : Math.min(450, Math.max(100, loserCount * 50));
+
+      if (!alreadyClaimedDuel) {
+        if (isMyWin) {
+          GameState.profile.coins = (Number(GameState.profile.coins) || 0) + winReward;
+          GameState.save();
+          AudioEngine.play("social/duel_win.mp3", "alerts", { duck: true, volume: 1.15 });
+        } else if (isMyLose) {
+          GameState.profile.coins = Math.max(0, (Number(GameState.profile.coins) || 0) - 50);
+          GameState.save();
+          AudioEngine.play("social/duel_lose.mp3", "alerts", { duck: true, volume: 1.15 });
+        } else {
+          AudioEngine.play("system/success.mp3", "alerts", { duck: true, volume: 1.15 });
+        }
+      }
+
+      let groupBonus = null;
+      if (
+        !alreadyClaimedDuel &&
+        isMyWin &&
+        String(d.id || "").startsWith("gduel_") &&
+        activeEntries.length >= 4 &&
+        window.GameState &&
+        typeof GameState.grantGroupDuel4PlusBonus === "function"
+      ) {
+        groupBonus = GameState.grantGroupDuel4PlusBonus(activeEntries.length);
+      }
+
+      if (
+        !alreadyClaimedDuel &&
+        !isNoContest &&
+        !(meEntry && meEntry.left) &&
+        window.GameState &&
+        typeof GameState.recordDuelOutcome === "function"
+      ) {
+        const gOutcome = isMyWin ? "win" : isMyLose ? "loss" : "tie";
+        GameState.recordDuelOutcome(null, gOutcome, {
+          isGroup: true,
+          playerCount: activeEntries.length
+        });
+      }
+
+      const titleText = isNoContest
+        ? isEn ? `⚠️ Group Duel Cancelled (All Others Left)` : `⚠️ การดวลแบบกลุ่มยุติ (ผู้เล่นอื่นออกหมด)`
+        : isMyWin
+        ? isEn ? `🏆 You Won the Group Duel!` : `🏆 คุณชนะการท้าดวลแบบกลุ่ม!`
+        : isMyLose
+        ? isEn ? `Group Duel Finished` : `คุณพ่ายแพ้ในการท้าดวลแบบกลุ่ม`
+        : isEn ? `🤝 Group Duel Ended in a Tie!` : `🤝 เสมอกันในการท้าดวลแบบกลุ่ม!`;
+
+      const bonusTokenLabel =
+        groupBonus && groupBonus.bonusTokenAwarded
+          ? isEn ? ", +1 Rare Token" : ", +1 Rare Token"
+          : "";
+      const btnLabel = isMyWin
+        ? isEn
+          ? `Claim Reward (+${winReward} Coins${bonusTokenLabel})`
+          : `รับรางวัล (+${winReward} Coins${bonusTokenLabel})`
+        : isMyLose
+        ? isEn ? "Accept Defeat (-50 Coins)" : "ตกลงยอมรับความพ่ายแพ้ (-50 Coins)"
+        : isEn ? "OK" : "ตกลง";
+
+      let lastRank = 0;
+      let lastScore = null;
+      const rankRows = entries.map((e, idx) => {
+        if (lastScore === null || Math.abs(e.score - lastScore) > 0.001 || e.left) {
+          lastRank = idx + 1;
+          lastScore = e.score;
+        }
+        const delta = isNoContest || e.left
+          ? 0
+          : isTopTie
+          ? 0
+          : topWinners.length === 1 && e.userKey === topWinners[0].userKey
+          ? winReward
+          : -50;
+        const deltaTxt = delta > 0 ? `+${delta} Coins` : delta < 0 ? `${delta} Coins` : "0 Coins";
+        const isMe = e.userKey === myKey;
+        const statusTag = e.left ? (isEn ? " (Left)" : " (ออกกลางคัน)") : "";
+        return { rank: lastRank, name: e.username, score: e.score, count: e.count, deltaTxt, isMe, statusTag };
+      });
+
+      const srSummary = rankRows
+        .map((r) => `${isEn ? "Rank" : "อันดับ"} ${r.rank} ${r.name}${r.statusTag} ${r.score.toFixed(2)} ${isEn ? "kg" : "กก."} ${r.deltaTxt}`)
+        .join(", ");
+
+      openModal(
+        titleText,
+        (body) => {
+          if (window.ItemArt && typeof ItemArt.createCelebrationCanvas === "function") {
+            const kind = isMyWin ? "duel_win" : isMyLose ? "duel_lose" : "duel_tie";
+            body.appendChild(
+              ItemArt.createCelebrationCanvas(kind, { oppAvatar: d.opponentAvatar || null }, 280, 84)
+            );
+          }
+          const summaryCard = document.createElement("div");
+          summaryCard.className = "modal-card";
+          const headerTxt = isEn
+            ? `Group Duel Rankings (${entries.length} Players | 2.30 min)`
+            : `สรุปอันดับการดวลแบบกลุ่ม (${entries.length} คน | 2.30 นาที)`;
+          const bonusSubLine = groupBonus
+            ? groupBonus.bonusTokenAwarded
+              ? isEn
+                ? ` • Bonus: +1 Rare Token (${groupBonus.dailyUsed}/${groupBonus.dailyMax} today)`
+                : ` • โบนัสชนะ 4+ คน: +1 Rare Token (${groupBonus.dailyUsed}/${groupBonus.dailyMax} วันนี้)`
+              : isEn
+              ? ` • Daily Rare Token bonus reached (${groupBonus.dailyMax}/${groupBonus.dailyMax})`
+              : ` • รับโบนัส Rare Token รายวันครบแล้ว (${groupBonus.dailyMax}/${groupBonus.dailyMax})`
+            : "";
+          const subTxt = isNoContest
+            ? isEn
+              ? "All other players left the match — no Coins gained or lost."
+              : "ผู้เล่นคนอื่นออกจากห้องหมดแล้ว — ไม่มีใครได้หรือเสีย Coins"
+            : isTopTie
+            ? isEn ? "Top players tied — no Coins gained or lost." : "มีผู้ชนะเสมอกันอันดับ 1 — ไม่มีใครได้หรือเสีย Coins"
+            : isMyWin
+            ? isEn
+              ? `You earned +${winReward} Coins!${bonusSubLine} (Balance: ${GameState.profile.coins.toLocaleString()} Coins)`
+              : `คุณได้รับรางวัล +${winReward} Coins!${bonusSubLine} (คงเหลือ ${GameState.profile.coins.toLocaleString()} Coins)`
+            : isEn
+            ? `You lost -50 Coins. (Balance: ${GameState.profile.coins.toLocaleString()} Coins)`
+            : `คุณเสียเดิมพัน -50 Coins (คงเหลือ ${GameState.profile.coins.toLocaleString()} Coins)`;
+          summaryCard.innerHTML = `<div class="modal-card-info"><h3>${headerTxt}</h3><p>${subTxt}</p></div>`;
+          body.appendChild(summaryCard);
+
+          const listEl = document.createElement("div");
+          listEl.setAttribute("role", "list");
+          listEl.setAttribute("aria-label", srSummary);
+          rankRows.forEach((row) => {
+            const card = document.createElement("div");
+            card.className = "modal-card";
+            card.setAttribute("role", "listitem");
+            const medal = row.rank === 1 && !isTopTie ? "👑 " : `#${row.rank} `;
+            const meTag = row.isMe ? (isEn ? " (You)" : " (คุณ)") : "";
+            card.innerHTML = `<div class="modal-card-info">
+              <h3 style="margin:0;">${medal}${escapeHtml(row.name)}${meTag}${row.statusTag}</h3>
+              <p style="margin:0.15rem 0 0;">${row.score.toFixed(2)} ${isEn ? "kg" : "กก."} (${row.count} ${isEn ? "fish" : "ตัว"}) | <strong>${row.deltaTxt}</strong></p>
+            </div>`;
+            listEl.appendChild(card);
+          });
+          body.appendChild(listEl);
+
+          const okBtn = document.createElement("button");
+          okBtn.type = "button";
+          okBtn.className = "btn btn-primary btn-large";
+          okBtn.textContent = btnLabel;
+          okBtn.addEventListener("click", () => {
+            if (window.CloudAuth) CloudAuth.clearMyActiveDuel();
+            const ret = duelReturnState || { screen: "lobby", spotId: "dock", wasFocusMode: false };
+            GameState.profile.spotId = ret.spotId || "dock";
+            GameState.round.duel = null;
+            GameState.round.phase = "idle";
+            GameState.save();
+            FishAI.populateSpot();
+            closeModal(false);
+            showScreen(ret.screen || "lobby", false);
+            AudioEngine.setBgmForContext();
+            AudioEngine.updateEnvironmentByTime();
+            render();
+            const hasMilestone = !!(groupBonus && groupBonus.unlockedMilestone);
+            if (!hasMilestone && ret.screen === "fishing" && ret.wasFocusMode) {
+              enterFocusMode(true);
+            }
+            if (hasMilestone) {
+              const ms = groupBonus.unlockedMilestone;
+              setTimeout(() => {
+                AudioEngine.play("system/rare.mp3", "alerts", { duck: true, volume: 1.15 });
+                const parts = [];
+                if (ms.tokens > 0) parts.push(`+${ms.tokens} Rare Tokens`);
+                if (ms.goldenBait > 0) parts.push(isEn ? `+${ms.goldenBait} Golden Bait` : `+เหยื่อทองคำ ${ms.goldenBait} ชิ้น`);
+                if (ms.coins > 0) parts.push(`+${ms.coins.toLocaleString()} Coins`);
+                const rewardText = parts.join(" • ");
+                openModal(
+                  isEn ? `🎁 Special Group Duel Milestone!` : `🎁 รางวัลพิเศษดวลแบบกลุ่ม!`,
+                  (mBody) => {
+                    const mCard = document.createElement("div");
+                    mCard.className = "modal-card";
+                    mCard.innerHTML = `<div class="modal-card-info">
+                      <h3>${isEn ? `Won ${ms.count} Group Duels (4+ Players)!` : `ชนะดวลแบบกลุ่ม (4 คนขึ้นไป) ครบ ${ms.count} ครั้งแล้ว!`}</h3>
+                      <p>${isEn ? `Rewards received: ${rewardText}` : `ได้รับรางวัลพิเศษ: ${rewardText}`}</p>
+                    </div>`;
+                    mBody.appendChild(mCard);
+                    const claimBtn = document.createElement("button");
+                    claimBtn.type = "button";
+                    claimBtn.className = "btn btn-primary btn-large";
+                    claimBtn.textContent = isEn ? "Claim Special Reward" : "รับรางวัลพิเศษ";
+                    claimBtn.addEventListener("click", () => {
+                      closeModal(false);
+                      render();
+                      if (ret.screen === "fishing" && ret.wasFocusMode) {
+                        enterFocusMode(true);
+                      }
+                      ScreenReader.announceStatus(`กลับสู่${FishingDB.getSpot(GameState.profile.spotId).name}เรียบร้อย`);
+                    });
+                    mBody.appendChild(claimBtn);
+                  },
+                  { hideClose: true, focusHeading: true }
+                );
+                ScreenReader.announceResult(
+                  isEn
+                    ? `Special milestone unlocked! Won ${ms.count} group duels with 4 or more players. Rewards: ${rewardText}`
+                    : `ปลดล็อกรางวัลพิเศษ! ชนะดวลแบบกลุ่ม 4 คนขึ้นไปครบ ${ms.count} ครั้ง ได้รับ ${rewardText}`
+                );
+              }, 250);
+            } else {
+              ScreenReader.announceStatus(`กลับสู่${FishingDB.getSpot(GameState.profile.spotId).name}เรียบร้อย`);
+            }
+          });
+          body.appendChild(okBtn);
+        },
+        { hideClose: true, focusHeading: true }
+      );
+      return;
+    }
+
     const myScore = Number(d.myScore) || 0;
     const oppScore = Number(d.oppScore) || 0;
     const isWin = myScore > oppScore + 0.001;
@@ -899,13 +1514,13 @@
     if (isWin) {
       GameState.profile.coins = (Number(GameState.profile.coins) || 0) + 100;
       GameState.save();
-      AudioEngine.play("social/duel_win.mp3", "alerts", { duck: true, volume: 0.95 });
+      AudioEngine.play("social/duel_win.mp3", "alerts", { duck: true, volume: 1.15 });
     } else if (isLose) {
       GameState.profile.coins = Math.max(0, (Number(GameState.profile.coins) || 0) - 50);
       GameState.save();
-      AudioEngine.play("social/duel_lose.mp3", "alerts", { duck: true, volume: 0.9 });
+      AudioEngine.play("social/duel_lose.mp3", "alerts", { duck: true, volume: 1.15 });
     } else {
-      AudioEngine.play("system/success.mp3", "alerts", { duck: true, volume: 0.85 });
+      AudioEngine.play("system/success.mp3", "alerts", { duck: true, volume: 1.15 });
     }
 
     const outcome = isWin ? "win" : isLose ? "loss" : "tie";
@@ -1218,6 +1833,7 @@
 
   function isSafeToShowDuelInvite() {
     if (awaitingDailyGate) return false;
+    if (activeGroupLobbyId) return false;
     const r = GameState.round;
     if (r.duel || r.isUnlockPaused || r.phase !== "idle") return false;
     if (r.travelTimer > 0 || Date.now() < (r.lockoutUntil || 0)) return false;
@@ -1303,10 +1919,10 @@
       if (hasRareAlert) AudioEngine.playAlertQueued("social/spot_rare_catch.mp3", { duck: true, volume: 0.85 });
       if (hasFriendAcceptAlert) AudioEngine.playAlertQueued("social/friend_accept.mp3", { duck: true, volume: 0.85 });
       if (hasDuelDeclineAlert) AudioEngine.playAlertQueued("social/duel_cancelled.mp3", { duck: true, volume: 0.85 });
-      if (hasNearbyAlert) AudioEngine.playAlertQueued("social/friend_nearby.mp3", { volume: 0.78 });
-      if (hasChatAlert) AudioEngine.playAlertQueued("social/chat_receive.mp3", { volume: 0.8 });
+      if (hasNearbyAlert) AudioEngine.playAlertQueued("social/friend_nearby.mp3", { duck: true, volume: 0.95 });
+      if (hasChatAlert) AudioEngine.playAlertQueued("social/chat_receive.mp3", { duck: true, volume: 0.95 });
       if (!hasBroadcastAlert && !hasRareAlert && !hasFriendAcceptAlert && !hasDuelDeclineAlert && !hasNearbyAlert && !hasChatAlert) {
-        AudioEngine.playAlertQueued("social/friend_request.mp3", { volume: 0.75 });
+        AudioEngine.playAlertQueued("social/friend_request.mp3", { duck: true, volume: 0.95 });
       }
       if (!giftAnnouncements.length) {
         const fullAlert = alertTexts.join(" | ");
@@ -1655,7 +2271,7 @@
             const now = Date.now();
             if (now - lastGlobalChatSfxTime >= 1800) {
               lastGlobalChatSfxTime = now;
-              AudioEngine.playAlertQueued("social/chat_receive.mp3", { volume: 0.8 });
+              AudioEngine.playAlertQueued("social/chat_receive.mp3", { duck: true, volume: 0.95 });
               scheduleSocialSrAnnounce("social/chat_receive.mp3", lastChatSrShort, lastChatSrFull);
             }
           } else if (awaitingDailyGate) {
@@ -1771,7 +2387,7 @@
           });
         },
         onInvites: (invitesMap) => {
-          if (GameState.round.duel) return;
+          if (GameState.round.duel || activeGroupLobbyId) return;
           const map = invitesMap || {};
           if (pendingDuelInvite && !map[pendingDuelInvite.fromKey]) {
             pendingDuelInvite = null;
@@ -1800,18 +2416,37 @@
           if (!valid.length) return;
           const inv = valid[0];
           if (isSafeToShowDuelInvite()) {
+            lastQueuedInviteSig = "";
             openDuelInviteModal(inv);
           } else {
             pendingDuelInvite = inv;
+            const invSig = `${inv.fromKey || ""}_${inv.lobbyId || inv.createdAt || inv.expiresAt || ""}`;
+            if (invSig && lastQueuedInviteSig !== invSig) {
+              lastQueuedInviteSig = invSig;
+              const isEnQ = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+              const whoQ = inv.fromUsername || (isEnQ ? "a friend" : "เพื่อน");
+              const qMsg = inv.isGroup
+                ? isEnQ
+                  ? `Group duel invite from ${whoQ} is waiting — it will open right after this turn!`
+                  : `มีคำท้าดวลกลุ่มจาก ${whoQ} รออยู่ — จบตานี้จะเปิดให้ทันที!`
+                : isEnQ
+                ? `Duel invite from ${whoQ} is waiting — it will open right after this turn!`
+                : `มีคำท้าดวลจาก ${whoQ} รออยู่ — จบตานี้จะเปิดให้ทันที!`;
+              AudioEngine.play("system/select.mp3", "ui", { volume: 0.65 });
+              showScreenToast(qMsg, "⚔️");
+              ScreenReader.announceStatus(qMsg);
+            }
             scheduleGiftFlush(350);
           }
         },
         onDuelUpdate: (duel) => {
           if (!duel) return;
           clearPendingSentDuel();
+          clearActiveGroupLobby();
           const myKey = CloudAuth.getCurrentUserKey();
           const players = duel.players || {};
-          const oppKey = Object.keys(players).find((k) => k !== myKey) || "";
+          const groupState = buildGroupDuelStateFromRoom(duel, myKey);
+          const oppKey = groupState.opponentKey;
           const cur = GameState.round.duel;
 
           if (duel.abortedBy) {
@@ -1820,6 +2455,7 @@
               if (!cur || cur.id !== duel.id) {
                 GameState.round.duel = {
                   id: duel.id,
+                  mode: groupState.mode,
                   opponentKey: oppKey,
                   opponentName: oppName,
                   status: "aborted"
@@ -1845,13 +2481,18 @@
                 };
                 GameState.round.duel = {
                   id: duel.id,
+                  mode: groupState.mode,
+                  playersMap: groupState.playersMap,
+                  opponents: groupState.opponents,
+                  leaderboard: groupState.leaderboard,
                   opponentKey: oppKey,
-                  opponentName: (players[oppKey] && players[oppKey].username) || "เพื่อน",
+                  opponentName: groupState.opponentName,
+                  opponentAvatar: groupState.opponentAvatar,
                   arena: duel.arena,
                   startAt: duel.startAt,
                   endAt: duel.endAt,
-                  myScore: Number((players[myKey] && players[myKey].score) || 0),
-                  oppScore: Number((players[oppKey] && players[oppKey].score) || 0),
+                  myScore: groupState.myScore,
+                  oppScore: groupState.oppScore,
                   status: "active"
                 };
                 GameState.profile.spotId = "duel_arena";
@@ -1865,8 +2506,12 @@
             }
             return;
           }
-          cur.myScore = Number((players[myKey] && players[myKey].score) || 0);
-          cur.oppScore = Number((players[oppKey] && players[oppKey].score) || 0);
+          cur.mode = groupState.mode;
+          cur.playersMap = groupState.playersMap;
+          cur.opponents = groupState.opponents;
+          cur.leaderboard = groupState.leaderboard;
+          cur.myScore = groupState.myScore;
+          cur.oppScore = groupState.oppScore;
           if (currentScreen === "fishing") render();
         }
       });
@@ -2640,13 +3285,27 @@
       const remSec = Math.max(0, Math.ceil((r.duel.endAt - Date.now()) / 1000));
       const mm = String(Math.floor(remSec / 60)).padStart(2, "0");
       const ss = String(remSec % 60).padStart(2, "0");
-      duelOverview = ` | ดวลกับ ${r.duel.opponentName} เหลือ ${mm}:${ss} (คุณ ${Number(r.duel.myScore || 0).toFixed(1)} vs ${Number(r.duel.oppScore || 0).toFixed(1)} กก.)`;
-      duelChip = {
-        icon: "⚔️",
-        val: `${mm}:${ss} (${Number(r.duel.myScore || 0).toFixed(1)}:${Number(r.duel.oppScore || 0).toFixed(1)})`,
-        title: `ดวลกับ ${r.duel.opponentName}`,
-        cls: remSec <= 30 ? "danger" : "warn"
-      };
+      if (r.duel.mode === "group" && Array.isArray(r.duel.leaderboard) && r.duel.leaderboard.length >= 2) {
+        const myKey = window.CloudAuth ? CloudAuth.getCurrentUserKey() : "";
+        const myIdx = r.duel.leaderboard.findIndex((e) => e.userKey === myKey);
+        const top = r.duel.leaderboard[0];
+        const myRank = myIdx >= 0 ? myIdx + 1 : r.duel.leaderboard.length;
+        duelOverview = ` | ดวลกลุ่ม ${r.duel.leaderboard.length} คน เหลือ ${mm}:${ss} (คุณอันดับ ${myRank}: ${Number(r.duel.myScore || 0).toFixed(1)} กก. | นำ: ${top.username} ${top.score.toFixed(1)} กก.)`;
+        duelChip = {
+          icon: "⚔️",
+          val: `${mm}:${ss} (#${myRank}/${r.duel.leaderboard.length} • ${Number(r.duel.myScore || 0).toFixed(1)}กก.)`,
+          title: `ดวลกลุ่ม ${r.duel.leaderboard.length} คน`,
+          cls: remSec <= 30 ? "danger" : "warn"
+        };
+      } else {
+        duelOverview = ` | ดวลกับ ${r.duel.opponentName} เหลือ ${mm}:${ss} (คุณ ${Number(r.duel.myScore || 0).toFixed(1)} vs ${Number(r.duel.oppScore || 0).toFixed(1)} กก.)`;
+        duelChip = {
+          icon: "⚔️",
+          val: `${mm}:${ss} (${Number(r.duel.myScore || 0).toFixed(1)}:${Number(r.duel.oppScore || 0).toFixed(1)})`,
+          title: `ดวลกับ ${r.duel.opponentName}`,
+          cls: remSec <= 30 ? "danger" : "warn"
+        };
+      }
     }
     const overviewText = `${spot.name} ${timeObj.name} อากาศ${weather.name} | HP ${hp}% | จับได้ ${p.caughtTotal} ตัว | ${p.coins.toLocaleString()} Coins | คันเบ็ด ${ScreenReader.describeRodAngle(
       r.rodAngle
@@ -2977,7 +3636,7 @@
       body.appendChild(wrap);
 
       const av = GameState.profile.avatar || { gender: "male", shirtColor: "blue", pantsColor: "black", shoeColor: "brown" };
-      const shirtHex = FishingDB.getAvatarColor(av.shirtColor).hex;
+      const shirtHex = (window.ItemArt && typeof ItemArt.resolveAvatarShirtInfo === "function") ? ItemArt.resolveAvatarShirtInfo(av).hex : FishingDB.getAvatarColor(av.shirtColor).hex;
       const pantsHex = FishingDB.getAvatarColor(av.pantsColor).hex;
       const shoeHex = FishingDB.getAvatarColor(av.shoeColor).hex;
       const isFemale = av.gender === "female";
@@ -4432,6 +5091,21 @@
       });
       body.appendChild(catBtn);
 
+      const catShopBtn = document.createElement("button");
+      catShopBtn.type = "button";
+      catShopBtn.className = "btn btn-primary btn-large special-spot-card";
+      catShopBtn.style.width = "100%";
+      catShopBtn.style.marginBottom = "0.75rem";
+      const ownedCount = Array.isArray(GameState.profile.ownedCatShirts) ? GameState.profile.ownedCatShirts.length : 0;
+      catShopBtn.textContent = isEnLang
+        ? `🛍️ Meow Fizz Boutique (Cat Shirts ${ownedCount}/18)`
+        : `🛍️ ร้านน้องเหมียวซู่ซ่า (เสื้อลายแมว ${ownedCount}/18)`;
+      catShopBtn.addEventListener("click", () => {
+        AudioEngine.play("system/select.mp3", "ui", { volume: 0.7 });
+        openCatShopTravel();
+      });
+      body.appendChild(catShopBtn);
+
       const nestQuota = window.MiniGame && typeof MiniGame.getNestQuotaState === "function"
         ? MiniGame.getNestQuotaState()
         : { playsToday: 0, maxPlays: 5, wonToday: false, canEnter: true };
@@ -4588,7 +5262,7 @@
       body.appendChild(wrap);
 
       const av = GameState.profile.avatar || { gender: "male", shirtColor: "blue", pantsColor: "black", shoeColor: "brown" };
-      const shirtHex = FishingDB.getAvatarColor(av.shirtColor).hex;
+      const shirtHex = (window.ItemArt && typeof ItemArt.resolveAvatarShirtInfo === "function") ? ItemArt.resolveAvatarShirtInfo(av).hex : FishingDB.getAvatarColor(av.shirtColor).hex;
       const pantsHex = FishingDB.getAvatarColor(av.pantsColor).hex;
       const shoeHex = FishingDB.getAvatarColor(av.shoeColor).hex;
       const isFemale = av.gender === "female";
@@ -4849,6 +5523,251 @@
         });
       }
     });
+  }
+
+  function openCatShopTravel() {
+    const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    AudioEngine.play("environment/walk.mp3", "ui", { volume: 0.9, duck: true });
+    ScreenReader.announceStatus(
+      isEn ? "Walking to Meow Fizz Boutique..." : "กำลังเดินทางไปร้านน้องเหมียวซู่ซ่า..."
+    );
+    openModal(
+      isEn ? "🛍️ Heading to Meow Fizz Boutique" : "🛍️ กำลังไปร้านน้องเหมียวซู่ซ่า",
+      (body) => {
+        const wrap = document.createElement("div");
+        wrap.className = "shrine-canvas-wrap";
+        wrap.setAttribute("aria-hidden", "true");
+        const canvas = document.createElement("canvas");
+        canvas.width = 560;
+        canvas.height = 220;
+        wrap.appendChild(canvas);
+        body.appendChild(wrap);
+
+        const av = GameState.profile.avatar || { gender: "male", shirtColor: "white", pantsColor: "black", shoeColor: "brown" };
+        const shirtInfo = window.ItemArt && ItemArt.resolveAvatarShirtInfo ? ItemArt.resolveAvatarShirtInfo(av) : { hex: "#2563eb", catShirt: null };
+        const pantsHex = FishingDB.getAvatarColor(av.pantsColor).hex;
+        const shoeHex = FishingDB.getAvatarColor(av.shoeColor).hex;
+        const isFemale = av.gender === "female";
+
+        const start = performance.now();
+        const durMs = 2600;
+        let done = false;
+        const draw = (now) => {
+          if (!canvas.isConnected || done) return;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return;
+          const w = canvas.width;
+          const h = canvas.height;
+          const t = Math.min(1, (now - start) / durMs);
+
+          // Pastel boutique backdrop
+          const sky = ctx.createLinearGradient(0, 0, 0, h);
+          sky.addColorStop(0, "#fdf2f8");
+          sky.addColorStop(0.65, "#e0f2fe");
+          sky.addColorStop(1, "#fce7f3");
+          ctx.fillStyle = sky;
+          ctx.fillRect(0, 0, w, h);
+
+          // Ground path
+          ctx.fillStyle = "#e2e8f0";
+          ctx.fillRect(0, h - 44, w, 44);
+          ctx.fillStyle = "#f472b6";
+          ctx.fillRect(0, h - 44, w, 4);
+
+          // Boutique building at right
+          const bx = w - 200;
+          ctx.fillStyle = "#fff1f2";
+          ctx.strokeStyle = "#ec4899";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(bx, 58, 175, h - 102, 10);
+          ctx.fill();
+          ctx.stroke();
+
+          // Striped awning
+          for (let i = 0; i < 7; i++) {
+            ctx.fillStyle = i % 2 === 0 ? "#ec4899" : "#ffffff";
+            ctx.fillRect(bx - 4 + i * 26, 48, 26, 22);
+          }
+
+          // Neon sign
+          ctx.fillStyle = "#831843";
+          ctx.beginPath();
+          ctx.roundRect(bx + 18, 82, 138, 28, 8);
+          ctx.fill();
+          ctx.fillStyle = "#fde047";
+          ctx.font = "bold 12px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(isEn ? "MEOW FIZZ SHOP" : "น้องเหมียวซู่ซ่า", bx + 87, 100);
+
+          // Door
+          ctx.fillStyle = "#a7f3d0";
+          ctx.fillRect(bx + 62, 122, 50, h - 166);
+          ctx.strokeStyle = "#059669";
+          ctx.strokeRect(bx + 62, 122, 50, h - 166);
+
+          // Cute cat welcoming at door
+          if (window.CatData && typeof CatData.drawCat === "function") {
+            CatData.drawCat(ctx, bx + 44, h - 44, { breedId: "siamese", colorId: "cream_seal" }, { scale: 0.72, time: t * 3, mood: "happy" });
+          }
+
+          // Walking player sprite
+          const px = 60 + (bx - 90) * t;
+          const py = h - 44;
+          const bob = Math.abs(Math.sin(t * Math.PI * 10)) * 3;
+          ctx.save();
+          ctx.translate(px, py - bob);
+          ctx.fillStyle = pantsHex;
+          ctx.fillRect(-6, -20, 5, 20);
+          ctx.fillRect(1, -20, 5, 20);
+          ctx.fillStyle = shoeHex;
+          ctx.fillRect(-7, -3, 7, 4);
+          ctx.fillRect(1, -3, 7, 4);
+          ctx.fillStyle = shirtInfo.hex;
+          ctx.beginPath();
+          ctx.roundRect(isFemale ? -10 : -12, -50, isFemale ? 20 : 24, 30, 5);
+          ctx.fill();
+          if (shirtInfo.catShirt && window.ItemArt && typeof ItemArt.drawCatShirtGraphic === "function") {
+            ItemArt.drawCatShirtGraphic(ctx, 0, -35, 11, shirtInfo.catShirt, false);
+          }
+          if (window.ItemArt && typeof ItemArt.drawAvatarHead === "function") {
+            ItemArt.drawAvatarHead(ctx, 0, -62, 12, isFemale);
+          }
+          ctx.restore();
+
+          if (t < 1) {
+            requestAnimationFrame(draw);
+          } else {
+            done = true;
+            openCatShop();
+          }
+        };
+        requestAnimationFrame(draw);
+      },
+      { hideClose: true, showBottomClose: false }
+    );
+  }
+
+  function openCatShop() {
+    const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const lang = isEn ? "en" : "th";
+    const pick = 1 + Math.floor(Math.random() * 3);
+    AudioEngine.play(`system/welcome_catshop_${lang}_${pick}.mp3`, "alerts", { duck: true, volume: 1.0 });
+
+    const renderCatShopModal = () => {
+      const p = GameState.profile;
+      if (!Array.isArray(p.ownedCatShirts)) p.ownedCatShirts = [];
+      const av = p.avatar || (p.avatar = { created: true, gender: "male", shirtColor: "white", catShirtId: null, pantsColor: "white", shoeColor: "black" });
+      const shirts = (window.FishingDB && FishingDB.CAT_SHIRTS) || [];
+
+      openModal(
+        isEn ? "🛍️ Meow Fizz Boutique" : "🛍️ ร้านน้องเหมียวซู่ซ่า",
+        (body) => {
+          const headCard = document.createElement("div");
+          headCard.className = "modal-card";
+          headCard.innerHTML = `<div class="modal-card-info">
+            <h3>${isEn ? `Cat-Pattern Shirts (Unisex) • ${p.ownedCatShirts.length}/${shirts.length}` : `เสื้อลายน้องแมว Unisex • มีแล้ว ${p.ownedCatShirts.length}/${shirts.length} ตัว`}</h3>
+            <p>${isEn ? `Balance: ${p.coins.toLocaleString()} Coins | Price: 11,999 Coins each | Buffs stack with Headband (disabled in Duels).` : `เงินคงเหลือ: ${p.coins.toLocaleString()} Coins | ราคาตัวละ 11,999 Coins | บั๊บคิดเสริมกับผ้าคาดหน้าผาก (ปิดบั๊บในลานดวล)`}</p>
+          </div>`;
+          if (av.catShirtId) {
+            const unequipBtn = document.createElement("button");
+            unequipBtn.type = "button";
+            unequipBtn.className = "btn btn-secondary btn-sm";
+            unequipBtn.textContent = isEn ? "Remove Cat Shirt" : "ถอดเสื้อลายแมว";
+            unequipBtn.addEventListener("click", () => {
+              av.catShirtId = null;
+              GameState.save();
+              AudioEngine.play("system/select.mp3", "ui", { volume: 0.75 });
+              ScreenReader.announceStatus(isEn ? "Removed cat shirt." : "ถอดเสื้อลายน้องแมวแล้ว");
+              render();
+              renderCatShopModal();
+            });
+            headCard.appendChild(unequipBtn);
+          }
+          body.appendChild(headCard);
+
+          shirts.forEach((shirt) => {
+            const owned = p.ownedCatShirts.includes(shirt.id);
+            const equipped = av.catShirtId === shirt.id;
+            const canAfford = p.coins >= shirt.price;
+
+            const card = document.createElement("div");
+            card.className = "modal-card";
+            card.style.display = "flex";
+            card.style.alignItems = "center";
+            card.style.gap = "0.75rem";
+            card.style.flexWrap = "wrap";
+            if (window.ItemArt && typeof ItemArt.createCatShirtPreviewCanvas === "function") {
+              card.appendChild(ItemArt.createCatShirtPreviewCanvas(shirt, 132, 74));
+            }
+            const info = document.createElement("div");
+            info.className = "modal-card-info";
+            info.style.flex = "1";
+            info.style.minWidth = "160px";
+            info.innerHTML = `<h3 style="margin:0;">${isEn ? shirt.nameEn : shirt.name}${equipped ? (isEn ? " [Equipped]" : " [สวมอยู่]") : owned ? (isEn ? " [Owned]" : " [มีแล้ว]") : ""}</h3>
+              <p style="margin:0.2rem 0 0;">${isEn ? `Buff: ${shirt.buffEn}` : `บั๊บ: ${shirt.buffTh}`} | ${owned ? (isEn ? "Owned" : "ซื้อแล้ว") : `${shirt.price.toLocaleString()} Coins`}</p>`;
+            card.appendChild(info);
+
+            const btn = document.createElement("button");
+            btn.type = "button";
+            if (equipped) {
+              btn.className = "btn btn-secondary btn-sm";
+              btn.textContent = isEn ? "Wearing" : "สวมอยู่แล้ว";
+              btn.disabled = true;
+            } else if (owned) {
+              btn.className = "btn btn-primary btn-sm";
+              btn.textContent = isEn ? "Wear" : "สวมใส่";
+              btn.addEventListener("click", () => {
+                av.catShirtId = shirt.id;
+                GameState.save();
+                AudioEngine.play("system/select.mp3", "ui", { volume: 0.85 });
+                ScreenReader.announceStatus(
+                  isEn ? `Equipped ${shirt.nameEn}` : `สวมใส่${shirt.name}แล้ว`
+                );
+                render();
+                renderCatShopModal();
+              });
+            } else {
+              btn.className = canAfford ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm";
+              btn.textContent = canAfford
+                ? isEn ? `Buy (${shirt.price.toLocaleString()})` : `ซื้อ (${shirt.price.toLocaleString()})`
+                : isEn ? "Not enough Coins" : "Coins ไม่พอ";
+              btn.disabled = !canAfford;
+              btn.addEventListener("click", () => {
+                const realShirt =
+                  window.FishingDB && typeof FishingDB.getCatShirt === "function"
+                    ? FishingDB.getCatShirt(shirt.id)
+                    : null;
+                if (!realShirt || p.ownedCatShirts.includes(realShirt.id)) return;
+                const curCoins = Number(p.coins);
+                if (!Number.isFinite(curCoins) || curCoins < realShirt.price) {
+                  AudioEngine.play("system/fail.mp3", "ui", { volume: 0.8 });
+                  return;
+                }
+                p.coins = curCoins - realShirt.price;
+                p.ownedCatShirts.push(realShirt.id);
+                av.catShirtId = realShirt.id;
+                GameState.save();
+                AudioEngine.play("supplies/coin_pay.mp3", "ui", { volume: 0.9 });
+                setTimeout(() => AudioEngine.play("system/success.mp3", "alerts", { duck: true, volume: 0.95 }), 180);
+                ScreenReader.announceResult(
+                  isEn
+                    ? `Bought and equipped ${realShirt.nameEn}! ${realShirt.buffEn}.`
+                    : `ซื้อและสวมใส่${realShirt.name}สำเร็จ! บั๊บ: ${realShirt.buffTh}`
+                );
+                render();
+                renderCatShopModal();
+              });
+            }
+            card.appendChild(btn);
+            body.appendChild(card);
+          });
+        },
+        { showBottomClose: true }
+      );
+    };
+
+    renderCatShopModal();
   }
 
   function openCatTravel() {
@@ -5547,12 +6466,55 @@
 
       renderColorSelect(avatarGroup, "set-avatar-shirt", "สีเสื้อ", avatar.shirtColor, (colorObj) => {
         avatar.shirtColor = colorObj.id;
+        avatar.catShirtId = null;
+        const catSel = document.getElementById("set-avatar-catshirt");
+        if (catSel) catSel.value = "";
         if (setAvCanvas && typeof setAvCanvas.updateAvatar === "function") setAvCanvas.updateAvatar(avatar);
         GameState.save();
         render();
         AudioEngine.play("equipment/equip.mp3", "ui", { volume: 0.7 });
         ScreenReader.announceStatus(`เปลี่ยนสีเสื้อเป็นสี${colorObj.name}`);
       });
+
+      const ownedCatShirts = Array.isArray(GameState.profile.ownedCatShirts) ? GameState.profile.ownedCatShirts : [];
+      if (ownedCatShirts.length > 0 && window.FishingDB && Array.isArray(FishingDB.CAT_SHIRTS)) {
+        const csCard = document.createElement("div");
+        csCard.className = "modal-card";
+        const isEnCs = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+        csCard.innerHTML = `<div class="modal-card-info"><label for="set-avatar-catshirt" style="font-weight:700">${isEnCs ? "🐱 Cat-Pattern Shirts (Owned)" : "🐱 เสื้อลายน้องแมว (ที่ซื้อแล้ว)"}</label></div>`;
+        const csSel = document.createElement("select");
+        csSel.id = "set-avatar-catshirt";
+        const noneOpt = document.createElement("option");
+        noneOpt.value = "";
+        noneOpt.textContent = isEnCs ? "None (use plain shirt color)" : "ไม่ใส่ (ใช้สีเสื้อปกติ)";
+        csSel.appendChild(noneOpt);
+        ownedCatShirts.forEach((sid) => {
+          const sObj = FishingDB.getCatShirt(sid);
+          if (!sObj) return;
+          const opt = document.createElement("option");
+          opt.value = sObj.id;
+          opt.textContent = isEnCs ? `${sObj.nameEn} • ${sObj.buffEn}` : `${sObj.name} • ${sObj.buffTh}`;
+          csSel.appendChild(opt);
+        });
+        csSel.value = avatar.catShirtId || "";
+        csSel.addEventListener("change", () => {
+          const pickedId = csSel.value || "";
+          const ownedNow = Array.isArray(GameState.profile.ownedCatShirts) ? GameState.profile.ownedCatShirts : [];
+          avatar.catShirtId = pickedId && ownedNow.includes(pickedId) ? pickedId : null;
+          if (setAvCanvas && typeof setAvCanvas.updateAvatar === "function") setAvCanvas.updateAvatar(avatar);
+          GameState.save();
+          render();
+          AudioEngine.play("system/select.mp3", "ui", { volume: 0.75 });
+          const picked = avatar.catShirtId ? FishingDB.getCatShirt(avatar.catShirtId) : null;
+          ScreenReader.announceStatus(
+            picked
+              ? isEnCs ? `Equipped ${picked.nameEn}` : `สวมใส่${picked.name}แล้ว`
+              : isEnCs ? "Switched back to plain shirt." : "กลับไปใส่เสื้อสีปกติแล้ว"
+          );
+        });
+        csCard.appendChild(csSel);
+        avatarGroup.appendChild(csCard);
+      }
 
       renderColorSelect(avatarGroup, "set-avatar-pants", "สีกางเกง", avatar.pantsColor, (colorObj) => {
         avatar.pantsColor = colorObj.id;
@@ -5940,7 +6902,7 @@
       body.appendChild(wrap);
 
       const av = GameState.profile.avatar || { gender: "male", shirtColor: "blue", pantsColor: "black", shoeColor: "brown" };
-      const shirtHex = FishingDB.getAvatarColor(av.shirtColor).hex;
+      const shirtHex = (window.ItemArt && typeof ItemArt.resolveAvatarShirtInfo === "function") ? ItemArt.resolveAvatarShirtInfo(av).hex : FishingDB.getAvatarColor(av.shirtColor).hex;
       const pantsHex = FishingDB.getAvatarColor(av.pantsColor).hex;
       const shoeHex = FishingDB.getAvatarColor(av.shoeColor).hex;
       const isFemale = av.gender === "female";
@@ -7998,7 +8960,73 @@
               return a.username.localeCompare(b.username, "th");
             });
 
+          const onlineFriends = friendList.filter((f) => f.online);
+          const isEnLang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+          const myCoinsNow = Number(GameState.profile.coins) || 0;
+          const canStartGroup = onlineFriends.length >= 1 && myCoinsNow >= 50 && !GameState.round.duel;
+
+          const groupCard = document.createElement("div");
+          groupCard.className = "modal-card";
+          groupCard.style.borderLeft = "4px solid #f59e0b";
+          groupCard.innerHTML = `<div class="modal-card-info" aria-hidden="true">
+            <h3>⚔️ ${isEnLang ? "Group Duel (Mutual Friends)" : "ท้าดวลแบบกลุ่ม (เพื่อนออนไลน์)"}</h3>
+            <p>${
+              isEnLang
+                ? `Online friends: ${onlineFriends.length} | Max 10 players (first 9 to accept) | Winner: +50 × losers (min +100 Coins) | Loser: -50 Coins | Reply within 105s`
+                : `เพื่อนออนไลน์พร้อมชวน: ${onlineFriends.length} คน | สูงสุด 10 คน (9 คนแรกที่กดรับ) | ชนะ +50 × จำนวนผู้แพ้ (ขั้นต่ำ +100 Coins) | แพ้ -50 Coins | รอตอบรับ 105 วิ`
+            }</p>
+          </div>`;
+          const groupBtn = document.createElement("button");
+          groupBtn.type = "button";
+          groupBtn.className = canStartGroup ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm";
+          groupBtn.textContent = isEnLang
+            ? onlineFriends.length >= 1
+              ? myCoinsNow >= 50
+                ? `Start Group Duel (${Math.min(onlineFriends.length, 20)})`
+                : "Need 50 Coins"
+              : "No Online Friends"
+            : onlineFriends.length >= 1
+            ? myCoinsNow >= 50
+              ? `⚔️ ท้าดวลกลุ่ม (${Math.min(onlineFriends.length, 20)} คน)`
+              : "Coins ไม่พอ (50)"
+            : "ไม่มีเพื่อนออนไลน์";
+          groupBtn.disabled = !canStartGroup;
+          groupBtn.setAttribute(
+            "aria-label",
+            canStartGroup
+              ? isEnLang
+                ? `Start a group duel with up to 9 of your ${onlineFriends.length} online mutual friends`
+                : `ส่งคำท้าดวลแบบกลุ่มให้เพื่อนออนไลน์ ${onlineFriends.length} คน รับสูงสุด 9 คนแรกที่กดตอบรับ`
+              : isEnLang
+              ? "Cannot start group duel right now"
+              : "ยังไม่สามารถเริ่มท้าดวลแบบกลุ่มได้ในขณะนี้"
+          );
+          groupBtn.addEventListener("click", async () => {
+            if (!canStartGroup || !window.CloudAuth || !CloudAuth.createGroupDuelLobby) return;
+            groupBtn.disabled = true;
+            try {
+              await ensureIosMotionPermissionForDuel();
+              const res = await CloudAuth.createGroupDuelLobby(onlineFriends, myCoinsNow);
+              const skipParts = [];
+              if (res.skippedLowCoins) skipParts.push(isEnLang ? `low coins: ${res.skippedLowCoins}` : `Coins ไม่พอ ${res.skippedLowCoins}`);
+              if (res.skippedBusy) skipParts.push(isEnLang ? `busy: ${res.skippedBusy}` : `ติดดวล ${res.skippedBusy}`);
+              if (res.skippedDeclined) skipParts.push(isEnLang ? `cooldown: ${res.skippedDeclined}` : `พักคูลดาวน์ ${res.skippedDeclined}`);
+              const toastMsg = isEnLang
+                ? `Sent group duel invite to ${res.sentCount} friends${skipParts.length ? ` (skipped ${skipParts.join(", ")})` : ""}!`
+                : `ส่งคำท้าดวลแบบกลุ่มให้เพื่อน ${res.sentCount} คนแล้ว${skipParts.length ? ` (ข้าม ${skipParts.join(", ")})` : ""}!`;
+              showScreenToast(toastMsg, "⚔️");
+              ScreenReader.announceStatus(toastMsg);
+              openGroupDuelLobbyModal(res.lobbyId, true, res.lobby, res.skippedDetails);
+            } catch (err) {
+              groupBtn.disabled = false;
+              const errMsg = (err && err.message) || (isEnLang ? "Failed to send group duel invite." : "ส่งคำท้าดวลกลุ่มไม่สำเร็จ");
+              showScreenToast(errMsg, "⚠️");
+              ScreenReader.announceAlert(errMsg);
+            }
+          });
+          groupCard.appendChild(groupBtn);
           listWrap.innerHTML = "";
+          listWrap.appendChild(groupCard);
           friendList.forEach((fr) => {
             const spotName = FishingDB.getSpot(fr.spotId).name;
             const hasUnread = unreadChatFriends.has(fr.userKey);
@@ -8308,7 +9336,7 @@
         if (lastMsgCount >= 0 && messages.length > lastMsgCount) {
           const newest = messages[messages.length - 1];
           if (newest && newest.fromKey !== myKey) {
-            AudioEngine.play("social/chat_receive.mp3", "alerts", { volume: 0.8 });
+            AudioEngine.play("social/chat_receive.mp3", "alerts", { duck: true, volume: 0.95 });
             ScreenReader.announceStatus(`${friendObj.username} พิมพ์ว่า: ${newest.text}`);
           }
         }

@@ -30,10 +30,12 @@ window.GameState = (function () {
     caughtTotal: 0,
     playerHp: 100,
     clearedMinigameSpots: [],
+    ownedCatShirts: [],
     avatar: {
       created: false,
       gender: "male",
       shirtColor: "white",
+      catShirtId: null,
       pantsColor: "white",
       shoeColor: pickRandomShoeColor()
     },
@@ -100,7 +102,13 @@ window.GameState = (function () {
     claimedBroadcastCoinsIds: [],
     duelStats: {
       total: { wins: 0, losses: 0, ties: 0 },
-      byFriend: {}
+      byFriend: {},
+      groupWins3Plus: 0,
+      groupWins4Plus: 0,
+      groupMaxPlayersWon: 0,
+      groupTokenBonusDayKey: "",
+      groupTokenBonusToday: 0,
+      claimedGroupMilestones: []
     },
     spotId: "dock",
     unlockedSpots: ["dock"],
@@ -194,6 +202,27 @@ window.GameState = (function () {
     next.fishMeat = Object.assign({}, base.fishMeat, parsed.fishMeat || {});
     next.settings = Object.assign({}, base.settings, parsed.settings || {});
     next.avatar = Object.assign({}, base.avatar, parsed.avatar || {});
+    if (!Array.isArray(next.ownedCatShirts)) {
+      next.ownedCatShirts = [];
+    } else {
+      const validIds = new Set(
+        window.FishingDB && Array.isArray(FishingDB.CAT_SHIRTS)
+          ? FishingDB.CAT_SHIRTS.map((s) => s.id)
+          : []
+      );
+      next.ownedCatShirts = Array.from(
+        new Set(
+          next.ownedCatShirts.filter((id) => typeof id === "string" && (validIds.size === 0 || validIds.has(id)))
+        )
+      );
+    }
+    if (
+      typeof next.avatar.catShirtId !== "string" ||
+      !next.avatar.catShirtId ||
+      !next.ownedCatShirts.includes(next.avatar.catShirtId)
+    ) {
+      next.avatar.catShirtId = null;
+    }
     if (!next.avatar.shoeColor) {
       next.avatar.shoeColor = pickRandomShoeColor();
     }
@@ -219,9 +248,28 @@ window.GameState = (function () {
     if (!next.unlockedTitles.includes("rookie")) next.unlockedTitles.unshift("rookie");
     if (!next.unlockedTitles.includes(next.equippedTitleId)) next.equippedTitleId = "rookie";
     const parsedDuel = parsed.duelStats || {};
+    const safeInt = (v) => Math.max(0, Math.floor(Number(v) || 0));
+    const safeTotal = Object.assign({ wins: 0, losses: 0, ties: 0 }, parsedDuel.total || {});
+    safeTotal.wins = safeInt(safeTotal.wins);
+    safeTotal.losses = safeInt(safeTotal.losses);
+    safeTotal.ties = safeInt(safeTotal.ties);
+    const safeG3 = Math.min(safeTotal.wins, safeInt(parsedDuel.groupWins3Plus));
+    const safeG4 = Math.min(safeG3, safeInt(parsedDuel.groupWins4Plus));
+    const validMs = new Set([3, 10, 20]);
     next.duelStats = {
-      total: Object.assign({ wins: 0, losses: 0, ties: 0 }, parsedDuel.total || {}),
-      byFriend: Object.assign({}, parsedDuel.byFriend || {})
+      total: safeTotal,
+      byFriend: Object.assign({}, parsedDuel.byFriend || {}),
+      groupWins3Plus: safeG3,
+      groupWins4Plus: safeG4,
+      groupMaxPlayersWon: Math.min(10, safeInt(parsedDuel.groupMaxPlayersWon)),
+      groupTokenBonusDayKey: String(parsedDuel.groupTokenBonusDayKey || ""),
+      groupTokenBonusToday: Math.min(3, safeInt(parsedDuel.groupTokenBonusToday)),
+      claimedGroupMilestones: Array.isArray(parsedDuel.claimedGroupMilestones)
+        ? Array.from(new Set(parsedDuel.claimedGroupMilestones.map((x) => Number(x)).filter((x) => validMs.has(x))))
+        : [],
+      claimedDuelIds: Array.isArray(parsedDuel.claimedDuelIds)
+        ? parsedDuel.claimedDuelIds.filter((x) => typeof x === "string" && x.length > 0).slice(-30)
+        : []
     };
     if (!Array.isArray(next.unlockedSpots) || !next.unlockedSpots.length) {
       next.unlockedSpots = ["dock"];
@@ -701,6 +749,8 @@ window.GameState = (function () {
   function syncUnlockedTitles() {
     if (!Array.isArray(profile.unlockedTitles)) profile.unlockedTitles = ["rookie"];
     const dWins = (profile.duelStats && profile.duelStats.total && profile.duelStats.total.wins) || 0;
+    const gWins3 = (profile.duelStats && Number(profile.duelStats.groupWins3Plus)) || 0;
+    const gMaxWon = (profile.duelStats && Number(profile.duelStats.groupMaxPlayersWon)) || 0;
     const checks = {
       rookie: true,
       regular: (profile.caughtTotal || 0) >= 50,
@@ -708,6 +758,9 @@ window.GameState = (function () {
       legend_slayer: !!(profile.dex && profile.dex.mekong && profile.dex.mekong.count >= 1),
       duel_novice: dWins >= 1,
       duel_master: dWins >= 5,
+      group_duel_champ: gWins3 >= 1,
+      group_duel_king: gWins3 >= 5,
+      group_duel_legend: gMaxWon >= 6,
       generous_friend: (profile.giftsSentCount || 0) >= 5
     };
     Object.keys(checks).forEach((tid) => {
@@ -728,9 +781,9 @@ window.GameState = (function () {
     return out;
   }
 
-  function recordDuelOutcome(opponentKey, outcome) {
+  function recordDuelOutcome(opponentKey, outcome, meta) {
     if (!profile.duelStats) {
-      profile.duelStats = { total: { wins: 0, losses: 0, ties: 0 }, byFriend: {} };
+      profile.duelStats = { total: { wins: 0, losses: 0, ties: 0 }, byFriend: {}, groupWins3Plus: 0, groupMaxPlayersWon: 0 };
     }
     if (!profile.duelStats.total) profile.duelStats.total = { wins: 0, losses: 0, ties: 0 };
     if (!profile.duelStats.byFriend) profile.duelStats.byFriend = {};
@@ -743,8 +796,82 @@ window.GameState = (function () {
       profile.duelStats.byFriend[opponentKey][field] =
         (profile.duelStats.byFriend[opponentKey][field] || 0) + 1;
     }
+    if (meta && meta.isGroup && outcome === "win") {
+      const pCount = Number(meta.playerCount) || 0;
+      if (pCount >= 3) {
+        profile.duelStats.groupWins3Plus = (Number(profile.duelStats.groupWins3Plus) || 0) + 1;
+      }
+      if (pCount > (Number(profile.duelStats.groupMaxPlayersWon) || 0)) {
+        profile.duelStats.groupMaxPlayersWon = pCount;
+      }
+    }
+    syncUnlockedTitles();
     save();
     return opponentKey ? profile.duelStats.byFriend[opponentKey] : profile.duelStats.total;
+  }
+
+  const GROUP_DUEL_MILESTONES = [
+    { count: 3, tokens: 3, goldenBait: 3, coins: 0 },
+    { count: 10, tokens: 10, goldenBait: 8, coins: 300 },
+    { count: 20, tokens: 20, goldenBait: 15, coins: 1000 }
+  ];
+
+  function grantGroupDuel4PlusBonus(playerCount) {
+    if ((Number(playerCount) || 0) < 4) return null;
+    if (!profile.duelStats) {
+      profile.duelStats = {
+        total: { wins: 0, losses: 0, ties: 0 },
+        byFriend: {},
+        groupWins3Plus: 0,
+        groupWins4Plus: 0,
+        groupMaxPlayersWon: 0,
+        groupTokenBonusDayKey: "",
+        groupTokenBonusToday: 0,
+        claimedGroupMilestones: []
+      };
+    }
+    if (!Array.isArray(profile.duelStats.claimedGroupMilestones)) {
+      profile.duelStats.claimedGroupMilestones = [];
+    }
+    const dayKey = getDayKey0600();
+    if (profile.duelStats.groupTokenBonusDayKey !== dayKey) {
+      profile.duelStats.groupTokenBonusDayKey = dayKey;
+      profile.duelStats.groupTokenBonusToday = 0;
+    }
+
+    profile.duelStats.groupWins4Plus = (Number(profile.duelStats.groupWins4Plus) || 0) + 1;
+    const gWins4 = profile.duelStats.groupWins4Plus;
+
+    let bonusTokenAwarded = false;
+    if ((Number(profile.duelStats.groupTokenBonusToday) || 0) < 3) {
+      profile.duelStats.groupTokenBonusToday = (Number(profile.duelStats.groupTokenBonusToday) || 0) + 1;
+      profile.rareTokens = (Number(profile.rareTokens) || 0) + 1;
+      bonusTokenAwarded = true;
+    }
+
+    let unlockedMilestone = null;
+    for (const ms of GROUP_DUEL_MILESTONES) {
+      if (gWins4 >= ms.count && !profile.duelStats.claimedGroupMilestones.includes(ms.count)) {
+        profile.duelStats.claimedGroupMilestones.push(ms.count);
+        if (ms.tokens > 0) profile.rareTokens = (Number(profile.rareTokens) || 0) + ms.tokens;
+        if (ms.goldenBait > 0) {
+          if (!profile.baits) profile.baits = {};
+          profile.baits.golden_bait = (Number(profile.baits.golden_bait) || 0) + ms.goldenBait;
+        }
+        if (ms.coins > 0) profile.coins = (Number(profile.coins) || 0) + ms.coins;
+        unlockedMilestone = Object.assign({}, ms);
+        break;
+      }
+    }
+
+    save();
+    return {
+      bonusTokenAwarded,
+      dailyUsed: profile.duelStats.groupTokenBonusToday,
+      dailyMax: 3,
+      groupWins4Plus: gWins4,
+      unlockedMilestone
+    };
   }
 
   function incrementGiftsSentCount() {
@@ -854,7 +981,7 @@ window.GameState = (function () {
       const count = profile.supplies[itemId] || 0;
       const sup = FishingDB.SUPPLIES.find((s) => s.id === itemId);
       if (!sup || count < qty) return { ok: false, reason: "เสบียงในกระเป๋าไม่พอ" };
-      return { ok: true, itemName: sup.name };
+    return { ok: true, itemName: sup.name };
     }
     return { ok: false, reason: "ส่งให้เพื่อนได้เฉพาะน้ำ อาหาร และ Coins เท่านั้น" };
   }
@@ -1045,7 +1172,7 @@ window.GameState = (function () {
       if (startsAt > 0 && now < startsAt) continue;
       const exp = Number(b.expiresAt) || 0;
       if (exp > 0 && now >= exp) continue;
-      return {
+    return {
         broadcastId: b.id,
         title: b.label || "ปิดปรับปรุงระบบชั่วคราว",
         text: b.text || "",
@@ -1070,7 +1197,7 @@ window.GameState = (function () {
       if (!startsAt || now >= startsAt) continue;
       const exp = Number(b.expiresAt) || 0;
       if (exp > 0 && now >= exp) continue;
-      return {
+    return {
         broadcastId: b.id,
         title: b.label || "ปิดปรับปรุงระบบชั่วคราว",
         text: b.text || "",
@@ -1128,8 +1255,7 @@ window.GameState = (function () {
       const inWindow = now >= startAt && now < endAt;
       const claimedIds = Array.isArray(profile.claimedBroadcastCoinsIds) ? profile.claimedBroadcastCoinsIds : [];
       const claimed = claimedIds.includes(windowKey);
-
-      return {
+    return {
         broadcastId: b.id,
         title: b.label || "กิจกรรมพิเศษ",
         text: b.text || "",
@@ -1184,6 +1310,45 @@ window.GameState = (function () {
     p.activeSecretChartSpotId = "";
   }
 
+  function getAccessoryBuffs() {
+    const inDuel = !!(round && round.duel) || profile.spotId === "duel_arena";
+    if (inDuel) {
+      return { hpDrainMult: 1.0, tensionGainMult: 1.0, coinsMult: 1.0, inDuel: true };
+    }
+    let hpDrainMult = 1.0;
+    let tensionGainMult = 1.0;
+    let coinsMult = 1.0;
+
+    // 1. Headband charm (ผ้าคาดหน้าผาก)
+    const chId = profile && profile.equippedCharmId;
+    const ch = chId && window.FishingDB && typeof FishingDB.getCharm === "function" ? FishingDB.getCharm(chId) : null;
+    if (ch && ch.hpDrainMult) hpDrainMult *= Number(ch.hpDrainMult) || 1.0;
+
+    // 2. Cat shirt (เสื้อลายน้องแมว — multiplicative stacking with headband & future accessories; must be owned)
+    const shirtId = profile && profile.avatar && profile.avatar.catShirtId;
+    const ownedList = profile && Array.isArray(profile.ownedCatShirts) ? profile.ownedCatShirts : [];
+    const shirt =
+      shirtId &&
+      ownedList.includes(shirtId) &&
+      window.FishingDB &&
+      typeof FishingDB.getCatShirt === "function"
+        ? FishingDB.getCatShirt(shirtId)
+        : null;
+    if (shirt && shirt.buff) {
+      if (shirt.buff.type === "hp_reduce") {
+        hpDrainMult *= Math.max(0.1, 1 - (Number(shirt.buff.value) || 0));
+      } else if (shirt.buff.type === "tension_reduce") {
+        tensionGainMult *= Math.max(0.1, 1 - (Number(shirt.buff.value) || 0));
+      } else if (shirt.buff.type === "coins_bonus") {
+        coinsMult *= 1 + (Number(shirt.buff.value) || 0);
+      }
+    }
+
+    hpDrainMult = Math.max(0.4, hpDrainMult);
+    tensionGainMult = Math.max(0.5, tensionGainMult);
+    return { hpDrainMult, tensionGainMult, coinsMult, inDuel: false };
+  }
+
   return {
     get profile() {
       return profile;
@@ -1213,6 +1378,8 @@ window.GameState = (function () {
     claimTimedFreeCoins,
     consumeNewlyUnlockedTitles,
     recordDuelOutcome,
+    grantGroupDuel4PlusBonus,
+    getAccessoryBuffs,
     incrementGiftsSentCount,
     reclaimChartBonusGoldenBait,
     getServerNowMs,

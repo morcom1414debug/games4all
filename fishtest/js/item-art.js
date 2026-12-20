@@ -1151,9 +1151,161 @@ window.ItemArt = (function () {
     ctx.restore();
   }
 
+  function resolveAvatarShirtInfo(av) {
+    const catShirt =
+      av && av.catShirtId && window.FishingDB && typeof FishingDB.getCatShirt === "function"
+        ? FishingDB.getCatShirt(av.catShirtId)
+        : null;
+    if (catShirt) return { hex: catShirt.hex, catShirt };
+    const hex =
+      (window.FishingDB && FishingDB.getAvatarColor(av && av.shirtColor).hex) || "#2563eb";
+    return { hex, catShirt: null };
+  }
+
+  function drawCatShirtGraphic(ctx, cx, cy, size, catShirt, isBack = false) {
+    if (!catShirt || !ctx) return;
+    const r = Math.max(3, size * 0.44);
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Subtle backing outline so emblem pops against any shirt color
+    ctx.fillStyle = catShirt.catBody || "#ffffff";
+    ctx.strokeStyle = "rgba(15, 23, 42, 0.35)";
+    ctx.lineWidth = Math.max(0.7, size * 0.05);
+
+    // Ears (folded for Scottish Fold)
+    const isFold = catShirt.breed === "scottish";
+    ctx.beginPath();
+    if (isFold) {
+      ctx.moveTo(-r * 0.82, -r * 0.25);
+      ctx.lineTo(-r * 0.96, -r * 0.68);
+      ctx.lineTo(-r * 0.32, -r * 0.72);
+      ctx.moveTo(r * 0.82, -r * 0.25);
+      ctx.lineTo(r * 0.96, -r * 0.68);
+      ctx.lineTo(r * 0.32, -r * 0.72);
+    } else {
+      ctx.moveTo(-r * 0.8, -r * 0.22);
+      ctx.lineTo(-r * 0.72, -r * 1.15);
+      ctx.lineTo(-r * 0.14, -r * 0.72);
+      ctx.moveTo(r * 0.8, -r * 0.22);
+      ctx.lineTo(r * 0.72, -r * 1.15);
+      ctx.lineTo(r * 0.14, -r * 0.72);
+    }
+    ctx.fillStyle = catShirt.breed === "siamese" ? catShirt.catPoint : catShirt.catBody;
+    ctx.fill();
+    ctx.stroke();
+
+    // Head circle
+    ctx.fillStyle = catShirt.catBody;
+    ctx.beginPath();
+    if (catShirt.breed === "persian") {
+      ctx.ellipse(0, 0, r * 1.12, r * 0.94, 0, 0, Math.PI * 2);
+    } else {
+      ctx.ellipse(0, 0, r, r * 0.86, 0, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    ctx.stroke();
+
+    // Breed markings
+    if (catShirt.breed === "siamese") {
+      ctx.fillStyle = catShirt.catPoint;
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.12, r * 0.45, r * 0.34, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (catShirt.breed === "shorthair") {
+      ctx.strokeStyle = catShirt.catPoint;
+      ctx.lineWidth = Math.max(0.7, r * 0.14);
+      [-0.36, 0, 0.36].forEach((ox) => {
+        ctx.beginPath();
+        ctx.moveTo(r * ox, -r * 0.72);
+        ctx.lineTo(r * ox, -r * 0.36);
+        ctx.stroke();
+      });
+    }
+
+    if (isBack) {
+      // Back graphic: cute little paw print badge underneath cat silhouette
+      ctx.fillStyle = catShirt.catPoint || "#f472b6";
+      ctx.beginPath();
+      ctx.ellipse(0, r * 1.25, r * 0.28, r * 0.22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      [-0.32, 0, 0.32].forEach((tx, idx) => {
+        ctx.beginPath();
+        ctx.arc(r * tx, r * (idx === 1 ? 0.88 : 0.98), r * 0.11, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    } else {
+      // Eyes (odd-eyed for Khao Manee!)
+      const eyeR = Math.max(0.9, r * 0.18);
+      ctx.fillStyle = catShirt.catEye || "#0f172a";
+      ctx.beginPath();
+      ctx.arc(-r * 0.36, -r * 0.08, eyeR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = catShirt.catEye2 || catShirt.catEye || "#0f172a";
+      ctx.beginPath();
+      ctx.arc(r * 0.36, -r * 0.08, eyeR, 0, Math.PI * 2);
+      ctx.fill();
+      // Cute pink nose
+      ctx.fillStyle = "#f472b6";
+      ctx.beginPath();
+      ctx.arc(0, r * 0.16, Math.max(0.8, r * 0.13), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  function createCatShirtPreviewCanvas(catShirt, width = 132, height = 74) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    canvas.setAttribute("aria-hidden", "true");
+    canvas.style.borderRadius = "8px";
+    canvas.style.background = "rgba(15, 23, 42, 0.45)";
+    canvas.style.border = "1px solid rgba(255,255,255,0.16)";
+    const ctx = canvas.getContext("2d");
+
+    const drawTee = (tx, ty, isBack, label) => {
+      ctx.save();
+      ctx.translate(tx, ty);
+      ctx.fillStyle = catShirt.hex;
+      ctx.strokeStyle = "rgba(255,255,255,0.35)";
+      ctx.lineWidth = 1.2;
+      // Sleeves + body silhouette
+      ctx.beginPath();
+      ctx.moveTo(-16, -18);
+      ctx.lineTo(-27, -8);
+      ctx.lineTo(-22, 1);
+      ctx.lineTo(-14, -4);
+      ctx.lineTo(-14, 20);
+      ctx.lineTo(14, 20);
+      ctx.lineTo(14, -4);
+      ctx.lineTo(22, 1);
+      ctx.lineTo(27, -8);
+      ctx.lineTo(16, -18);
+      ctx.quadraticCurveTo(0, isBack ? -15 : -11, -16, -18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      drawCatShirtGraphic(ctx, 0, isBack ? 0 : 2, isBack ? 18 : 15, catShirt, isBack);
+      ctx.fillStyle = "rgba(226, 232, 240, 0.9)";
+      ctx.font = "600 9px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(label, 0, 31);
+      ctx.restore();
+    };
+
+    const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    drawTee(width * 0.28, height * 0.42, false, isEn ? "Front" : "ด้านหน้า");
+    drawTee(width * 0.72, height * 0.42, true, isEn ? "Back" : "ด้านหลัง");
+    return canvas;
+  }
+
   function drawAvatarPortrait(ctx, avatar, cx, cy, scale = 1) {
     const av = avatar || { gender: "male", shirtColor: "blue", pantsColor: "black" };
-    const shirtHex = (window.FishingDB && FishingDB.getAvatarColor(av.shirtColor).hex) || "#2563eb";
+    const shirtInfo = resolveAvatarShirtInfo(av);
+    const shirtHex = shirtInfo.hex;
     const pantsHex = (window.FishingDB && FishingDB.getAvatarColor(av.pantsColor).hex) || "#1e293b";
     const isFemale = av.gender === "female";
 
@@ -1176,6 +1328,9 @@ window.ItemArt = (function () {
     ctx.beginPath();
     ctx.roundRect(-shoulderX, -6, shoulderX * 2, 22, 5);
     ctx.fill();
+    if (shirtInfo.catShirt) {
+      drawCatShirtGraphic(ctx, 0, 5, 13, shirtInfo.catShirt, false);
+    }
 
     // ใบหน้า + ทรงผมตามเพศ (เรียวสมส่วน)
     drawAvatarHead(ctx, 0, -16, 10.5, isFemale, {
@@ -1231,7 +1386,8 @@ window.ItemArt = (function () {
 
     const hasCat = !!(catPet && window.CatData && typeof CatData.drawCat === "function");
     const av = avatar || { gender: "male", shirtColor: "blue", pantsColor: "black", shoeColor: "black" };
-    const shirtHex = (window.FishingDB && FishingDB.getAvatarColor(av.shirtColor).hex) || "#2563eb";
+    const shirtInfo = resolveAvatarShirtInfo(av);
+    const shirtHex = shirtInfo.hex;
     const pantsHex = (window.FishingDB && FishingDB.getAvatarColor(av.pantsColor).hex) || "#1e293b";
     const shoeHex = (window.FishingDB && FishingDB.getAvatarColor(av.shoeColor).hex) || "#334155";
     const isFemale = av.gender === "female";
@@ -1267,6 +1423,9 @@ window.ItemArt = (function () {
     ctx.beginPath();
     ctx.roundRect(-halfTorso, -52, halfTorso * 2, 32, 5);
     ctx.fill();
+    if (shirtInfo.catShirt) {
+      drawCatShirtGraphic(ctx, 0, -36, 15, shirtInfo.catShirt, false);
+    }
     ctx.strokeStyle = "rgba(0,0,0,0.22)";
     ctx.lineWidth = 1;
     ctx.stroke();
@@ -1606,6 +1765,9 @@ window.ItemArt = (function () {
     drawAvatarArm,
     drawAvatarHead,
     drawAvatarPortrait,
+    resolveAvatarShirtInfo,
+    drawCatShirtGraphic,
+    createCatShirtPreviewCanvas,
     createCelebrationCanvas,
     createMenuBackdropCanvas,
     drawRecycleBag,

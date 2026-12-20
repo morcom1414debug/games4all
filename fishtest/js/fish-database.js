@@ -865,6 +865,9 @@ window.FishingDB = (function () {
     { id: "legend_slayer", name: "ผู้พิชิตปลาบึกยักษ์", desc: "จับปลาบึกยักษ์ระดับตำนานได้สำเร็จ" },
     { id: "duel_novice", name: "นักประลองมือใหม่", desc: "ชนะการดวลตกปลา 1 ครั้ง" },
     { id: "duel_master", name: "เจ้าแห่งลานประลอง", desc: "ชนะการดวลตกปลาครบ 5 ครั้ง" },
+    { id: "group_duel_champ", name: "⚔️ จอมศึกกลุ่มดาว", desc: "ชนะการดวลแบบกลุ่ม (3 คนขึ้นไป) ครั้งแรก" },
+    { id: "group_duel_king", name: "👑 ราชันย์แห่งหมู่คณะ", desc: "ชนะการดวลแบบกลุ่ม (3 คนขึ้นไป) ครบ 5 ครั้ง" },
+    { id: "group_duel_legend", name: "🔥 มหาเทพสิบประลอง", desc: "ชนะการดวลแบบกลุ่มห้องใหญ่ (6 คนขึ้นไป) 1 ครั้ง" },
     { id: "generous_friend", name: "สายเปย์ใจดี", desc: "ส่งของขวัญหรือ Coins ให้เพื่อนครบ 5 ครั้ง" },
     { id: "abyss_challenger", name: "⚔️ ผู้ปราบอสุรีห้วงลึก", desc: "ปราบรองบอสอสุรีแห่งห้วงลึกในวังมรกตใต้บาดาลได้สำเร็จ" },
     { id: "abyss_conqueror", name: "👑 ผู้พิชิตวังมรกต", desc: "ปราบและจับบอสพญามัจฉามรกตในวังมรกตใต้บาดาลได้สำเร็จ" },
@@ -946,6 +949,54 @@ window.FishingDB = (function () {
     getLine: (idOrLv) => LINES.find((l) => l.id === idOrLv || l.level === idOrLv) || LINES[0],
     getFloat: (id) => FLOATS.find((f) => f.id === id) || FLOATS[0],
     getBag: (id) => BAGS.find((b) => b.id === id) || BAGS[0],
-    getCharm: (id) => CHARMS.find((c) => c.id === id) || null
+    getCharm: (id) => CHARMS.find((c) => c.id === id) || null,
+    CAT_SHIRTS: (function () {
+      const PRICE = 11999;
+      const defs = [
+        { breed: "siamese", breedTh: "วิเชียรมาศ", breedEn: "Siamese", body: "#fef3c7", point: "#451a03", eye: "#38bdf8", buff: { type: "hp_reduce", value: 0.05 }, colors: [["navy", "กรมท่า", "Navy", "#1e3a8a"], ["emerald", "เขียวมรกต", "Emerald", "#065f46"], ["burgundy", "แดงเบอร์กันดี", "Burgundy", "#881337"]] },
+        { breed: "khaomanee", breedTh: "ขาวมณี", breedEn: "Khao Manee", body: "#ffffff", point: "#e2e8f0", eye: "#38bdf8", eye2: "#facc15", buff: { type: "hp_reduce", value: 0.05 }, colors: [["grape", "ม่วงองุ่น", "Grape", "#4c1d95"], ["ocean", "ฟ้าน้ำทะเล", "Ocean Blue", "#0369a1"], ["raspberry", "ชมพูราสป์เบอร์รี", "Raspberry", "#9d174d"]] },
+        { breed: "suphalak", breedTh: "ศุภลักษณ์", breedEn: "Suphalak", body: "#b45309", point: "#78350f", eye: "#fde047", buff: { type: "tension_reduce", value: 0.03 }, colors: [["vanilla", "ครีมวานิลลา", "Vanilla Cream", "#fef3c7"], ["mint", "เขียวมิ้นต์", "Mint", "#a7f3d0"], ["pastel_sky", "ฟ้าพาสเทล", "Pastel Sky", "#bae6fd"]] },
+        { breed: "scottish", breedTh: "สก็อตติชโฟลด์", breedEn: "Scottish Fold", body: "#94a3b8", point: "#475569", eye: "#f59e0b", buff: { type: "tension_reduce", value: 0.03 }, colors: [["mustard", "เหลืองมัสตาร์ด", "Mustard", "#eab308"], ["coral", "ชมพูคอรัล", "Coral Pink", "#fb7185"], ["ice", "ขาวไอซ์", "Ice White", "#f8fafc"]] },
+        { breed: "shorthair", breedTh: "อเมริกันชอร์ตแฮร์", breedEn: "American Shorthair", body: "#cbd5e1", point: "#334155", eye: "#22c55e", buff: { type: "coins_bonus", value: 0.05 }, colors: [["tangerine", "ส้มแทงเจอรีน", "Tangerine", "#f97316"], ["lemon", "เหลืองเลมอน", "Lemon", "#facc15"], ["cherry", "แดงเชอร์รี", "Cherry Red", "#dc2626"]] },
+        { breed: "persian", breedTh: "เปอร์เซีย", breedEn: "Persian", body: "#f8fafc", point: "#cbd5e1", eye: "#38bdf8", buff: { type: "coins_bonus", value: 0.05 }, colors: [["charcoal", "ดำชาร์โคล", "Charcoal", "#1e293b"], ["forest", "เขียวป่าลึก", "Forest Green", "#14532d"], ["royal", "น้ำเงินรอยัล", "Royal Blue", "#1d4ed8"]] }
+      ];
+      const out = [];
+      defs.forEach((d) => {
+        d.colors.forEach(([cid, cTh, cEn, hex]) => {
+          out.push({
+            id: `catshirt_${d.breed}_${cid}`,
+            breed: d.breed,
+            breedTh: d.breedTh,
+            breedEn: d.breedEn,
+            colorId: cid,
+            colorTh: cTh,
+            colorEn: cEn,
+            hex,
+            catBody: d.body,
+            catPoint: d.point,
+            catEye: d.eye,
+            catEye2: d.eye2 || d.eye,
+            price: PRICE,
+            buff: d.buff,
+            name: `เสื้อลาย${d.breedTh} สี${cTh}`,
+            nameEn: `${d.breedEn} Cat Shirt (${cEn})`,
+            buffTh:
+              d.buff.type === "hp_reduce"
+                ? "ลดการเสีย HP 5%"
+                : d.buff.type === "tension_reduce"
+                ? "ลดความตึงสายเบ็ด 3%"
+                : "เพิ่ม Coins ขายปลา +5%",
+            buffEn:
+              d.buff.type === "hp_reduce"
+                ? "HP loss -5%"
+                : d.buff.type === "tension_reduce"
+                ? "Line tension -3%"
+                : "Fish sale Coins +5%"
+          });
+        });
+      });
+      return out;
+    })(),
+    getCatShirt: (id) => (window.FishingDB && window.FishingDB.CAT_SHIRTS.find((s) => s.id === id)) || null
   };
 })();
