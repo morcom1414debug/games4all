@@ -874,10 +874,12 @@ function createRandomDuelArena() {
   const weatherId = weatherIds[Math.floor(Math.random() * weatherIds.length)];
   const timeIndex = Math.floor(Math.random() * 4);
   const allFish = (window.FishingDB && FishingDB.FISH) || [];
-  const shuffled = allFish
+  const duelMainBossBan = new Set(["emerald_leviathan", "storm_leviathan", "solaris_emperor"]);
+  const allowedFish = allFish.filter((f) => f && !f.isNuisance && !duelMainBossBan.has(f.id));
+  const shuffled = allowedFish
     .map((f) => ({ id: f.id, r: Math.random() }))
     .sort((a, b) => a.r - b.r)
-    .slice(0, Math.min(7, allFish.length))
+    .slice(0, Math.min(7, allowedFish.length))
     .map((x) => x.id);
   return {
     spotId: "duel_arena",

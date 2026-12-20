@@ -672,6 +672,12 @@ window.Combat = (function () {
             profile.unlockedTitles.push("maelstrom_conqueror");
           }
           profile.equippedTitleId = "maelstrom_conqueror";
+        } else if (fish.id === "solaris_emperor") {
+          if (!Array.isArray(profile.unlockedTitles)) profile.unlockedTitles = ["rookie"];
+          if (!profile.unlockedTitles.includes("eclipse_conqueror")) {
+            profile.unlockedTitles.push("eclipse_conqueror");
+          }
+          profile.equippedTitleId = "eclipse_conqueror";
         } else if (fish.id === "thunder_shark") {
           if (!Array.isArray(profile.unlockedTitles)) profile.unlockedTitles = ["rookie"];
           if (!profile.unlockedTitles.includes("maelstrom_challenger")) {

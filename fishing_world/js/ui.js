@@ -10465,8 +10465,8 @@ window.UI = (function () {
       : isEn ? "⚔️ ABYSS SUB-BOSS DEFEATED!" : "⚔️ ปราบรองบอสแห่งห้วงลึกสำเร็จ!";
     const titleSuffix = isEclipse
       ? isEn
-        ? " Broadcasted to all players across the waters!"
-        : " • ประกาศก้องความสำเร็จให้ผู้เล่นทั่วคุ้งน้ำทราบแล้ว!"
+        ? " Unlocked & equipped secret title: ☀️ Conqueror of the Solar Emperor! Broadcasted to all players across the waters!"
+        : " • ปลดล็อกและสวมใส่ฉายาลับ: ☀️ ผู้พิชิตมังกรสุริยัน อัตโนมัติแล้ว! และประกาศก้องความสำเร็จให้ผู้เล่นทั่วคุ้งน้ำทราบแล้ว!"
       : isMaelstrom
       ? isMainBoss
         ? isEn

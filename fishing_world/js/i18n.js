@@ -988,6 +988,8 @@ window.I18N = (function () {
     "เบ็ดจ้าวจักรวาล": "Cosmic Sovereign Rod",
     "สายเบ็ดจ้าวจักรวาล": "Cosmic Sovereign Line",
     "ทุ่นจ้าวจักรวาล": "Cosmic Sovereign Float",
+    "☀️ ผู้พิชิตมังกรสุริยัน": "☀️ Conqueror of the Solar Emperor",
+    "ปราบและจับบอสมหาเทพมังกรสุริยันในก้นบึ้งสุริยคราสได้สำเร็จ": "Defeat and catch the Solar Emperor Dragon boss in the Eclipse Trench.",
     "ร้านน้องเหมียวซู่ซ่า": "Meow Fizz Boutique",
     "🛍️ ร้านน้องเหมียวซู่ซ่า": "🛍️ Meow Fizz Boutique",
     "⚔️ จอมศึกกลุ่มดาว": "⚔️ Squad Duel Champion",

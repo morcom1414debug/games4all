@@ -887,6 +887,7 @@ window.GameState = (function () {
       regular: (profile.caughtTotal || 0) >= 50,
       rare_hunter: ((profile.stats && profile.stats.tier3PlusCount) || 0) >= 10,
       legend_slayer: !!(profile.dex && profile.dex.mekong && profile.dex.mekong.count >= 1),
+      eclipse_conqueror: !!(profile.dex && profile.dex.solaris_emperor && Number(profile.dex.solaris_emperor.count) >= 1),
       duel_novice: dWins >= 1,
       duel_master: dWins >= 5,
       group_duel_champ: gWins3 >= 1,
