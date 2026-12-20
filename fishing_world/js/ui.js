@@ -90,6 +90,105 @@ window.UI = (function () {
   let pendingMaintWarnedId = null;
   let pendingMaintOneMinId = null;
 
+  const APP_VERSION = "20261221c";
+  let pendingVersionUpdate = "";
+  let versionCheckTimer = null;
+  let versionRetryTimer = null;
+  let versionReloadTimer = null;
+  let lastVersionFetchAt = 0;
+  let versionNoticeShown = false;
+  let versionVisibilityAttached = false;
+
+  function isSafeToAutoReload() {
+    if (GameState.round && GameState.round.duel) return false;
+    if (activeGroupLobbyId) return false;
+    if (GameState.round && GameState.round.phase !== "idle") return false;
+    if (window.MiniGame && typeof MiniGame.isActive === "function" && MiniGame.isActive()) return false;
+    if (window.CatGarden && typeof CatGarden.isActive === "function" && CatGarden.isActive()) return false;
+    if (awaitingDailyGate) return false;
+    const backdrop = document.getElementById("modal-backdrop");
+    if (backdrop && !backdrop.hidden) return false;
+    return true;
+  }
+
+  function tryApplyVersionUpdate() {
+    if (!pendingVersionUpdate || versionReloadTimer) return;
+    const isEnVer = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    if (isSafeToAutoReload()) {
+      if (versionRetryTimer) {
+        clearInterval(versionRetryTimer);
+        versionRetryTimer = null;
+      }
+      const msg = isEnVer
+        ? "New game update found. Reloading in 3 seconds..."
+        : "พบอัปเดตเวอร์ชันใหม่ กำลังรีเฟรชหน้าเกมใน 3 วินาที...";
+      if (typeof showScreenToast === "function") showScreenToast(msg, "🔄");
+      if (window.ScreenReader && typeof ScreenReader.announceStatus === "function") {
+        ScreenReader.announceStatus(msg);
+      }
+      if (
+        window.CloudAuth &&
+        typeof CloudAuth.getCurrentUsername === "function" &&
+        CloudAuth.getCurrentUsername() &&
+        typeof CloudAuth.saveProfileNow === "function"
+      ) {
+        CloudAuth.saveProfileNow(GameState.profile).catch(() => {});
+      }
+      versionReloadTimer = setTimeout(() => {
+        window.location.reload();
+      }, 3000);
+      return;
+    }
+    if (!versionNoticeShown) {
+      versionNoticeShown = true;
+      const busyMsg = isEnVer
+        ? "New update ready — will reload automatically when idle"
+        : "พบอัปเดตเวอร์ชันใหม่ — จะรีเฟรชให้อัตโนมัติเมื่อจบตานี้";
+      if (typeof showScreenToast === "function") showScreenToast(busyMsg, "🔄");
+    }
+    if (!versionRetryTimer) {
+      versionRetryTimer = setInterval(() => {
+        tryApplyVersionUpdate();
+      }, 15000);
+    }
+  }
+
+  async function checkAppVersionUpdate(force = false, silent = false) {
+    if (pendingVersionUpdate) return true;
+    if (window.location && window.location.protocol === "file:") return false;
+    const now = Date.now();
+    if (!force && now - lastVersionFetchAt < 60000) return false;
+    lastVersionFetchAt = now;
+    try {
+      const res = await fetch(`./version.json?t=${now}`, { cache: "no-store" });
+      if (!res || !res.ok) return false;
+      const data = await res.json();
+      const remoteVer = data && data.version ? String(data.version).trim() : "";
+      if (remoteVer && remoteVer !== APP_VERSION) {
+        pendingVersionUpdate = remoteVer;
+        if (!silent) tryApplyVersionUpdate();
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function startVersionWatcher() {
+    if (!versionCheckTimer) {
+      versionCheckTimer = setInterval(() => {
+        checkAppVersionUpdate(false);
+      }, 180000);
+    }
+    if (!versionVisibilityAttached && typeof document !== "undefined") {
+      versionVisibilityAttached = true;
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+          checkAppVersionUpdate(false);
+        }
+      });
+    }
+  }
+
   function clearPendingMaintTimers() {
     if (pendingMaintTimer) {
       clearTimeout(pendingMaintTimer);
@@ -2413,6 +2512,50 @@ window.UI = (function () {
           openAuthModal();
           ScreenReader.announceAlert("บัญชีนี้ถูกระงับชั่วคราว");
         }
+      },
+      onSessionReplaced: () => {
+        stopSocialSession();
+        stopDuelSession();
+        if (window.CloudAuth && typeof CloudAuth.detachSupersededSession === "function") {
+          CloudAuth.detachSupersededSession();
+        }
+        if (window.MiniGame && typeof MiniGame.isActive === "function" && MiniGame.isActive()) {
+          MiniGame.stop();
+        }
+        GameState.round.phase = "idle";
+        GameState.round.activeFish = null;
+        showScreen("lobby", false);
+        const isEnSess = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+        openModal(
+          isEnSess ? "⚠️ Account Opened Elsewhere" : "⚠️ บัญชีถูกเปิดใช้งานจากแท็บหรือเครื่องอื่น",
+          (body) => {
+            const card = document.createElement("div");
+            card.className = "modal-card";
+            card.style.flexDirection = "column";
+            card.style.alignItems = "stretch";
+            card.style.gap = "0.75rem";
+            card.innerHTML = `<div class="modal-card-info">
+              <p>${escapeHtml(
+                isEnSess
+                  ? "This account was opened in another tab or device. Saving has been paused in this tab to protect your progress from being overwritten."
+                  : "บัญชีนี้ถูกเปิดใช้งานจากแท็บหรืออุปกรณ์อื่นแล้ว เพื่อป้องกันเซฟเก่าทับข้อมูลใหม่ ระบบจึงหยุดการบันทึกในหน้านี้"
+              )}</p>
+            </div>`;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "btn btn-primary";
+            btn.textContent = isEnSess ? "🔄 Reload Game" : "🔄 รีเฟรชหน้าเกม";
+            btn.addEventListener("click", () => window.location.reload());
+            card.appendChild(btn);
+            body.appendChild(card);
+          },
+          { hideClose: true, focusHeading: true }
+        );
+        ScreenReader.announceAlert(
+          isEnSess
+            ? "This account was opened in another tab or device. Please reload the game."
+            : "บัญชีนี้ถูกเปิดใช้งานจากแท็บหรือเครื่องอื่น กรุณารีเฟรชหน้าเกม"
+        );
       }
     });
 
@@ -2792,6 +2935,7 @@ window.UI = (function () {
     applyAccessibilityClasses();
     showScreen("lobby", false);
     render();
+    startVersionWatcher();
     if (window.CloudAuth) {
       if (CloudAuth.hasSavedSession()) {
         ScreenReader.announceStatus("กำลังเชื่อมต่อบัญชีออนไลน์...");
@@ -6163,6 +6307,7 @@ window.UI = (function () {
 
   function openDailyEntryGate() {
     awaitingDailyGate = true;
+    const gateVersionCheckPromise = checkAppVersionUpdate(true, true).catch(() => false);
     const dailyInfo =
       window.Missions && typeof Missions.getDailyMissionsStatus === "function"
         ? Missions.getDailyMissionsStatus()
@@ -6237,6 +6382,25 @@ window.UI = (function () {
             if (!granted) {
               ScreenReader.announceAlert("iOS ยังไม่ได้อนุญาต Motion สามารถใช้ปุ่มบนหน้าจอแทนได้");
             }
+          }
+          await Promise.race([
+            gateVersionCheckPromise,
+            new Promise((resolve) => setTimeout(resolve, 1500))
+          ]);
+          if (pendingVersionUpdate) {
+            const isEnUpd = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+            const updMsg = isEnUpd
+              ? "New game update found. Reloading..."
+              : "พบอัปเดตเวอร์ชันใหม่ กำลังอัปเดตเกม...";
+            okBtn.textContent = updMsg;
+            if (typeof showScreenToast === "function") showScreenToast(updMsg, "🔄");
+            if (window.ScreenReader && typeof ScreenReader.announceStatus === "function") {
+              ScreenReader.announceStatus(updMsg);
+            }
+            setTimeout(() => {
+              window.location.reload();
+            }, 600);
+            return;
           }
           awaitingDailyGate = false;
           pickNextLobbyGreeting();

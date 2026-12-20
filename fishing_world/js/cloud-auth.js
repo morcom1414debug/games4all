@@ -103,6 +103,33 @@ let currentUser = null;
 let saveDebounceTimer = null;
 let lastSyncedRevision = 0;
 let saveQueue = Promise.resolve(true);
+let mySessionId = "";
+let sessionSuperseded = false;
+
+function generateSessionId() {
+  return `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+async function claimActiveSession(key) {
+  if (!key) return;
+  mySessionId = generateSessionId();
+  sessionSuperseded = false;
+  try {
+    await set(ref(database, `${GAME_ID}/players/${key}/activeSessionId`), mySessionId);
+  } catch (e) {}
+}
+
+function detachSupersededSession() {
+  sessionSuperseded = true;
+  if (saveDebounceTimer) {
+    clearTimeout(saveDebounceTimer);
+    saveDebounceTimer = null;
+  }
+  clearSocialListeners();
+  currentUser = null;
+  mySessionId = "";
+  lastSyncedRevision = 0;
+}
 
 function syncRevisionFromUser(user) {
   const rev = Number(user && user.profile && user.profile.profileRevision) || 0;
@@ -143,6 +170,7 @@ async function restoreSession() {
       }
       currentUser = data;
       syncRevisionFromUser(data);
+      await claimActiveSession(key);
       SessionStorage.save(data.username);
       return data;
     }
@@ -246,6 +274,7 @@ async function register(username, password, initialProfile) {
   await syncLeaderboardEntry(key, cleanName, newUser.profile);
   currentUser = newUser;
   syncRevisionFromUser(newUser);
+  await claimActiveSession(key);
   SessionStorage.save(cleanName);
   return newUser;
 }
@@ -362,6 +391,7 @@ async function login(username, password) {
 
   currentUser = user;
   syncRevisionFromUser(user);
+  await claimActiveSession(key);
   SessionStorage.save(user.username);
   if (user.profile) {
     syncLeaderboardEntry(encodeUserKey(user.username), user.username, user.profile);
@@ -370,9 +400,9 @@ async function login(username, password) {
 }
 
 function saveProfileNow(profile) {
-  if (!currentUser || !currentUser.username) return Promise.resolve(false);
+  if (!currentUser || !currentUser.username || sessionSuperseded) return Promise.resolve(false);
   const runSave = async () => {
-    if (!currentUser || !currentUser.username) return false;
+    if (!currentUser || !currentUser.username || sessionSuperseded) return false;
     const key = encodeUserKey(currentUser.username);
     try {
       const cleanProf = JSON.parse(JSON.stringify(profile));
@@ -419,7 +449,7 @@ function saveProfileNow(profile) {
 }
 
 function saveProfile(profile) {
-  if (!currentUser || !currentUser.username) return;
+  if (!currentUser || !currentUser.username || sessionSuperseded) return;
   if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
   saveDebounceTimer = setTimeout(() => {
     saveDebounceTimer = null;
@@ -549,6 +579,20 @@ function subscribeSocial(handlers) {
       emitMod();
     });
     activeSocialUnsubs.push(unsubBan, unsubMute);
+  }
+  if (typeof handlers.onSessionReplaced === "function") {
+    const unsubSess = onValue(ref(database, `${GAME_ID}/players/${myKey}/activeSessionId`), (snap) => {
+      const remoteSid = snap.exists() ? String(snap.val() || "") : "";
+      if (mySessionId && remoteSid && remoteSid !== mySessionId && !sessionSuperseded) {
+        sessionSuperseded = true;
+        if (saveDebounceTimer) {
+          clearTimeout(saveDebounceTimer);
+          saveDebounceTimer = null;
+        }
+        handlers.onSessionReplaced();
+      }
+    });
+    activeSocialUnsubs.push(unsubSess);
   }
   if (typeof handlers.onAdminBroadcasts === "function") {
     const bQuery = query(ref(database, `${GAME_ID}/adminBroadcasts`), limitToLast(20));
@@ -1709,6 +1753,8 @@ function logout() {
     saveDebounceTimer = null;
   }
   lastSyncedRevision = 0;
+  mySessionId = "";
+  sessionSuperseded = false;
   const myKey = getCurrentUserKey();
   if (myKey) {
     set(ref(database, `${GAME_ID}/players/${myKey}/presence`), {
@@ -1960,6 +2006,7 @@ window.CloudAuth = {
   login,
   saveProfile,
   saveProfileNow,
+  detachSupersededSession,
   logout,
   setPresence,
   subscribeSocial,
