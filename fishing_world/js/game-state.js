@@ -1089,44 +1089,105 @@ window.GameState = (function () {
         CloudAuth.saveProfile(profile);
       }
     }
-    // One-time random cat partner grant for tester account "lonely" ONLY (stays a normal non-admin player)
+    // One-time fixed cat partner grant & progress restore for tester account "lonely" ONLY (stays a normal non-admin player)
     const curUserLower =
       window.CloudAuth && typeof CloudAuth.getCurrentUsername === "function"
         ? String(CloudAuth.getCurrentUsername() || "").trim().toLowerCase()
         : "";
-    if (curUserLower === "lonely" && !profile.testerCatGrantLonely20261220) {
+    if (curUserLower === "lonely") {
+      let lonelyChanged = false;
+      const fixedLonelyCat = {
+        id: "scottish_cream_fold_17",
+        breedId: "scottish",
+        colorId: "cream_fold",
+        nameTh: "โมจิ",
+        nameEn: "Mochi"
+      };
       if (!profile.catPet || typeof profile.catPet !== "object") {
         profile.catPet = { streakDays: 0, todayKey: "", todayFedCount: 0, lastCompletedDayKey: "", pool: null, petCat: null };
       }
-      const todayKey = getDayKey0600();
-      if (!profile.catPet.petCat) {
-        let pool =
-          Array.isArray(profile.catPet.pool) && profile.catPet.pool.length > 0
-            ? profile.catPet.pool
-            : window.CatData && typeof CatData.createInitialPool === "function"
-            ? CatData.createInitialPool()
-            : null;
-        if (pool && pool.length > 0) {
-          const picked = pool[Math.floor(Math.random() * pool.length)];
-          profile.catPet.pool = pool;
-          profile.catPet.petCat = Object.assign({}, picked);
-        } else {
-          profile.catPet.petCat = {
-            id: "lonely_pet_cat",
-            breedId: "scottish",
-            colorId: "cream_fold",
-            nameTh: "โมจิ",
-            nameEn: "Mochi",
-            personality: "friendly"
-          };
+      if (!profile.testerCatGrantLonelyFixed20261220) {
+        const todayKey = getDayKey0600();
+        if (!Array.isArray(profile.catPet.pool) || profile.catPet.pool.length < 30) {
+          profile.catPet.pool =
+            window.CatData && typeof CatData.createInitialPool === "function"
+              ? CatData.createInitialPool()
+              : [Object.assign({}, fixedLonelyCat)];
         }
+        profile.catPet.petCat = Object.assign({}, fixedLonelyCat);
+        profile.catPet.streakDays = Math.max(7, Number(profile.catPet.streakDays) || 0);
+        profile.catPet.todayKey = todayKey;
+        profile.catPet.lastCompletedDayKey = todayKey;
+        profile.testerCatGrantLonely20261220 = true;
+        profile.testerCatGrantLonelyFixed20261220 = true;
+        lonelyChanged = true;
       }
-      profile.catPet.streakDays = Math.max(7, Number(profile.catPet.streakDays) || 0);
-      profile.catPet.todayKey = todayKey;
-      profile.catPet.lastCompletedDayKey = todayKey;
-      profile.testerCatGrantLonely20261220 = true;
-      if (window.CloudAuth && typeof CloudAuth.saveProfile === "function") {
-        CloudAuth.saveProfile(profile);
+      if (!profile.lonelyRestore20261220) {
+        // Compensate +100,000 coins on top of current balance
+        profile.coins = Math.max(0, Math.floor(Number(profile.coins) || 0)) + 100000;
+        // Restore Stage 8 ("dam") unlock
+        if (!Array.isArray(profile.unlockedSpots)) profile.unlockedSpots = ["dock"];
+        if (!profile.unlockedSpots.includes("dock")) profile.unlockedSpots.unshift("dock");
+        if (!profile.unlockedSpots.includes("dam")) profile.unlockedSpots.push("dam");
+        // Restore balanced dex summing to 465 fish including Stage 9 sub-boss abyss_gargoyle (139.25 kg)
+        if (!profile.dex || typeof profile.dex !== "object") profile.dex = {};
+        const targetDex = {
+          tilapia: { count: 72, maxWeight: 2.85, maxLengthCm: 48 },
+          barb: { count: 62, maxWeight: 1.85, maxLengthCm: 38 },
+          carp: { count: 54, maxWeight: 4.65, maxLengthCm: 64 },
+          gourami: { count: 48, maxWeight: 0.92, maxLengthCm: 28 },
+          catfish: { count: 50, maxWeight: 7.4, maxLengthCm: 88 },
+          snakehead: { count: 42, maxWeight: 5.5, maxLengthCm: 76 },
+          wien: { count: 18, maxWeight: 11.2, maxLengthCm: 92 },
+          yisok: { count: 16, maxWeight: 13.8, maxLengthCm: 102 },
+          chado: { count: 15, maxWeight: 13.5, maxLengthCm: 104 },
+          kang: { count: 13, maxWeight: 17.6, maxLengthCm: 118 },
+          krasoop: { count: 11, maxWeight: 9.2, maxLengthCm: 82 },
+          krai: { count: 11, maxWeight: 12.6, maxLengthCm: 96 },
+          legendary: { count: 4, maxWeight: 44.5, maxLengthCm: 162 },
+          golden: { count: 5, maxWeight: 7.2, maxLengthCm: 80 },
+          mekong: { count: 3, maxWeight: 68.4, maxLengthCm: 192 },
+          black_chin: { count: 14, maxWeight: 0.82, maxLengthCm: 26 },
+          puffer: { count: 10, maxWeight: 0.54, maxLengthCm: 22 },
+          suckermouth: { count: 10, maxWeight: 1.48, maxLengthCm: 42 },
+          piranha: { count: 6, maxWeight: 1.95, maxLengthCm: 36 },
+          abyss_gargoyle: { count: 1, maxWeight: 139.25, maxLengthCm: 178 }
+        };
+        Object.keys(targetDex).forEach((fid) => {
+          const tgt = targetDex[fid];
+          const prev = profile.dex[fid] && typeof profile.dex[fid] === "object" ? profile.dex[fid] : {};
+          profile.dex[fid] = {
+            count: Math.max(Math.max(0, Math.floor(Number(prev.count) || 0)), tgt.count),
+            maxWeight: Math.max(Number(prev.maxWeight) || 0, tgt.maxWeight),
+            maxLengthCm: Math.max(Number(prev.maxLengthCm) || 0, tgt.maxLengthCm)
+          };
+        });
+        let dexSum = 0;
+        let t3Sum = 0;
+        let maxW = 139.25;
+        Object.keys(profile.dex).forEach((fid) => {
+          const entry = profile.dex[fid];
+          const cnt = Math.max(0, Math.floor(Number(entry && entry.count) || 0));
+          dexSum += cnt;
+          if ((Number(entry && entry.maxWeight) || 0) > maxW) maxW = Number(entry.maxWeight);
+          const fInfo = window.FishingDB && typeof FishingDB.getFish === "function" ? FishingDB.getFish(fid) : null;
+          if (fInfo && Number(fInfo.rarityTier) >= 3) t3Sum += cnt;
+        });
+        profile.caughtTotal = Math.max(465, dexSum);
+        if (!profile.stats || typeof profile.stats !== "object") profile.stats = {};
+        profile.stats.maxWeight = Math.max(Number(profile.stats.maxWeight) || 0, maxW);
+        profile.stats.tier3PlusCount = Math.max(Number(profile.stats.tier3PlusCount) || 0, t3Sum);
+        profile.lonelyRestore20261220 = true;
+        lonelyChanged = true;
+      }
+      if (lonelyChanged) {
+        syncUnlockedTitles();
+        syncVerifiedEconomy();
+        if (window.CloudAuth && typeof CloudAuth.saveProfileNow === "function") {
+          CloudAuth.saveProfileNow(profile);
+        } else if (window.CloudAuth && typeof CloudAuth.saveProfile === "function") {
+          CloudAuth.saveProfile(profile);
+        }
       }
     }
     syncVerifiedEconomy();

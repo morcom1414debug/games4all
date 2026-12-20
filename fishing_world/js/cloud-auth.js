@@ -101,6 +101,13 @@ const SessionStorage = {
 
 let currentUser = null;
 let saveDebounceTimer = null;
+let lastSyncedRevision = 0;
+let saveQueue = Promise.resolve(true);
+
+function syncRevisionFromUser(user) {
+  const rev = Number(user && user.profile && user.profile.profileRevision) || 0;
+  lastSyncedRevision = Math.max(0, Math.floor(rev));
+}
 
 async function findUser(username) {
   const key = encodeUserKey(username);
@@ -135,6 +142,7 @@ async function restoreSession() {
         return null;
       }
       currentUser = data;
+      syncRevisionFromUser(data);
       SessionStorage.save(data.username);
       return data;
     }
@@ -237,6 +245,7 @@ async function register(username, password, initialProfile) {
   await set(ref(database, `${GAME_ID}/players/${key}`), newUser);
   await syncLeaderboardEntry(key, cleanName, newUser.profile);
   currentUser = newUser;
+  syncRevisionFromUser(newUser);
   SessionStorage.save(cleanName);
   return newUser;
 }
@@ -352,6 +361,7 @@ async function login(username, password) {
   }
 
   currentUser = user;
+  syncRevisionFromUser(user);
   SessionStorage.save(user.username);
   if (user.profile) {
     syncLeaderboardEntry(encodeUserKey(user.username), user.username, user.profile);
@@ -359,22 +369,57 @@ async function login(username, password) {
   return user;
 }
 
-async function saveProfileNow(profile) {
-  if (!currentUser || !currentUser.username) return;
-  const key = encodeUserKey(currentUser.username);
-  try {
-    const cleanProf = JSON.parse(JSON.stringify(profile));
-    cleanProf.coins = sanitizeNumber(cleanProf.coins, 0);
-    cleanProf.tokens = sanitizeNumber(cleanProf.tokens, 0);
-    cleanProf.caughtTotal = sanitizeNumber(cleanProf.caughtTotal, 0);
-    await update(ref(database, `${GAME_ID}/players/${key}`), {
-      profile: cleanProf,
-      updatedAt: Date.now()
-    });
-    await syncLeaderboardEntry(key, currentUser.username, cleanProf);
-  } catch (e) {
-    console.warn("บันทึก Cloud Save ไม่สำเร็จ:", e);
-  }
+function saveProfileNow(profile) {
+  if (!currentUser || !currentUser.username) return Promise.resolve(false);
+  const runSave = async () => {
+    if (!currentUser || !currentUser.username) return false;
+    const key = encodeUserKey(currentUser.username);
+    try {
+      const cleanProf = JSON.parse(JSON.stringify(profile));
+      cleanProf.coins = sanitizeNumber(cleanProf.coins, 0);
+      cleanProf.tokens = sanitizeNumber(cleanProf.tokens, 0);
+      cleanProf.caughtTotal = sanitizeNumber(cleanProf.caughtTotal, 0);
+      const nextRev = Math.max(
+        lastSyncedRevision,
+        Math.floor(Number(cleanProf.profileRevision) || 0)
+      ) + 1;
+      cleanProf.profileRevision = nextRev;
+      const nowTs = Date.now();
+      const playerRef = ref(database, `${GAME_ID}/players/${key}`);
+      const txRes = await runTransaction(playerRef, (currentData) => {
+        if (!currentData || typeof currentData !== "object") {
+          return {
+            username: currentUser.username,
+            profile: cleanProf,
+            updatedAt: nowTs
+          };
+        }
+        const remoteProf = currentData.profile && typeof currentData.profile === "object" ? currentData.profile : {};
+        const remoteRev = Math.floor(Number(remoteProf.profileRevision) || 0);
+        // Prevent stale tab/device from overwriting newer cloud progress
+        if (remoteRev > lastSyncedRevision) {
+          return;
+        }
+        return Object.assign({}, currentData, {
+          profile: cleanProf,
+          updatedAt: nowTs
+        });
+      });
+      if (!txRes.committed) {
+        console.warn("ข้ามการบันทึกเซฟเก่าเพื่อป้องกันทับข้อมูลใหม่จากอุปกรณ์/แท็บอื่น");
+        return false;
+      }
+      profile.profileRevision = nextRev;
+      lastSyncedRevision = nextRev;
+      await syncLeaderboardEntry(key, currentUser.username, cleanProf);
+      return true;
+    } catch (e) {
+      console.warn("บันทึก Cloud Save ไม่สำเร็จ:", e);
+      return false;
+    }
+  };
+  saveQueue = saveQueue.then(runSave, runSave);
+  return saveQueue;
 }
 
 function saveProfile(profile) {
@@ -1667,6 +1712,7 @@ function logout() {
     clearTimeout(saveDebounceTimer);
     saveDebounceTimer = null;
   }
+  lastSyncedRevision = 0;
   const myKey = getCurrentUserKey();
   if (myKey) {
     set(ref(database, `${GAME_ID}/players/${myKey}/presence`), {
