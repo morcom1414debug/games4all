@@ -471,8 +471,56 @@ window.GameState = (function () {
     return Array.isArray(list) ? list.find((it) => it.id === itemId) || null : null;
   }
 
+  function enforceAdminCosmosGear() {
+    const ADMIN_ROD = "rod_admin_cosmos";
+    const ADMIN_LINE = "line_admin_cosmos";
+    const ADMIN_FLOAT = "float_admin_cosmos";
+    if (!Array.isArray(profile.ownedRods)) profile.ownedRods = ["rod_1"];
+    if (!Array.isArray(profile.ownedLines)) profile.ownedLines = ["line_1"];
+    if (!Array.isArray(profile.ownedFloats)) profile.ownedFloats = ["float_1"];
+
+    if (isBypassAccount()) {
+      let changed = false;
+      if (!profile.ownedRods.includes(ADMIN_ROD)) { profile.ownedRods.push(ADMIN_ROD); changed = true; }
+      if (!profile.ownedLines.includes(ADMIN_LINE)) { profile.ownedLines.push(ADMIN_LINE); changed = true; }
+      if (!profile.ownedFloats.includes(ADMIN_FLOAT)) { profile.ownedFloats.push(ADMIN_FLOAT); changed = true; }
+      if (!profile.adminCosmosEquipped20261220) {
+        profile.equippedRodId = ADMIN_ROD;
+        profile.equippedLineId = ADMIN_LINE;
+        profile.equippedFloatId = ADMIN_FLOAT;
+        profile.adminCosmosEquipped20261220 = true;
+        changed = true;
+      }
+      return changed;
+    }
+
+    // Strictly strip admin-only cosmic gear from any non-admin account!
+    let stripped = false;
+    const prevR = profile.ownedRods.length;
+    profile.ownedRods = profile.ownedRods.filter((id) => id !== ADMIN_ROD);
+    if (profile.ownedRods.length !== prevR) stripped = true;
+    const prevL = profile.ownedLines.length;
+    profile.ownedLines = profile.ownedLines.filter((id) => id !== ADMIN_LINE);
+    if (profile.ownedLines.length !== prevL) stripped = true;
+    const prevF = profile.ownedFloats.length;
+    profile.ownedFloats = profile.ownedFloats.filter((id) => id !== ADMIN_FLOAT);
+    if (profile.ownedFloats.length !== prevF) stripped = true;
+
+    if (!profile.ownedRods.length) profile.ownedRods = ["rod_1"];
+    if (!profile.ownedLines.length) profile.ownedLines = ["line_1"];
+    if (!profile.ownedFloats.length) profile.ownedFloats = ["float_1"];
+
+    if (profile.equippedRodId === ADMIN_ROD) { profile.equippedRodId = profile.ownedRods[0]; stripped = true; }
+    if (profile.equippedLineId === ADMIN_LINE) { profile.equippedLineId = profile.ownedLines[0]; stripped = true; }
+    if (profile.equippedFloatId === ADMIN_FLOAT) { profile.equippedFloatId = profile.ownedFloats[0]; stripped = true; }
+    return stripped;
+  }
+
   function guardEconomyIntegrity() {
     if (!verifiedEconomy) syncVerifiedEconomy();
+    if (enforceAdminCosmosGear() && isBypassAccount()) {
+      syncVerifiedEconomy();
+    }
     if (isBypassAccount()) {
       syncVerifiedEconomy();
       return;
@@ -845,7 +893,7 @@ window.GameState = (function () {
     let bonusTokenAwarded = false;
     if ((Number(profile.duelStats.groupTokenBonusToday) || 0) < 3) {
       profile.duelStats.groupTokenBonusToday = (Number(profile.duelStats.groupTokenBonusToday) || 0) + 1;
-      profile.rareTokens = (Number(profile.rareTokens) || 0) + 1;
+      profile.tokens = (Number(profile.tokens) || 0) + 1;
       bonusTokenAwarded = true;
     }
 
@@ -853,7 +901,7 @@ window.GameState = (function () {
     for (const ms of GROUP_DUEL_MILESTONES) {
       if (gWins4 >= ms.count && !profile.duelStats.claimedGroupMilestones.includes(ms.count)) {
         profile.duelStats.claimedGroupMilestones.push(ms.count);
-        if (ms.tokens > 0) profile.rareTokens = (Number(profile.rareTokens) || 0) + ms.tokens;
+        if (ms.tokens > 0) profile.tokens = (Number(profile.tokens) || 0) + ms.tokens;
         if (ms.goldenBait > 0) {
           if (!profile.baits) profile.baits = {};
           profile.baits.golden_bait = (Number(profile.baits.golden_bait) || 0) + ms.goldenBait;
@@ -916,6 +964,17 @@ window.GameState = (function () {
         window.CloudAuth && typeof CloudAuth.getCurrentUsername === "function"
           ? String(CloudAuth.getCurrentUsername() || "").trim().toLowerCase()
           : "";
+      if (curAdminUser === "long1414" || curAdminUser === "ล้ง") {
+        if (!profile.adminGrant20261220) {
+          profile.coins = 500000;
+          profile.tokens = 2000;
+          profile.adminGrant20261220 = true;
+          adminGranted = true;
+        }
+        if (enforceAdminCosmosGear()) {
+          adminGranted = true;
+        }
+      }
       if (curAdminUser === "long1414") {
         if (!Array.isArray(profile.unlockedSpots)) profile.unlockedSpots = ["dock"];
         if (window.FishingDB && Array.isArray(FishingDB.SPOTS)) {

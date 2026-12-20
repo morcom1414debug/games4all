@@ -4087,7 +4087,7 @@ window.UI = (function () {
           body.appendChild(card);
         });
       } else if (activeTab === "rods") {
-        const coinRods = FishingDB.RODS.filter((r) => !r.tokenPrice || r.price > 0);
+        const coinRods = FishingDB.RODS.filter((r) => (!r.tokenPrice || r.price > 0) && !r.adminOnly && !r.shopHidden);
         renderGearList(
           coinRods,
           "ownedRods",
@@ -4104,7 +4104,7 @@ window.UI = (function () {
           false
         );
       } else if (activeTab === "lines") {
-        const coinLines = FishingDB.LINES.filter((l) => !l.tokenPrice || l.price > 0);
+        const coinLines = FishingDB.LINES.filter((l) => (!l.tokenPrice || l.price > 0) && !l.adminOnly && !l.shopHidden);
         renderGearList(
           coinLines,
           "ownedLines",
@@ -4121,7 +4121,7 @@ window.UI = (function () {
           false
         );
       } else if (activeTab === "floats") {
-        const coinFloats = FishingDB.FLOATS.filter((f) => !f.tokenPrice || f.price > 0);
+        const coinFloats = FishingDB.FLOATS.filter((f) => (!f.tokenPrice || f.price > 0) && !f.adminOnly && !f.shopHidden);
         renderGearList(
           coinFloats,
           "ownedFloats",
