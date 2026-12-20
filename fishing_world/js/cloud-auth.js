@@ -385,32 +385,28 @@ function saveProfileNow(profile) {
       ) + 1;
       cleanProf.profileRevision = nextRev;
       const nowTs = Date.now();
-      const playerRef = ref(database, `${GAME_ID}/players/${key}`);
-      const txRes = await runTransaction(playerRef, (currentData) => {
-        if (!currentData || typeof currentData !== "object") {
-          return {
-            username: currentUser.username,
-            profile: cleanProf,
-            updatedAt: nowTs
-          };
-        }
-        const remoteProf = currentData.profile && typeof currentData.profile === "object" ? currentData.profile : {};
-        const remoteRev = Math.floor(Number(remoteProf.profileRevision) || 0);
-        // Prevent stale tab/device from overwriting newer cloud progress
-        if (remoteRev > lastSyncedRevision) {
-          return;
-        }
-        return Object.assign({}, currentData, {
-          profile: cleanProf,
-          updatedAt: nowTs
-        });
-      });
+      const profileRef = ref(database, `${GAME_ID}/players/${key}/profile`);
+      const txRes = await runTransaction(
+        profileRef,
+        (currentProf) => {
+          if (currentProf && typeof currentProf === "object") {
+            const remoteRev = Math.floor(Number(currentProf.profileRevision) || 0);
+            // Prevent stale tab/device from overwriting newer cloud progress
+            if (remoteRev > lastSyncedRevision) {
+              return;
+            }
+          }
+          return cleanProf;
+        },
+        { applyLocally: false }
+      );
       if (!txRes.committed) {
         console.warn("ข้ามการบันทึกเซฟเก่าเพื่อป้องกันทับข้อมูลใหม่จากอุปกรณ์/แท็บอื่น");
         return false;
       }
       profile.profileRevision = nextRev;
       lastSyncedRevision = nextRev;
+      await update(ref(database, `${GAME_ID}/players/${key}`), { updatedAt: nowTs }).catch(() => {});
       await syncLeaderboardEntry(key, currentUser.username, cleanProf);
       return true;
     } catch (e) {
