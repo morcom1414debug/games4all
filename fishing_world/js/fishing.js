@@ -216,6 +216,9 @@
     r.biteTimer =
       (Math.max(1.5, 4.0 - interest * 1.8) + abyssWaitBonus + Math.random() * 1.5) *
       (flt.biteSpeedMult || 1.0) *
+      ((window.GameState && typeof GameState.getAccessoryBuffs === "function"
+        ? GameState.getAccessoryBuffs().biteSpeedMult
+        : 1.0) || 1.0) *
       (weather.biteMult || 1.0);
   }
 
@@ -307,10 +310,22 @@
     const wId = r.weatherId || "clear";
     const treasureChance = wId === "windy" || wId === "rain" || wId === "storm" ? 0.18 : 0.12;
     if (!inDuel && p.spotId !== "emerald_abyss" && p.spotId !== "tempest_maelstrom" && p.spotId !== "eclipse_trench" && Math.random() < treasureChance) {
-      r.isTreasure = true;
-      r.activeTreasure = FishingDB.pickTreasure();
-      r.activeFish = null;
-      r.biteTimer = 1.8 + Math.random() * 1.4;
+      const picked = FishingDB.pickTreasure();
+      const junkMult =
+        window.GameState && typeof GameState.getAccessoryBuffs === "function"
+          ? GameState.getAccessoryBuffs().junkChanceMult
+          : 1.0;
+      const isJunkItem = picked && (picked.isJunk || picked.category === "junk" || picked.kind === "junk" || picked.value <= 0);
+      if (isJunkItem && junkMult < 1 && Math.random() >= junkMult) {
+        r.isTreasure = false;
+        r.activeTreasure = null;
+        scheduleNextFish(r);
+      } else {
+        r.isTreasure = true;
+        r.activeTreasure = picked;
+        r.activeFish = null;
+        r.biteTimer = 1.8 + Math.random() * 1.4;
+      }
     } else {
       r.isTreasure = false;
       r.activeTreasure = null;
@@ -400,7 +415,11 @@
     const relAngle = r.floatAngle - r.rodAngle;
     const flt = FishingDB.getFloat(GameState.profile.equippedFloatId);
     const weather = FishingDB.getWeather(r.weatherId);
-    const biteMult = (flt.biteSpeedMult || 1.0) * (weather.biteMult || 1.0);
+    const accBiteMult =
+      window.GameState && typeof GameState.getAccessoryBuffs === "function"
+        ? GameState.getAccessoryBuffs().biteSpeedMult
+        : 1.0;
+    const biteMult = (flt.biteSpeedMult || 1.0) * accBiteMult * (weather.biteMult || 1.0);
 
     if (r.biteStage === 0) {
       // สถานะ 1: ปลาเริ่มสนใจเหยื่อ
@@ -482,7 +501,11 @@
       if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
         try { navigator.vibrate([120, 45, 180]); } catch (e) {}
       }
-      const baseWindow = (HOOK_WINDOWS[r.castLevel] || 4.2) + (flt.hookWindowBonus || 0);
+      const accHookBonus =
+        window.GameState && typeof GameState.getAccessoryBuffs === "function"
+          ? GameState.getAccessoryBuffs().hookWindowBonus || 0
+          : 0;
+      const baseWindow = (HOOK_WINDOWS[r.castLevel] || 4.2) + (flt.hookWindowBonus || 0) + accHookBonus;
       r.biteTimer = baseWindow;
       ScreenReader.announceAlert("ปลากินเหยื่อแล้ว! กดเกี่ยวปลาทันที");
     } else if (r.biteStage === 4) {

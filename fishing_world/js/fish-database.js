@@ -988,18 +988,75 @@ window.FishingDB = (function () {
                 ? "ลดการเสีย HP 5%"
                 : d.buff.type === "tension_reduce"
                 ? "ลดความตึงสายเบ็ด 3%"
-                : "เพิ่ม Coins ขายปลา +5%",
+                : "ตกปลาได้ Coins เพิ่ม +5%",
             buffEn:
               d.buff.type === "hp_reduce"
                 ? "HP loss -5%"
                 : d.buff.type === "tension_reduce"
                 ? "Line tension -3%"
-                : "Fish sale Coins +5%"
+                : "Catch Coins +5%"
           });
         });
       });
       return out;
     })(),
-    getCatShirt: (id) => (window.FishingDB && window.FishingDB.CAT_SHIRTS.find((s) => s.id === id)) || null
+    getCatShirt: (id) => (window.FishingDB && window.FishingDB.CAT_SHIRTS.find((s) => s.id === id)) || null,
+    CAT_WRISTBANDS: (function () {
+      const PRICE = 19999;
+      const defs = [
+        { breed: "siamese", breedTh: "วิเชียรมาศ", breedEn: "Siamese", body: "#fef3c7", point: "#451a03", eye: "#38bdf8", buff: { type: "raid_reduce", value: 0.35 }, colors: [["deep_navy", "กรมเข้ม", "Deep Navy", "#1e3a8a"], ["turquoise", "เทอร์ควอยซ์", "Turquoise", "#0d9488"]] },
+        { breed: "khaomanee", breedTh: "ขาวมณี", breedEn: "Khao Manee", body: "#ffffff", point: "#e2e8f0", eye: "#38bdf8", eye2: "#facc15", buff: { type: "raid_reduce", value: 0.35 }, colors: [["lavender_dark", "ม่วงลาเวนเดอร์เข้ม", "Deep Lavender", "#6d28d9"], ["magenta", "ชมพูบานเย็น", "Magenta", "#be185d"]] },
+        { breed: "suphalak", breedTh: "ศุภลักษณ์", breedEn: "Suphalak", body: "#b45309", point: "#78350f", eye: "#fde047", buff: { type: "hp_reduce", value: 0.06 }, colors: [["ivory", "ครีมงาช้าง", "Ivory Cream", "#fef3c7"], ["apricot", "ส้มแอปริคอต", "Apricot", "#fdba74"]] },
+        { breed: "scottish", breedTh: "สก็อตติชโฟลด์", breedEn: "Scottish Fold", body: "#94a3b8", point: "#475569", eye: "#f59e0b", buff: { type: "hp_reduce", value: 0.06 }, colors: [["gold", "เหลืองทอง", "Golden Yellow", "#eab308"], ["fresh_mint", "เขียวมิ้นต์สด", "Fresh Mint", "#34d399"]] },
+        { breed: "shorthair", breedTh: "อเมริกันชอร์ตแฮร์", breedEn: "American Shorthair", body: "#cbd5e1", point: "#334155", eye: "#22c55e", buff: { type: "big_fish_bonus", value: 0.1 }, colors: [["ruby", "แดงทับทิม", "Ruby Red", "#dc2626"], ["cobalt", "น้ำเงินโคบอลต์", "Cobalt Blue", "#2563eb"]] },
+        { breed: "persian", breedTh: "เปอร์เซีย", breedEn: "Persian", body: "#f8fafc", point: "#cbd5e1", eye: "#38bdf8", buff: { type: "big_fish_bonus", value: 0.1 }, colors: [["obsidian", "ดำออบซิเดียน", "Obsidian Black", "#1e293b"], ["rosegold", "โรสโกลด์", "Rose Gold", "#fb7185"]] }
+      ];
+      const out = [];
+      defs.forEach((d) => {
+        d.colors.forEach(([cid, cTh, cEn, hex]) => {
+          out.push({
+            id: `catwrist_${d.breed}_${cid}`,
+            breed: d.breed,
+            breedTh: d.breedTh,
+            breedEn: d.breedEn,
+            colorId: cid,
+            colorTh: cTh,
+            colorEn: cEn,
+            hex,
+            catBody: d.body,
+            catPoint: d.point,
+            catEye: d.eye,
+            catEye2: d.eye2 || d.eye,
+            price: PRICE,
+            buff: d.buff,
+            name: `สายรัดข้อมือลาย${d.breedTh} สี${cTh}`,
+            nameEn: `${d.breedEn} Wristband (${cEn})`,
+            buffTh:
+              d.buff.type === "raid_reduce"
+                ? "ลดตัวป่วนบุกระหว่างตก 35%"
+                : d.buff.type === "hp_reduce"
+                ? "ลดการเสีย HP 6%"
+                : "โอกาสพบปลาตัวใหญ่ +10%",
+            buffEn:
+              d.buff.type === "raid_reduce"
+                ? "Raid chance -35%"
+                : d.buff.type === "hp_reduce"
+                ? "HP loss -6%"
+                : "Big fish chance +10%"
+          });
+        });
+      });
+      return out;
+    })(),
+    getCatWristband: (id) => (window.FishingDB && window.FishingDB.CAT_WRISTBANDS.find((w) => w.id === id)) || null,
+    CAT_EARS: [
+      { id: "catears_siamese", breed: "siamese", breedTh: "วิเชียรมาศ", breedEn: "Siamese", body: "#fef3c7", point: "#451a03", inner: "#f9a8d4", price: 24999, buff: { type: "bite_speed", value: 0.05 }, name: "หูแมววิเชียรมาศ", nameEn: "Siamese Cat Ears", buffTh: "ปลาเข้ามากินเหยื่อเร็วขึ้น +5%", buffEn: "Bite speed +5%" },
+      { id: "catears_khaomanee", breed: "khaomanee", breedTh: "ขาวมณี", breedEn: "Khao Manee", body: "#ffffff", point: "#cbd5e1", inner: "#fbcfe8", price: 24999, buff: { type: "bite_speed", value: 0.05 }, name: "หูแมวขาวมณี", nameEn: "Khao Manee Cat Ears", buffTh: "ปลาเข้ามากินเหยื่อเร็วขึ้น +5%", buffEn: "Bite speed +5%" },
+      { id: "catears_suphalak", breed: "suphalak", breedTh: "ศุภลักษณ์", breedEn: "Suphalak", body: "#b45309", point: "#78350f", inner: "#fdba74", price: 24999, buff: { type: "hook_window", value: 0.15 }, name: "หูแมวศุภลักษณ์", nameEn: "Suphalak Cat Ears", buffTh: "เพิ่มเวลากดเกี่ยวเบ็ด +0.15 วิ", buffEn: "Hook window +0.15s" },
+      { id: "catears_scottish", breed: "scottish", breedTh: "สก็อตติชโฟลด์", breedEn: "Scottish Fold", body: "#94a3b8", point: "#475569", inner: "#fda4af", price: 24999, buff: { type: "hook_window", value: 0.15 }, name: "หูแมวสก็อตติชโฟลด์ (หูพับ)", nameEn: "Scottish Fold Cat Ears", buffTh: "เพิ่มเวลากดเกี่ยวเบ็ด +0.15 วิ", buffEn: "Hook window +0.15s" },
+      { id: "catears_shorthair", breed: "shorthair", breedTh: "อเมริกันชอร์ตแฮร์", breedEn: "American Shorthair", body: "#cbd5e1", point: "#334155", inner: "#f9a8d4", price: 24999, buff: { type: "junk_reduce", value: 0.15 }, name: "หูแมวอเมริกันชอร์ตแฮร์", nameEn: "American Shorthair Cat Ears", buffTh: "ลดโอกาสตกได้ขยะ 15%", buffEn: "Junk chance -15%" },
+      { id: "catears_persian", breed: "persian", breedTh: "เปอร์เซีย", breedEn: "Persian", body: "#f8fafc", point: "#cbd5e1", inner: "#fbcfe8", price: 24999, buff: { type: "junk_reduce", value: 0.15 }, name: "หูแมวเปอร์เซีย (ปุยฟู)", nameEn: "Persian Fluffy Cat Ears", buffTh: "ลดโอกาสตกได้ขยะ 15%", buffEn: "Junk chance -15%" }
+    ],
+    getCatEars: (id) => (window.FishingDB && window.FishingDB.CAT_EARS.find((e) => e.id === id)) || null
   };
 })();

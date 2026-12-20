@@ -31,11 +31,15 @@ window.GameState = (function () {
     playerHp: 100,
     clearedMinigameSpots: [],
     ownedCatShirts: [],
+    ownedCatWristbands: [],
+    ownedCatEars: [],
     avatar: {
       created: false,
       gender: "male",
       shirtColor: "white",
       catShirtId: null,
+      catWristbandId: null,
+      catEarsId: null,
       pantsColor: "white",
       shoeColor: pickRandomShoeColor()
     },
@@ -222,6 +226,48 @@ window.GameState = (function () {
       !next.ownedCatShirts.includes(next.avatar.catShirtId)
     ) {
       next.avatar.catShirtId = null;
+    }
+    if (!Array.isArray(next.ownedCatWristbands)) {
+      next.ownedCatWristbands = [];
+    } else {
+      const validWristIds = new Set(
+        window.FishingDB && Array.isArray(FishingDB.CAT_WRISTBANDS)
+          ? FishingDB.CAT_WRISTBANDS.map((w) => w.id)
+          : []
+      );
+      next.ownedCatWristbands = Array.from(
+        new Set(
+          next.ownedCatWristbands.filter((id) => typeof id === "string" && (validWristIds.size === 0 || validWristIds.has(id)))
+        )
+      );
+    }
+    if (
+      typeof next.avatar.catWristbandId !== "string" ||
+      !next.avatar.catWristbandId ||
+      !next.ownedCatWristbands.includes(next.avatar.catWristbandId)
+    ) {
+      next.avatar.catWristbandId = null;
+    }
+    if (!Array.isArray(next.ownedCatEars)) {
+      next.ownedCatEars = [];
+    } else {
+      const validEarIds = new Set(
+        window.FishingDB && Array.isArray(FishingDB.CAT_EARS)
+          ? FishingDB.CAT_EARS.map((e) => e.id)
+          : []
+      );
+      next.ownedCatEars = Array.from(
+        new Set(
+          next.ownedCatEars.filter((id) => typeof id === "string" && (validEarIds.size === 0 || validEarIds.has(id)))
+        )
+      );
+    }
+    if (
+      typeof next.avatar.catEarsId !== "string" ||
+      !next.avatar.catEarsId ||
+      !next.ownedCatEars.includes(next.avatar.catEarsId)
+    ) {
+      next.avatar.catEarsId = null;
     }
     if (!next.avatar.shoeColor) {
       next.avatar.shoeColor = pickRandomShoeColor();
@@ -422,6 +468,9 @@ window.GameState = (function () {
       emeraldLeviathanCount: Math.max(0, Math.floor(Number(profile.dex && profile.dex.emerald_leviathan && profile.dex.emerald_leviathan.count) || 0)),
       stormLeviathanCount: Math.max(0, Math.floor(Number(profile.dex && profile.dex.storm_leviathan && profile.dex.storm_leviathan.count) || 0)),
       hasPetCat: !!(profile.catPet && profile.catPet.petCat),
+      ownedCatShirts: Array.isArray(profile.ownedCatShirts) ? profile.ownedCatShirts.slice() : [],
+      ownedCatWristbands: Array.isArray(profile.ownedCatWristbands) ? profile.ownedCatWristbands.slice() : [],
+      ownedCatEars: Array.isArray(profile.ownedCatEars) ? profile.ownedCatEars.slice() : [],
       catStreakDays: Math.max(0, Math.floor(Number(profile.catPet && profile.catPet.streakDays) || 0)),
       abyssClearCount: Math.max(0, Math.floor(Number(profile.abyssClearCount) || 0)),
       abyssClearCountDayKey: String(profile.abyssClearCountDayKey || ""),
@@ -467,6 +516,12 @@ window.GameState = (function () {
         ? FishingDB.BAGS
         : ownedKey === "ownedCharms"
         ? FishingDB.CHARMS
+        : ownedKey === "ownedCatShirts"
+        ? FishingDB.CAT_SHIRTS
+        : ownedKey === "ownedCatWristbands"
+        ? FishingDB.CAT_WRISTBANDS
+        : ownedKey === "ownedCatEars"
+        ? FishingDB.CAT_EARS
         : null;
     return Array.isArray(list) ? list.find((it) => it.id === itemId) || null : null;
   }
@@ -595,6 +650,34 @@ window.GameState = (function () {
     } else {
       profile.baits.eclipse_bait = Math.floor(rawEclipseBait);
     }
+
+    // Anti-cheat for Meow Fizz Boutique (Cat Shirts 11,999 / Wristbands 19,999 / Cat Ears 24,999)
+    [
+      ["ownedCatShirts", "catShirtId", FishingDB.CAT_SHIRTS],
+      ["ownedCatWristbands", "catWristbandId", FishingDB.CAT_WRISTBANDS],
+      ["ownedCatEars", "catEarsId", FishingDB.CAT_EARS]
+    ].forEach(([ownedKey, avatarField, catalog]) => {
+      const validIds = new Set(Array.isArray(catalog) ? catalog.map((it) => it.id) : []);
+      const baseOwned = Array.isArray(verifiedEconomy[ownedKey]) ? verifiedEconomy[ownedKey] : [];
+      const curList = Array.isArray(profile[ownedKey]) ? profile[ownedKey] : [];
+      const allowed = new Set(baseOwned.filter((id) => validIds.size === 0 || validIds.has(id)));
+      let remSpent = Math.max(0, spentCoins);
+      curList.forEach((id) => {
+        if (allowed.has(id)) return;
+        if (validIds.size > 0 && !validIds.has(id)) return;
+        const item = lookupGearItem(ownedKey, id);
+        if (!item) return;
+        const needCoins = Number(item.price) || 0;
+        if (needCoins > 0 && remSpent >= needCoins) {
+          remSpent -= needCoins;
+          allowed.add(id);
+        }
+      });
+      profile[ownedKey] = Array.from(allowed);
+      if (profile.avatar && profile.avatar[avatarField] && !allowed.has(profile.avatar[avatarField])) {
+        profile.avatar[avatarField] = null;
+      }
+    });
 
     [
       ["ownedRods", "equippedRodId", "rod_1", "rodLevel", (id) => FishingDB.getRod(id).level],
@@ -1005,6 +1088,46 @@ window.GameState = (function () {
         CloudAuth.saveProfile(profile);
       }
     }
+    // One-time random cat partner grant for tester account "lonely" ONLY (stays a normal non-admin player)
+    const curUserLower =
+      window.CloudAuth && typeof CloudAuth.getCurrentUsername === "function"
+        ? String(CloudAuth.getCurrentUsername() || "").trim().toLowerCase()
+        : "";
+    if (curUserLower === "lonely" && !profile.testerCatGrantLonely20261220) {
+      if (!profile.catPet || typeof profile.catPet !== "object") {
+        profile.catPet = { streakDays: 0, todayKey: "", todayFedCount: 0, lastCompletedDayKey: "", pool: null, petCat: null };
+      }
+      const todayKey = getDayKey0600();
+      if (!profile.catPet.petCat) {
+        let pool =
+          Array.isArray(profile.catPet.pool) && profile.catPet.pool.length > 0
+            ? profile.catPet.pool
+            : window.CatData && typeof CatData.createInitialPool === "function"
+            ? CatData.createInitialPool()
+            : null;
+        if (pool && pool.length > 0) {
+          const picked = pool[Math.floor(Math.random() * pool.length)];
+          profile.catPet.pool = pool;
+          profile.catPet.petCat = Object.assign({}, picked);
+        } else {
+          profile.catPet.petCat = {
+            id: "lonely_pet_cat",
+            breedId: "scottish",
+            colorId: "cream_fold",
+            nameTh: "โมจิ",
+            nameEn: "Mochi",
+            personality: "friendly"
+          };
+        }
+      }
+      profile.catPet.streakDays = Math.max(7, Number(profile.catPet.streakDays) || 0);
+      profile.catPet.todayKey = todayKey;
+      profile.catPet.lastCompletedDayKey = todayKey;
+      profile.testerCatGrantLonely20261220 = true;
+      if (window.CloudAuth && typeof CloudAuth.saveProfile === "function") {
+        CloudAuth.saveProfile(profile);
+      }
+    }
     syncVerifiedEconomy();
     round.phase = "idle";
     round.activeFish = null;
@@ -1372,11 +1495,26 @@ window.GameState = (function () {
   function getAccessoryBuffs() {
     const inDuel = !!(round && round.duel) || profile.spotId === "duel_arena";
     if (inDuel) {
-      return { hpDrainMult: 1.0, tensionGainMult: 1.0, coinsMult: 1.0, inDuel: true };
+      return {
+        hpDrainMult: 1.0,
+        tensionGainMult: 1.0,
+        coinsMult: 1.0,
+        raidChanceMult: 1.0,
+        bigFishBonus: 0,
+        biteSpeedMult: 1.0,
+        hookWindowBonus: 0,
+        junkChanceMult: 1.0,
+        inDuel: true
+      };
     }
     let hpDrainMult = 1.0;
     let tensionGainMult = 1.0;
     let coinsMult = 1.0;
+    let raidChanceMult = 1.0;
+    let bigFishBonus = 0;
+    let biteSpeedMult = 1.0;
+    let hookWindowBonus = 0;
+    let junkChanceMult = 1.0;
 
     // 1. Headband charm (ผ้าคาดหน้าผาก)
     const chId = profile && profile.equippedCharmId;
@@ -1403,9 +1541,63 @@ window.GameState = (function () {
       }
     }
 
+    // 3. Cat wristband (สายรัดข้อมือลายน้องแมว — must be owned)
+    const wristId = profile && profile.avatar && profile.avatar.catWristbandId;
+    const ownedWrists = profile && Array.isArray(profile.ownedCatWristbands) ? profile.ownedCatWristbands : [];
+    const wrist =
+      wristId &&
+      ownedWrists.includes(wristId) &&
+      window.FishingDB &&
+      typeof FishingDB.getCatWristband === "function"
+        ? FishingDB.getCatWristband(wristId)
+        : null;
+    if (wrist && wrist.buff) {
+      if (wrist.buff.type === "hp_reduce") {
+        hpDrainMult *= Math.max(0.1, 1 - (Number(wrist.buff.value) || 0));
+      } else if (wrist.buff.type === "raid_reduce") {
+        raidChanceMult *= Math.max(0.1, 1 - (Number(wrist.buff.value) || 0));
+      } else if (wrist.buff.type === "big_fish_bonus") {
+        bigFishBonus += Number(wrist.buff.value) || 0;
+      }
+    }
+
     hpDrainMult = Math.max(0.4, hpDrainMult);
     tensionGainMult = Math.max(0.5, tensionGainMult);
-    return { hpDrainMult, tensionGainMult, coinsMult, inDuel: false };
+    raidChanceMult = Math.max(0.25, raidChanceMult);
+    bigFishBonus = Math.min(0.5, Math.max(0, bigFishBonus));
+    // 4. Cat ears (หูแมว 6 สายพันธุ์ — must be owned)
+    const earsId = profile && profile.avatar && profile.avatar.catEarsId;
+    const ownedEars = profile && Array.isArray(profile.ownedCatEars) ? profile.ownedCatEars : [];
+    const ears =
+      earsId &&
+      ownedEars.includes(earsId) &&
+      window.FishingDB &&
+      typeof FishingDB.getCatEars === "function"
+        ? FishingDB.getCatEars(earsId)
+        : null;
+    if (ears && ears.buff) {
+      if (ears.buff.type === "bite_speed") {
+        biteSpeedMult *= Math.max(0.5, 1 - (Number(ears.buff.value) || 0));
+      } else if (ears.buff.type === "hook_window") {
+        hookWindowBonus += Number(ears.buff.value) || 0;
+      } else if (ears.buff.type === "junk_reduce") {
+        junkChanceMult *= Math.max(0.2, 1 - (Number(ears.buff.value) || 0));
+      }
+    }
+    biteSpeedMult = Math.max(0.5, biteSpeedMult);
+    hookWindowBonus = Math.min(1.5, Math.max(0, hookWindowBonus));
+    junkChanceMult = Math.max(0.3, junkChanceMult);
+    return {
+      hpDrainMult,
+      tensionGainMult,
+      coinsMult,
+      raidChanceMult,
+      bigFishBonus,
+      biteSpeedMult,
+      hookWindowBonus,
+      junkChanceMult,
+      inDuel: false
+    };
   }
 
   return {
