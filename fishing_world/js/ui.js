@@ -337,6 +337,7 @@ window.UI = (function () {
   }
   let duelReturnState = { screen: "lobby", spotId: "dock", wasFocusMode: false };
   let pendingDuelInvite = null;
+  let lastQueuedInviteSig = "";
   let pendingTitleQueue = [];
   let duelOneMinWarned = false;
   let duelResultOpenedId = null;
@@ -604,7 +605,7 @@ window.UI = (function () {
     duelResultOpenedId = null;
   }
 
-  function openGroupDuelLobbyModal(lobbyId, isHost, initialLobby) {
+  function openGroupDuelLobbyModal(lobbyId, isHost, initialLobby, skippedDetails) {
     if (!lobbyId || !window.CloudAuth) return;
     clearActiveGroupLobby();
     clearPendingSentDuel();
@@ -697,6 +698,25 @@ window.UI = (function () {
             isEn ? `Time left: ${initSec}s` : `เหลือเวลาตอบรับ: ${initSec} วินาที`
           }</p>
           <div id="group-duel-lobby-list" style="margin-top:0.5rem;display:flex;flex-wrap:wrap;gap:0.2rem;"></div>
+          ${
+            isHost && Array.isArray(skippedDetails) && skippedDetails.length > 0
+              ? `<p id="group-duel-lobby-skipped" style="margin-top:0.45rem;font-size:0.86rem;color:#fca5a5;">${
+                  isEn ? "Skipped: " : "ไม่ได้ส่งให้: "
+                }${skippedDetails
+                  .map((s) => {
+                    const rTxt =
+                      s.reason === "low_coins"
+                        ? isEn ? "low Coins" : "Coins ไม่พอ"
+                        : s.reason === "busy"
+                        ? isEn ? "in duel" : "ติดดวลอยู่"
+                        : s.reason === "lobby"
+                        ? isEn ? "in another lobby" : "รอในห้องดวลอื่น"
+                        : isEn ? "cooldown" : "พักคูลดาวน์";
+                    return `${escapeHtml(s.username || "?")} (${rTxt})`;
+                  })
+                  .join(", ")}</p>`
+              : ""
+          }
         </div>`;
         body.appendChild(infoCard);
 
@@ -821,7 +841,10 @@ window.UI = (function () {
     const initialSec = Math.max(1, Math.ceil((expiresAt - Date.now()) / 1000));
 
     AudioEngine.playAlertQueued("multiplayer/room_start.mp3", { duck: true, volume: 0.95 });
-    AudioEngine.playAlertQueued("social/friend_rare.mp3", { volume: 0.85 });
+    AudioEngine.playAlertQueued(isGroup ? "social/group_duel_invite.mp3" : "social/friend_rare.mp3", {
+      duck: true,
+      volume: isGroup ? 1.0 : 0.95
+    });
     logSocialNotification(
       isGroup
         ? isEn
@@ -1251,7 +1274,15 @@ window.UI = (function () {
         if (Math.abs(b.score - a.score) > 0.001) return b.score - a.score;
         return b.count - a.count;
       });
-      const activeEntries = entries.filter((e) => !e.left);
+      const ds = GameState.profile.duelStats || (GameState.profile.duelStats = { total: { wins: 0, losses: 0, ties: 0 }, byFriend: {} });
+      if (!Array.isArray(ds.claimedDuelIds)) ds.claimedDuelIds = [];
+      const alreadyClaimedDuel = ds.claimedDuelIds.includes(d.id);
+      if (!alreadyClaimedDuel) {
+        ds.claimedDuelIds.push(d.id);
+        if (ds.claimedDuelIds.length > 30) ds.claimedDuelIds = ds.claimedDuelIds.slice(-30);
+      }
+
+      const activeEntries = entries.filter((e) => !e.left).slice(0, 10);
       const isNoContest = activeEntries.length < 2;
       const topScore = activeEntries.length ? activeEntries[0].score : 0;
       const topWinners = activeEntries.filter((e) => Math.abs(e.score - topScore) <= 0.001);
@@ -1259,27 +1290,42 @@ window.UI = (function () {
       const isMyWin = !isNoContest && !isTopTie && topWinners.length === 1 && topWinners[0].userKey === myKey;
       const meEntry = entries.find((e) => e.userKey === myKey);
       const isMyLose = !isNoContest && !isTopTie && !isMyWin && !(meEntry && meEntry.left);
-      const loserCount = Math.max(0, activeEntries.length - 1);
-      const winReward = isNoContest || isTopTie ? 0 : Math.max(100, loserCount * 50);
+      const loserCount = Math.min(9, Math.max(0, activeEntries.length - 1));
+      const winReward = isNoContest || isTopTie ? 0 : Math.min(450, Math.max(100, loserCount * 50));
 
-      if (isMyWin) {
-        GameState.profile.coins = (Number(GameState.profile.coins) || 0) + winReward;
-        GameState.save();
-        AudioEngine.play("social/duel_win.mp3", "alerts", { duck: true, volume: 0.95 });
-      } else if (isMyLose) {
-        GameState.profile.coins = Math.max(0, (Number(GameState.profile.coins) || 0) - 50);
-        GameState.save();
-        AudioEngine.play("social/duel_lose.mp3", "alerts", { duck: true, volume: 0.9 });
-      } else {
-        AudioEngine.play("system/success.mp3", "alerts", { duck: true, volume: 0.85 });
+      if (!alreadyClaimedDuel) {
+        if (isMyWin) {
+          GameState.profile.coins = (Number(GameState.profile.coins) || 0) + winReward;
+          GameState.save();
+          AudioEngine.play("social/duel_win.mp3", "alerts", { duck: true, volume: 1.15 });
+        } else if (isMyLose) {
+          GameState.profile.coins = Math.max(0, (Number(GameState.profile.coins) || 0) - 50);
+          GameState.save();
+          AudioEngine.play("social/duel_lose.mp3", "alerts", { duck: true, volume: 1.15 });
+        } else {
+          AudioEngine.play("system/success.mp3", "alerts", { duck: true, volume: 1.15 });
+        }
       }
 
       let groupBonus = null;
-      if (isMyWin && activeEntries.length >= 4 && window.GameState && typeof GameState.grantGroupDuel4PlusBonus === "function") {
+      if (
+        !alreadyClaimedDuel &&
+        isMyWin &&
+        String(d.id || "").startsWith("gduel_") &&
+        activeEntries.length >= 4 &&
+        window.GameState &&
+        typeof GameState.grantGroupDuel4PlusBonus === "function"
+      ) {
         groupBonus = GameState.grantGroupDuel4PlusBonus(activeEntries.length);
       }
 
-      if (!isNoContest && !(meEntry && meEntry.left) && window.GameState && typeof GameState.recordDuelOutcome === "function") {
+      if (
+        !alreadyClaimedDuel &&
+        !isNoContest &&
+        !(meEntry && meEntry.left) &&
+        window.GameState &&
+        typeof GameState.recordDuelOutcome === "function"
+      ) {
         const gOutcome = isMyWin ? "win" : isMyLose ? "loss" : "tie";
         GameState.recordDuelOutcome(null, gOutcome, {
           isGroup: true,
@@ -1411,7 +1457,7 @@ window.UI = (function () {
             if (hasMilestone) {
               const ms = groupBonus.unlockedMilestone;
               setTimeout(() => {
-                AudioEngine.play("system/rare.mp3", "alerts", { duck: true, volume: 1.0 });
+                AudioEngine.play("system/rare.mp3", "alerts", { duck: true, volume: 1.15 });
                 const parts = [];
                 if (ms.tokens > 0) parts.push(`+${ms.tokens} Rare Tokens`);
                 if (ms.goldenBait > 0) parts.push(isEn ? `+${ms.goldenBait} Golden Bait` : `+เหยื่อทองคำ ${ms.goldenBait} ชิ้น`);
@@ -1468,13 +1514,13 @@ window.UI = (function () {
     if (isWin) {
       GameState.profile.coins = (Number(GameState.profile.coins) || 0) + 100;
       GameState.save();
-      AudioEngine.play("social/duel_win.mp3", "alerts", { duck: true, volume: 0.95 });
+      AudioEngine.play("social/duel_win.mp3", "alerts", { duck: true, volume: 1.15 });
     } else if (isLose) {
       GameState.profile.coins = Math.max(0, (Number(GameState.profile.coins) || 0) - 50);
       GameState.save();
-      AudioEngine.play("social/duel_lose.mp3", "alerts", { duck: true, volume: 0.9 });
+      AudioEngine.play("social/duel_lose.mp3", "alerts", { duck: true, volume: 1.15 });
     } else {
-      AudioEngine.play("system/success.mp3", "alerts", { duck: true, volume: 0.85 });
+      AudioEngine.play("system/success.mp3", "alerts", { duck: true, volume: 1.15 });
     }
 
     const outcome = isWin ? "win" : isLose ? "loss" : "tie";
@@ -1873,10 +1919,10 @@ window.UI = (function () {
       if (hasRareAlert) AudioEngine.playAlertQueued("social/spot_rare_catch.mp3", { duck: true, volume: 0.85 });
       if (hasFriendAcceptAlert) AudioEngine.playAlertQueued("social/friend_accept.mp3", { duck: true, volume: 0.85 });
       if (hasDuelDeclineAlert) AudioEngine.playAlertQueued("social/duel_cancelled.mp3", { duck: true, volume: 0.85 });
-      if (hasNearbyAlert) AudioEngine.playAlertQueued("social/friend_nearby.mp3", { volume: 0.78 });
-      if (hasChatAlert) AudioEngine.playAlertQueued("social/chat_receive.mp3", { volume: 0.8 });
+      if (hasNearbyAlert) AudioEngine.playAlertQueued("social/friend_nearby.mp3", { duck: true, volume: 0.95 });
+      if (hasChatAlert) AudioEngine.playAlertQueued("social/chat_receive.mp3", { duck: true, volume: 0.95 });
       if (!hasBroadcastAlert && !hasRareAlert && !hasFriendAcceptAlert && !hasDuelDeclineAlert && !hasNearbyAlert && !hasChatAlert) {
-        AudioEngine.playAlertQueued("social/friend_request.mp3", { volume: 0.75 });
+        AudioEngine.playAlertQueued("social/friend_request.mp3", { duck: true, volume: 0.95 });
       }
       if (!giftAnnouncements.length) {
         const fullAlert = alertTexts.join(" | ");
@@ -2225,7 +2271,7 @@ window.UI = (function () {
             const now = Date.now();
             if (now - lastGlobalChatSfxTime >= 1800) {
               lastGlobalChatSfxTime = now;
-              AudioEngine.playAlertQueued("social/chat_receive.mp3", { volume: 0.8 });
+              AudioEngine.playAlertQueued("social/chat_receive.mp3", { duck: true, volume: 0.95 });
               scheduleSocialSrAnnounce("social/chat_receive.mp3", lastChatSrShort, lastChatSrFull);
             }
           } else if (awaitingDailyGate) {
@@ -2370,9 +2416,26 @@ window.UI = (function () {
           if (!valid.length) return;
           const inv = valid[0];
           if (isSafeToShowDuelInvite()) {
+            lastQueuedInviteSig = "";
             openDuelInviteModal(inv);
           } else {
             pendingDuelInvite = inv;
+            const invSig = `${inv.fromKey || ""}_${inv.lobbyId || inv.createdAt || inv.expiresAt || ""}`;
+            if (invSig && lastQueuedInviteSig !== invSig) {
+              lastQueuedInviteSig = invSig;
+              const isEnQ = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+              const whoQ = inv.fromUsername || (isEnQ ? "a friend" : "เพื่อน");
+              const qMsg = inv.isGroup
+                ? isEnQ
+                  ? `Group duel invite from ${whoQ} is waiting — it will open right after this turn!`
+                  : `มีคำท้าดวลกลุ่มจาก ${whoQ} รออยู่ — จบตานี้จะเปิดให้ทันที!`
+                : isEnQ
+                ? `Duel invite from ${whoQ} is waiting — it will open right after this turn!`
+                : `มีคำท้าดวลจาก ${whoQ} รออยู่ — จบตานี้จะเปิดให้ทันที!`;
+              AudioEngine.play("system/select.mp3", "ui", { volume: 0.65 });
+              showScreenToast(qMsg, "⚔️");
+              ScreenReader.announceStatus(qMsg);
+            }
             scheduleGiftFlush(350);
           }
         },
@@ -3573,7 +3636,7 @@ window.UI = (function () {
       body.appendChild(wrap);
 
       const av = GameState.profile.avatar || { gender: "male", shirtColor: "blue", pantsColor: "black", shoeColor: "brown" };
-      const shirtHex = FishingDB.getAvatarColor(av.shirtColor).hex;
+      const shirtHex = (window.ItemArt && typeof ItemArt.resolveAvatarShirtInfo === "function") ? ItemArt.resolveAvatarShirtInfo(av).hex : FishingDB.getAvatarColor(av.shirtColor).hex;
       const pantsHex = FishingDB.getAvatarColor(av.pantsColor).hex;
       const shoeHex = FishingDB.getAvatarColor(av.shoeColor).hex;
       const isFemale = av.gender === "female";
@@ -4024,7 +4087,7 @@ window.UI = (function () {
           body.appendChild(card);
         });
       } else if (activeTab === "rods") {
-        const coinRods = FishingDB.RODS.filter((r) => !r.tokenPrice || r.price > 0);
+        const coinRods = FishingDB.RODS.filter((r) => (!r.tokenPrice || r.price > 0) && !r.adminOnly && !r.shopHidden);
         renderGearList(
           coinRods,
           "ownedRods",
@@ -4041,7 +4104,7 @@ window.UI = (function () {
           false
         );
       } else if (activeTab === "lines") {
-        const coinLines = FishingDB.LINES.filter((l) => !l.tokenPrice || l.price > 0);
+        const coinLines = FishingDB.LINES.filter((l) => (!l.tokenPrice || l.price > 0) && !l.adminOnly && !l.shopHidden);
         renderGearList(
           coinLines,
           "ownedLines",
@@ -4058,7 +4121,7 @@ window.UI = (function () {
           false
         );
       } else if (activeTab === "floats") {
-        const coinFloats = FishingDB.FLOATS.filter((f) => !f.tokenPrice || f.price > 0);
+        const coinFloats = FishingDB.FLOATS.filter((f) => (!f.tokenPrice || f.price > 0) && !f.adminOnly && !f.shopHidden);
         renderGearList(
           coinFloats,
           "ownedFloats",
@@ -5028,6 +5091,21 @@ window.UI = (function () {
       });
       body.appendChild(catBtn);
 
+      const catShopBtn = document.createElement("button");
+      catShopBtn.type = "button";
+      catShopBtn.className = "btn btn-primary btn-large special-spot-card";
+      catShopBtn.style.width = "100%";
+      catShopBtn.style.marginBottom = "0.75rem";
+      const ownedCount = Array.isArray(GameState.profile.ownedCatShirts) ? GameState.profile.ownedCatShirts.length : 0;
+      catShopBtn.textContent = isEnLang
+        ? `🛍️ Meow Fizz Boutique (Cat Shirts ${ownedCount}/18)`
+        : `🛍️ ร้านน้องเหมียวซู่ซ่า (เสื้อลายแมว ${ownedCount}/18)`;
+      catShopBtn.addEventListener("click", () => {
+        AudioEngine.play("system/select.mp3", "ui", { volume: 0.7 });
+        openCatShopTravel();
+      });
+      body.appendChild(catShopBtn);
+
       const nestQuota = window.MiniGame && typeof MiniGame.getNestQuotaState === "function"
         ? MiniGame.getNestQuotaState()
         : { playsToday: 0, maxPlays: 5, wonToday: false, canEnter: true };
@@ -5184,7 +5262,7 @@ window.UI = (function () {
       body.appendChild(wrap);
 
       const av = GameState.profile.avatar || { gender: "male", shirtColor: "blue", pantsColor: "black", shoeColor: "brown" };
-      const shirtHex = FishingDB.getAvatarColor(av.shirtColor).hex;
+      const shirtHex = (window.ItemArt && typeof ItemArt.resolveAvatarShirtInfo === "function") ? ItemArt.resolveAvatarShirtInfo(av).hex : FishingDB.getAvatarColor(av.shirtColor).hex;
       const pantsHex = FishingDB.getAvatarColor(av.pantsColor).hex;
       const shoeHex = FishingDB.getAvatarColor(av.shoeColor).hex;
       const isFemale = av.gender === "female";
@@ -5445,6 +5523,251 @@ window.UI = (function () {
         });
       }
     });
+  }
+
+  function openCatShopTravel() {
+    const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    AudioEngine.play("environment/walk.mp3", "ui", { volume: 0.9, duck: true });
+    ScreenReader.announceStatus(
+      isEn ? "Walking to Meow Fizz Boutique..." : "กำลังเดินทางไปร้านน้องเหมียวซู่ซ่า..."
+    );
+    openModal(
+      isEn ? "🛍️ Heading to Meow Fizz Boutique" : "🛍️ กำลังไปร้านน้องเหมียวซู่ซ่า",
+      (body) => {
+        const wrap = document.createElement("div");
+        wrap.className = "shrine-canvas-wrap";
+        wrap.setAttribute("aria-hidden", "true");
+        const canvas = document.createElement("canvas");
+        canvas.width = 560;
+        canvas.height = 220;
+        wrap.appendChild(canvas);
+        body.appendChild(wrap);
+
+        const av = GameState.profile.avatar || { gender: "male", shirtColor: "white", pantsColor: "black", shoeColor: "brown" };
+        const shirtInfo = window.ItemArt && ItemArt.resolveAvatarShirtInfo ? ItemArt.resolveAvatarShirtInfo(av) : { hex: "#2563eb", catShirt: null };
+        const pantsHex = FishingDB.getAvatarColor(av.pantsColor).hex;
+        const shoeHex = FishingDB.getAvatarColor(av.shoeColor).hex;
+        const isFemale = av.gender === "female";
+
+        const start = performance.now();
+        const durMs = 2600;
+        let done = false;
+        const draw = (now) => {
+          if (!canvas.isConnected || done) return;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return;
+          const w = canvas.width;
+          const h = canvas.height;
+          const t = Math.min(1, (now - start) / durMs);
+
+          // Pastel boutique backdrop
+          const sky = ctx.createLinearGradient(0, 0, 0, h);
+          sky.addColorStop(0, "#fdf2f8");
+          sky.addColorStop(0.65, "#e0f2fe");
+          sky.addColorStop(1, "#fce7f3");
+          ctx.fillStyle = sky;
+          ctx.fillRect(0, 0, w, h);
+
+          // Ground path
+          ctx.fillStyle = "#e2e8f0";
+          ctx.fillRect(0, h - 44, w, 44);
+          ctx.fillStyle = "#f472b6";
+          ctx.fillRect(0, h - 44, w, 4);
+
+          // Boutique building at right
+          const bx = w - 200;
+          ctx.fillStyle = "#fff1f2";
+          ctx.strokeStyle = "#ec4899";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(bx, 58, 175, h - 102, 10);
+          ctx.fill();
+          ctx.stroke();
+
+          // Striped awning
+          for (let i = 0; i < 7; i++) {
+            ctx.fillStyle = i % 2 === 0 ? "#ec4899" : "#ffffff";
+            ctx.fillRect(bx - 4 + i * 26, 48, 26, 22);
+          }
+
+          // Neon sign
+          ctx.fillStyle = "#831843";
+          ctx.beginPath();
+          ctx.roundRect(bx + 18, 82, 138, 28, 8);
+          ctx.fill();
+          ctx.fillStyle = "#fde047";
+          ctx.font = "bold 12px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(isEn ? "MEOW FIZZ SHOP" : "น้องเหมียวซู่ซ่า", bx + 87, 100);
+
+          // Door
+          ctx.fillStyle = "#a7f3d0";
+          ctx.fillRect(bx + 62, 122, 50, h - 166);
+          ctx.strokeStyle = "#059669";
+          ctx.strokeRect(bx + 62, 122, 50, h - 166);
+
+          // Cute cat welcoming at door
+          if (window.CatData && typeof CatData.drawCat === "function") {
+            CatData.drawCat(ctx, bx + 44, h - 44, { breedId: "siamese", colorId: "cream_seal" }, { scale: 0.72, time: t * 3, mood: "happy" });
+          }
+
+          // Walking player sprite
+          const px = 60 + (bx - 90) * t;
+          const py = h - 44;
+          const bob = Math.abs(Math.sin(t * Math.PI * 10)) * 3;
+          ctx.save();
+          ctx.translate(px, py - bob);
+          ctx.fillStyle = pantsHex;
+          ctx.fillRect(-6, -20, 5, 20);
+          ctx.fillRect(1, -20, 5, 20);
+          ctx.fillStyle = shoeHex;
+          ctx.fillRect(-7, -3, 7, 4);
+          ctx.fillRect(1, -3, 7, 4);
+          ctx.fillStyle = shirtInfo.hex;
+          ctx.beginPath();
+          ctx.roundRect(isFemale ? -10 : -12, -50, isFemale ? 20 : 24, 30, 5);
+          ctx.fill();
+          if (shirtInfo.catShirt && window.ItemArt && typeof ItemArt.drawCatShirtGraphic === "function") {
+            ItemArt.drawCatShirtGraphic(ctx, 0, -35, 11, shirtInfo.catShirt, false);
+          }
+          if (window.ItemArt && typeof ItemArt.drawAvatarHead === "function") {
+            ItemArt.drawAvatarHead(ctx, 0, -62, 12, isFemale);
+          }
+          ctx.restore();
+
+          if (t < 1) {
+            requestAnimationFrame(draw);
+          } else {
+            done = true;
+            openCatShop();
+          }
+        };
+        requestAnimationFrame(draw);
+      },
+      { hideClose: true, showBottomClose: false }
+    );
+  }
+
+  function openCatShop() {
+    const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const lang = isEn ? "en" : "th";
+    const pick = 1 + Math.floor(Math.random() * 3);
+    AudioEngine.play(`system/welcome_catshop_${lang}_${pick}.mp3`, "alerts", { duck: true, volume: 1.0 });
+
+    const renderCatShopModal = () => {
+      const p = GameState.profile;
+      if (!Array.isArray(p.ownedCatShirts)) p.ownedCatShirts = [];
+      const av = p.avatar || (p.avatar = { created: true, gender: "male", shirtColor: "white", catShirtId: null, pantsColor: "white", shoeColor: "black" });
+      const shirts = (window.FishingDB && FishingDB.CAT_SHIRTS) || [];
+
+      openModal(
+        isEn ? "🛍️ Meow Fizz Boutique" : "🛍️ ร้านน้องเหมียวซู่ซ่า",
+        (body) => {
+          const headCard = document.createElement("div");
+          headCard.className = "modal-card";
+          headCard.innerHTML = `<div class="modal-card-info">
+            <h3>${isEn ? `Cat-Pattern Shirts (Unisex) • ${p.ownedCatShirts.length}/${shirts.length}` : `เสื้อลายน้องแมว Unisex • มีแล้ว ${p.ownedCatShirts.length}/${shirts.length} ตัว`}</h3>
+            <p>${isEn ? `Balance: ${p.coins.toLocaleString()} Coins | Price: 11,999 Coins each | Buffs stack with Headband (disabled in Duels).` : `เงินคงเหลือ: ${p.coins.toLocaleString()} Coins | ราคาตัวละ 11,999 Coins | บั๊บคิดเสริมกับผ้าคาดหน้าผาก (ปิดบั๊บในลานดวล)`}</p>
+          </div>`;
+          if (av.catShirtId) {
+            const unequipBtn = document.createElement("button");
+            unequipBtn.type = "button";
+            unequipBtn.className = "btn btn-secondary btn-sm";
+            unequipBtn.textContent = isEn ? "Remove Cat Shirt" : "ถอดเสื้อลายแมว";
+            unequipBtn.addEventListener("click", () => {
+              av.catShirtId = null;
+              GameState.save();
+              AudioEngine.play("system/select.mp3", "ui", { volume: 0.75 });
+              ScreenReader.announceStatus(isEn ? "Removed cat shirt." : "ถอดเสื้อลายน้องแมวแล้ว");
+              render();
+              renderCatShopModal();
+            });
+            headCard.appendChild(unequipBtn);
+          }
+          body.appendChild(headCard);
+
+          shirts.forEach((shirt) => {
+            const owned = p.ownedCatShirts.includes(shirt.id);
+            const equipped = av.catShirtId === shirt.id;
+            const canAfford = p.coins >= shirt.price;
+
+            const card = document.createElement("div");
+            card.className = "modal-card";
+            card.style.display = "flex";
+            card.style.alignItems = "center";
+            card.style.gap = "0.75rem";
+            card.style.flexWrap = "wrap";
+            if (window.ItemArt && typeof ItemArt.createCatShirtPreviewCanvas === "function") {
+              card.appendChild(ItemArt.createCatShirtPreviewCanvas(shirt, 132, 74));
+            }
+            const info = document.createElement("div");
+            info.className = "modal-card-info";
+            info.style.flex = "1";
+            info.style.minWidth = "160px";
+            info.innerHTML = `<h3 style="margin:0;">${isEn ? shirt.nameEn : shirt.name}${equipped ? (isEn ? " [Equipped]" : " [สวมอยู่]") : owned ? (isEn ? " [Owned]" : " [มีแล้ว]") : ""}</h3>
+              <p style="margin:0.2rem 0 0;">${isEn ? `Buff: ${shirt.buffEn}` : `บั๊บ: ${shirt.buffTh}`} | ${owned ? (isEn ? "Owned" : "ซื้อแล้ว") : `${shirt.price.toLocaleString()} Coins`}</p>`;
+            card.appendChild(info);
+
+            const btn = document.createElement("button");
+            btn.type = "button";
+            if (equipped) {
+              btn.className = "btn btn-secondary btn-sm";
+              btn.textContent = isEn ? "Wearing" : "สวมอยู่แล้ว";
+              btn.disabled = true;
+            } else if (owned) {
+              btn.className = "btn btn-primary btn-sm";
+              btn.textContent = isEn ? "Wear" : "สวมใส่";
+              btn.addEventListener("click", () => {
+                av.catShirtId = shirt.id;
+                GameState.save();
+                AudioEngine.play("system/select.mp3", "ui", { volume: 0.85 });
+                ScreenReader.announceStatus(
+                  isEn ? `Equipped ${shirt.nameEn}` : `สวมใส่${shirt.name}แล้ว`
+                );
+                render();
+                renderCatShopModal();
+              });
+            } else {
+              btn.className = canAfford ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm";
+              btn.textContent = canAfford
+                ? isEn ? `Buy (${shirt.price.toLocaleString()})` : `ซื้อ (${shirt.price.toLocaleString()})`
+                : isEn ? "Not enough Coins" : "Coins ไม่พอ";
+              btn.disabled = !canAfford;
+              btn.addEventListener("click", () => {
+                const realShirt =
+                  window.FishingDB && typeof FishingDB.getCatShirt === "function"
+                    ? FishingDB.getCatShirt(shirt.id)
+                    : null;
+                if (!realShirt || p.ownedCatShirts.includes(realShirt.id)) return;
+                const curCoins = Number(p.coins);
+                if (!Number.isFinite(curCoins) || curCoins < realShirt.price) {
+                  AudioEngine.play("system/fail.mp3", "ui", { volume: 0.8 });
+                  return;
+                }
+                p.coins = curCoins - realShirt.price;
+                p.ownedCatShirts.push(realShirt.id);
+                av.catShirtId = realShirt.id;
+                GameState.save();
+                AudioEngine.play("supplies/coin_pay.mp3", "ui", { volume: 0.9 });
+                setTimeout(() => AudioEngine.play("system/success.mp3", "alerts", { duck: true, volume: 0.95 }), 180);
+                ScreenReader.announceResult(
+                  isEn
+                    ? `Bought and equipped ${realShirt.nameEn}! ${realShirt.buffEn}.`
+                    : `ซื้อและสวมใส่${realShirt.name}สำเร็จ! บั๊บ: ${realShirt.buffTh}`
+                );
+                render();
+                renderCatShopModal();
+              });
+            }
+            card.appendChild(btn);
+            body.appendChild(card);
+          });
+        },
+        { showBottomClose: true }
+      );
+    };
+
+    renderCatShopModal();
   }
 
   function openCatTravel() {
@@ -6143,12 +6466,55 @@ window.UI = (function () {
 
       renderColorSelect(avatarGroup, "set-avatar-shirt", "สีเสื้อ", avatar.shirtColor, (colorObj) => {
         avatar.shirtColor = colorObj.id;
+        avatar.catShirtId = null;
+        const catSel = document.getElementById("set-avatar-catshirt");
+        if (catSel) catSel.value = "";
         if (setAvCanvas && typeof setAvCanvas.updateAvatar === "function") setAvCanvas.updateAvatar(avatar);
         GameState.save();
         render();
         AudioEngine.play("equipment/equip.mp3", "ui", { volume: 0.7 });
         ScreenReader.announceStatus(`เปลี่ยนสีเสื้อเป็นสี${colorObj.name}`);
       });
+
+      const ownedCatShirts = Array.isArray(GameState.profile.ownedCatShirts) ? GameState.profile.ownedCatShirts : [];
+      if (ownedCatShirts.length > 0 && window.FishingDB && Array.isArray(FishingDB.CAT_SHIRTS)) {
+        const csCard = document.createElement("div");
+        csCard.className = "modal-card";
+        const isEnCs = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+        csCard.innerHTML = `<div class="modal-card-info"><label for="set-avatar-catshirt" style="font-weight:700">${isEnCs ? "🐱 Cat-Pattern Shirts (Owned)" : "🐱 เสื้อลายน้องแมว (ที่ซื้อแล้ว)"}</label></div>`;
+        const csSel = document.createElement("select");
+        csSel.id = "set-avatar-catshirt";
+        const noneOpt = document.createElement("option");
+        noneOpt.value = "";
+        noneOpt.textContent = isEnCs ? "None (use plain shirt color)" : "ไม่ใส่ (ใช้สีเสื้อปกติ)";
+        csSel.appendChild(noneOpt);
+        ownedCatShirts.forEach((sid) => {
+          const sObj = FishingDB.getCatShirt(sid);
+          if (!sObj) return;
+          const opt = document.createElement("option");
+          opt.value = sObj.id;
+          opt.textContent = isEnCs ? `${sObj.nameEn} • ${sObj.buffEn}` : `${sObj.name} • ${sObj.buffTh}`;
+          csSel.appendChild(opt);
+        });
+        csSel.value = avatar.catShirtId || "";
+        csSel.addEventListener("change", () => {
+          const pickedId = csSel.value || "";
+          const ownedNow = Array.isArray(GameState.profile.ownedCatShirts) ? GameState.profile.ownedCatShirts : [];
+          avatar.catShirtId = pickedId && ownedNow.includes(pickedId) ? pickedId : null;
+          if (setAvCanvas && typeof setAvCanvas.updateAvatar === "function") setAvCanvas.updateAvatar(avatar);
+          GameState.save();
+          render();
+          AudioEngine.play("system/select.mp3", "ui", { volume: 0.75 });
+          const picked = avatar.catShirtId ? FishingDB.getCatShirt(avatar.catShirtId) : null;
+          ScreenReader.announceStatus(
+            picked
+              ? isEnCs ? `Equipped ${picked.nameEn}` : `สวมใส่${picked.name}แล้ว`
+              : isEnCs ? "Switched back to plain shirt." : "กลับไปใส่เสื้อสีปกติแล้ว"
+          );
+        });
+        csCard.appendChild(csSel);
+        avatarGroup.appendChild(csCard);
+      }
 
       renderColorSelect(avatarGroup, "set-avatar-pants", "สีกางเกง", avatar.pantsColor, (colorObj) => {
         avatar.pantsColor = colorObj.id;
@@ -6536,7 +6902,7 @@ window.UI = (function () {
       body.appendChild(wrap);
 
       const av = GameState.profile.avatar || { gender: "male", shirtColor: "blue", pantsColor: "black", shoeColor: "brown" };
-      const shirtHex = FishingDB.getAvatarColor(av.shirtColor).hex;
+      const shirtHex = (window.ItemArt && typeof ItemArt.resolveAvatarShirtInfo === "function") ? ItemArt.resolveAvatarShirtInfo(av).hex : FishingDB.getAvatarColor(av.shirtColor).hex;
       const pantsHex = FishingDB.getAvatarColor(av.pantsColor).hex;
       const shoeHex = FishingDB.getAvatarColor(av.shoeColor).hex;
       const isFemale = av.gender === "female";
@@ -6941,23 +7307,25 @@ window.UI = (function () {
       vipCard.appendChild(vipInfo);
       const vipBtn = document.createElement("button");
       vipBtn.type = "button";
-      vipBtn.className = "btn btn-primary";
-      vipBtn.textContent = `พัก VIP ทันที (${vipRestPrice} Coins)`;
+      vipBtn.className = p.coins >= vipRestPrice && curHp < 100 ? "btn btn-primary" : "btn btn-secondary";
+      vipBtn.textContent = curHp >= 100 ? "HP เต็มแล้ว" : `พัก VIP ทันที (${vipRestPrice} Coins)`;
       vipBtn.disabled = p.coins < vipRestPrice || curHp >= 100;
       vipBtn.setAttribute(
         "aria-label",
         curHp >= 100
           ? `พักห้องรับรอง VIP, พลังกายเต็ม 100% แล้ว`
+          : p.coins < vipRestPrice
+          ? `พักห้องรับรอง VIP, ราคา ${vipRestPrice} Coins, เงินไม่พอ`
           : `พักห้องรับรอง VIP, ไม่ต้องรอเวลาและไม่ข้ามช่วงเวลา ฟื้นพลังกายเต็ม 100% ทันที ราคา ${vipRestPrice} Coins`
       );
       vipBtn.addEventListener("click", () => {
         if (p.coins < vipRestPrice || curHp >= 100) return;
         p.coins -= vipRestPrice;
         const nextHp = Fishing.changePlayerHp(100, true);
+        closeModal();
         playSupplySfx("supplies/snore.mp3", true);
         ScreenReader.announceResult(`พักห้องรับรอง VIP เรียบร้อย พลังกายฟื้นเต็ม ${nextHp}% พร้อมตกปลาต่อทันที`);
         render();
-        openRestAndFood("sleep");
       });
       vipCard.appendChild(vipBtn);
       body.appendChild(vipCard);
@@ -8650,7 +9018,7 @@ window.UI = (function () {
                 : `ส่งคำท้าดวลแบบกลุ่มให้เพื่อน ${res.sentCount} คนแล้ว${skipParts.length ? ` (ข้าม ${skipParts.join(", ")})` : ""}!`;
               showScreenToast(toastMsg, "⚔️");
               ScreenReader.announceStatus(toastMsg);
-              openGroupDuelLobbyModal(res.lobbyId, true, res.lobby);
+              openGroupDuelLobbyModal(res.lobbyId, true, res.lobby, res.skippedDetails);
             } catch (err) {
               groupBtn.disabled = false;
               const errMsg = (err && err.message) || (isEnLang ? "Failed to send group duel invite." : "ส่งคำท้าดวลกลุ่มไม่สำเร็จ");
@@ -8970,7 +9338,7 @@ window.UI = (function () {
         if (lastMsgCount >= 0 && messages.length > lastMsgCount) {
           const newest = messages[messages.length - 1];
           if (newest && newest.fromKey !== myKey) {
-            AudioEngine.play("social/chat_receive.mp3", "alerts", { volume: 0.8 });
+            AudioEngine.play("social/chat_receive.mp3", "alerts", { duck: true, volume: 0.95 });
             ScreenReader.announceStatus(`${friendObj.username} พิมพ์ว่า: ${newest.text}`);
           }
         }

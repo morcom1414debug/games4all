@@ -940,7 +940,11 @@ window.CatGarden = (function () {
 
     // วาดตัวละครผู้เล่น + แมวคู่ใจ (ยกให้อยู่เหนือปุ่มให้อาหาร ไม่โดนบัง)
     const av = GameState.profile.avatar || { gender: "male", shirtColor: "white", pantsColor: "white", shoeColor: "black" };
-    const shirtHex = getColorHex(av.shirtColor, "#f1f5f9");
+    const cgShirtInfo =
+      window.ItemArt && typeof ItemArt.resolveAvatarShirtInfo === "function"
+        ? ItemArt.resolveAvatarShirtInfo(av)
+        : { hex: getColorHex(av.shirtColor, "#f1f5f9"), catShirt: null };
+    const shirtHex = cgShirtInfo.hex;
     const pantsHex = getColorHex(av.pantsColor, "#1e293b");
     const shoeHex = getColorHex(av.shoeColor, "#334155");
     const px = 72;
@@ -1125,7 +1129,11 @@ window.CatGarden = (function () {
     bodyEl.appendChild(canvasWrap);
 
     const av = GameState.profile.avatar || { gender: "male", shirtColor: "white", pantsColor: "white", shoeColor: "black" };
-    const shirtHex = getColorHex(av.shirtColor, "#f1f5f9");
+    const cgShirtInfo =
+      window.ItemArt && typeof ItemArt.resolveAvatarShirtInfo === "function"
+        ? ItemArt.resolveAvatarShirtInfo(av)
+        : { hex: getColorHex(av.shirtColor, "#f1f5f9"), catShirt: null };
+    const shirtHex = cgShirtInfo.hex;
     const pantsHex = getColorHex(av.pantsColor, "#1e293b");
     const shoeHex = getColorHex(av.shoeColor, "#334155");
     const cp = ensureCatPetState();

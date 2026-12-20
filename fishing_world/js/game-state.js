@@ -30,10 +30,12 @@ window.GameState = (function () {
     caughtTotal: 0,
     playerHp: 100,
     clearedMinigameSpots: [],
+    ownedCatShirts: [],
     avatar: {
       created: false,
       gender: "male",
       shirtColor: "white",
+      catShirtId: null,
       pantsColor: "white",
       shoeColor: pickRandomShoeColor()
     },
@@ -200,6 +202,27 @@ window.GameState = (function () {
     next.fishMeat = Object.assign({}, base.fishMeat, parsed.fishMeat || {});
     next.settings = Object.assign({}, base.settings, parsed.settings || {});
     next.avatar = Object.assign({}, base.avatar, parsed.avatar || {});
+    if (!Array.isArray(next.ownedCatShirts)) {
+      next.ownedCatShirts = [];
+    } else {
+      const validIds = new Set(
+        window.FishingDB && Array.isArray(FishingDB.CAT_SHIRTS)
+          ? FishingDB.CAT_SHIRTS.map((s) => s.id)
+          : []
+      );
+      next.ownedCatShirts = Array.from(
+        new Set(
+          next.ownedCatShirts.filter((id) => typeof id === "string" && (validIds.size === 0 || validIds.has(id)))
+        )
+      );
+    }
+    if (
+      typeof next.avatar.catShirtId !== "string" ||
+      !next.avatar.catShirtId ||
+      !next.ownedCatShirts.includes(next.avatar.catShirtId)
+    ) {
+      next.avatar.catShirtId = null;
+    }
     if (!next.avatar.shoeColor) {
       next.avatar.shoeColor = pickRandomShoeColor();
     }
@@ -225,16 +248,27 @@ window.GameState = (function () {
     if (!next.unlockedTitles.includes("rookie")) next.unlockedTitles.unshift("rookie");
     if (!next.unlockedTitles.includes(next.equippedTitleId)) next.equippedTitleId = "rookie";
     const parsedDuel = parsed.duelStats || {};
+    const safeInt = (v) => Math.max(0, Math.floor(Number(v) || 0));
+    const safeTotal = Object.assign({ wins: 0, losses: 0, ties: 0 }, parsedDuel.total || {});
+    safeTotal.wins = safeInt(safeTotal.wins);
+    safeTotal.losses = safeInt(safeTotal.losses);
+    safeTotal.ties = safeInt(safeTotal.ties);
+    const safeG3 = Math.min(safeTotal.wins, safeInt(parsedDuel.groupWins3Plus));
+    const safeG4 = Math.min(safeG3, safeInt(parsedDuel.groupWins4Plus));
+    const validMs = new Set([3, 10, 20]);
     next.duelStats = {
-      total: Object.assign({ wins: 0, losses: 0, ties: 0 }, parsedDuel.total || {}),
+      total: safeTotal,
       byFriend: Object.assign({}, parsedDuel.byFriend || {}),
-      groupWins3Plus: Number(parsedDuel.groupWins3Plus) || 0,
-      groupWins4Plus: Number(parsedDuel.groupWins4Plus) || 0,
-      groupMaxPlayersWon: Number(parsedDuel.groupMaxPlayersWon) || 0,
+      groupWins3Plus: safeG3,
+      groupWins4Plus: safeG4,
+      groupMaxPlayersWon: Math.min(10, safeInt(parsedDuel.groupMaxPlayersWon)),
       groupTokenBonusDayKey: String(parsedDuel.groupTokenBonusDayKey || ""),
-      groupTokenBonusToday: Number(parsedDuel.groupTokenBonusToday) || 0,
+      groupTokenBonusToday: Math.min(3, safeInt(parsedDuel.groupTokenBonusToday)),
       claimedGroupMilestones: Array.isArray(parsedDuel.claimedGroupMilestones)
-        ? parsedDuel.claimedGroupMilestones.map((x) => Number(x)).filter((x) => x > 0)
+        ? Array.from(new Set(parsedDuel.claimedGroupMilestones.map((x) => Number(x)).filter((x) => validMs.has(x))))
+        : [],
+      claimedDuelIds: Array.isArray(parsedDuel.claimedDuelIds)
+        ? parsedDuel.claimedDuelIds.filter((x) => typeof x === "string" && x.length > 0).slice(-30)
         : []
     };
     if (!Array.isArray(next.unlockedSpots) || !next.unlockedSpots.length) {
@@ -437,8 +471,56 @@ window.GameState = (function () {
     return Array.isArray(list) ? list.find((it) => it.id === itemId) || null : null;
   }
 
+  function enforceAdminCosmosGear() {
+    const ADMIN_ROD = "rod_admin_cosmos";
+    const ADMIN_LINE = "line_admin_cosmos";
+    const ADMIN_FLOAT = "float_admin_cosmos";
+    if (!Array.isArray(profile.ownedRods)) profile.ownedRods = ["rod_1"];
+    if (!Array.isArray(profile.ownedLines)) profile.ownedLines = ["line_1"];
+    if (!Array.isArray(profile.ownedFloats)) profile.ownedFloats = ["float_1"];
+
+    if (isBypassAccount()) {
+      let changed = false;
+      if (!profile.ownedRods.includes(ADMIN_ROD)) { profile.ownedRods.push(ADMIN_ROD); changed = true; }
+      if (!profile.ownedLines.includes(ADMIN_LINE)) { profile.ownedLines.push(ADMIN_LINE); changed = true; }
+      if (!profile.ownedFloats.includes(ADMIN_FLOAT)) { profile.ownedFloats.push(ADMIN_FLOAT); changed = true; }
+      if (!profile.adminCosmosEquipped20261220) {
+        profile.equippedRodId = ADMIN_ROD;
+        profile.equippedLineId = ADMIN_LINE;
+        profile.equippedFloatId = ADMIN_FLOAT;
+        profile.adminCosmosEquipped20261220 = true;
+        changed = true;
+      }
+      return changed;
+    }
+
+    // Strictly strip admin-only cosmic gear from any non-admin account!
+    let stripped = false;
+    const prevR = profile.ownedRods.length;
+    profile.ownedRods = profile.ownedRods.filter((id) => id !== ADMIN_ROD);
+    if (profile.ownedRods.length !== prevR) stripped = true;
+    const prevL = profile.ownedLines.length;
+    profile.ownedLines = profile.ownedLines.filter((id) => id !== ADMIN_LINE);
+    if (profile.ownedLines.length !== prevL) stripped = true;
+    const prevF = profile.ownedFloats.length;
+    profile.ownedFloats = profile.ownedFloats.filter((id) => id !== ADMIN_FLOAT);
+    if (profile.ownedFloats.length !== prevF) stripped = true;
+
+    if (!profile.ownedRods.length) profile.ownedRods = ["rod_1"];
+    if (!profile.ownedLines.length) profile.ownedLines = ["line_1"];
+    if (!profile.ownedFloats.length) profile.ownedFloats = ["float_1"];
+
+    if (profile.equippedRodId === ADMIN_ROD) { profile.equippedRodId = profile.ownedRods[0]; stripped = true; }
+    if (profile.equippedLineId === ADMIN_LINE) { profile.equippedLineId = profile.ownedLines[0]; stripped = true; }
+    if (profile.equippedFloatId === ADMIN_FLOAT) { profile.equippedFloatId = profile.ownedFloats[0]; stripped = true; }
+    return stripped;
+  }
+
   function guardEconomyIntegrity() {
     if (!verifiedEconomy) syncVerifiedEconomy();
+    if (enforceAdminCosmosGear() && isBypassAccount()) {
+      syncVerifiedEconomy();
+    }
     if (isBypassAccount()) {
       syncVerifiedEconomy();
       return;
@@ -811,7 +893,7 @@ window.GameState = (function () {
     let bonusTokenAwarded = false;
     if ((Number(profile.duelStats.groupTokenBonusToday) || 0) < 3) {
       profile.duelStats.groupTokenBonusToday = (Number(profile.duelStats.groupTokenBonusToday) || 0) + 1;
-      profile.rareTokens = (Number(profile.rareTokens) || 0) + 1;
+      profile.tokens = (Number(profile.tokens) || 0) + 1;
       bonusTokenAwarded = true;
     }
 
@@ -819,7 +901,7 @@ window.GameState = (function () {
     for (const ms of GROUP_DUEL_MILESTONES) {
       if (gWins4 >= ms.count && !profile.duelStats.claimedGroupMilestones.includes(ms.count)) {
         profile.duelStats.claimedGroupMilestones.push(ms.count);
-        if (ms.tokens > 0) profile.rareTokens = (Number(profile.rareTokens) || 0) + ms.tokens;
+        if (ms.tokens > 0) profile.tokens = (Number(profile.tokens) || 0) + ms.tokens;
         if (ms.goldenBait > 0) {
           if (!profile.baits) profile.baits = {};
           profile.baits.golden_bait = (Number(profile.baits.golden_bait) || 0) + ms.goldenBait;
@@ -882,6 +964,17 @@ window.GameState = (function () {
         window.CloudAuth && typeof CloudAuth.getCurrentUsername === "function"
           ? String(CloudAuth.getCurrentUsername() || "").trim().toLowerCase()
           : "";
+      if (curAdminUser === "long1414" || curAdminUser === "ล้ง") {
+        if (!profile.adminGrant20261220) {
+          profile.coins = 500000;
+          profile.tokens = 2000;
+          profile.adminGrant20261220 = true;
+          adminGranted = true;
+        }
+        if (enforceAdminCosmosGear()) {
+          adminGranted = true;
+        }
+      }
       if (curAdminUser === "long1414") {
         if (!Array.isArray(profile.unlockedSpots)) profile.unlockedSpots = ["dock"];
         if (window.FishingDB && Array.isArray(FishingDB.SPOTS)) {
@@ -947,7 +1040,7 @@ window.GameState = (function () {
       const count = profile.supplies[itemId] || 0;
       const sup = FishingDB.SUPPLIES.find((s) => s.id === itemId);
       if (!sup || count < qty) return { ok: false, reason: "เสบียงในกระเป๋าไม่พอ" };
-      return { ok: true, itemName: sup.name };
+    return { ok: true, itemName: sup.name };
     }
     return { ok: false, reason: "ส่งให้เพื่อนได้เฉพาะน้ำ อาหาร และ Coins เท่านั้น" };
   }
@@ -1138,7 +1231,7 @@ window.GameState = (function () {
       if (startsAt > 0 && now < startsAt) continue;
       const exp = Number(b.expiresAt) || 0;
       if (exp > 0 && now >= exp) continue;
-      return {
+    return {
         broadcastId: b.id,
         title: b.label || "ปิดปรับปรุงระบบชั่วคราว",
         text: b.text || "",
@@ -1163,7 +1256,7 @@ window.GameState = (function () {
       if (!startsAt || now >= startsAt) continue;
       const exp = Number(b.expiresAt) || 0;
       if (exp > 0 && now >= exp) continue;
-      return {
+    return {
         broadcastId: b.id,
         title: b.label || "ปิดปรับปรุงระบบชั่วคราว",
         text: b.text || "",
@@ -1221,8 +1314,7 @@ window.GameState = (function () {
       const inWindow = now >= startAt && now < endAt;
       const claimedIds = Array.isArray(profile.claimedBroadcastCoinsIds) ? profile.claimedBroadcastCoinsIds : [];
       const claimed = claimedIds.includes(windowKey);
-
-      return {
+    return {
         broadcastId: b.id,
         title: b.label || "กิจกรรมพิเศษ",
         text: b.text || "",
@@ -1277,6 +1369,45 @@ window.GameState = (function () {
     p.activeSecretChartSpotId = "";
   }
 
+  function getAccessoryBuffs() {
+    const inDuel = !!(round && round.duel) || profile.spotId === "duel_arena";
+    if (inDuel) {
+      return { hpDrainMult: 1.0, tensionGainMult: 1.0, coinsMult: 1.0, inDuel: true };
+    }
+    let hpDrainMult = 1.0;
+    let tensionGainMult = 1.0;
+    let coinsMult = 1.0;
+
+    // 1. Headband charm (ผ้าคาดหน้าผาก)
+    const chId = profile && profile.equippedCharmId;
+    const ch = chId && window.FishingDB && typeof FishingDB.getCharm === "function" ? FishingDB.getCharm(chId) : null;
+    if (ch && ch.hpDrainMult) hpDrainMult *= Number(ch.hpDrainMult) || 1.0;
+
+    // 2. Cat shirt (เสื้อลายน้องแมว — multiplicative stacking with headband & future accessories; must be owned)
+    const shirtId = profile && profile.avatar && profile.avatar.catShirtId;
+    const ownedList = profile && Array.isArray(profile.ownedCatShirts) ? profile.ownedCatShirts : [];
+    const shirt =
+      shirtId &&
+      ownedList.includes(shirtId) &&
+      window.FishingDB &&
+      typeof FishingDB.getCatShirt === "function"
+        ? FishingDB.getCatShirt(shirtId)
+        : null;
+    if (shirt && shirt.buff) {
+      if (shirt.buff.type === "hp_reduce") {
+        hpDrainMult *= Math.max(0.1, 1 - (Number(shirt.buff.value) || 0));
+      } else if (shirt.buff.type === "tension_reduce") {
+        tensionGainMult *= Math.max(0.1, 1 - (Number(shirt.buff.value) || 0));
+      } else if (shirt.buff.type === "coins_bonus") {
+        coinsMult *= 1 + (Number(shirt.buff.value) || 0);
+      }
+    }
+
+    hpDrainMult = Math.max(0.4, hpDrainMult);
+    tensionGainMult = Math.max(0.5, tensionGainMult);
+    return { hpDrainMult, tensionGainMult, coinsMult, inDuel: false };
+  }
+
   return {
     get profile() {
       return profile;
@@ -1307,6 +1438,7 @@ window.GameState = (function () {
     consumeNewlyUnlockedTitles,
     recordDuelOutcome,
     grantGroupDuel4PlusBonus,
+    getAccessoryBuffs,
     incrementGiftsSentCount,
     reclaimChartBonusGoldenBait,
     getServerNowMs,

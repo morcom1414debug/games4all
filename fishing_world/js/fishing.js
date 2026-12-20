@@ -7,6 +7,9 @@
   let hpDrainCarry = 0;
 
   function getHpDrainMult() {
+    if (window.GameState && typeof GameState.getAccessoryBuffs === "function") {
+      return GameState.getAccessoryBuffs().hpDrainMult;
+    }
     const id = GameState.profile && GameState.profile.equippedCharmId;
     const ch = id && window.FishingDB && typeof FishingDB.getCharm === "function" ? FishingDB.getCharm(id) : null;
     return ch && ch.hpDrainMult ? ch.hpDrainMult : 1.0;

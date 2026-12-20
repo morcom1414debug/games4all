@@ -153,7 +153,11 @@ window.GameMain = (function () {
 
   function drawNearbyFriend(ctx, x, y, friend) {
     const av = friend.avatar || { gender: "male", shirtColor: "blue", pantsColor: "black" };
-    const shirtHex = FishingDB.getAvatarColor(av.shirtColor).hex;
+    const fShirtInfo =
+      window.ItemArt && typeof ItemArt.resolveAvatarShirtInfo === "function"
+        ? ItemArt.resolveAvatarShirtInfo(av)
+        : { hex: FishingDB.getAvatarColor(av.shirtColor).hex, catShirt: null };
+    const shirtHex = fShirtInfo.hex;
     const pantsHex = FishingDB.getAvatarColor(av.pantsColor).hex;
     const isFemale = av.gender === "female";
 
@@ -182,6 +186,9 @@ window.GameMain = (function () {
     ctx.beginPath();
     ctx.roundRect(isFemale ? -7 : -8, -32, isFemale ? 14 : 16, 20, 4);
     ctx.fill();
+    if (fShirtInfo.catShirt && window.ItemArt && typeof ItemArt.drawCatShirtGraphic === "function") {
+      ItemArt.drawCatShirtGraphic(ctx, 0, -22, 10, fShirtInfo.catShirt, false);
+    }
     if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
       ItemArt.drawAvatarArm(ctx, isFemale ? 6 : 7, -29, 10, -25, shirtHex, armW);
     }
@@ -217,7 +224,11 @@ window.GameMain = (function () {
   }
 
   function drawWalkingCharacter(ctx, w, h, progress, avatar, reduceMotion, travelDir = 1) {
-    const shirtHex = FishingDB.getAvatarColor(avatar.shirtColor).hex;
+    const pShirtInfo =
+      window.ItemArt && typeof ItemArt.resolveAvatarShirtInfo === "function"
+        ? ItemArt.resolveAvatarShirtInfo(avatar)
+        : { hex: FishingDB.getAvatarColor(avatar.shirtColor).hex, catShirt: null };
+    const shirtHex = pShirtInfo.hex;
     const pantsHex = FishingDB.getAvatarColor(avatar.pantsColor).hex;
     const shoeHex = FishingDB.getAvatarColor(avatar.shoeColor).hex;
     const isFemale = avatar.gender === "female";
@@ -284,6 +295,9 @@ window.GameMain = (function () {
     const torsoW = isFemale ? 13 : 15;
     ctx.roundRect(-torsoW, -74, torsoW * 2, 42, 8);
     ctx.fill();
+    if (pShirtInfo.catShirt && window.ItemArt && typeof ItemArt.drawCatShirtGraphic === "function") {
+      ItemArt.drawCatShirtGraphic(ctx, 0, -54, 16, pShirtInfo.catShirt, true);
+    }
 
     // กระเป๋าสะพายอุปกรณ์ตกปลา
     ctx.strokeStyle = "#8b5a2b";

@@ -1209,10 +1209,21 @@ function subscribeDuelState(handlers) {
 async function reportDuelCatch(duelId, weightKg) {
   const myKey = getCurrentUserKey();
   if (!myKey || !duelId) return;
+  const w = Number(weightKg);
+  if (!Number.isFinite(w) || w <= 0 || w > 250) return;
+
+  const duelRef = ref(database, `${GAME_ID}/duels/${duelId}`);
+  const dSnap = await get(duelRef).catch(() => null);
+  if (!dSnap || !dSnap.exists()) return;
+  const duel = dSnap.val();
+  const now = getServerNow();
+  if (!duel || duel.abortedBy || !duel.players || !duel.players[myKey]) return;
+  if (duel.players[myKey].left) return;
+  if (now < Number(duel.startAt || 0) - 1000 || now > Number(duel.endAt || 0) + 4000) return;
+
   const pRef = ref(database, `${GAME_ID}/duels/${duelId}/players/${myKey}`);
-  const snap = await get(pRef);
-  const cur = snap.exists() ? snap.val() : { username: currentUser ? currentUser.username : myKey, score: 0, count: 0 };
-  const nextScore = Math.round(((Number(cur.score) || 0) + (Number(weightKg) || 0)) * 100) / 100;
+  const cur = duel.players[myKey] || { username: currentUser ? currentUser.username : myKey, score: 0, count: 0 };
+  const nextScore = Math.round(((Number(cur.score) || 0) + w) * 100) / 100;
   const nextCount = (Number(cur.count) || 0) + 1;
   await update(pRef, { score: nextScore, count: nextCount });
 }
@@ -1269,6 +1280,7 @@ async function createGroupDuelLobby(candidates, myCoins) {
   }
   const now = getServerNow();
   const eligible = [];
+  const skippedDetails = [];
   let skippedLowCoins = 0;
   let skippedBusy = 0;
   let skippedDeclined = 0;
@@ -1278,12 +1290,14 @@ async function createGroupDuelLobby(candidates, myCoins) {
     if (!cand || !cand.userKey || cand.userKey === myKey) continue;
     if (eligible.length >= GROUP_DUEL_MAX_INVITES) break;
     const tKey = cand.userKey;
+    const tName = cand.username || tKey;
 
     const decSnap = await get(ref(database, `${GAME_ID}/duelDeclines/${myKey}/${tKey}`)).catch(() => null);
     if (decSnap && decSnap.exists()) {
       const until = Number((decSnap.val() || {}).until) || 0;
       if (now < until) {
         skippedDeclined++;
+        skippedDetails.push({ username: tName, reason: "declined" });
         continue;
       }
     }
@@ -1297,11 +1311,13 @@ async function createGroupDuelLobby(candidates, myCoins) {
         await remove(ref(database, `${GAME_ID}/duelActive/${tKey}`)).catch(() => {});
       } else {
         skippedBusy++;
+        skippedDetails.push({ username: tName, reason: "busy" });
         continue;
       }
     }
     if (await isUserInActiveGroupLobby(tKey, now)) {
       skippedBusy++;
+      skippedDetails.push({ username: tName, reason: "lobby" });
       continue;
     }
 
@@ -1309,10 +1325,11 @@ async function createGroupDuelLobby(candidates, myCoins) {
     const tCoins = coinsSnap && coinsSnap.exists() ? Number(coinsSnap.val()) || 0 : 0;
     if (tCoins < 50) {
       skippedLowCoins++;
+      skippedDetails.push({ username: tName, reason: "low_coins" });
       continue;
     }
 
-    eligible.push({ userKey: tKey, username: cand.username || tKey });
+    eligible.push({ userKey: tKey, username: tName });
   }
 
   if (!eligible.length) {
@@ -1388,7 +1405,8 @@ async function createGroupDuelLobby(candidates, myCoins) {
     sentCount: eligible.length,
     skippedLowCoins,
     skippedBusy,
-    skippedDeclined
+    skippedDeclined,
+    skippedDetails
   };
 }
 

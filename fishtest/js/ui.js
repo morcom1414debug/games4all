@@ -7307,23 +7307,25 @@ window.UI = (function () {
       vipCard.appendChild(vipInfo);
       const vipBtn = document.createElement("button");
       vipBtn.type = "button";
-      vipBtn.className = "btn btn-primary";
-      vipBtn.textContent = `พัก VIP ทันที (${vipRestPrice} Coins)`;
+      vipBtn.className = p.coins >= vipRestPrice && curHp < 100 ? "btn btn-primary" : "btn btn-secondary";
+      vipBtn.textContent = curHp >= 100 ? "HP เต็มแล้ว" : `พัก VIP ทันที (${vipRestPrice} Coins)`;
       vipBtn.disabled = p.coins < vipRestPrice || curHp >= 100;
       vipBtn.setAttribute(
         "aria-label",
         curHp >= 100
           ? `พักห้องรับรอง VIP, พลังกายเต็ม 100% แล้ว`
+          : p.coins < vipRestPrice
+          ? `พักห้องรับรอง VIP, ราคา ${vipRestPrice} Coins, เงินไม่พอ`
           : `พักห้องรับรอง VIP, ไม่ต้องรอเวลาและไม่ข้ามช่วงเวลา ฟื้นพลังกายเต็ม 100% ทันที ราคา ${vipRestPrice} Coins`
       );
       vipBtn.addEventListener("click", () => {
         if (p.coins < vipRestPrice || curHp >= 100) return;
         p.coins -= vipRestPrice;
         const nextHp = Fishing.changePlayerHp(100, true);
+        closeModal();
         playSupplySfx("supplies/snore.mp3", true);
         ScreenReader.announceResult(`พักห้องรับรอง VIP เรียบร้อย พลังกายฟื้นเต็ม ${nextHp}% พร้อมตกปลาต่อทันที`);
         render();
-        openRestAndFood("sleep");
       });
       vipCard.appendChild(vipBtn);
       body.appendChild(vipCard);

@@ -94,7 +94,7 @@ window.AudioEngine = (function () {
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
-  const AUDIO_VERSION = "20261219m";
+  const AUDIO_VERSION = "20261220o";
 
   const EN_SOCIAL_VOICE_MAP = {
     "social/admin_broadcast.mp3": "social/admin_broadcast_en.mp3",
@@ -104,6 +104,7 @@ window.AudioEngine = (function () {
     "social/friend_accept.mp3": "social/friend_accept_en.mp3",
     "social/friend_nearby.mp3": "social/friend_nearby_en.mp3",
     "social/friend_rare.mp3": "social/friend_rare_en.mp3",
+    "social/group_duel_invite.mp3": "social/group_duel_invite_en.mp3",
     "social/friend_request.mp3": "social/friend_request_en.mp3",
     "social/gift_receive.mp3": "social/gift_receive_en.mp3",
     "social/spot_rare_catch.mp3": "social/spot_rare_catch_en.mp3",
@@ -179,6 +180,9 @@ window.AudioEngine = (function () {
     if (!buf || !ctx) {
       if (!loop) playHtmlFallback(relPath, volume);
       return null;
+    }
+    if (duck && buf.duration > 0) {
+      duckMusic(Math.max(1.3, buf.duration + 0.2));
     }
     if (ctx.state === "suspended" && typeof ctx.resume === "function") {
       try {
@@ -422,6 +426,7 @@ window.AudioEngine = (function () {
       "social/chat_receive.mp3",
       "social/admin_broadcast.mp3",
       "social/friend_rare.mp3",
+      "social/group_duel_invite.mp3",
       "social/duel_cancelled.mp3",
       "social/spot_rare_catch.mp3",
       "social/friend_nearby.mp3",
@@ -432,6 +437,7 @@ window.AudioEngine = (function () {
       "social/friend_accept_en.mp3",
       "social/friend_nearby_en.mp3",
       "social/friend_rare_en.mp3",
+      "social/group_duel_invite_en.mp3",
       "social/friend_request_en.mp3",
       "social/gift_receive_en.mp3",
       "social/spot_rare_catch_en.mp3",
@@ -472,6 +478,12 @@ window.AudioEngine = (function () {
       "system/maelstrom_eject_en.mp3",
       "social/maelstrom_boss_broadcast_th.mp3",
       "social/maelstrom_boss_broadcast_en.mp3",
+      "system/welcome_catshop_th_1.mp3",
+      "system/welcome_catshop_th_2.mp3",
+      "system/welcome_catshop_th_3.mp3",
+      "system/welcome_catshop_en_1.mp3",
+      "system/welcome_catshop_en_2.mp3",
+      "system/welcome_catshop_en_3.mp3",
       "environment/bgm_maelstrom.mp3",
       "system/eclipse_story_th.mp3",
       "system/eclipse_story_en.mp3",
