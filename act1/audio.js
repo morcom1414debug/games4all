@@ -62,7 +62,7 @@ window.PartyAudio = (function () {
         compressor.release.setValueAtTime(0.15, ctx.currentTime);
 
         masterGain = ctx.createGain();
-        masterGain.gain.setValueAtTime(1.65, ctx.currentTime);
+        masterGain.gain.setValueAtTime(1.15, ctx.currentTime);
 
         masterGain.connect(compressor);
         compressor.connect(ctx.destination);
@@ -164,6 +164,14 @@ window.PartyAudio = (function () {
     } catch (e) {}
   }
 
+  function setDuck(ducked) {
+    if (!ctx || !masterGain) return;
+    try {
+      const target = ducked ? 0.35 : 1.15;
+      masterGain.gain.setTargetAtTime(target, ctx.currentTime, 0.04);
+    } catch (e) {}
+  }
+
   function speak(text, rate) {
     if (!("speechSynthesis" in window) || !text) return;
     try {
@@ -182,8 +190,15 @@ window.PartyAudio = (function () {
         null;
       if (thVoice) u.voice = thVoice;
 
+      u.onstart = () => setDuck(true);
+      u.onend = () => setDuck(false);
+      u.onerror = () => setDuck(false);
+      setTimeout(() => setDuck(false), 4500);
+
       window.speechSynthesis.speak(u);
-    } catch (e) {}
+    } catch (e) {
+      setDuck(false);
+    }
   }
 
   return {

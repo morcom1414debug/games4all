@@ -9,6 +9,7 @@
     game3: document.getElementById("screen-game3")
   };
 
+  const btnHome = document.getElementById("btn-home");
   const btnBackMenu = document.getElementById("btn-back-menu");
   const btnAgree = document.getElementById("btn-agree");
 
@@ -92,10 +93,12 @@
       screens[k].classList.toggle("hidden", k !== name);
     });
     const inGame = name === "game1" || name === "game2" || name === "game3";
+    btnHome.classList.toggle("hidden", inGame);
     btnBackMenu.classList.toggle("hidden", !inGame);
 
     if (name !== "game3") stopGame3Loop();
     if (name !== "game1") resetGame1Idle();
+    if (name !== "game2") clearGame2Timers();
   }
 
   function initMascots() {
@@ -167,6 +170,11 @@
 
   btnAgree.addEventListener("click", requestMotionAndAudio);
 
+  btnHome.addEventListener("click", () => {
+    PartyAudio.play("pop");
+    window.location.href = "../index.html";
+  });
+
   btnBackMenu.addEventListener("click", () => {
     PartyAudio.play("pop");
     PartyAudio.stopTTS();
@@ -209,6 +217,8 @@
   let g1StopTimer = null;
   let g1CooldownTimer = null;
   let g1LastShakeSfx = 0;
+  let g1LastAnimalSfx = 0;
+  const G1_SHAKE_ANIMALS = ["dog", "cat", "duck", "frog", "pig", "cow"];
 
   const g1Stage = document.getElementById("g1-stage");
   const g1Box = document.getElementById("g1-box");
@@ -277,6 +287,11 @@
     if (now - g1LastShakeSfx > 280) {
       g1LastShakeSfx = now;
       PartyAudio.play("shake", { volume: 0.95 });
+    }
+    if (now - g1LastAnimalSfx > 420) {
+      g1LastAnimalSfx = now;
+      const randKey = G1_SHAKE_ANIMALS[Math.floor(Math.random() * G1_SHAKE_ANIMALS.length)];
+      PartyAudio.play(randKey, { volume: 0.72 });
     }
 
     clearTimeout(g1StopTimer);
@@ -367,9 +382,30 @@
 
   let g2Pool = [];
   let g2Drawn = [];
-  let g2Rolling = false;
+  let g2State = "idle"; // idle | shaking | cooldown
+  let g2StopTimer = null;
+  let g2RollInterval = null;
+  let g2CooldownTimer = null;
+  let g2LastShakeSfx = 0;
+  let g2LastHorseSfx = 0;
+
+  function clearGame2Timers() {
+    clearTimeout(g2StopTimer);
+    clearInterval(g2RollInterval);
+    clearInterval(g2CooldownTimer);
+    g2StopTimer = null;
+    g2RollInterval = null;
+    g2CooldownTimer = null;
+    if (g2State !== "idle") {
+      g2State = "idle";
+      g2NumberEl.classList.remove("rolling");
+      btnG2Draw.disabled = false;
+      btnG2Draw.textContent = "🎰 กดหมุนตู้ หรือ เขย่ามือถือ!";
+    }
+  }
 
   function initGame2Pool() {
+    clearGame2Timers();
     let maxVal = parseInt(g2MaxInput.value, 10);
     if (isNaN(maxVal) || maxVal < 2) maxVal = 2;
     if (maxVal > 999) maxVal = 999;
@@ -392,51 +428,94 @@
       .join("");
   }
 
-  function drawGame2() {
-    if (g2Rolling) return;
+  function startGame2Cooldown() {
+    clearInterval(g2CooldownTimer);
+    let sec = 10;
+    btnG2Draw.disabled = true;
+    btnG2Draw.textContent = `⏳ รออีก ${sec} วินาที...`;
+    g2CooldownTimer = setInterval(() => {
+      sec -= 1;
+      if (sec <= 0) {
+        clearInterval(g2CooldownTimer);
+        g2CooldownTimer = null;
+        g2State = "idle";
+        btnG2Draw.disabled = false;
+        btnG2Draw.textContent = "🎰 กดหมุนตู้ หรือ เขย่ามือถือ!";
+      } else {
+        btnG2Draw.textContent = `⏳ รออีก ${sec} วินาที...`;
+      }
+    }, 1000);
+  }
+
+  function startGame2Shake(stopDelayMs) {
+    if (g2State === "cooldown") return;
     if (g2Pool.length === 0) {
       PartyAudio.play("bonk");
       g2StatusEl.textContent = "สุ่มครบทุกเลขแล้ว! กด Reset เพื่อเริ่มใหม่";
-      PartyAudio.speak("สุ่มครบทุกหมายเลขแล้วครับ กรุณากดรีเซ็ต", 1.25);
+      PartyAudio.speak("ออกครบทุกเลขแล้วครับ", 1.25);
+      g2State = "cooldown";
+      startGame2Cooldown();
       return;
     }
 
-    g2Rolling = true;
-    g2NumberEl.classList.add("rolling");
-    g2StatusEl.textContent = "กำลังหมุนสุ่มตัวเลข...";
-    PartyAudio.play("drumroll", { volume: 1.0 });
+    if (g2State !== "shaking") {
+      g2State = "shaking";
+      g2NumberEl.classList.add("rolling");
+      g2StatusEl.textContent = "กำลังเขย่าสุ่มตัวเลข...";
+      const maxVal = parseInt(g2MaxInput.value, 10) || 50;
+      clearInterval(g2RollInterval);
+      g2RollInterval = setInterval(() => {
+        g2NumberEl.textContent = String(1 + Math.floor(Math.random() * maxVal));
+      }, 60);
+    }
 
-    const maxVal = parseInt(g2MaxInput.value, 10) || 50;
-    const rollInterval = setInterval(() => {
-      g2NumberEl.textContent = String(1 + Math.floor(Math.random() * maxVal));
-    }, 60);
+    const now = Date.now();
+    if (now - g2LastShakeSfx > 280) {
+      g2LastShakeSfx = now;
+      PartyAudio.play("shake", { volume: 0.95 });
+    }
+    if (now - g2LastHorseSfx > 650) {
+      g2LastHorseSfx = now;
+      PartyAudio.play("horse", { volume: 0.78 });
+    }
 
-    setTimeout(() => {
-      clearInterval(rollInterval);
-      const idx = Math.floor(Math.random() * g2Pool.length);
-      const picked = g2Pool.splice(idx, 1)[0];
-      g2Drawn.unshift(picked);
+    clearTimeout(g2StopTimer);
+    g2StopTimer = setTimeout(revealGame2, typeof stopDelayMs === "number" ? stopDelayMs : 1000);
+  }
 
-      g2NumberEl.classList.remove("rolling");
-      g2NumberEl.textContent = String(picked);
-      g2StatusEl.textContent = `ยินดีด้วย! ออกหมายเลข ${picked}`;
-      renderGame2History();
+  function revealGame2() {
+    if (g2State !== "shaking") return;
+    clearInterval(g2RollInterval);
+    g2RollInterval = null;
+    g2State = "cooldown";
+    startGame2Cooldown();
 
-      PartyAudio.play("bell", { volume: 1.0 });
-      spawnFireworks(2);
-      setTimeout(() => PartyAudio.speak(`หมายเลข ${picked}`, 1.25), 800);
+    if (g2Pool.length === 0) return;
+    const idx = Math.floor(Math.random() * g2Pool.length);
+    const picked = g2Pool.splice(idx, 1)[0];
+    g2Drawn.unshift(picked);
 
-      g2Rolling = false;
-    }, 1050);
+    g2NumberEl.classList.remove("rolling");
+    g2NumberEl.textContent = String(picked);
+    g2StatusEl.textContent = `ยินดีด้วย! ออกหมายเลข ${picked}`;
+    renderGame2History();
+
+    PartyAudio.play("bell", { volume: 1.0 });
+    spawnFireworks(2);
+    setTimeout(() => PartyAudio.speak(`หมายเลข ${picked}`, 1.25), 800);
   }
 
   g2MaxInput.addEventListener("change", initGame2Pool);
   btnG2Reset.addEventListener("click", () => {
     PartyAudio.play("pop");
     initGame2Pool();
-    PartyAudio.speak("รีเซ็ตกระดานเรียบร้อย พร้อมสุ่มใหม่ครับ", 1.25);
+    PartyAudio.speak("ล้างกระดานแล้ว สุ่มใหม่ได้เลย", 1.25);
   });
-  btnG2Draw.addEventListener("click", drawGame2);
+  btnG2Draw.addEventListener("click", () => {
+    if (g2State === "shaking" || g2State === "cooldown") return;
+    PartyAudio.play("drumroll", { volume: 1.0 });
+    startGame2Shake(950);
+  });
   initGame2Pool();
 
   // ==================== GAME 3: 7-SECOND SHAKE CHALLENGE ====================
@@ -452,6 +531,7 @@
   let g3Score = 0;
   let g3StartAt = 0;
   let g3LastHitAt = 0;
+  let g3LastGoatSfx = 0;
   let g3Raf = 0;
   const G3_DURATION_MS = 7000;
 
@@ -533,6 +613,10 @@
     g3MeterFill.style.height = pct + "%";
 
     PartyAudio.play("pop", { volume: 0.85 });
+    if (now - g3LastGoatSfx > 420) {
+      g3LastGoatSfx = now;
+      PartyAudio.play(Math.random() < 0.5 ? "goat" : "goat_baby", { volume: 0.85 });
+    }
     if (navigator.vibrate) navigator.vibrate(18);
   }
 
@@ -561,8 +645,9 @@
     if (activeScreen === "game1") {
       const g1Threshold = g1State === "shaking" ? 8.5 : 13.5;
       if (delta > g1Threshold) startGame1Shake();
-    } else if (activeScreen === "game2" && delta > 14.5) {
-      drawGame2();
+    } else if (activeScreen === "game2") {
+      const g2Threshold = g2State === "shaking" ? 8.5 : 13.5;
+      if (delta > g2Threshold) startGame2Shake(1000);
     } else if (activeScreen === "game3" && delta > 11.5) {
       registerGame3Shake();
     }

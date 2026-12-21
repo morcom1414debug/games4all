@@ -9,29 +9,29 @@
 <body>
   <canvas id="fx-canvas"></canvas>
 
-  <!-- Top-left Home button -->
-  <a href="../index.html" class="home-btn" title="กลับสู่ชุมชน">
+  <!-- Top-left Home button (shown only on welcome & menu screens) -->
+  <button id="btn-home" type="button" class="home-btn" aria-label="กลับสู่ชุมชน" title="กลับสู่ชุมชน">
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" />
     </svg>
-    <span>กลับสู่ชุมชน</span>
-  </a>
+    <span aria-hidden="true">กลับสู่ชุมชน</span>
+  </button>
 
-  <!-- Top-right Back to 3-game menu button (shown inside games) -->
+  <!-- Top-right Back button (shown inside the 3 games) -->
   <button id="btn-back-menu" class="back-menu-btn hidden" type="button">
-    ⬅️ เลือกกิจกรรม
+    <span aria-hidden="true">⬅️</span> ย้อนกลับ
   </button>
 
   <!-- ==================== 1. WELCOME SCREEN ==================== -->
   <section id="screen-welcome" class="screen">
-    <div id="welcome-bg-mascots" class="bg-mascots"></div>
+    <div id="welcome-bg-mascots" class="bg-mascots" aria-hidden="true"></div>
 
     <div class="card-panel">
       <div class="festive-badge">🎉 กิจกรรมพิเศษเทศกาลปีใหม่</div>
       <h1 class="main-heading">ขอบคุณสมาชิก 1414Plus</h1>
       <p class="sub-heading">"อำลามะเมีย เชียร์มะแม 2570"</p>
 
-      <div class="welcome-mascots-row">
+      <div class="welcome-mascots-row" aria-hidden="true">
         <div class="welcome-mascot-box">
           <div id="welcome-horse-art" class="float-slow"></div>
           <span class="mascot-tag">🐴 มะเมีย (ม้า)</span>
@@ -55,7 +55,7 @@
 
   <!-- ==================== 2. 3-GAME MENU SCREEN ==================== -->
   <section id="screen-menu" class="screen hidden">
-    <div id="menu-bg-mascots" class="bg-mascots"></div>
+    <div id="menu-bg-mascots" class="bg-mascots" aria-hidden="true"></div>
 
     <div class="menu-header">
       <h1>ขอบคุณสมาชิก 1414Plus</h1>
