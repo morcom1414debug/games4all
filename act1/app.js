@@ -1,0 +1,538 @@
+(function () {
+  "use strict";
+
+  const screens = {
+    welcome: document.getElementById("screen-welcome"),
+    menu: document.getElementById("screen-menu"),
+    game1: document.getElementById("screen-game1"),
+    game2: document.getElementById("screen-game2"),
+    game3: document.getElementById("screen-game3")
+  };
+
+  const btnBackMenu = document.getElementById("btn-back-menu");
+  const btnAgree = document.getElementById("btn-agree");
+
+  let activeScreen = "welcome";
+  let motionEnabled = false;
+  let lastAcc = { x: null, y: null, z: null };
+
+  // ==================== DEVICE DETECTION ====================
+  function isMobileDevice() {
+    const ua = navigator.userAgent || "";
+    if (/Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua)) {
+      return true;
+    }
+    return navigator.maxTouchPoints > 1 && window.innerWidth <= 1024;
+  }
+
+  // ==================== FIREWORKS & CONFETTI FX ====================
+  const fxCanvas = document.getElementById("fx-canvas");
+  const fxCtx = fxCanvas.getContext("2d");
+  let particles = [];
+  let fxRaf = 0;
+
+  function resizeFx() {
+    fxCanvas.width = window.innerWidth;
+    fxCanvas.height = window.innerHeight;
+  }
+  window.addEventListener("resize", resizeFx);
+  resizeFx();
+
+  function spawnFireworks(burstCount) {
+    const colors = ["#fde047", "#ef4444", "#fb923c", "#4ade80", "#38bdf8", "#f472b6", "#ffffff"];
+    const bursts = burstCount || 5;
+    for (let b = 0; b < bursts; b++) {
+      const cx = fxCanvas.width * (0.18 + Math.random() * 0.64);
+      const cy = fxCanvas.height * (0.18 + Math.random() * 0.42);
+      const count = 42;
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.2;
+        const speed = 2.5 + Math.random() * 6.5;
+        particles.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.5,
+          size: 4 + Math.random() * 5,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          life: 1.0,
+          decay: 0.012 + Math.random() * 0.012
+        });
+      }
+    }
+    if (!fxRaf) fxRaf = requestAnimationFrame(tickFx);
+  }
+
+  function tickFx() {
+    fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+    particles = particles.filter((p) => p.life > 0);
+    for (const p of particles) {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.14;
+      p.life -= p.decay;
+      fxCtx.globalAlpha = Math.max(0, p.life);
+      fxCtx.fillStyle = p.color;
+      fxCtx.beginPath();
+      fxCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      fxCtx.fill();
+    }
+    fxCtx.globalAlpha = 1;
+    if (particles.length > 0) {
+      fxRaf = requestAnimationFrame(tickFx);
+    } else {
+      fxRaf = 0;
+    }
+  }
+
+  // ==================== NAVIGATION & MASCOTS ====================
+  function showScreen(name) {
+    activeScreen = name;
+    Object.keys(screens).forEach((k) => {
+      screens[k].classList.toggle("hidden", k !== name);
+    });
+    const inGame = name === "game1" || name === "game2" || name === "game3";
+    btnBackMenu.classList.toggle("hidden", !inGame);
+
+    if (name !== "game3") stopGame3Loop();
+    if (name !== "game1") resetGame1Idle();
+  }
+
+  function initMascots() {
+    // Welcome foreground Horse & Goat (same art as Game 1)
+    document.getElementById("welcome-horse-art").innerHTML = AnimalsArt.renderAnimalSVG("horse");
+    document.getElementById("welcome-goat-art").innerHTML = AnimalsArt.renderAnimalSVG("goat", { crown: true });
+
+    // Welcome background mascots (Horse & Goat)
+    const wBg = document.getElementById("welcome-bg-mascots");
+    const wItems = [
+      { id: "horse", style: "top:8%; left:4%; width:96px;", cls: "prominent float-slow" },
+      { id: "goat", style: "top:10%; right:4%; width:96px;", cls: "prominent float-slow-alt", crown: true },
+      { id: "goat", style: "bottom:6%; left:6%; width:84px;", cls: "subtle float-slow-alt" },
+      { id: "horse", style: "bottom:6%; right:6%; width:84px;", cls: "subtle float-slow" }
+    ];
+    wBg.innerHTML = wItems
+      .map(
+        (m) =>
+          `<div class="bg-mascot-item ${m.cls}" style="${m.style}">${AnimalsArt.renderAnimalSVG(m.id, { crown: m.crown })}</div>`
+      )
+      .join("");
+
+    // Menu background mascots (Horse & Goat prominent + other animals subtle)
+    const mBg = document.getElementById("menu-bg-mascots");
+    const mItems = [
+      { id: "horse", style: "top:6%; left:3%; width:108px;", cls: "prominent float-slow" },
+      { id: "goat", style: "top:6%; right:3%; width:112px;", cls: "prominent float-slow-alt", crown: true },
+      { id: "cat", style: "top:34%; left:-14px; width:74px;", cls: "subtle float-slow-alt" },
+      { id: "dog", style: "top:38%; right:-14px; width:74px;", cls: "subtle float-slow" },
+      { id: "duck", style: "bottom:16%; left:4%; width:72px;", cls: "subtle float-slow" },
+      { id: "frog", style: "bottom:16%; right:4%; width:72px;", cls: "subtle float-slow-alt" },
+      { id: "pig", style: "bottom:3%; left:26%; width:68px;", cls: "subtle float-slow-alt" },
+      { id: "cow", style: "bottom:3%; right:26%; width:68px;", cls: "subtle float-slow" }
+    ];
+    mBg.innerHTML = mItems
+      .map(
+        (m) =>
+          `<div class="bg-mascot-item ${m.cls}" style="${m.style}">${AnimalsArt.renderAnimalSVG(m.id, { crown: m.crown })}</div>`
+      )
+      .join("");
+  }
+
+  // ==================== PERMISSION & UNLOCK ====================
+  async function requestMotionAndAudio() {
+    PartyAudio.unlock();
+    PartyAudio.play("pop");
+
+    if (
+      typeof DeviceMotionEvent !== "undefined" &&
+      typeof DeviceMotionEvent.requestPermission === "function"
+    ) {
+      try {
+        const res = await DeviceMotionEvent.requestPermission();
+        motionEnabled = res === "granted";
+      } catch (e) {
+        motionEnabled = false;
+      }
+    } else if (typeof DeviceMotionEvent !== "undefined") {
+      motionEnabled = true;
+    }
+
+    if (motionEnabled) {
+      window.addEventListener("devicemotion", onDeviceMotion, { passive: true });
+    }
+
+    PartyAudio.play("chime", { volume: 0.9 });
+    showScreen("menu");
+  }
+
+  btnAgree.addEventListener("click", requestMotionAndAudio);
+
+  btnBackMenu.addEventListener("click", () => {
+    PartyAudio.play("pop");
+    PartyAudio.stopTTS();
+    showScreen("menu");
+  });
+
+  // Setup menu cards
+  document.getElementById("card-game1").addEventListener("click", () => {
+    PartyAudio.play("pop");
+    showScreen("game1");
+  });
+
+  document.getElementById("card-game2").addEventListener("click", () => {
+    PartyAudio.play("pop");
+    showScreen("game2");
+  });
+
+  const cardGame3 = document.getElementById("card-game3");
+  const g3Badge = document.getElementById("g3-device-badge");
+  const isMobile = isMobileDevice();
+  if (!isMobile) {
+    cardGame3.classList.add("locked");
+    g3Badge.classList.remove("hidden");
+  }
+
+  cardGame3.addEventListener("click", () => {
+    if (!isMobile) {
+      PartyAudio.play("bonk");
+      PartyAudio.speak("เกมที่ 3 เล่นได้เฉพาะบนมือถือเท่านั้นครับ", 1.25);
+      return;
+    }
+    PartyAudio.play("pop");
+    resetGame3();
+    showScreen("game3");
+  });
+
+  // ==================== GAME 1: ANIMAL SHAKE ====================
+  let g1GoatRate = 5; // Default 5%
+  let g1State = "idle"; // idle | shaking | revealed
+  let g1StopTimer = null;
+  let g1LastShakeSfx = 0;
+
+  const g1Stage = document.getElementById("g1-stage");
+  const g1Box = document.getElementById("g1-box");
+  const g1Reveal = document.getElementById("g1-reveal");
+  const g1AnimalArt = document.getElementById("g1-animal-art");
+  const g1ResultTitle = document.getElementById("g1-result-title");
+  const g1ResultSub = document.getElementById("g1-result-sub");
+  const btnG1Play = document.getElementById("btn-g1-play");
+  const g1RateLabel = document.getElementById("g1-rate-label");
+  const g1SettingsBox = document.getElementById("g1-settings-box");
+
+  document.getElementById("btn-g1-gear").addEventListener("click", () => {
+    PartyAudio.play("pop");
+    g1SettingsBox.classList.toggle("hidden");
+  });
+
+  document.querySelectorAll(".g1-rate-opt").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      g1GoatRate = Number(btn.dataset.rate) || 5;
+      g1RateLabel.textContent = g1GoatRate + "%";
+      g1SettingsBox.classList.add("hidden");
+      PartyAudio.play("chime");
+    });
+  });
+
+  function resetGame1Idle() {
+    clearTimeout(g1StopTimer);
+    g1State = "idle";
+    g1Stage.classList.remove("goat-win-bg");
+    g1Box.classList.remove("hidden", "shaking");
+    g1Reveal.classList.add("hidden");
+  }
+
+  function startGame1Shake() {
+    if (g1State === "revealed") {
+      resetGame1Idle();
+    }
+    g1State = "shaking";
+    g1Stage.classList.remove("goat-win-bg");
+    g1Box.classList.remove("hidden");
+    g1Box.classList.add("shaking");
+    g1Reveal.classList.add("hidden");
+
+    const now = Date.now();
+    if (now - g1LastShakeSfx > 240) {
+      g1LastShakeSfx = now;
+      PartyAudio.play("shake", { volume: 0.9 });
+    }
+
+    clearTimeout(g1StopTimer);
+    g1StopTimer = setTimeout(revealGame1, 480);
+  }
+
+  function revealGame1() {
+    if (g1State === "revealed") return;
+    g1State = "revealed";
+    g1Box.classList.remove("shaking");
+    g1Box.classList.add("hidden");
+    g1Reveal.classList.remove("hidden");
+
+    const roll = Math.random() * 100;
+    const isGoat = roll < g1GoatRate;
+    const nonGoats = AnimalsArt.ANIMAL_LIST.filter((a) => !a.isGoat);
+    const chosen = isGoat
+      ? AnimalsArt.ANIMAL_LIST.find((a) => a.isGoat)
+      : nonGoats[Math.floor(Math.random() * nonGoats.length)];
+
+    g1AnimalArt.innerHTML = AnimalsArt.renderAnimalSVG(chosen.id, {
+      cheeky: !chosen.isGoat,
+      crown: chosen.isGoat
+    });
+
+    const svgEl = g1AnimalArt.querySelector("svg");
+    if (svgEl) {
+      svgEl.classList.add("animal-reveal-svg", chosen.isGoat ? "goat-grand" : "cheeky");
+    }
+
+    if (chosen.isGoat) {
+      g1Stage.classList.add("goat-win-bg");
+      g1ResultTitle.className = "result-title win";
+      g1ResultSub.className = "result-sub win";
+      g1ResultTitle.textContent = "🎉 " + chosen.nameTh + " 🎉";
+      g1ResultSub.textContent = chosen.taunt;
+
+      PartyAudio.play("goat", { volume: 1.0 });
+      setTimeout(() => PartyAudio.play("fanfare", { volume: 1.0 }), 220);
+      spawnFireworks(7);
+      setTimeout(() => PartyAudio.speak(chosen.speechWin, 1.25), 450);
+    } else {
+      g1Stage.classList.remove("goat-win-bg");
+      g1ResultTitle.className = "result-title";
+      g1ResultSub.className = "result-sub";
+      g1ResultTitle.textContent = chosen.nameTh;
+      g1ResultSub.textContent = chosen.taunt;
+
+      PartyAudio.play(chosen.soundKey, { volume: 1.0 });
+      setTimeout(() => {
+        PartyAudio.play(Math.random() < 0.5 ? "boing" : "funny_miss", { volume: 0.9 });
+      }, 360);
+      setTimeout(() => PartyAudio.speak(chosen.speechMiss, 1.25), 550);
+    }
+  }
+
+  btnG1Play.addEventListener("click", () => {
+    if (g1State === "shaking") return;
+    resetGame1Idle();
+    g1State = "shaking";
+    g1Box.classList.add("shaking");
+    PartyAudio.play("shake");
+    clearTimeout(g1StopTimer);
+    g1StopTimer = setTimeout(revealGame1, 650);
+  });
+
+  // ==================== GAME 2: LUCKY NUMBER CABINET ====================
+  const g2MaxInput = document.getElementById("g2-max-input");
+  const g2NumberEl = document.getElementById("g2-number");
+  const g2StatusEl = document.getElementById("g2-status");
+  const g2BallsEl = document.getElementById("g2-balls");
+  const g2DrawnCountEl = document.getElementById("g2-drawn-count");
+  const g2LeftCountEl = document.getElementById("g2-left-count");
+  const btnG2Draw = document.getElementById("btn-g2-draw");
+  const btnG2Reset = document.getElementById("btn-g2-reset");
+
+  let g2Pool = [];
+  let g2Drawn = [];
+  let g2Rolling = false;
+
+  function initGame2Pool() {
+    let maxVal = parseInt(g2MaxInput.value, 10);
+    if (isNaN(maxVal) || maxVal < 2) maxVal = 2;
+    if (maxVal > 999) maxVal = 999;
+    g2MaxInput.value = maxVal;
+
+    g2Pool = [];
+    for (let i = 1; i <= maxVal; i++) g2Pool.push(i);
+    g2Drawn = [];
+    g2NumberEl.textContent = "--";
+    g2NumberEl.classList.remove("rolling");
+    g2StatusEl.textContent = `พร้อมสุ่มเลข 1 ถึง ${maxVal}`;
+    renderGame2History();
+  }
+
+  function renderGame2History() {
+    g2DrawnCountEl.textContent = String(g2Drawn.length);
+    g2LeftCountEl.textContent = String(g2Pool.length);
+    g2BallsEl.innerHTML = g2Drawn
+      .map((n) => `<span class="g2-ball">${n}</span>`)
+      .join("");
+  }
+
+  function drawGame2() {
+    if (g2Rolling) return;
+    if (g2Pool.length === 0) {
+      PartyAudio.play("bonk");
+      g2StatusEl.textContent = "สุ่มครบทุกเลขแล้ว! กด Reset เพื่อเริ่มใหม่";
+      PartyAudio.speak("สุ่มครบทุกหมายเลขแล้วครับ กรุณากดรีเซ็ต", 1.25);
+      return;
+    }
+
+    g2Rolling = true;
+    g2NumberEl.classList.add("rolling");
+    g2StatusEl.textContent = "กำลังหมุนสุ่มตัวเลข...";
+    PartyAudio.play("drumroll", { volume: 1.0 });
+
+    const maxVal = parseInt(g2MaxInput.value, 10) || 50;
+    const rollInterval = setInterval(() => {
+      g2NumberEl.textContent = String(1 + Math.floor(Math.random() * maxVal));
+    }, 60);
+
+    setTimeout(() => {
+      clearInterval(rollInterval);
+      const idx = Math.floor(Math.random() * g2Pool.length);
+      const picked = g2Pool.splice(idx, 1)[0];
+      g2Drawn.unshift(picked);
+
+      g2NumberEl.classList.remove("rolling");
+      g2NumberEl.textContent = String(picked);
+      g2StatusEl.textContent = `ยินดีด้วย! ออกหมายเลข ${picked}`;
+      renderGame2History();
+
+      PartyAudio.play("bell", { volume: 1.0 });
+      spawnFireworks(2);
+      setTimeout(() => PartyAudio.speak(`หมายเลข ${picked} ครับ!`, 1.25), 250);
+
+      g2Rolling = false;
+    }, 1050);
+  }
+
+  g2MaxInput.addEventListener("change", initGame2Pool);
+  btnG2Reset.addEventListener("click", () => {
+    PartyAudio.play("pop");
+    initGame2Pool();
+    PartyAudio.speak("รีเซ็ตกระดานเรียบร้อย พร้อมสุ่มใหม่ครับ", 1.25);
+  });
+  btnG2Draw.addEventListener("click", drawGame2);
+  initGame2Pool();
+
+  // ==================== GAME 3: 7-SECOND SHAKE CHALLENGE ====================
+  const g3TimerEl = document.getElementById("g3-timer");
+  const g3PhoneHint = document.getElementById("g3-phone-hint");
+  const g3ScoreEl = document.getElementById("g3-score");
+  const g3LabelEl = document.getElementById("g3-score-label");
+  const g3RankBadge = document.getElementById("g3-rank-badge");
+  const g3MeterFill = document.getElementById("g3-meter-fill");
+  const btnG3Reset = document.getElementById("btn-g3-reset");
+
+  let g3State = "ready"; // ready | running | finished
+  let g3Score = 0;
+  let g3StartAt = 0;
+  let g3LastHitAt = 0;
+  let g3Raf = 0;
+  const G3_DURATION_MS = 7000;
+
+  function resetGame3() {
+    stopGame3Loop();
+    g3State = "ready";
+    g3Score = 0;
+    g3TimerEl.textContent = "7.00 วินาที";
+    g3ScoreEl.textContent = "0";
+    g3MeterFill.style.height = "0%";
+    g3PhoneHint.classList.remove("hidden");
+    g3RankBadge.classList.add("hidden");
+    btnG3Reset.classList.add("hidden");
+    g3LabelEl.textContent = "เริ่มเขย่าเมื่อไหร่ จับเวลา 7 วินาทีทันที!";
+  }
+
+  function stopGame3Loop() {
+    if (g3Raf) {
+      cancelAnimationFrame(g3Raf);
+      g3Raf = 0;
+    }
+  }
+
+  function tickGame3() {
+    if (g3State !== "running") return;
+    const elapsed = Date.now() - g3StartAt;
+    const leftMs = Math.max(0, G3_DURATION_MS - elapsed);
+    g3TimerEl.textContent = (leftMs / 1000).toFixed(2) + " วินาที";
+
+    if (leftMs <= 0) {
+      finishGame3();
+      return;
+    }
+    g3Raf = requestAnimationFrame(tickGame3);
+  }
+
+  function finishGame3() {
+    g3State = "finished";
+    stopGame3Loop();
+    g3TimerEl.textContent = "0.00 วินาที";
+    g3LabelEl.textContent = "ครั้ง! (หันจอเทียบกับเพื่อนได้เลย)";
+    btnG3Reset.classList.remove("hidden");
+
+    let rank = "🔥 มือใหม่หัดเขย่า!";
+    if (g3Score >= 75) rank = "⚡ เทพเจ้าแห่งการเขย่า!";
+    else if (g3Score >= 55) rank = "🏆 เขย่าสะเทือนศาลเจ้า!";
+    else if (g3Score >= 35) rank = "💪 มือไวใจถึง!";
+
+    g3RankBadge.textContent = rank;
+    g3RankBadge.classList.remove("hidden");
+
+    PartyAudio.play("whistle", { volume: 1.0 });
+    setTimeout(() => PartyAudio.play("finale", { volume: 1.0 }), 250);
+    spawnFireworks(5);
+    if (navigator.vibrate) navigator.vibrate([120, 60, 180]);
+
+    setTimeout(() => {
+      PartyAudio.speak(`หมดเวลา! คุณเขย่าได้ ${g3Score} ครั้งครับ!`, 1.25);
+    }, 350);
+  }
+
+  function registerGame3Shake() {
+    const now = Date.now();
+    if (g3State === "finished") return;
+
+    if (g3State === "ready") {
+      g3State = "running";
+      g3StartAt = now;
+      g3PhoneHint.classList.add("hidden");
+      g3LabelEl.textContent = "เขย่าต่อไป! เร็วเข้า!";
+      g3Raf = requestAnimationFrame(tickGame3);
+    }
+
+    if (now - g3LastHitAt < 105) return;
+    g3LastHitAt = now;
+    g3Score += 1;
+    g3ScoreEl.textContent = String(g3Score);
+    const pct = Math.min(100, (g3Score / 80) * 100);
+    g3MeterFill.style.height = pct + "%";
+
+    PartyAudio.play("pop", { volume: 0.85 });
+    if (navigator.vibrate) navigator.vibrate(18);
+  }
+
+  btnG3Reset.addEventListener("click", () => {
+    PartyAudio.play("pop");
+    resetGame3();
+  });
+
+  // ==================== DEVICE MOTION HANDLER ====================
+  function onDeviceMotion(e) {
+    const acc = e.accelerationIncludingGravity || e.acceleration;
+    if (!acc || acc.x === null) return;
+
+    if (lastAcc.x === null) {
+      lastAcc = { x: acc.x, y: acc.y, z: acc.z };
+      return;
+    }
+
+    const dx = acc.x - lastAcc.x;
+    const dy = acc.y - lastAcc.y;
+    const dz = acc.z - lastAcc.z;
+    lastAcc = { x: acc.x, y: acc.y, z: acc.z };
+
+    const delta = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+    if (activeScreen === "game1" && delta > 13.5) {
+      startGame1Shake();
+    } else if (activeScreen === "game2" && delta > 14.5) {
+      drawGame2();
+    } else if (activeScreen === "game3" && delta > 11.5) {
+      registerGame3Shake();
+    }
+  }
+
+  // Initialize
+  initMascots();
+})();
