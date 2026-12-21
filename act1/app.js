@@ -205,8 +205,9 @@
 
   // ==================== GAME 1: ANIMAL SHAKE ====================
   let g1GoatRate = 5; // Default 5%
-  let g1State = "idle"; // idle | shaking | revealed
+  let g1State = "idle"; // idle | shaking | cooldown
   let g1StopTimer = null;
+  let g1CooldownTimer = null;
   let g1LastShakeSfx = 0;
 
   const g1Stage = document.getElementById("g1-stage");
@@ -235,16 +236,37 @@
 
   function resetGame1Idle() {
     clearTimeout(g1StopTimer);
+    clearInterval(g1CooldownTimer);
+    g1CooldownTimer = null;
     g1State = "idle";
+    btnG1Play.disabled = false;
+    btnG1Play.textContent = "🎲 เขย่ามือถือ หรือ กดปุ่มนี้เพื่อสุ่ม!";
     g1Stage.classList.remove("goat-win-bg");
     g1Box.classList.remove("hidden", "shaking");
     g1Reveal.classList.add("hidden");
   }
 
+  function startGame1Cooldown() {
+    clearInterval(g1CooldownTimer);
+    let sec = 10;
+    btnG1Play.disabled = true;
+    btnG1Play.textContent = `⏳ รออีก ${sec} วินาที...`;
+    g1CooldownTimer = setInterval(() => {
+      sec -= 1;
+      if (sec <= 0) {
+        clearInterval(g1CooldownTimer);
+        g1CooldownTimer = null;
+        g1State = "idle";
+        btnG1Play.disabled = false;
+        btnG1Play.textContent = "🎲 เขย่ามือถือ หรือ กดปุ่มนี้เพื่อสุ่ม!";
+      } else {
+        btnG1Play.textContent = `⏳ รออีก ${sec} วินาที...`;
+      }
+    }, 1000);
+  }
+
   function startGame1Shake() {
-    if (g1State === "revealed") {
-      resetGame1Idle();
-    }
+    if (g1State === "cooldown") return;
     g1State = "shaking";
     g1Stage.classList.remove("goat-win-bg");
     g1Box.classList.remove("hidden");
@@ -252,21 +274,22 @@
     g1Reveal.classList.add("hidden");
 
     const now = Date.now();
-    if (now - g1LastShakeSfx > 240) {
+    if (now - g1LastShakeSfx > 280) {
       g1LastShakeSfx = now;
-      PartyAudio.play("shake", { volume: 0.9 });
+      PartyAudio.play("shake", { volume: 0.95 });
     }
 
     clearTimeout(g1StopTimer);
-    g1StopTimer = setTimeout(revealGame1, 480);
+    g1StopTimer = setTimeout(revealGame1, 1000);
   }
 
   function revealGame1() {
-    if (g1State === "revealed") return;
-    g1State = "revealed";
+    if (g1State === "cooldown") return;
+    g1State = "cooldown";
     g1Box.classList.remove("shaking");
     g1Box.classList.add("hidden");
     g1Reveal.classList.remove("hidden");
+    startGame1Cooldown();
 
     const roll = Math.random() * 100;
     const isGoat = roll < g1GoatRate;
@@ -323,13 +346,13 @@
   }
 
   btnG1Play.addEventListener("click", () => {
-    if (g1State === "shaking") return;
+    if (g1State === "shaking" || g1State === "cooldown") return;
     resetGame1Idle();
     g1State = "shaking";
     g1Box.classList.add("shaking");
     PartyAudio.play("shake");
     clearTimeout(g1StopTimer);
-    g1StopTimer = setTimeout(revealGame1, 650);
+    g1StopTimer = setTimeout(revealGame1, 800);
   });
 
   // ==================== GAME 2: LUCKY NUMBER CABINET ====================
@@ -535,8 +558,9 @@
 
     const delta = Math.sqrt(dx * dx + dy * dy + dz * dz);
 
-    if (activeScreen === "game1" && delta > 13.5) {
-      startGame1Shake();
+    if (activeScreen === "game1") {
+      const g1Threshold = g1State === "shaking" ? 8.5 : 13.5;
+      if (delta > g1Threshold) startGame1Shake();
     } else if (activeScreen === "game2" && delta > 14.5) {
       drawGame2();
     } else if (activeScreen === "game3" && delta > 11.5) {

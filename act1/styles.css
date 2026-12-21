@@ -253,9 +253,15 @@ html, body {
   transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 
-.btn-primary:active {
+.btn-primary:active:not(:disabled) {
   transform: translateY(4px);
   box-shadow: 0 2px 0 #7f1d1d, 0 4px 10px rgba(127, 29, 29, 0.35);
+}
+
+.btn-primary:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  filter: grayscale(0.4);
 }
 
 .btn-gold {

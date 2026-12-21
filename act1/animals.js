@@ -91,6 +91,70 @@ window.AnimalsArt = (function () {
       soundKey: "donkey",
       taunt: "ฮีฮ่อ! หน้าคล้ายม้าแต่ไม่ใช่แพะนะจ๊ะ",
       speechMiss: "ได้น้องลา หน้าคล้ายแต่ไม่ใช่แพะจ้า"
+    },
+    {
+      id: "bird",
+      nameTh: "น้องนก",
+      isGoat: false,
+      soundKey: "bird",
+      taunt: "จิ๊บๆ! บินมาอวยพรปีใหม่เฉยๆ ไม่มีรางวัลน้า",
+      speechMiss: "ได้น้องนก จิ๊บ จิ๊บ อดรางวัลนะจ๊ะ"
+    },
+    {
+      id: "woodpecker",
+      nameTh: "นกหัวขวาน",
+      isGoat: false,
+      soundKey: "woodpecker",
+      taunt: "ต๊อกๆ! เจาะกล่องจนพรุนแต่ไม่เจอแพะเลย",
+      speechMiss: "ได้นกหัวขวาน เจาะกล่องเล่นแต่ไม่ได้รางวัล"
+    },
+    {
+      id: "turkey",
+      nameTh: "น้องไก่งวง",
+      isGoat: false,
+      soundKey: "turkey",
+      taunt: "กั๊บๆ! ร้องเสียงหลงเลย แต่ยังไม่ใช่แพะจ้า",
+      speechMiss: "ได้น้องไก่งวง พลาดรางวัลไปนิดเดียว"
+    },
+    {
+      id: "seal",
+      nameTh: "น้องแมวน้ำ",
+      isGoat: false,
+      soundKey: "seal",
+      taunt: "อุ๋งๆ! ปรบมือให้กำลังใจ แต่รางวัลยังไม่ออกนะ",
+      speechMiss: "ได้น้องแมวน้ำ อุ๋ง อุ๋ง ยังไม่ได้รางวัลจ้า"
+    },
+    {
+      id: "otter",
+      nameTh: "น้องนาก",
+      isGoat: false,
+      soundKey: "otter",
+      taunt: "จี๊ดๆ! ดำน้ำหนีรางวัลไปแล้วจ้า",
+      speechMiss: "ได้น้องนาก น่ารักแต่กินแห้วนะจ๊ะ"
+    },
+    {
+      id: "wolf",
+      nameTh: "น้องหมาป่า",
+      isGoat: false,
+      soundKey: "wolf",
+      taunt: "บรู๊ววว! หอนรับปีใหม่แต่ไม่ใช่แพะนะ",
+      speechMiss: "ได้น้องหมาป่า หอนรับปีใหม่ อดรางวัลจ้า"
+    },
+    {
+      id: "camel",
+      nameTh: "น้องอูฐ",
+      isGoat: false,
+      soundKey: "camel",
+      taunt: "เดินข้ามทะเลทรายมาแกล้งเฉยๆ จ้า",
+      speechMiss: "ได้น้องอูฐ เดินหลงมา อดนะจ๊ะ"
+    },
+    {
+      id: "gorilla",
+      nameTh: "น้องกอริลลา",
+      isGoat: false,
+      soundKey: "gorilla",
+      taunt: "อู๊วว! ทุบอกโชว์พลัง แต่รางวัลยังไม่ให้น้า",
+      speechMiss: "ได้น้องกอริลลา ตัวโตแต่ไม่ได้รางวัลจ้า"
     }
   ];
 
@@ -249,6 +313,88 @@ window.AnimalsArt = (function () {
           <circle cx="83" cy="110" r="3.5" fill="#831843"/>
           <circle cx="97" cy="110" r="3.5" fill="#831843"/>
           ${baseEyes(90, 84)}
+        </svg>`;
+
+      case "bird":
+        return `<svg viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg">
+          <path d="M82 40 Q90 18 102 36 Q112 22 110 44" fill="#38bdf8" stroke="#0369a1" stroke-width="4" stroke-linecap="round"/>
+          <ellipse cx="36" cy="98" rx="18" ry="12" transform="rotate(-25 36 98)" fill="#0ea5e9" stroke="#0369a1" stroke-width="3.5"/>
+          <ellipse cx="144" cy="98" rx="18" ry="12" transform="rotate(25 144 98)" fill="#0ea5e9" stroke="#0369a1" stroke-width="3.5"/>
+          <circle cx="90" cy="94" r="48" fill="#7dd3fc" stroke="#0369a1" stroke-width="4.5"/>
+          <polygon points="82,102 98,102 90,118" fill="#f59e0b" stroke="#9a3412" stroke-width="3"/>
+          ${baseEyes(90, 82)}
+        </svg>`;
+
+      case "woodpecker":
+        return `<svg viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg">
+          <path d="M74 44 L96 14 L116 44 Z" fill="#ef4444" stroke="#7f1d1d" stroke-width="4" stroke-linejoin="round"/>
+          <circle cx="90" cy="94" r="48" fill="#1e293b" stroke="#0f172a" stroke-width="4.5"/>
+          <ellipse cx="90" cy="100" rx="34" ry="30" fill="#f8fafc"/>
+          <polygon points="84,104 96,104 90,132" fill="#fbbf24" stroke="#78350f" stroke-width="3"/>
+          ${baseEyes(90, 84)}
+        </svg>`;
+
+      case "turkey":
+        return `<svg viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg">
+          <!-- Tail feathers -->
+          <circle cx="46" cy="64" r="22" fill="#dc2626" stroke="#7f1d1d" stroke-width="3.5"/>
+          <circle cx="90" cy="46" r="24" fill="#f59e0b" stroke="#78350f" stroke-width="3.5"/>
+          <circle cx="134" cy="64" r="22" fill="#ea580c" stroke="#7c2d12" stroke-width="3.5"/>
+          <circle cx="90" cy="98" r="46" fill="#92400e" stroke="#451a03" stroke-width="4.5"/>
+          <path d="M98 106 Q110 124 98 130 Q90 124 94 108 Z" fill="#ef4444" stroke="#7f1d1d" stroke-width="2.5"/>
+          <polygon points="82,102 98,102 90,116" fill="#fbbf24" stroke="#78350f" stroke-width="3"/>
+          ${baseEyes(90, 86)}
+        </svg>`;
+
+      case "seal":
+        return `<svg viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="90" cy="96" rx="54" ry="46" fill="#cbd5e1" stroke="#334155" stroke-width="4.5"/>
+          <ellipse cx="90" cy="112" rx="30" ry="18" fill="#f1f5f9"/>
+          <path d="M36 100 L64 104 M36 112 L64 110 M144 100 L116 104 M144 112 L116 110" stroke="#334155" stroke-width="3" stroke-linecap="round"/>
+          <ellipse cx="90" cy="102" rx="9" ry="6" fill="#1e293b"/>
+          ${baseEyes(90, 82)}
+        </svg>`;
+
+      case "otter":
+        return `<svg viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="46" cy="64" r="14" fill="#92400e" stroke="#451a03" stroke-width="4"/>
+          <circle cx="134" cy="64" r="14" fill="#92400e" stroke="#451a03" stroke-width="4"/>
+          <ellipse cx="90" cy="96" rx="52" ry="44" fill="#b45309" stroke="#451a03" stroke-width="4.5"/>
+          <ellipse cx="90" cy="108" rx="34" ry="24" fill="#fde68a"/>
+          <ellipse cx="90" cy="102" rx="10" ry="7" fill="#1c1917"/>
+          ${baseEyes(90, 84)}
+        </svg>`;
+
+      case "wolf":
+        return `<svg viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="44,72 38,20 78,48" fill="#64748b" stroke="#1e293b" stroke-width="4" stroke-linejoin="round"/>
+          <polygon points="136,72 142,20 102,48" fill="#64748b" stroke="#1e293b" stroke-width="4" stroke-linejoin="round"/>
+          <circle cx="90" cy="94" r="50" fill="#94a3b8" stroke="#1e293b" stroke-width="4.5"/>
+          <ellipse cx="90" cy="112" rx="30" ry="22" fill="#f1f5f9" stroke="#1e293b" stroke-width="3"/>
+          <polygon points="82,102 98,102 90,112" fill="#0f172a"/>
+          ${baseEyes(90, 84)}
+        </svg>`;
+
+      case "camel":
+        return `<svg viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="44" cy="64" rx="14" ry="9" transform="rotate(-20 44 64)" fill="#d97706" stroke="#78350f" stroke-width="4"/>
+          <ellipse cx="136" cy="64" rx="14" ry="9" transform="rotate(20 136 64)" fill="#d97706" stroke="#78350f" stroke-width="4"/>
+          <rect x="46" y="46" width="88" height="100" rx="42" fill="#fbbf24" stroke="#78350f" stroke-width="4.5"/>
+          <ellipse cx="90" cy="118" rx="32" ry="20" fill="#fef3c7" stroke="#78350f" stroke-width="3"/>
+          <circle cx="80" cy="112" r="3" fill="#78350f"/>
+          <circle cx="100" cy="112" r="3" fill="#78350f"/>
+          ${baseEyes(90, 82)}
+        </svg>`;
+
+      case "gorilla":
+        return `<svg viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="38" cy="88" r="15" fill="#475569" stroke="#0f172a" stroke-width="4"/>
+          <circle cx="142" cy="88" r="15" fill="#475569" stroke="#0f172a" stroke-width="4"/>
+          <circle cx="90" cy="92" r="52" fill="#334155" stroke="#0f172a" stroke-width="4.5"/>
+          <ellipse cx="90" cy="108" rx="34" ry="26" fill="#94a3b8"/>
+          <circle cx="82" cy="102" r="3.5" fill="#0f172a"/>
+          <circle cx="98" cy="102" r="3.5" fill="#0f172a"/>
+          ${baseEyes(90, 82)}
         </svg>`;
 
       default: // donkey
