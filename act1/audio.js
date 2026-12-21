@@ -63,6 +63,8 @@ window.PartyAudio = (function () {
   let masterGain = null;
   const buffers = {};
   const htmlAudioCache = {};
+  const activeSfxSources = new Set();
+  const activeHtmlAudios = new Set();
   let preloaded = false;
   let bgmAudio = null;
   let bgmLastIdx = -1;
@@ -154,6 +156,8 @@ window.PartyAudio = (function () {
         g.gain.setValueAtTime(vol, ac.currentTime);
         src.connect(g);
         g.connect(masterGain);
+        activeSfxSources.add(src);
+        src.onended = () => activeSfxSources.delete(src);
         src.start(0);
         return;
       } catch (e) {}
@@ -167,8 +171,26 @@ window.PartyAudio = (function () {
       const audio = cached ? cached.cloneNode(true) : new Audio(url);
       audio.volume = Math.min(1.0, Math.max(0.1, vol));
       audio.currentTime = 0;
-      audio.play().catch(() => {});
+      activeHtmlAudios.add(audio);
+      audio.addEventListener("ended", () => activeHtmlAudios.delete(audio));
+      audio.play().catch(() => activeHtmlAudios.delete(audio));
     } catch (e) {}
+  }
+
+  function stopAllSFX() {
+    activeSfxSources.forEach((src) => {
+      try {
+        src.stop(0);
+      } catch (e) {}
+    });
+    activeSfxSources.clear();
+    activeHtmlAudios.forEach((a) => {
+      try {
+        a.pause();
+        a.currentTime = 0;
+      } catch (e) {}
+    });
+    activeHtmlAudios.clear();
   }
 
   function warmTTS() {
@@ -283,6 +305,7 @@ window.PartyAudio = (function () {
   return {
     unlock,
     play,
+    stopAllSFX,
     speak,
     stopTTS,
     startBGM,

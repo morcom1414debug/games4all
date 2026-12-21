@@ -97,7 +97,6 @@
     btnHome.classList.toggle("hidden", inGame);
     btnBackMenu.classList.toggle("hidden", !inGame);
     btnBgmToggle.classList.toggle("hidden", name === "welcome");
-    btnBgmToggle.classList.toggle("in-game", inGame);
 
     if (name !== "game3") stopGame3Loop();
     if (name === "game1") syncGame1CooldownOnEnter();
@@ -351,6 +350,7 @@
   function revealGame1() {
     if (g1State === "cooldown") return;
     g1State = "cooldown";
+    PartyAudio.stopAllSFX();
     g1Box.classList.remove("shaking");
     g1Box.classList.add("hidden");
     g1Reveal.classList.remove("hidden");

@@ -68,11 +68,11 @@ html, body {
   fill: var(--bg-red);
 }
 
-/* Back to Menu Button inside games */
+/* Back to Menu Button inside games (top-left) */
 .back-menu-btn {
   position: fixed;
   top: 12px;
-  right: 12px;
+  left: 12px;
   z-index: 40;
   display: inline-flex;
   align-items: center;
@@ -109,10 +109,6 @@ html, body {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-}
-
-.bgm-btn.in-game {
-  right: 120px;
 }
 
 .bgm-btn:active {
