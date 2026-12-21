@@ -97,8 +97,10 @@
     btnBackMenu.classList.toggle("hidden", !inGame);
 
     if (name !== "game3") stopGame3Loop();
-    if (name !== "game1") resetGame1Idle();
-    if (name !== "game2") clearGame2Timers();
+    if (name === "game1") syncGame1CooldownOnEnter();
+    else resetGame1Idle();
+    if (name === "game2") syncGame2CooldownOnEnter();
+    else clearGame2Timers();
   }
 
   function initMascots() {
@@ -206,16 +208,17 @@
   cardGame3.addEventListener("click", () => {
     if (!isMobile) {
       PartyAudio.play("bonk");
-      PartyAudio.speak("เกมที่ 3 เล่นได้เฉพาะบนมือถือเท่านั้นครับ", 1.25);
+      PartyAudio.speak("เกมที่ 3 เล่นได้เฉพาะบนมือถือครับ", 1.25);
       return;
     }
     PartyAudio.play("pop");
     resetGame3();
+    syncGame3CooldownOnEnter();
     showScreen("game3");
   });
 
   // ==================== GAME 1: ANIMAL SHAKE ====================
-  const G1_GOAT_RATE = 18;
+  const G1_GOAT_RATE = 20;
   let g1State = "idle"; // idle | shaking | cooldown
   let g1StopTimer = null;
   let g1CooldownTimer = null;
@@ -234,6 +237,29 @@
   const btnG1Play = document.getElementById("btn-g1-play");
   const g1ShakeCounter = document.getElementById("g1-shake-counter");
 
+  const G1_CD_KEY = "act2570_g1_cd_until";
+
+  function getCooldownLeftSec(key) {
+    let until = 0;
+    try {
+      until = Math.max(until, Number(sessionStorage.getItem(key) || 0));
+    } catch (e) {}
+    try {
+      until = Math.max(until, Number(localStorage.getItem(key) || 0));
+    } catch (e) {}
+    return Math.max(0, Math.ceil((until - Date.now()) / 1000));
+  }
+
+  function setCooldownUntil(key, seconds) {
+    const val = String(Date.now() + seconds * 1000);
+    try {
+      sessionStorage.setItem(key, val);
+    } catch (e) {}
+    try {
+      localStorage.setItem(key, val);
+    } catch (e) {}
+  }
+
   function resetGame1Idle() {
     clearTimeout(g1StopTimer);
     clearInterval(g1CooldownTimer);
@@ -249,9 +275,20 @@
     g1Reveal.classList.add("hidden");
   }
 
-  function startGame1Cooldown() {
+  function syncGame1CooldownOnEnter() {
+    const left = getCooldownLeftSec(G1_CD_KEY);
+    if (left > 0) {
+      g1State = "cooldown";
+      startGame1Cooldown(left);
+    } else {
+      resetGame1Idle();
+    }
+  }
+
+  function startGame1Cooldown(overrideSec) {
     clearInterval(g1CooldownTimer);
-    let sec = 8;
+    let sec = typeof overrideSec === "number" ? overrideSec : 8;
+    if (typeof overrideSec !== "number") setCooldownUntil(G1_CD_KEY, sec);
     btnG1Play.disabled = true;
     btnG1Play.textContent = `⏳ รออีก ${sec} วินาที...`;
     g1CooldownTimer = setInterval(() => {
@@ -366,7 +403,8 @@
     }
   }
 
-  btnG1Play.addEventListener("click", () => {
+  btnG1Play.addEventListener("click", (e) => {
+    if (e && e.isTrusted === false) return;
     if (g1State === "shaking" || g1State === "cooldown") return;
     resetGame1Idle();
     g1State = "shaking";
@@ -395,6 +433,8 @@
   let g2LastShakeSfx = 0;
   let g2LastHorseSfx = 0;
 
+  const G2_CD_KEY = "act2570_g2_cd_until";
+
   function clearGame2Timers() {
     clearTimeout(g2StopTimer);
     clearInterval(g2RollInterval);
@@ -402,11 +442,21 @@
     g2StopTimer = null;
     g2RollInterval = null;
     g2CooldownTimer = null;
+    g2MaxInput.disabled = false;
+    btnG2Reset.disabled = false;
     if (g2State !== "idle") {
       g2State = "idle";
       g2NumberEl.classList.remove("rolling");
       btnG2Draw.disabled = false;
       btnG2Draw.textContent = "🎰 กดหมุนตู้ หรือ เขย่ามือถือ!";
+    }
+  }
+
+  function syncGame2CooldownOnEnter() {
+    const left = getCooldownLeftSec(G2_CD_KEY);
+    if (left > 0) {
+      g2State = "cooldown";
+      startGame2Cooldown(left);
     }
   }
 
@@ -434,9 +484,12 @@
       .join("");
   }
 
-  function startGame2Cooldown() {
+  function startGame2Cooldown(overrideSec) {
     clearInterval(g2CooldownTimer);
-    let sec = 8;
+    let sec = typeof overrideSec === "number" ? overrideSec : 8;
+    if (typeof overrideSec !== "number") setCooldownUntil(G2_CD_KEY, sec);
+    g2MaxInput.disabled = false;
+    btnG2Reset.disabled = false;
     btnG2Draw.disabled = true;
     btnG2Draw.textContent = `⏳ รออีก ${sec} วินาที...`;
     g2CooldownTimer = setInterval(() => {
@@ -466,6 +519,8 @@
 
     if (g2State !== "shaking") {
       g2State = "shaking";
+      g2MaxInput.disabled = true;
+      btnG2Reset.disabled = true;
       g2NumberEl.classList.add("rolling");
       g2StatusEl.textContent = "กำลังเขย่าสุ่มตัวเลข...";
       const maxVal = parseInt(g2MaxInput.value, 10) || 50;
@@ -523,7 +578,8 @@
     initGame2Pool();
     PartyAudio.speak("ล้างกระดานแล้ว สุ่มใหม่ได้เลย", 1.25);
   });
-  btnG2Draw.addEventListener("click", () => {
+  btnG2Draw.addEventListener("click", (e) => {
+    if (e && e.isTrusted === false) return;
     if (g2State === "shaking" || g2State === "cooldown") return;
     PartyAudio.play("drumroll", { volume: 1.0 });
     startGame2Shake(950);
@@ -581,9 +637,20 @@
     g3Raf = requestAnimationFrame(tickGame3);
   }
 
-  function startGame3Cooldown() {
+  const G3_CD_KEY = "act2570_g3_cd_until";
+
+  function syncGame3CooldownOnEnter() {
+    const left = getCooldownLeftSec(G3_CD_KEY);
+    if (left > 0) {
+      g3State = "finished";
+      startGame3Cooldown(left);
+    }
+  }
+
+  function startGame3Cooldown(overrideSec) {
     clearInterval(g3CooldownTimer);
-    let sec = 8;
+    let sec = typeof overrideSec === "number" ? overrideSec : 8;
+    if (typeof overrideSec !== "number") setCooldownUntil(G3_CD_KEY, sec);
     g3LabelEl.textContent = `ครั้ง! (รออีก ${sec} วินาทีเพื่อเขย่าใหม่...)`;
     g3CooldownTimer = setInterval(() => {
       sec -= 1;
@@ -623,6 +690,7 @@
   }
 
   function registerGame3Shake() {
+    if (!isMobile) return;
     const now = Date.now();
     if (g3State === "finished") return;
 
@@ -651,6 +719,7 @@
 
   // ==================== DEVICE MOTION HANDLER ====================
   function onDeviceMotion(e) {
+    if (!e || e.isTrusted === false) return;
     const acc = e.accelerationIncludingGravity || e.acceleration;
     if (!acc || acc.x === null) return;
 
