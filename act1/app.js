@@ -150,6 +150,7 @@
   async function requestMotionAndAudio() {
     PartyAudio.unlock();
     PartyAudio.play("pop");
+    PartyAudio.startBGM();
 
     if (
       typeof DeviceMotionEvent !== "undefined" &&
@@ -170,7 +171,6 @@
     }
 
     PartyAudio.play("chime", { volume: 0.9 });
-    PartyAudio.startBGM();
     showScreen("menu");
   }
 
