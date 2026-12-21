@@ -293,10 +293,23 @@
       g1ResultSub.textContent = chosen.taunt;
 
       PartyAudio.play("goat", { volume: 1.0 });
-      setTimeout(() => PartyAudio.play("fanfare", { volume: 1.0 }), 220);
+      setTimeout(() => PartyAudio.play("fanfare", { volume: 1.0 }), 320);
       spawnFireworks(7);
-      setTimeout(() => PartyAudio.speak(chosen.speechWin, 1.25), 450);
+      setTimeout(() => PartyAudio.speak(chosen.speechWin, 1.25), 1450);
     } else {
+      const missPool = [
+        "boing",
+        "funny_miss",
+        "bonk",
+        "miss_cricket",
+        "miss_honk",
+        "miss_flush",
+        "miss_drop",
+        "miss_twang",
+        "miss_voc"
+      ];
+      const missSfx = missPool[Math.floor(Math.random() * missPool.length)];
+
       g1Stage.classList.remove("goat-win-bg");
       g1ResultTitle.className = "result-title";
       g1ResultSub.className = "result-sub";
@@ -304,10 +317,8 @@
       g1ResultSub.textContent = chosen.taunt;
 
       PartyAudio.play(chosen.soundKey, { volume: 1.0 });
-      setTimeout(() => {
-        PartyAudio.play(Math.random() < 0.5 ? "boing" : "funny_miss", { volume: 0.9 });
-      }, 360);
-      setTimeout(() => PartyAudio.speak(chosen.speechMiss, 1.25), 550);
+      setTimeout(() => PartyAudio.play(missSfx, { volume: 1.0 }), 550);
+      setTimeout(() => PartyAudio.speak(chosen.speechMiss, 1.25), 1350);
     }
   }
 
@@ -390,7 +401,7 @@
 
       PartyAudio.play("bell", { volume: 1.0 });
       spawnFireworks(2);
-      setTimeout(() => PartyAudio.speak(`หมายเลข ${picked} ครับ!`, 1.25), 250);
+      setTimeout(() => PartyAudio.speak(`หมายเลข ${picked}`, 1.25), 800);
 
       g2Rolling = false;
     }, 1050);
@@ -475,8 +486,8 @@
     if (navigator.vibrate) navigator.vibrate([120, 60, 180]);
 
     setTimeout(() => {
-      PartyAudio.speak(`หมดเวลา! คุณเขย่าได้ ${g3Score} ครั้งครับ!`, 1.25);
-    }, 350);
+      PartyAudio.speak(`หมดเวลา ได้ ${g3Score} ครั้งครับ`, 1.25);
+    }, 1150);
   }
 
   function registerGame3Shake() {

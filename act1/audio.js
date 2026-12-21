@@ -4,29 +4,35 @@
  */
 window.PartyAudio = (function () {
   const SOUND_FILES = {
-    goat: "sounds/goat.wav",
-    goat_baby: "sounds/goat_baby.wav",
-    horse: "sounds/horse.wav",
-    dog: "sounds/dog.wav",
-    cat: "sounds/cat.wav",
-    cow: "sounds/cow.wav",
-    duck: "sounds/duck.wav",
-    frog: "sounds/frog.wav",
-    monkey: "sounds/monkey.wav",
-    elephant: "sounds/elephant.wav",
-    pig: "sounds/pig.wav",
-    donkey: "sounds/donkey.wav",
-    pop: "sounds/pop.wav",
-    shake: "sounds/shake.wav",
-    drumroll: "sounds/drumroll.wav",
-    fanfare: "sounds/fanfare.wav",
-    finale: "sounds/finale.wav",
-    bell: "sounds/bell.wav",
-    chime: "sounds/chime.wav",
-    whistle: "sounds/whistle.wav",
-    boing: "sounds/boing.wav",
-    funny_miss: "sounds/funny_miss.wav",
-    bonk: "sounds/bonk.wav"
+    goat: "sounds/goat.mp3",
+    goat_baby: "sounds/goat_baby.mp3",
+    horse: "sounds/horse.mp3",
+    dog: "sounds/dog.mp3",
+    cat: "sounds/cat.mp3",
+    cow: "sounds/cow.mp3",
+    duck: "sounds/duck.mp3",
+    frog: "sounds/frog.mp3",
+    monkey: "sounds/monkey.mp3",
+    elephant: "sounds/elephant.mp3",
+    pig: "sounds/pig.mp3",
+    donkey: "sounds/donkey.mp3",
+    pop: "sounds/pop.mp3",
+    shake: "sounds/shake.mp3",
+    drumroll: "sounds/drumroll.mp3",
+    fanfare: "sounds/fanfare.mp3",
+    finale: "sounds/finale.mp3",
+    bell: "sounds/bell.mp3",
+    chime: "sounds/chime.mp3",
+    whistle: "sounds/whistle.mp3",
+    boing: "sounds/boing.mp3",
+    funny_miss: "sounds/funny_miss.mp3",
+    bonk: "sounds/bonk.mp3",
+    miss_cricket: "sounds/miss_cricket.mp3",
+    miss_honk: "sounds/miss_honk.mp3",
+    miss_flush: "sounds/miss_flush.mp3",
+    miss_drop: "sounds/miss_drop.mp3",
+    miss_twang: "sounds/miss_twang.mp3",
+    miss_voc: "sounds/miss_voc.mp3"
   };
 
   let ctx = null;
@@ -119,12 +125,14 @@ window.PartyAudio = (function () {
       } catch (e) {}
     }
 
-    // Fallback HTMLAudio
+    // Fallback HTMLAudio (for file:// or while buffers are still decoding)
     try {
+      const cached = htmlAudioCache[key];
       const url = SOUND_FILES[key];
       if (!url) return;
-      const audio = new Audio(url);
+      const audio = cached ? cached.cloneNode(true) : new Audio(url);
       audio.volume = Math.min(1.0, Math.max(0.1, vol));
+      audio.currentTime = 0;
       audio.play().catch(() => {});
     } catch (e) {}
   }

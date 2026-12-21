@@ -10,7 +10,7 @@ window.AnimalsArt = (function () {
       isGoat: true,
       soundKey: "goat",
       taunt: "เย้!! ปีมะแมมาแล้ว รับรางวัลใหญ่ไปเลย!",
-      speechWin: "ยินดีด้วยครับ! คุณเขย่าได้ น้องแพะ ปีมะแม รับรางวัลไปเลย!"
+      speechWin: "เย้ ได้น้องแพะ ปีมะแม รับรางวัลไปเลยครับ"
     },
     {
       id: "horse",
@@ -18,7 +18,7 @@ window.AnimalsArt = (function () {
       isGoat: false,
       soundKey: "horse",
       taunt: "ฮี่ๆ ปีมะเมียกำลังจะไป ไว้เจอกันรอบหน้านะ!",
-      speechMiss: "ได้ น้องม้า ปีมะเมีย ฮี่ๆ ยังไม่ได้รางวัลนะ!"
+      speechMiss: "ได้น้องม้า ปีมะเมีย อดนะจ๊ะ"
     },
     {
       id: "dog",
@@ -26,7 +26,7 @@ window.AnimalsArt = (function () {
       isGoat: false,
       soundKey: "dog",
       taunt: "โฮ่งๆ! แกล้งเห่าเฉยๆ ไม่มีรางวัลนะจ๊ะ",
-      speechMiss: "โฮ่งๆ ได้ น้องหมา จ้า ยังไม่ได้รางวัลนะ!"
+      speechMiss: "ได้น้องหมา แบร่ ไม่มีรางวัลจ้า"
     },
     {
       id: "cat",
@@ -34,7 +34,7 @@ window.AnimalsArt = (function () {
       isGoat: false,
       soundKey: "cat",
       taunt: "เมี๊ยว~ ขอกอดทีนึง แต่รางวัลยังไม่ให้น้า",
-      speechMiss: "เมี๊ยว ได้ น้องแมว จ้า ลองใหม่อีกทีนะ!"
+      speechMiss: "ได้น้องแมว เหมียว น่ารักแต่ไม่ได้รางวัล"
     },
     {
       id: "cow",
@@ -42,7 +42,7 @@ window.AnimalsArt = (function () {
       isGoat: false,
       soundKey: "cow",
       taunt: "มอออ~ ตัวใหญ่ขนาดนี้ แต่ไม่ใช่แพะจ้า!",
-      speechMiss: "มอออ ได้ น้องวัว จ้า ยังไม่ใช่แพะนะ!"
+      speechMiss: "ได้น้องวัว มอ อดรางวัลนะจ๊ะ"
     },
     {
       id: "duck",
@@ -50,7 +50,7 @@ window.AnimalsArt = (function () {
       isGoat: false,
       soundKey: "duck",
       taunt: "ก้าบๆ! บินผ่านมากวนเฉยๆ จ้า",
-      speechMiss: "ก้าบๆ ได้ น้องเป็ด จ้า ยังไม่ได้รางวัลนะ!"
+      speechMiss: "ได้น้องเป็ด ก้าบ ก้าบ พลาดจ้า"
     },
     {
       id: "frog",
@@ -58,7 +58,7 @@ window.AnimalsArt = (function () {
       isGoat: false,
       soundKey: "frog",
       taunt: "อ๊บๆ! กระโดดหนีรางวัลไปแล้วจ้า",
-      speechMiss: "อ๊บๆ ได้ น้องกบ จ้า ยังไม่ได้รางวัลนะ!"
+      speechMiss: "ได้น้องกบ อ๊บ อ๊บ รางวัลกระโดดหนีไปแล้ว"
     },
     {
       id: "monkey",
@@ -66,7 +66,7 @@ window.AnimalsArt = (function () {
       isGoat: false,
       soundKey: "monkey",
       taunt: "เจี๊ยกๆ! แอบเอาลูกอมไปกินหมดแล้ว",
-      speechMiss: "เจี๊ยกๆ ได้ น้องลิง จ้า ยังไม่ได้รางวัลนะ!"
+      speechMiss: "ได้น้องลิง เจี๊ยก อดนะจ๊ะ"
     },
     {
       id: "elephant",
@@ -74,7 +74,7 @@ window.AnimalsArt = (function () {
       isGoat: false,
       soundKey: "elephant",
       taunt: "แปร๊น! พ่นน้ำใส่เฉยๆ รางวัลยังไม่ออกจ้า",
-      speechMiss: "แปร๊น ได้ น้องช้าง จ้า ยังไม่ได้รางวัลนะ!"
+      speechMiss: "ได้น้องช้าง ตัวใหญ่แต่ไม่ใช่แพะจ้า"
     },
     {
       id: "pig",
@@ -82,7 +82,7 @@ window.AnimalsArt = (function () {
       isGoat: false,
       soundKey: "pig",
       taunt: "อู๊ดๆ! อ้วนกลมน่ารัก แต่ไม่ใช่แพะน้า",
-      speechMiss: "อู๊ดๆ ได้ น้องหมู จ้า ยังไม่ได้รางวัลนะ!"
+      speechMiss: "ได้น้องหมู อู๊ด อู๊ด กินแห้วไปก่อนนะ"
     },
     {
       id: "donkey",
@@ -90,7 +90,7 @@ window.AnimalsArt = (function () {
       isGoat: false,
       soundKey: "donkey",
       taunt: "ฮีฮ่อ! หน้าคล้ายม้าแต่ไม่ใช่แพะนะจ๊ะ",
-      speechMiss: "ได้ น้องลา จ้า ยังไม่ได้รางวัลนะ!"
+      speechMiss: "ได้น้องลา หน้าคล้ายแต่ไม่ใช่แพะจ้า"
     }
   ];
 
