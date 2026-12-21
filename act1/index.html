@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>ขอบคุณสมาชิก 1414Plus - อำลามะเมีย เชียร์มะแม 2570</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=20261221a" />
 </head>
 <body>
   <canvas id="fx-canvas"></canvas>
@@ -105,6 +105,7 @@
       <h2 class="main-heading" style="font-size: 1.45rem;">เขย่าน้อง Animal ลุ้นปีแพะ</h2>
 
       <div id="g1-stage" class="g1-stage">
+        <span id="g1-shake-counter" class="g1-shake-counter hidden" aria-hidden="true">0</span>
         <div id="g1-box" class="g1-box">🎁</div>
         <div id="g1-reveal" class="animal-reveal-wrap hidden">
           <div id="g1-animal-art"></div>
@@ -117,17 +118,8 @@
         🎲 เขย่ามือถือ หรือ กดปุ่มนี้เพื่อสุ่ม!
       </button>
 
-      <div class="g1-gear-row">
+      <div class="g1-gear-row" style="justify-content: center;">
         <span id="g1-hint-text">เขย่าแล้วหยุดเพื่อเปิดกล่องลุ้นน้องแพะ!</span>
-        <button id="btn-g1-gear" class="gear-btn" type="button">⚙️ โอกาสแพะ: <span id="g1-rate-label">5%</span></button>
-      </div>
-
-      <div id="g1-settings-box" class="g1-settings-box hidden">
-        <span style="font-weight:800; font-size:0.85rem;">ปรับโอกาสออกแพะ:</span>
-        <button class="btn-secondary g1-rate-opt" data-rate="5" type="button">5%</button>
-        <button class="btn-secondary g1-rate-opt" data-rate="10" type="button">10%</button>
-        <button class="btn-secondary g1-rate-opt" data-rate="15" type="button">15%</button>
-        <button class="btn-secondary g1-rate-opt" data-rate="20" type="button">20%</button>
       </div>
     </div>
   </section>
@@ -153,7 +145,7 @@
 
       <div class="g2-controls">
         <label>เริ่มที่ <strong>1</strong> ถึง</label>
-        <input id="g2-max-input" class="g2-max-input" type="number" min="2" max="999" value="50" />
+        <input id="g2-max-input" class="g2-max-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="50" aria-label="ตัวเลขปลายทาง" />
         <button id="btn-g2-reset" class="btn-secondary" type="button">🔄 Reset</button>
       </div>
 
@@ -191,15 +183,11 @@
           <div id="g3-meter-fill" class="g3-meter-fill"></div>
         </div>
       </div>
-
-      <button id="btn-g3-reset" class="btn-primary btn-gold hidden" type="button">
-        🔁 ท้าดวลรอบใหม่!
-      </button>
     </div>
   </section>
 
-  <script src="animals.js"></script>
-  <script src="audio.js"></script>
-  <script src="app.js"></script>
+  <script src="animals.js?v=20261221a"></script>
+  <script src="audio.js?v=20261221a"></script>
+  <script src="app.js?v=20261221a"></script>
 </body>
 </html>

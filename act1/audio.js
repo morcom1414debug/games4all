@@ -40,7 +40,15 @@ window.PartyAudio = (function () {
     miss_flush: "sounds/miss_flush.mp3",
     miss_drop: "sounds/miss_drop.mp3",
     miss_twang: "sounds/miss_twang.mp3",
-    miss_voc: "sounds/miss_voc.mp3"
+    miss_voc: "sounds/miss_voc.mp3",
+    miss_aarg: "sounds/miss_aarg.mp3",
+    miss_cartdrum: "sounds/miss_cartdrum.mp3",
+    miss_descdrum: "sounds/miss_descdrum.mp3",
+    miss_plasbnce: "sounds/miss_plasbnce.mp3",
+    miss_squeek: "sounds/miss_squeek.mp3",
+    miss_fltfinal: "sounds/miss_fltfinal.mp3",
+    miss_gong: "sounds/miss_gong.mp3",
+    miss_longhorn: "sounds/miss_longhorn.mp3"
   };
 
   let ctx = null;

@@ -172,7 +172,10 @@
 
   btnHome.addEventListener("click", () => {
     PartyAudio.play("pop");
-    window.location.href = "../index.html";
+    try {
+      sessionStorage.removeItem("act2570_sheet_logged");
+    } catch (e) {}
+    window.location.href = "https://tabgroup.tab.or.th/games4all/";
   });
 
   btnBackMenu.addEventListener("click", () => {
@@ -212,13 +215,15 @@
   });
 
   // ==================== GAME 1: ANIMAL SHAKE ====================
-  let g1GoatRate = 5; // Default 5%
+  const G1_GOAT_RATE = 18;
   let g1State = "idle"; // idle | shaking | cooldown
   let g1StopTimer = null;
   let g1CooldownTimer = null;
   let g1LastShakeSfx = 0;
   let g1LastAnimalSfx = 0;
-  const G1_SHAKE_ANIMALS = ["dog", "cat", "duck", "frog", "pig", "cow"];
+  let g1LastCountAt = 0;
+  let g1ShakeCount = 0;
+  const G1_SHAKE_ANIMALS = AnimalsArt.ANIMAL_LIST.map((a) => a.soundKey).concat(["goat_baby"]);
 
   const g1Stage = document.getElementById("g1-stage");
   const g1Box = document.getElementById("g1-box");
@@ -227,28 +232,16 @@
   const g1ResultTitle = document.getElementById("g1-result-title");
   const g1ResultSub = document.getElementById("g1-result-sub");
   const btnG1Play = document.getElementById("btn-g1-play");
-  const g1RateLabel = document.getElementById("g1-rate-label");
-  const g1SettingsBox = document.getElementById("g1-settings-box");
-
-  document.getElementById("btn-g1-gear").addEventListener("click", () => {
-    PartyAudio.play("pop");
-    g1SettingsBox.classList.toggle("hidden");
-  });
-
-  document.querySelectorAll(".g1-rate-opt").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      g1GoatRate = Number(btn.dataset.rate) || 5;
-      g1RateLabel.textContent = g1GoatRate + "%";
-      g1SettingsBox.classList.add("hidden");
-      PartyAudio.play("chime");
-    });
-  });
+  const g1ShakeCounter = document.getElementById("g1-shake-counter");
 
   function resetGame1Idle() {
     clearTimeout(g1StopTimer);
     clearInterval(g1CooldownTimer);
     g1CooldownTimer = null;
     g1State = "idle";
+    g1ShakeCount = 0;
+    g1ShakeCounter.textContent = "0";
+    g1ShakeCounter.classList.add("hidden");
     btnG1Play.disabled = false;
     btnG1Play.textContent = "🎲 เขย่ามือถือ หรือ กดปุ่มนี้เพื่อสุ่ม!";
     g1Stage.classList.remove("goat-win-bg");
@@ -258,7 +251,7 @@
 
   function startGame1Cooldown() {
     clearInterval(g1CooldownTimer);
-    let sec = 10;
+    let sec = 8;
     btnG1Play.disabled = true;
     btnG1Play.textContent = `⏳ รออีก ${sec} วินาที...`;
     g1CooldownTimer = setInterval(() => {
@@ -275,8 +268,12 @@
     }, 1000);
   }
 
-  function startGame1Shake() {
+  function startGame1Shake(fromMotion) {
     if (g1State === "cooldown") return;
+    if (g1State !== "shaking") {
+      g1ShakeCount = 0;
+      g1ShakeCounter.textContent = "0";
+    }
     g1State = "shaking";
     g1Stage.classList.remove("goat-win-bg");
     g1Box.classList.remove("hidden");
@@ -284,6 +281,13 @@
     g1Reveal.classList.add("hidden");
 
     const now = Date.now();
+    if (fromMotion && now - g1LastCountAt >= 105) {
+      g1LastCountAt = now;
+      g1ShakeCount += 1;
+      g1ShakeCounter.textContent = String(g1ShakeCount);
+      g1ShakeCounter.classList.remove("hidden");
+    }
+
     if (now - g1LastShakeSfx > 280) {
       g1LastShakeSfx = now;
       PartyAudio.play("shake", { volume: 0.95 });
@@ -307,7 +311,7 @@
     startGame1Cooldown();
 
     const roll = Math.random() * 100;
-    const isGoat = roll < g1GoatRate;
+    const isGoat = g1ShakeCount === 70 || roll < G1_GOAT_RATE;
     const nonGoats = AnimalsArt.ANIMAL_LIST.filter((a) => !a.isGoat);
     const chosen = isGoat
       ? AnimalsArt.ANIMAL_LIST.find((a) => a.isGoat)
@@ -336,14 +340,16 @@
       setTimeout(() => PartyAudio.speak(chosen.speechWin, 1.25), 1450);
     } else {
       const missPool = [
-        "boing",
-        "funny_miss",
-        "bonk",
-        "miss_cricket",
-        "miss_honk",
+        "miss_aarg",
+        "miss_cartdrum",
+        "miss_descdrum",
+        "miss_plasbnce",
+        "miss_squeek",
+        "miss_fltfinal",
+        "miss_gong",
+        "miss_longhorn",
         "miss_flush",
         "miss_drop",
-        "miss_twang",
         "miss_voc"
       ];
       const missSfx = missPool[Math.floor(Math.random() * missPool.length)];
@@ -355,8 +361,8 @@
       g1ResultSub.textContent = chosen.taunt;
 
       PartyAudio.play(chosen.soundKey, { volume: 1.0 });
-      setTimeout(() => PartyAudio.play(missSfx, { volume: 1.0 }), 550);
-      setTimeout(() => PartyAudio.speak(chosen.speechMiss, 1.25), 1350);
+      setTimeout(() => PartyAudio.play(missSfx, { volume: 1.3 }), 650);
+      setTimeout(() => PartyAudio.speak(chosen.speechMiss, 1.25), 1900);
     }
   }
 
@@ -430,7 +436,7 @@
 
   function startGame2Cooldown() {
     clearInterval(g2CooldownTimer);
-    let sec = 10;
+    let sec = 8;
     btnG2Draw.disabled = true;
     btnG2Draw.textContent = `⏳ รออีก ${sec} วินาที...`;
     g2CooldownTimer = setInterval(() => {
@@ -505,6 +511,12 @@
     setTimeout(() => PartyAudio.speak(`หมายเลข ${picked}`, 1.25), 800);
   }
 
+  g2MaxInput.addEventListener("input", () => {
+    const cleaned = g2MaxInput.value.replace(/\D/g, "");
+    if (g2MaxInput.value !== cleaned) {
+      g2MaxInput.value = cleaned;
+    }
+  });
   g2MaxInput.addEventListener("change", initGame2Pool);
   btnG2Reset.addEventListener("click", () => {
     PartyAudio.play("pop");
@@ -525,7 +537,6 @@
   const g3LabelEl = document.getElementById("g3-score-label");
   const g3RankBadge = document.getElementById("g3-rank-badge");
   const g3MeterFill = document.getElementById("g3-meter-fill");
-  const btnG3Reset = document.getElementById("btn-g3-reset");
 
   let g3State = "ready"; // ready | running | finished
   let g3Score = 0;
@@ -533,6 +544,7 @@
   let g3LastHitAt = 0;
   let g3LastGoatSfx = 0;
   let g3Raf = 0;
+  let g3CooldownTimer = null;
   const G3_DURATION_MS = 7000;
 
   function resetGame3() {
@@ -544,7 +556,6 @@
     g3MeterFill.style.height = "0%";
     g3PhoneHint.classList.remove("hidden");
     g3RankBadge.classList.add("hidden");
-    btnG3Reset.classList.add("hidden");
     g3LabelEl.textContent = "เริ่มเขย่าเมื่อไหร่ จับเวลา 7 วินาทีทันที!";
   }
 
@@ -553,6 +564,8 @@
       cancelAnimationFrame(g3Raf);
       g3Raf = 0;
     }
+    clearInterval(g3CooldownTimer);
+    g3CooldownTimer = null;
   }
 
   function tickGame3() {
@@ -568,12 +581,27 @@
     g3Raf = requestAnimationFrame(tickGame3);
   }
 
+  function startGame3Cooldown() {
+    clearInterval(g3CooldownTimer);
+    let sec = 8;
+    g3LabelEl.textContent = `ครั้ง! (รออีก ${sec} วินาทีเพื่อเขย่าใหม่...)`;
+    g3CooldownTimer = setInterval(() => {
+      sec -= 1;
+      if (sec <= 0) {
+        clearInterval(g3CooldownTimer);
+        g3CooldownTimer = null;
+        resetGame3();
+        g3LabelEl.textContent = "พร้อมท้าดวลใหม่! เขย่าเมื่อไหร่ จับเวลา 7 วินาทีทันที!";
+      } else {
+        g3LabelEl.textContent = `ครั้ง! (รออีก ${sec} วินาทีเพื่อเขย่าใหม่...)`;
+      }
+    }, 1000);
+  }
+
   function finishGame3() {
     g3State = "finished";
     stopGame3Loop();
     g3TimerEl.textContent = "0.00 วินาที";
-    g3LabelEl.textContent = "ครั้ง! (หันจอเทียบกับเพื่อนได้เลย)";
-    btnG3Reset.classList.remove("hidden");
 
     let rank = "🔥 มือใหม่หัดเขย่า!";
     if (g3Score >= 75) rank = "⚡ เทพเจ้าแห่งการเขย่า!";
@@ -582,6 +610,7 @@
 
     g3RankBadge.textContent = rank;
     g3RankBadge.classList.remove("hidden");
+    startGame3Cooldown();
 
     PartyAudio.play("whistle", { volume: 1.0 });
     setTimeout(() => PartyAudio.play("finale", { volume: 1.0 }), 250);
@@ -620,11 +649,6 @@
     if (navigator.vibrate) navigator.vibrate(18);
   }
 
-  btnG3Reset.addEventListener("click", () => {
-    PartyAudio.play("pop");
-    resetGame3();
-  });
-
   // ==================== DEVICE MOTION HANDLER ====================
   function onDeviceMotion(e) {
     const acc = e.accelerationIncludingGravity || e.acceleration;
@@ -644,7 +668,7 @@
 
     if (activeScreen === "game1") {
       const g1Threshold = g1State === "shaking" ? 8.5 : 13.5;
-      if (delta > g1Threshold) startGame1Shake();
+      if (delta > g1Threshold) startGame1Shake(true);
     } else if (activeScreen === "game2") {
       const g2Threshold = g2State === "shaking" ? 8.5 : 13.5;
       if (delta > g2Threshold) startGame2Shake(1000);
@@ -653,6 +677,33 @@
     }
   }
 
+  // ==================== GOOGLE SHEET STATS TRACKER ====================
+  function recordPlayStatOnce() {
+    const STAT_KEY = "act2570_sheet_logged";
+    try {
+      const nav =
+        performance.getEntriesByType &&
+        performance.getEntriesByType("navigation")[0];
+      if (nav && nav.type === "reload") return;
+      if (sessionStorage.getItem(STAT_KEY) === "1") return;
+      sessionStorage.setItem(STAT_KEY, "1");
+    } catch (e) {}
+    try {
+      const url =
+        "https://script.google.com/macros/s/AKfycbyXDJunIJPDA3oaMlLxQwvDkhsKMo4q7dC5qioccxAxTBJ_sJ-vBMnRrbXQlfZaD7Kt/exec" +
+        "?game=" +
+        encodeURIComponent("ขอบคุณ 2570") +
+        "&agent=" +
+        encodeURIComponent(navigator.userAgent || "") +
+        "&page=" +
+        encodeURIComponent(window.location.href) +
+        "&sheetname=" +
+        encodeURIComponent("statistics");
+      fetch(url, { mode: "no-cors", keepalive: true }).catch(() => {});
+    } catch (e) {}
+  }
+
   // Initialize
   initMascots();
+  recordPlayStatOnce();
 })();
