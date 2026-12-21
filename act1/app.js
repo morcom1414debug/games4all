@@ -146,10 +146,28 @@
   }
 
   // ==================== PERMISSION & UNLOCK ====================
+  function pickSantaKey() {
+    const pool = ["santa", "santa_2", "santa_3"];
+    let last = "";
+    try {
+      last = localStorage.getItem("act2570_last_santa") || "";
+    } catch (e) {}
+    const candidates = pool.filter((k) => k !== last);
+    const chosen = candidates[Math.floor(Math.random() * candidates.length)] || pool[0];
+    try {
+      localStorage.setItem("act2570_last_santa", chosen);
+    } catch (e) {}
+    return chosen;
+  }
+
   async function requestMotionAndAudio() {
     PartyAudio.unlock();
     PartyAudio.play("pop");
     PartyAudio.startBGM();
+    const santaKey = pickSantaKey();
+    setTimeout(() => {
+      PartyAudio.play(santaKey, { volume: 1.0 });
+    }, 2000);
 
     if (
       typeof DeviceMotionEvent !== "undefined" &&
@@ -194,15 +212,30 @@
     showScreen("menu");
   });
 
+  let lastGameWelcomeKey = "";
+  function playGameWelcomeSanta() {
+    const pool = ["santa_go_1", "santa_go_2", "santa_go_3", "santa_go_4", "santa_go_5"];
+    const candidates = pool.filter((k) => k !== lastGameWelcomeKey);
+    const chosen = candidates[Math.floor(Math.random() * candidates.length)] || pool[0];
+    lastGameWelcomeKey = chosen;
+    setTimeout(() => {
+      if (activeScreen === "game1" || activeScreen === "game2" || activeScreen === "game3") {
+        PartyAudio.play(chosen, { volume: 1.0 });
+      }
+    }, 180);
+  }
+
   // Setup menu cards
   document.getElementById("card-game1").addEventListener("click", () => {
     PartyAudio.play("pop");
     showScreen("game1");
+    playGameWelcomeSanta();
   });
 
   document.getElementById("card-game2").addEventListener("click", () => {
     PartyAudio.play("pop");
     showScreen("game2");
+    playGameWelcomeSanta();
   });
 
   const cardGame3 = document.getElementById("card-game3");
@@ -223,6 +256,7 @@
     resetGame3();
     syncGame3CooldownOnEnter();
     showScreen("game3");
+    playGameWelcomeSanta();
   });
 
   // ==================== GAME 1: ANIMAL SHAKE ====================
@@ -680,9 +714,9 @@
     g3TimerEl.textContent = "0.00 วินาที";
 
     let rank = "🔥 มือใหม่หัดเขย่า!";
-    if (g3Score >= 75) rank = "⚡ เทพเจ้าแห่งการเขย่า!";
-    else if (g3Score >= 55) rank = "🏆 เขย่าสะเทือนศาลเจ้า!";
-    else if (g3Score >= 35) rank = "💪 มือไวใจถึง!";
+    if (g3Score >= 58) rank = "⚡ เทพเจ้าแห่งการเขย่า!";
+    else if (g3Score >= 45) rank = "🏆 เขย่าสะเทือนศาลเจ้า!";
+    else if (g3Score >= 30) rank = "💪 มือไวใจถึง!";
 
     g3RankBadge.textContent = rank;
     g3RankBadge.classList.remove("hidden");
@@ -715,7 +749,7 @@
     g3LastHitAt = now;
     g3Score += 1;
     g3ScoreEl.textContent = String(g3Score);
-    const pct = Math.min(100, (g3Score / 80) * 100);
+    const pct = Math.min(100, (g3Score / 65) * 100);
     g3MeterFill.style.height = pct + "%";
 
     PartyAudio.play("pop", { volume: 0.85 });

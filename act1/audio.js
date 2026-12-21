@@ -48,9 +48,18 @@ window.PartyAudio = (function () {
     miss_squeek: "sounds/miss_squeek.mp3",
     miss_fltfinal: "sounds/miss_fltfinal.mp3",
     miss_gong: "sounds/miss_gong.mp3",
-    miss_longhorn: "sounds/miss_longhorn.mp3"
+    miss_longhorn: "sounds/miss_longhorn.mp3",
+    santa: "sounds/santa.mp3",
+    santa_2: "sounds/santa_2.mp3",
+    santa_3: "sounds/santa_3.mp3",
+    santa_go_1: "sounds/santa_go_1.mp3",
+    santa_go_2: "sounds/santa_go_2.mp3",
+    santa_go_3: "sounds/santa_go_3.mp3",
+    santa_go_4: "sounds/santa_go_4.mp3",
+    santa_go_5: "sounds/santa_go_5.mp3"
   };
 
+  const AUDIO_VER = "?v=20261221p";
   const BGM_TRACKS = [
     "sounds/bgm_newyear_1.mp3",
     "sounds/bgm_newyear_2.mp3",
@@ -102,12 +111,12 @@ window.PartyAudio = (function () {
     const ac = ensureContext();
     BGM_TRACKS.forEach((url) => {
       try {
-        const b = new Audio(url);
+        const b = new Audio(url + AUDIO_VER);
         b.preload = "auto";
       } catch (e) {}
     });
     Object.keys(SOUND_FILES).forEach((key) => {
-      const url = SOUND_FILES[key];
+      const url = SOUND_FILES[key] + AUDIO_VER;
       // Prepare HTMLAudio fallback immediately
       try {
         const el = new Audio(url);
@@ -166,7 +175,7 @@ window.PartyAudio = (function () {
     // Fallback HTMLAudio (for file:// or while buffers are still decoding)
     try {
       const cached = htmlAudioCache[key];
-      const url = SOUND_FILES[key];
+      const url = SOUND_FILES[key] ? SOUND_FILES[key] + AUDIO_VER : "";
       if (!url) return;
       const audio = cached ? cached.cloneNode(true) : new Audio(url);
       audio.volume = Math.min(1.0, Math.max(0.1, vol));
@@ -225,7 +234,7 @@ window.PartyAudio = (function () {
       bgmAudio.preload = "auto";
       bgmAudio.addEventListener("ended", playNextBGM);
     }
-    bgmAudio.src = BGM_TRACKS[idx];
+    bgmAudio.src = BGM_TRACKS[idx] + AUDIO_VER;
     bgmAudio.volume = isDucked ? BGM_DUCK_VOL : BGM_NORMAL_VOL;
     bgmAudio.play().catch(() => {});
   }
