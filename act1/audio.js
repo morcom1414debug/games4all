@@ -61,7 +61,7 @@ window.PartyAudio = (function () {
     cheer_whoo: "sounds/cheer_whoo.mp3"
   };
 
-  const AUDIO_VER = "?v=20261221r";
+  const AUDIO_VER = "?v=20261221t";
   const BGM_TRACKS = [
     "sounds/bgm_newyear_1.mp3",
     "sounds/bgm_newyear_2.mp3",
@@ -81,6 +81,7 @@ window.PartyAudio = (function () {
   let bgmLastIdx = -1;
   let bgmEnabled = true;
   let isDucked = false;
+  let activeSpeakCancel = null;
 
   function ensureContext() {
     if (!ctx) {
@@ -217,6 +218,9 @@ window.PartyAudio = (function () {
   }
 
   function stopTTS() {
+    if (typeof activeSpeakCancel === "function") {
+      activeSpeakCancel();
+    }
     if (!("speechSynthesis" in window)) return;
     try {
       window.speechSynthesis.cancel();
@@ -285,19 +289,31 @@ window.PartyAudio = (function () {
   }
 
   function speak(text, rate, onDone) {
+    if (typeof activeSpeakCancel === "function") {
+      activeSpeakCancel();
+    }
     if (!("speechSynthesis" in window) || !text) {
       if (typeof onDone === "function") onDone();
       return;
     }
     let finished = false;
     let safetyTimer = null;
+    const cancel = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(safetyTimer);
+      if (activeSpeakCancel === cancel) activeSpeakCancel = null;
+      setDuck(false);
+    };
     const finish = () => {
       if (finished) return;
       finished = true;
       clearTimeout(safetyTimer);
+      if (activeSpeakCancel === cancel) activeSpeakCancel = null;
       setDuck(false);
       if (typeof onDone === "function") onDone();
     };
+    activeSpeakCancel = cancel;
     try {
       if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
         window.speechSynthesis.cancel();
@@ -314,7 +330,9 @@ window.PartyAudio = (function () {
         null;
       if (thVoice) u.voice = thVoice;
 
-      u.onstart = () => setDuck(true);
+      u.onstart = () => {
+        if (!finished) setDuck(true);
+      };
       u.onend = finish;
       u.onerror = finish;
       safetyTimer = setTimeout(finish, 3200);

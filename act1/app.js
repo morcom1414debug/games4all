@@ -207,8 +207,9 @@
   });
 
   btnBackMenu.addEventListener("click", () => {
-    PartyAudio.play("pop");
+    PartyAudio.stopAllSFX();
     PartyAudio.stopTTS();
+    PartyAudio.play("pop");
     showScreen("menu");
   });
 
@@ -260,10 +261,15 @@
   });
 
   // ==================== GAME 1: ANIMAL SHAKE ====================
+  const G1_BTN_IDLE_TEXT = "🎲 เขย่ามือถือ หรือ กดปุ่มเพื่อเริ่มเขย่า";
+  const G1_BTN_SHAKING_TEXT = "🛑 กำลังเขย่า... กดอีกครั้งเพื่อหยุด!";
   const G1_GOAT_RATE = 20;
   let g1State = "idle"; // idle | shaking | cooldown
+  let g1ButtonShaking = false;
+  let g1BtnShakeInterval = null;
   let g1StopTimer = null;
   let g1CooldownTimer = null;
+  let g1ResultTimers = [];
   let g1LastShakeSfx = 0;
   let g1LastAnimalSfx = 0;
   let g1LastCountAt = 0;
@@ -302,8 +308,24 @@
     } catch (e) {}
   }
 
+  function stopGame1ButtonShake() {
+    if (g1BtnShakeInterval) {
+      clearInterval(g1BtnShakeInterval);
+      g1BtnShakeInterval = null;
+    }
+    g1ButtonShaking = false;
+  }
+
+  function clearTimerList(list) {
+    while (list.length > 0) {
+      clearTimeout(list.pop());
+    }
+  }
+
   function resetGame1Idle() {
     clearTimeout(g1StopTimer);
+    clearTimerList(g1ResultTimers);
+    stopGame1ButtonShake();
     clearInterval(g1CooldownTimer);
     g1CooldownTimer = null;
     g1State = "idle";
@@ -311,7 +333,8 @@
     g1ShakeCounter.textContent = "0";
     g1ShakeCounter.classList.add("hidden");
     btnG1Play.disabled = false;
-    btnG1Play.textContent = "🎲 เขย่ามือถือ หรือ กดปุ่มนี้เพื่อสุ่ม!";
+    btnG1Play.setAttribute("aria-pressed", "false");
+    btnG1Play.textContent = G1_BTN_IDLE_TEXT;
     g1Stage.classList.remove("goat-win-bg");
     g1Box.classList.remove("hidden", "shaking");
     g1Reveal.classList.add("hidden");
@@ -328,10 +351,12 @@
   }
 
   function startGame1Cooldown(overrideSec) {
+    stopGame1ButtonShake();
     clearInterval(g1CooldownTimer);
     let sec = typeof overrideSec === "number" ? overrideSec : 8;
     if (typeof overrideSec !== "number") setCooldownUntil(G1_CD_KEY, sec);
     btnG1Play.disabled = true;
+    btnG1Play.setAttribute("aria-pressed", "false");
     btnG1Play.textContent = `⏳ รออีก ${sec} วินาที...`;
     g1CooldownTimer = setInterval(() => {
       sec -= 1;
@@ -340,7 +365,8 @@
         g1CooldownTimer = null;
         g1State = "idle";
         btnG1Play.disabled = false;
-        btnG1Play.textContent = "🎲 เขย่ามือถือ หรือ กดปุ่มนี้เพื่อสุ่ม!";
+        btnG1Play.setAttribute("aria-pressed", "false");
+        btnG1Play.textContent = G1_BTN_IDLE_TEXT;
       } else {
         btnG1Play.textContent = `⏳ รออีก ${sec} วินาที...`;
       }
@@ -377,12 +403,17 @@
       PartyAudio.play(randKey, { volume: 0.72 });
     }
 
-    clearTimeout(g1StopTimer);
-    g1StopTimer = setTimeout(revealGame1, 1000);
+    if (!g1ButtonShaking) {
+      clearTimeout(g1StopTimer);
+      g1StopTimer = setTimeout(revealGame1, 1000);
+    }
   }
 
   function revealGame1() {
-    if (g1State === "cooldown") return;
+    if (g1State !== "shaking") return;
+    clearTimeout(g1StopTimer);
+    clearTimerList(g1ResultTimers);
+    stopGame1ButtonShake();
     g1State = "cooldown";
     PartyAudio.stopAllSFX();
     g1Box.classList.remove("shaking");
@@ -415,9 +446,17 @@
       g1ResultSub.textContent = chosen.taunt;
 
       PartyAudio.play("goat", { volume: 1.0 });
-      setTimeout(() => PartyAudio.play("fanfare", { volume: 1.0 }), 320);
+      g1ResultTimers.push(
+        setTimeout(() => {
+          if (activeScreen === "game1") PartyAudio.play("fanfare", { volume: 1.0 });
+        }, 320)
+      );
       spawnFireworks(7);
-      setTimeout(() => PartyAudio.speak(chosen.speechWin, 1.25), 1450);
+      g1ResultTimers.push(
+        setTimeout(() => {
+          if (activeScreen === "game1") PartyAudio.speak(chosen.speechWin, 1.25);
+        }, 1450)
+      );
     } else {
       const missPool = [
         "miss_aarg",
@@ -441,20 +480,46 @@
       g1ResultSub.textContent = chosen.taunt;
 
       PartyAudio.play(chosen.soundKey, { volume: 1.0 });
-      setTimeout(() => PartyAudio.play(missSfx, { volume: 1.3 }), 650);
-      setTimeout(() => PartyAudio.speak(chosen.speechMiss, 1.25), 1900);
+      g1ResultTimers.push(
+        setTimeout(() => {
+          if (activeScreen === "game1") PartyAudio.play(missSfx, { volume: 1.3 });
+        }, 650)
+      );
+      g1ResultTimers.push(
+        setTimeout(() => {
+          if (activeScreen === "game1") PartyAudio.speak(chosen.speechMiss, 1.25);
+        }, 1900)
+      );
     }
   }
 
+  btnG1Play.addEventListener("keydown", (e) => {
+    if (e.repeat && (e.key === " " || e.key === "Enter")) {
+      e.preventDefault();
+    }
+  });
+
   btnG1Play.addEventListener("click", (e) => {
     if (e && e.isTrusted === false) return;
-    if (g1State === "shaking" || g1State === "cooldown") return;
+    if (g1State === "cooldown") return;
+    if (g1State === "shaking") {
+      revealGame1();
+      return;
+    }
     resetGame1Idle();
-    g1State = "shaking";
-    g1Box.classList.add("shaking");
-    PartyAudio.play("shake");
-    clearTimeout(g1StopTimer);
-    g1StopTimer = setTimeout(revealGame1, 800);
+    g1LastShakeSfx = 0;
+    g1LastAnimalSfx = 0;
+    g1ButtonShaking = true;
+    btnG1Play.setAttribute("aria-pressed", "true");
+    btnG1Play.textContent = G1_BTN_SHAKING_TEXT;
+    startGame1Shake(false);
+    g1BtnShakeInterval = setInterval(() => {
+      if (g1State !== "shaking" || !g1ButtonShaking) {
+        stopGame1ButtonShake();
+        return;
+      }
+      startGame1Shake(false);
+    }, 320);
   });
 
   // ==================== GAME 2: LUCKY NUMBER CABINET ====================
@@ -467,19 +532,34 @@
   const btnG2Draw = document.getElementById("btn-g2-draw");
   const btnG2Reset = document.getElementById("btn-g2-reset");
 
+  const G2_BTN_IDLE_TEXT = "🎰 เขย่ามือถือ หรือ กดปุ่มเพื่อเริ่มเขย่า";
+  const G2_BTN_SHAKING_TEXT = "🛑 กำลังเขย่า... กดอีกครั้งเพื่อหยุด!";
   let g2Pool = [];
   let g2Drawn = [];
   let g2State = "idle"; // idle | shaking | cooldown
+  let g2ButtonShaking = false;
+  let g2BtnShakeInterval = null;
   let g2StopTimer = null;
   let g2RollInterval = null;
   let g2CooldownTimer = null;
+  let g2ResultTimers = [];
   let g2LastShakeSfx = 0;
   let g2LastHorseSfx = 0;
 
   const G2_CD_KEY = "act2570_g2_cd_until";
 
+  function stopGame2ButtonShake() {
+    if (g2BtnShakeInterval) {
+      clearInterval(g2BtnShakeInterval);
+      g2BtnShakeInterval = null;
+    }
+    g2ButtonShaking = false;
+  }
+
   function clearGame2Timers() {
     clearTimeout(g2StopTimer);
+    clearTimerList(g2ResultTimers);
+    stopGame2ButtonShake();
     clearInterval(g2RollInterval);
     clearInterval(g2CooldownTimer);
     g2StopTimer = null;
@@ -488,10 +568,22 @@
     g2MaxInput.disabled = false;
     btnG2Reset.disabled = false;
     if (g2State !== "idle") {
+      const wasShaking = g2State === "shaking";
       g2State = "idle";
       g2NumberEl.classList.remove("rolling");
       btnG2Draw.disabled = false;
-      btnG2Draw.textContent = "🎰 กดหมุนตู้ หรือ เขย่ามือถือ!";
+      btnG2Draw.setAttribute("aria-pressed", "false");
+      btnG2Draw.textContent = G2_BTN_IDLE_TEXT;
+      if (wasShaking) {
+        if (g2Drawn.length > 0) {
+          g2NumberEl.textContent = String(g2Drawn[0]);
+          g2StatusEl.textContent = `ออกล่าสุดหมายเลข ${g2Drawn[0]}`;
+        } else {
+          const maxVal = parseInt(g2MaxInput.value, 10) || 50;
+          g2NumberEl.textContent = "--";
+          g2StatusEl.textContent = `พร้อมสุ่มเลข 1 ถึง ${maxVal}`;
+        }
+      }
     }
   }
 
@@ -528,12 +620,14 @@
   }
 
   function startGame2Cooldown(overrideSec) {
+    stopGame2ButtonShake();
     clearInterval(g2CooldownTimer);
     let sec = typeof overrideSec === "number" ? overrideSec : 8;
     if (typeof overrideSec !== "number") setCooldownUntil(G2_CD_KEY, sec);
     g2MaxInput.disabled = false;
     btnG2Reset.disabled = false;
     btnG2Draw.disabled = true;
+    btnG2Draw.setAttribute("aria-pressed", "false");
     btnG2Draw.textContent = `⏳ รออีก ${sec} วินาที...`;
     g2CooldownTimer = setInterval(() => {
       sec -= 1;
@@ -542,7 +636,8 @@
         g2CooldownTimer = null;
         g2State = "idle";
         btnG2Draw.disabled = false;
-        btnG2Draw.textContent = "🎰 กดหมุนตู้ หรือ เขย่ามือถือ!";
+        btnG2Draw.setAttribute("aria-pressed", "false");
+        btnG2Draw.textContent = G2_BTN_IDLE_TEXT;
       } else {
         btnG2Draw.textContent = `⏳ รออีก ${sec} วินาที...`;
       }
@@ -552,6 +647,7 @@
   function startGame2Shake(stopDelayMs) {
     if (g2State === "cooldown") return;
     if (g2Pool.length === 0) {
+      stopGame2ButtonShake();
       PartyAudio.play("bonk");
       g2StatusEl.textContent = "สุ่มครบทุกเลขแล้ว! กด Reset เพื่อเริ่มใหม่";
       PartyAudio.speak("ออกครบทุกเลขแล้วครับ", 1.25);
@@ -583,8 +679,10 @@
       PartyAudio.play("horse", { volume: 0.78 });
     }
 
-    clearTimeout(g2StopTimer);
-    g2StopTimer = setTimeout(revealGame2, typeof stopDelayMs === "number" ? stopDelayMs : 1000);
+    if (!g2ButtonShaking) {
+      clearTimeout(g2StopTimer);
+      g2StopTimer = setTimeout(revealGame2, typeof stopDelayMs === "number" ? stopDelayMs : 1000);
+    }
   }
 
   let g2LastCelebrateKey = "";
@@ -600,8 +698,11 @@
 
   function revealGame2() {
     if (g2State !== "shaking") return;
+    clearTimeout(g2StopTimer);
+    stopGame2ButtonShake();
     clearInterval(g2RollInterval);
     g2RollInterval = null;
+    PartyAudio.stopAllSFX();
     g2State = "cooldown";
     startGame2Cooldown();
 
@@ -617,9 +718,13 @@
 
     PartyAudio.play("bell", { volume: 1.0 });
     spawnFireworks(2);
-    setTimeout(() => {
-      PartyAudio.speak(`หมายเลข ${picked}`, 1.25, playGame2Celebration);
-    }, 800);
+    g2ResultTimers.push(
+      setTimeout(() => {
+        if (activeScreen === "game2") {
+          PartyAudio.speak(`หมายเลข ${picked}`, 1.25, playGame2Celebration);
+        }
+      }, 800)
+    );
   }
 
   g2MaxInput.addEventListener("input", () => {
@@ -634,11 +739,35 @@
     initGame2Pool();
     PartyAudio.speak("ล้างกระดานแล้ว สุ่มใหม่ได้เลย", 1.25);
   });
+  btnG2Draw.addEventListener("keydown", (e) => {
+    if (e.repeat && (e.key === " " || e.key === "Enter")) {
+      e.preventDefault();
+    }
+  });
   btnG2Draw.addEventListener("click", (e) => {
     if (e && e.isTrusted === false) return;
-    if (g2State === "shaking" || g2State === "cooldown") return;
-    PartyAudio.play("drumroll", { volume: 1.0 });
-    startGame2Shake(950);
+    if (g2State === "cooldown") return;
+    if (g2State === "shaking") {
+      revealGame2();
+      return;
+    }
+    if (g2Pool.length === 0) {
+      startGame2Shake(null);
+      return;
+    }
+    g2LastShakeSfx = 0;
+    g2LastHorseSfx = 0;
+    g2ButtonShaking = true;
+    btnG2Draw.setAttribute("aria-pressed", "true");
+    btnG2Draw.textContent = G2_BTN_SHAKING_TEXT;
+    startGame2Shake(null);
+    g2BtnShakeInterval = setInterval(() => {
+      if (g2State !== "shaking" || !g2ButtonShaking) {
+        stopGame2ButtonShake();
+        return;
+      }
+      startGame2Shake(null);
+    }, 320);
   });
   initGame2Pool();
 
@@ -657,6 +786,7 @@
   let g3LastGoatSfx = 0;
   let g3Raf = 0;
   let g3CooldownTimer = null;
+  let g3ResultTimers = [];
   const G3_DURATION_MS = 7000;
 
   function resetGame3() {
@@ -678,6 +808,7 @@
     }
     clearInterval(g3CooldownTimer);
     g3CooldownTimer = null;
+    clearTimerList(g3ResultTimers);
   }
 
   function tickGame3() {
@@ -744,22 +875,34 @@
       if (activeScreen !== "game3") return;
       if (finalScore >= 58) {
         PartyAudio.play("fanfare", { volume: 1.0 });
-        setTimeout(() => PartyAudio.play("applause", { volume: 1.0 }), 180);
-        setTimeout(() => PartyAudio.play("cheer_whoo", { volume: 1.0 }), 380);
+        g3ResultTimers.push(setTimeout(() => {
+          if (activeScreen === "game3") PartyAudio.play("applause", { volume: 1.0 });
+        }, 180));
+        g3ResultTimers.push(setTimeout(() => {
+          if (activeScreen === "game3") PartyAudio.play("cheer_whoo", { volume: 1.0 });
+        }, 380));
       } else if (finalScore >= 45) {
         PartyAudio.play("applause", { volume: 1.0 });
-        setTimeout(() => PartyAudio.play("finale", { volume: 0.95 }), 220);
+        g3ResultTimers.push(setTimeout(() => {
+          if (activeScreen === "game3") PartyAudio.play("finale", { volume: 0.95 });
+        }, 220));
       } else if (finalScore >= 30) {
         PartyAudio.play("cheer_whoo", { volume: 1.0 });
-        setTimeout(() => PartyAudio.play("chime", { volume: 0.95 }), 200);
+        g3ResultTimers.push(setTimeout(() => {
+          if (activeScreen === "game3") PartyAudio.play("chime", { volume: 0.95 });
+        }, 200));
       } else {
         PartyAudio.play(Math.random() < 0.5 ? "miss_voc" : "boing", { volume: 0.95 });
       }
     };
 
-    setTimeout(() => {
-      PartyAudio.speak(`หมดเวลา ได้ ${finalScore} ครั้งครับ`, 1.25, playTieredCongrats);
-    }, 950);
+    g3ResultTimers.push(
+      setTimeout(() => {
+        if (activeScreen === "game3") {
+          PartyAudio.speak(`หมดเวลา ได้ ${finalScore} ครั้งครับ`, 1.25, playTieredCongrats);
+        }
+      }, 950)
+    );
   }
 
   function registerGame3Shake() {
