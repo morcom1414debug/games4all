@@ -51,11 +51,23 @@ window.PartyAudio = (function () {
     miss_longhorn: "sounds/miss_longhorn.mp3"
   };
 
+  const BGM_TRACKS = [
+    "sounds/bgm_newyear_1.mp3",
+    "sounds/bgm_newyear_2.mp3",
+    "sounds/bgm_newyear_3.mp3"
+  ];
+  const BGM_NORMAL_VOL = 0.2;
+  const BGM_DUCK_VOL = 0.04;
+
   let ctx = null;
   let masterGain = null;
   const buffers = {};
   const htmlAudioCache = {};
   let preloaded = false;
+  let bgmAudio = null;
+  let bgmLastIdx = -1;
+  let bgmEnabled = true;
+  let isDucked = false;
 
   function ensureContext() {
     if (!ctx) {
@@ -70,7 +82,7 @@ window.PartyAudio = (function () {
         compressor.release.setValueAtTime(0.15, ctx.currentTime);
 
         masterGain = ctx.createGain();
-        masterGain.gain.setValueAtTime(1.15, ctx.currentTime);
+        masterGain.gain.setValueAtTime(0.85, ctx.currentTime);
 
         masterGain.connect(compressor);
         compressor.connect(ctx.destination);
@@ -86,6 +98,12 @@ window.PartyAudio = (function () {
     if (preloaded) return;
     preloaded = true;
     const ac = ensureContext();
+    BGM_TRACKS.forEach((url) => {
+      try {
+        const b = new Audio(url);
+        b.preload = "auto";
+      } catch (e) {}
+    });
     Object.keys(SOUND_FILES).forEach((key) => {
       const url = SOUND_FILES[key];
       // Prepare HTMLAudio fallback immediately
@@ -172,10 +190,63 @@ window.PartyAudio = (function () {
     } catch (e) {}
   }
 
+  function playNextBGM() {
+    if (!bgmEnabled || BGM_TRACKS.length === 0) return;
+    let idx = Math.floor(Math.random() * BGM_TRACKS.length);
+    if (BGM_TRACKS.length > 1 && idx === bgmLastIdx) {
+      idx = (idx + 1) % BGM_TRACKS.length;
+    }
+    bgmLastIdx = idx;
+
+    if (!bgmAudio) {
+      bgmAudio = new Audio();
+      bgmAudio.preload = "auto";
+      bgmAudio.addEventListener("ended", playNextBGM);
+    }
+    bgmAudio.src = BGM_TRACKS[idx];
+    bgmAudio.volume = isDucked ? BGM_DUCK_VOL : BGM_NORMAL_VOL;
+    bgmAudio.play().catch(() => {});
+  }
+
+  function startBGM() {
+    if (!bgmEnabled) return;
+    if (bgmAudio && !bgmAudio.paused && bgmAudio.src) return;
+    playNextBGM();
+  }
+
+  function toggleBGM() {
+    bgmEnabled = !bgmEnabled;
+    if (!bgmEnabled) {
+      if (bgmAudio) {
+        try {
+          bgmAudio.pause();
+        } catch (e) {}
+      }
+    } else {
+      if (bgmAudio && bgmAudio.src) {
+        bgmAudio.volume = isDucked ? BGM_DUCK_VOL : BGM_NORMAL_VOL;
+        bgmAudio.play().catch(() => {});
+      } else {
+        playNextBGM();
+      }
+    }
+    return bgmEnabled;
+  }
+
+  function isBGMEnabled() {
+    return bgmEnabled;
+  }
+
   function setDuck(ducked) {
+    isDucked = !!ducked;
+    if (bgmAudio) {
+      try {
+        bgmAudio.volume = isDucked ? BGM_DUCK_VOL : BGM_NORMAL_VOL;
+      } catch (e) {}
+    }
     if (!ctx || !masterGain) return;
     try {
-      const target = ducked ? 0.35 : 1.15;
+      const target = ducked ? 0.2 : 0.85;
       masterGain.gain.setTargetAtTime(target, ctx.currentTime, 0.04);
     } catch (e) {}
   }
@@ -213,6 +284,9 @@ window.PartyAudio = (function () {
     unlock,
     play,
     speak,
-    stopTTS
+    stopTTS,
+    startBGM,
+    toggleBGM,
+    isBGMEnabled
   };
 })();

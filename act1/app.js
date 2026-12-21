@@ -10,6 +10,7 @@
   };
 
   const btnHome = document.getElementById("btn-home");
+  const btnBgmToggle = document.getElementById("btn-bgm-toggle");
   const btnBackMenu = document.getElementById("btn-back-menu");
   const btnAgree = document.getElementById("btn-agree");
 
@@ -95,6 +96,8 @@
     const inGame = name === "game1" || name === "game2" || name === "game3";
     btnHome.classList.toggle("hidden", inGame);
     btnBackMenu.classList.toggle("hidden", !inGame);
+    btnBgmToggle.classList.toggle("hidden", name === "welcome");
+    btnBgmToggle.classList.toggle("in-game", inGame);
 
     if (name !== "game3") stopGame3Loop();
     if (name === "game1") syncGame1CooldownOnEnter();
@@ -167,8 +170,14 @@
     }
 
     PartyAudio.play("chime", { volume: 0.9 });
+    PartyAudio.startBGM();
     showScreen("menu");
   }
+
+  btnBgmToggle.addEventListener("click", () => {
+    const on = PartyAudio.toggleBGM();
+    btnBgmToggle.textContent = on ? "🎵" : "🔇";
+  });
 
   btnAgree.addEventListener("click", requestMotionAndAudio);
 
