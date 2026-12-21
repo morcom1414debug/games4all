@@ -56,8 +56,8 @@ window.PartyAudio = (function () {
     "sounds/bgm_newyear_2.mp3",
     "sounds/bgm_newyear_3.mp3"
   ];
-  const BGM_NORMAL_VOL = 0.1;
-  const BGM_DUCK_VOL = 0.02;
+  const BGM_NORMAL_VOL = 0.05;
+  const BGM_DUCK_VOL = 0.01;
 
   let ctx = null;
   let masterGain = null;
