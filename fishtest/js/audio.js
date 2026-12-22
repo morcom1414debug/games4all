@@ -94,7 +94,7 @@ window.AudioEngine = (function () {
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
-  const AUDIO_VERSION = "20261222k";
+  const AUDIO_VERSION = "20261222l";
 
   const EN_SOCIAL_VOICE_MAP = {
     "social/admin_broadcast.mp3": "social/admin_broadcast_en.mp3",
@@ -320,6 +320,8 @@ window.AudioEngine = (function () {
         ? 1.05
         : bgmOverrideTrack === "environment/bgm_catgarden.mp3"
         ? 0.65
+        : bgmOverrideTrack && bgmOverrideTrack.startsWith("mystery/bgm_newyear_")
+        ? 0.55
         : bgmOverrideTrack
         ? 0.85
         : 0.75;
@@ -562,6 +564,9 @@ window.AudioEngine = (function () {
       "environment/bgm_shrine.mp3",
       "environment/bgm_temple.mp3",
       "environment/bgm_catgarden.mp3",
+      "mystery/bgm_newyear_1.mp3",
+      "mystery/bgm_newyear_2.mp3",
+      "mystery/bgm_newyear_3.mp3",
       "mystery/welcome_mystery_th_1.mp3",
       "mystery/welcome_mystery_th_2.mp3",
       "mystery/welcome_mystery_th_3.mp3",

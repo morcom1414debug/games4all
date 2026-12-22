@@ -65,6 +65,7 @@ window.MysteryBox = (function () {
   let travelRaf = 0;
   let confettiRaf = 0;
   let lastWelcomeIdx = -1;
+  let lastBgmIdx = -1;
   let onCoinsChangedCb = null;
 
   function isEn() {
@@ -387,13 +388,16 @@ window.MysteryBox = (function () {
     AudioEngine.play(`mystery/welcome_mystery_${lang}_${idx}.mp3`, "alerts", { duck: true, volume: 1.0 });
   }
 
-  function cleanup() {
+  function cleanup(preserveBgm = false) {
     active = false;
     shaking = false;
     cooldownUntil = 0;
     cancelSpeech();
     clearResultTimers();
     clearCooldownTimer();
+    if (!preserveBgm && window.AudioEngine && typeof AudioEngine.setBgmOverride === "function") {
+      AudioEngine.setBgmOverride(null);
+    }
     if (motionHandler && typeof window !== "undefined") {
       window.removeEventListener("devicemotion", motionHandler);
       motionHandler = null;
@@ -670,10 +674,17 @@ window.MysteryBox = (function () {
   }
 
   function mount(bodyEl, options = {}) {
-    cleanup();
+    cleanup(true);
     ensureFxStyles();
     active = true;
     onCoinsChangedCb = typeof options.onCoinsChanged === "function" ? options.onCoinsChanged : null;
+
+    if (window.AudioEngine && typeof AudioEngine.setBgmOverride === "function") {
+      let bIdx = Math.floor(Math.random() * 3) + 1;
+      if (bIdx === lastBgmIdx) bIdx = (bIdx % 3) + 1;
+      lastBgmIdx = bIdx;
+      AudioEngine.setBgmOverride(`mystery/bgm_newyear_${bIdx}.mp3`);
+    }
 
     if (options.fromTravel) {
       playWelcomeVoice();
@@ -996,8 +1007,8 @@ window.MysteryBox = (function () {
 
         if (window.AudioEngine && GameState.profile.settings.soundEnabled) {
           const meowPath = CAT_BREED_MEOW[picked.breed.id] || "special/cat_happy.mp3";
-          // จังหวะและความดังตรงตาม act1 เป๊ะ (น้องแมวดังที่สุด!)
-          AudioEngine.play(meowPath, "fish", { duck: true, volume: 1.3 });
+          // จังหวะและความดังตรงตาม act1 + เพิ่มเสียงน้องแมวขึ้นอีก 15%!
+          AudioEngine.play(meowPath, "fish", { duck: true, volume: 1.5 });
           resultTimers.push(
             setTimeout(() => {
               if (active) AudioEngine.play("mystery/fanfare.mp3", "alerts", { duck: true, volume: 1.2 });
@@ -1005,7 +1016,7 @@ window.MysteryBox = (function () {
           );
           resultTimers.push(
             setTimeout(() => {
-              if (active) AudioEngine.play("special/cat_happy.mp3", "fish", { duck: true, volume: 1.25 });
+              if (active) AudioEngine.play("special/cat_happy.mp3", "fish", { duck: true, volume: 1.44 });
             }, 680)
           );
         }
@@ -1027,8 +1038,8 @@ window.MysteryBox = (function () {
         resultSub.textContent = cTaunt;
 
         if (window.AudioEngine && GameState.profile.settings.soundEnabled) {
-          // จังหวะและความดังตรงตาม act1 เป๊ะ
-          AudioEngine.play(`mystery/${critter.id}.mp3`, "fish", { duck: true, volume: 1.2 });
+          // จังหวะและความดังตรงตาม act1 + เพิ่มเสียงสัตว์ทุกชนิดขึ้นอีก 15%!
+          AudioEngine.play(`mystery/${critter.id}.mp3`, "fish", { duck: true, volume: 1.38 });
           const missSfx = MISS_SFX[Math.floor(Math.random() * MISS_SFX.length)];
           resultTimers.push(
             setTimeout(() => {
