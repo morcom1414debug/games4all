@@ -7,7 +7,7 @@
 window.MysteryBox = (function () {
   const MAX_DAILY_SHAKES = 8;
   const JACKPOT_COINS = 999;
-  const COOLDOWN_SEC = 5;
+  const COOLDOWN_SEC = 6;
   const CAT_WIN_CHANCE = 1 / 7; // ~14.3% ต่อครั้ง (เหมือน act1)
   const MISS_SFX = [
     "mystery/miss_aarg.mp3",
@@ -1121,7 +1121,7 @@ window.MysteryBox = (function () {
       const acc = e.accelerationIncludingGravity || e.acceleration;
       if (!acc) return;
       const mag = Math.sqrt((acc.x || 0) ** 2 + (acc.y || 0) ** 2 + (acc.z || 0) ** 2);
-      if (mag > 19) {
+      if (mag > 17.1) {
         const now = Date.now();
         if (now - lastMotionAt > 180) {
           lastMotionAt = now;
