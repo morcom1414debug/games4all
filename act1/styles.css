@@ -18,6 +18,13 @@
   user-select: none;
 }
 
+button:focus-visible,
+input:focus-visible {
+  outline: 4px solid #fde047;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px rgba(153, 27, 27, 0.75);
+}
+
 html, body {
   margin: 0;
   padding: 0;
@@ -35,6 +42,30 @@ html, body {
   height: 100%;
   pointer-events: none;
   z-index: 50;
+}
+
+.sparkle-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 2;
+}
+
+.sparkle-dot {
+  position: absolute;
+  top: -14px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, #fde047 60%, rgba(245, 158, 11, 0) 100%);
+  opacity: 0.7;
+  animation: sparkleFall linear infinite;
+}
+
+@keyframes sparkleFall {
+  0% { transform: translateY(-10vh) translateX(0) scale(0.7); opacity: 0; }
+  12% { opacity: 0.85; }
+  88% { opacity: 0.65; }
+  100% { transform: translateY(112vh) translateX(22px) scale(1.1); opacity: 0; }
 }
 
 /* Top-left Home Button */
@@ -187,7 +218,9 @@ html, body {
 
 .festive-badge {
   display: inline-block;
-  background: linear-gradient(135deg, #dc2626, #991b1b);
+  background: linear-gradient(120deg, #991b1b 0%, #dc2626 35%, #f59e0b 50%, #dc2626 65%, #991b1b 100%);
+  background-size: 220% 100%;
+  animation: badgeShimmer 3.8s linear infinite;
   color: #fde047;
   font-weight: 800;
   font-size: 0.85rem;
@@ -198,11 +231,17 @@ html, body {
   letter-spacing: 0.3px;
 }
 
+@keyframes badgeShimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -120% 0; }
+}
+
 .main-heading {
   margin: 4px 0 6px;
   font-size: clamp(1.5rem, 5vw, 2.05rem);
   font-weight: 900;
   color: #991b1b;
+  text-shadow: 0 2px 0 rgba(253, 224, 71, 0.45);
   line-height: 1.2;
 }
 
@@ -281,9 +320,31 @@ html, body {
 }
 
 .btn-primary:disabled {
-  opacity: 0.65;
+  opacity: 0.72;
   cursor: not-allowed;
-  filter: grayscale(0.4);
+  filter: grayscale(0.28);
+}
+
+.btn-primary.cooldown-bar {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-primary.cooldown-bar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 5px;
+  width: 100%;
+  background: linear-gradient(90deg, #fde047, #ffffff);
+  transform-origin: left center;
+  animation: cdShrink var(--cd-dur, 6s) linear forwards;
+}
+
+@keyframes cdShrink {
+  0% { transform: scaleX(1); }
+  100% { transform: scaleX(0); }
 }
 
 .btn-gold {
@@ -364,6 +425,15 @@ html, body {
   cursor: pointer;
   font-family: inherit;
   transition: transform 0.14s ease;
+  animation: cardFadeUp 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.game-card:nth-child(2) { animation-delay: 0.08s; }
+.game-card:nth-child(3) { animation-delay: 0.16s; }
+
+@keyframes cardFadeUp {
+  0% { opacity: 0; transform: translateY(20px) scale(0.97); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .game-card:active:not(.locked) {
@@ -437,6 +507,50 @@ html, body {
 .g1-stage.goat-win-bg {
   background: radial-gradient(circle, #fef08a 0%, #f59e0b 65%, #b45309 100%);
   box-shadow: 0 0 35px rgba(253, 224, 71, 0.9);
+}
+
+.g1-stage.goat-win-bg::before {
+  content: "";
+  position: absolute;
+  width: 460px;
+  height: 460px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 255, 255, 0.34) 0deg 14deg,
+    rgba(255, 255, 255, 0) 14deg 30deg
+  );
+  border-radius: 50%;
+  animation: goatRaysSpin 10s linear infinite;
+  pointer-events: none;
+  z-index: 1;
+}
+
+@keyframes goatRaysSpin {
+  0% { transform: translate(-50%, -50%) rotate(0deg); }
+  100% { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+.g1-stage.flash-ring::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: 6px solid rgba(253, 224, 71, 0.95);
+  transform: translate(-50%, -50%) scale(0.4);
+  pointer-events: none;
+  z-index: 3;
+  animation: revealRing 0.65s ease-out forwards;
+}
+
+@keyframes revealRing {
+  0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0.95; }
+  100% { transform: translate(-50%, -50%) scale(4.2); opacity: 0; }
 }
 
 .g1-shake-counter {
@@ -524,25 +638,35 @@ html, body {
 
 .result-title {
   margin: 8px 0 4px;
-  font-size: 1.4rem;
+  font-size: 1.38rem;
   font-weight: 900;
   color: #991b1b;
+  background: rgba(255, 251, 235, 0.88);
+  padding: 3px 14px;
+  border-radius: 999px;
+  border: 2px solid #f59e0b;
 }
 
 .result-title.win {
+  background: rgba(127, 29, 29, 0.78);
+  border-color: #fde047;
   color: #fffbeb;
   text-shadow: 0 3px 10px rgba(120, 53, 15, 0.8);
-  font-size: 1.65rem;
+  font-size: 1.6rem;
 }
 
 .result-sub {
-  margin: 0;
-  font-size: 0.98rem;
-  font-weight: 700;
+  margin: 4px 0 0;
+  font-size: 0.96rem;
+  font-weight: 800;
   color: #78350f;
+  background: rgba(255, 251, 235, 0.76);
+  padding: 4px 12px;
+  border-radius: 12px;
 }
 
 .result-sub.win {
+  background: rgba(69, 26, 3, 0.68);
   color: #fef08a;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
 }
@@ -592,6 +716,17 @@ html, body {
   position: relative;
 }
 
+.cabinet-frame.rolling-glow {
+  border-color: #fde047;
+  box-shadow: inset 0 4px 14px rgba(0, 0, 0, 0.35), 0 0 28px rgba(253, 224, 71, 0.85);
+}
+
+.cabinet-frame.rolling-glow .cabinet-bulb {
+  animation-duration: 0.22s;
+  background: #ffffff;
+  box-shadow: 0 0 12px #fde047;
+}
+
 .cabinet-lights {
   display: flex;
   justify-content: space-around;
@@ -628,17 +763,44 @@ html, body {
   box-shadow: inset 0 6px 14px rgba(0, 0, 0, 0.2);
 }
 
+.cabinet-number-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 2.5vw, 16px);
+  width: 100%;
+  padding: 0 6px;
+}
+
+.g2-mascot {
+  width: clamp(42px, 12vw, 60px);
+  height: clamp(42px, 12vw, 60px);
+}
+
 .cabinet-number {
-  font-size: 4.5rem;
+  font-size: clamp(3rem, 12vw, 4.4rem);
   font-weight: 900;
   color: #991b1b;
   line-height: 1;
   text-shadow: 0 3px 0 #fde047;
+  min-width: 2ch;
+  text-align: center;
 }
 
 .cabinet-number.rolling {
   animation: numPulse 0.1s infinite alternate;
   color: #d97706;
+}
+
+.cabinet-number.reveal-pop {
+  animation: cabinetRevealPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  text-shadow: 0 0 18px rgba(253, 224, 71, 0.95), 0 3px 0 #fde047;
+}
+
+@keyframes cabinetRevealPop {
+  0% { transform: scale(0.55); opacity: 0.6; }
+  65% { transform: scale(1.25); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
 }
 
 @keyframes numPulse {
@@ -720,6 +882,20 @@ html, body {
   border: 2px solid #f59e0b;
 }
 
+.g2-ball.latest {
+  background: linear-gradient(135deg, #fef08a, #f59e0b);
+  color: #7f1d1d;
+  border: 2.5px solid #dc2626;
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.95);
+  animation: g2BallPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes g2BallPop {
+  0% { transform: scale(0.25); opacity: 0; }
+  70% { transform: scale(1.22); opacity: 1; }
+  100% { transform: scale(1.08); opacity: 1; }
+}
+
 /* ==================== GAME 3: 7-SECOND SHAKE ==================== */
 .g3-arena {
   display: flex;
@@ -751,14 +927,102 @@ html, body {
   padding: 6px 22px;
   margin-bottom: 10px;
   font-variant-numeric: tabular-nums;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.g3-timer-ring.urgent {
+  background: #dc2626;
+  color: #fde047;
+  border-color: #fde047;
+  animation: timerUrgentPulse 0.28s infinite alternate ease-in-out;
+}
+
+@keyframes timerUrgentPulse {
+  0% { transform: scale(1); box-shadow: 0 0 0 rgba(220, 38, 38, 0.3); }
+  100% { transform: scale(1.08); box-shadow: 0 0 18px rgba(245, 158, 11, 0.85); }
+}
+
+.g3-score-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 2vw, 14px);
+  width: 100%;
+  margin: 2px 0 4px;
+}
+
+.g3-mascot {
+  flex-shrink: 0;
+  width: clamp(46px, 14vw, 68px);
+  height: clamp(46px, 14vw, 68px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: center bottom;
+  transition: transform 0.1s ease-out;
+  filter: drop-shadow(0 4px 6px rgba(69, 26, 3, 0.25));
+}
+
+.g3-mascot svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* 8 playful poses for Game 3 Horse & Goat */
+.g3-mascot.pose-0 { transform: rotate(-18deg) translateX(-3px); }
+.g3-mascot.pose-1 { transform: rotate(18deg) translateX(3px); }
+.g3-mascot.pose-2 { transform: translateY(-12px) scale(1.06); }
+.g3-mascot.pose-3 { transform: scale(1.18, 0.78) translateY(5px); }
+.g3-mascot.pose-4 { transform: rotate(-12deg) scale(1.08); }
+.g3-mascot.pose-5 { transform: scaleX(-1) rotate(10deg); }
+.g3-mascot.pose-6 { transform: scale(1.2) rotate(-6deg); }
+.g3-mascot.pose-7 { transform: rotate(22deg) translateY(4px) scale(0.96); }
+
+.g3-mascot.jolt {
+  animation: g3Jolt 0.14s ease-in-out;
+}
+
+@keyframes g3Jolt {
+  0% { filter: drop-shadow(0 4px 6px rgba(69, 26, 3, 0.25)) brightness(1); }
+  50% { filter: drop-shadow(0 6px 10px rgba(245, 158, 11, 0.65)) brightness(1.12); }
+  100% { filter: drop-shadow(0 4px 6px rgba(69, 26, 3, 0.25)) brightness(1); }
 }
 
 .g3-score-giant {
-  font-size: clamp(4.2rem, 16vw, 6.2rem);
+  font-size: clamp(3.2rem, 13vw, 5.4rem);
   font-weight: 900;
   color: #b91c1c;
   line-height: 1;
   text-shadow: 0 4px 0 #fde047;
+  min-width: 1.5ch;
+  text-align: center;
+}
+
+.g3-score-giant.pop {
+  animation: g3ScorePop 0.14s ease-out;
+}
+
+@keyframes g3ScorePop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.24); }
+  100% { transform: scale(1); }
+}
+
+.g3-best-badge {
+  margin-top: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #fffbeb;
+  color: #92400e;
+  border: 2px solid #f59e0b;
+  font-weight: 800;
+  font-size: 0.88rem;
+}
+
+.g3-best-badge.new-record {
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  color: #7f1d1d;
+  border-color: #dc2626;
 }
 
 .g3-score-label {

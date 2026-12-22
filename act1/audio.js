@@ -58,10 +58,12 @@ window.PartyAudio = (function () {
     santa_go_4: "sounds/santa_go_4.mp3",
     santa_go_5: "sounds/santa_go_5.mp3",
     applause: "sounds/applause.mp3",
-    cheer_whoo: "sounds/cheer_whoo.mp3"
+    cheer_whoo: "sounds/cheer_whoo.mp3",
+    select: "sounds/select.mp3",
+    brass_bell: "sounds/brass_bell.mp3"
   };
 
-  const AUDIO_VER = "?v=20261221t";
+  const AUDIO_VER = "?v=20261222q";
   const BGM_TRACKS = [
     "sounds/bgm_newyear_1.mp3",
     "sounds/bgm_newyear_2.mp3",
@@ -335,7 +337,7 @@ window.PartyAudio = (function () {
       };
       u.onend = finish;
       u.onerror = finish;
-      safetyTimer = setTimeout(finish, 3200);
+      safetyTimer = setTimeout(finish, 5200);
 
       window.speechSynthesis.speak(u);
     } catch (e) {

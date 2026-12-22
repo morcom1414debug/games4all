@@ -7,9 +7,10 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <title>ขอบคุณสมาชิก 1414Plus - อำลามะเมีย เชียร์มะแม 2570</title>
-  <link rel="stylesheet" href="styles.css?v=20261221t" />
+  <link rel="stylesheet" href="styles.css?v=20261222q" />
 </head>
 <body>
+  <div id="sparkle-layer" class="sparkle-layer" aria-hidden="true"></div>
   <canvas id="fx-canvas"></canvas>
 
   <!-- Top-left Home button (shown only on welcome & menu screens) -->
@@ -146,14 +147,18 @@
           <span class="cabinet-bulb"></span>
         </div>
         <div class="cabinet-window">
-          <div id="g2-number" class="cabinet-number">--</div>
-          <div id="g2-status" class="cabinet-status">พร้อมสุ่มเลข 1 ถึง 50</div>
+          <div class="cabinet-number-row">
+            <div id="g2-horse-mascot" class="g3-mascot g2-mascot" aria-hidden="true"></div>
+            <div id="g2-number" class="cabinet-number">--</div>
+            <div id="g2-goat-mascot" class="g3-mascot g2-mascot" aria-hidden="true"></div>
+          </div>
+          <div id="g2-status" class="cabinet-status">พร้อมสุ่มเลข 1 ถึง 40</div>
         </div>
       </div>
 
       <div class="g2-controls">
         <label>เริ่มที่ <strong>1</strong> ถึง</label>
-        <input id="g2-max-input" class="g2-max-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="50" aria-label="ตัวเลขปลายทาง" />
+        <input id="g2-max-input" class="g2-max-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="40" aria-label="ตัวเลขปลายทาง" />
         <button id="btn-g2-reset" class="btn-secondary" type="button">🔄 Reset</button>
       </div>
 
@@ -164,7 +169,7 @@
       <div class="g2-history-wrap">
         <div class="g2-history-head">
           <span>เลขที่ออกแล้ว (<span id="g2-drawn-count">0</span>)</span>
-          <span>เหลืออีก <span id="g2-left-count">50</span> เลข</span>
+          <span>เหลืออีก <span id="g2-left-count">40</span> เลข</span>
         </div>
         <div id="g2-balls" class="g2-balls"></div>
       </div>
@@ -181,11 +186,16 @@
         <div class="g3-main-col">
           <div id="g3-timer" class="g3-timer-ring">7.00 วินาที</div>
           <div id="g3-phone-hint" class="g3-phone-hint">📱</div>
-          <div id="g3-score" class="g3-score-giant">0</div>
+          <div class="g3-score-row">
+            <div id="g3-horse-mascot" class="g3-mascot" aria-hidden="true"></div>
+            <div id="g3-score" class="g3-score-giant">0</div>
+            <div id="g3-goat-mascot" class="g3-mascot" aria-hidden="true"></div>
+          </div>
           <div id="g3-score-label" class="g3-score-label">
             เริ่มเขย่าเมื่อไหร่ จับเวลา 7 วินาทีทันที!
           </div>
           <div id="g3-rank-badge" class="g3-rank-badge hidden"></div>
+          <div id="g3-best-badge" class="g3-best-badge hidden"></div>
         </div>
         <div class="g3-meter-wrap" aria-hidden="true">
           <div id="g3-meter-fill" class="g3-meter-fill"></div>
@@ -194,8 +204,8 @@
     </div>
   </section>
 
-  <script src="animals.js?v=20261221t"></script>
-  <script src="audio.js?v=20261221t"></script>
-  <script src="app.js?v=20261221t"></script>
+  <script src="animals.js?v=20261222q"></script>
+  <script src="audio.js?v=20261222q"></script>
+  <script src="app.js?v=20261222q"></script>
 </body>
 </html>
