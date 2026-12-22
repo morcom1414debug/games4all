@@ -7,6 +7,7 @@
 window.MysteryBox = (function () {
   const MAX_DAILY_SHAKES = 8;
   const JACKPOT_COINS = 999;
+  const COOLDOWN_SEC = 5;
   const CAT_WIN_CHANCE = 1 / 7; // ~14.3% ต่อครั้ง (เหมือน act1)
   const MISS_SFX = [
     "mystery/miss_aarg.mp3",
@@ -311,6 +312,15 @@ window.MysteryBox = (function () {
   let speechTimer = null;
   let lastShakeAnimalIdx = -1;
   let resultTimers = [];
+  let cooldownUntil = 0;
+  let cooldownTimer = null;
+
+  function clearCooldownTimer() {
+    if (cooldownTimer) {
+      clearInterval(cooldownTimer);
+      cooldownTimer = null;
+    }
+  }
 
   function clearResultTimers() {
     while (resultTimers.length) {
@@ -380,8 +390,10 @@ window.MysteryBox = (function () {
   function cleanup() {
     active = false;
     shaking = false;
+    cooldownUntil = 0;
     cancelSpeech();
     clearResultTimers();
+    clearCooldownTimer();
     if (motionHandler && typeof window !== "undefined") {
       window.removeEventListener("devicemotion", motionHandler);
       motionHandler = null;
@@ -771,17 +783,53 @@ window.MysteryBox = (function () {
 
     bodyEl.appendChild(root);
 
+    function getCooldownLeftSec() {
+      return Math.max(0, Math.ceil((cooldownUntil - Date.now()) / 1000));
+    }
+
+    function startCooldown() {
+      clearCooldownTimer();
+      cooldownUntil = Date.now() + COOLDOWN_SEC * 1000;
+      syncQuotaUI();
+      cooldownTimer = setInterval(() => {
+        if (!active) {
+          clearCooldownTimer();
+          return;
+        }
+        const left = getCooldownLeftSec();
+        if (left <= 0) {
+          cooldownUntil = 0;
+          clearCooldownTimer();
+          syncQuotaUI();
+          if (window.AudioEngine && GameState.profile.settings.soundEnabled) {
+            AudioEngine.play("system/select.mp3", "ui", { volume: 1.0 });
+          }
+          if (playBtn.isConnected && !playBtn.disabled) {
+            try { playBtn.focus(); } catch (e) {}
+          }
+        } else {
+          syncQuotaUI();
+        }
+      }, 250);
+    }
+
     function syncQuotaUI() {
       const q = getQuotaState();
+      const cdLeft = getCooldownLeftSec();
       if (q.unlimited) {
         quotaEl.textContent = txt(
           `🛠️ โหมดทดสอบ Admin: เขย่าได้ไม่จำกัด • ออกน้องแมวรับ ${JACKPOT_COINS} Coins`,
           `🛠️ Admin Test Mode: Unlimited Shakes • Kitty wins ${JACKPOT_COINS} Coins`
         );
-        playBtn.textContent = shaking
-          ? txt("🛑 กำลังเขย่า... กดเพื่อหยุดเปิดกล่อง!", "🛑 Shaking... Tap to Open!")
-          : txt("🎲 เขย่ากล่องลุ้นเหมียวนำโชค", "🎲 Shake to Find the Kitty");
-        playBtn.disabled = false;
+        if (cdLeft > 0) {
+          playBtn.textContent = txt(`⏳ รออีก ${cdLeft} วินาที...`, `⏳ Wait ${cdLeft}s...`);
+          playBtn.disabled = true;
+        } else {
+          playBtn.textContent = shaking
+            ? txt("🛑 กำลังเขย่า... กดเพื่อหยุดเปิดกล่อง!", "🛑 Shaking... Tap to Open!")
+            : txt("🎲 เขย่ากล่องลุ้นเหมียวนำโชค", "🎲 Shake to Find the Kitty");
+          playBtn.disabled = false;
+        }
       } else if (q.wonToday) {
         quotaEl.textContent = txt(
           `🎉 วันนี้เจอเหมียวนำโชค (+${JACKPOT_COINS} Coins) แล้ว — ครบสิทธิ์วันนี้ (เปิดใหม่ 06:00 น.)`,
@@ -801,10 +849,15 @@ window.MysteryBox = (function () {
           `สิทธิ์เขย่าวันนี้: เหลือ ${q.remaining} / ${MAX_DAILY_SHAKES} ครั้ง • ออกน้องแมวรับ ${JACKPOT_COINS} Coins`,
           `Daily Shakes Left: ${q.remaining} / ${MAX_DAILY_SHAKES} • Kitty wins ${JACKPOT_COINS} Coins`
         );
-        playBtn.textContent = shaking
-          ? txt("🛑 กำลังเขย่า... กดเพื่อหยุดเปิดกล่อง!", "🛑 Shaking... Tap to Open!")
-          : txt("🎲 เขย่ากล่องลุ้นเหมียวนำโชค", "🎲 Shake to Find the Kitty");
-        playBtn.disabled = false;
+        if (cdLeft > 0) {
+          playBtn.textContent = txt(`⏳ รออีก ${cdLeft} วินาที...`, `⏳ Wait ${cdLeft}s...`);
+          playBtn.disabled = true;
+        } else {
+          playBtn.textContent = shaking
+            ? txt("🛑 กำลังเขย่า... กดเพื่อหยุดเปิดกล่อง!", "🛑 Shaking... Tap to Open!")
+            : txt("🎲 เขย่ากล่องลุ้นเหมียวนำโชค", "🎲 Shake to Find the Kitty");
+          playBtn.disabled = false;
+        }
       }
       playBtn.setAttribute("aria-pressed", shaking ? "true" : "false");
     }
@@ -992,11 +1045,16 @@ window.MysteryBox = (function () {
           1900
         );
       }
-      syncQuotaUI();
+      const qAfter = getQuotaState();
+      if (qAfter.canPlay) {
+        startCooldown();
+      } else {
+        syncQuotaUI();
+      }
     }
 
     function startShaking() {
-      if (!active || shaking) return;
+      if (!active || shaking || getCooldownLeftSec() > 0) return;
       const q = getQuotaState();
       if (!q.canPlay) {
         syncQuotaUI();
@@ -1040,6 +1098,7 @@ window.MysteryBox = (function () {
     }
 
     playBtn.addEventListener("click", () => {
+      if (getCooldownLeftSec() > 0) return;
       warmSpeech();
       if (!shaking) startShaking();
       else openBoxAndReveal();
@@ -1047,7 +1106,7 @@ window.MysteryBox = (function () {
 
     // Support real device shaking (Android / iOS when Motion permitted)
     motionHandler = (e) => {
-      if (!active || !GameState.profile.settings.motionEnabled) return;
+      if (!active || !GameState.profile.settings.motionEnabled || getCooldownLeftSec() > 0) return;
       const acc = e.accelerationIncludingGravity || e.acceleration;
       if (!acc) return;
       const mag = Math.sqrt((acc.x || 0) ** 2 + (acc.y || 0) ** 2 + (acc.z || 0) ** 2);
