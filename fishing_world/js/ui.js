@@ -27,17 +27,24 @@ window.UI = (function () {
       }
     }
     // ช่องสำหรับอุปกรณ์เสริมในอนาคต (เช่น หมวก, แว่นตา, นาฬิกา) เพิ่มต่อตรงนี้ได้เลย
-    const wristId = p.avatar && p.avatar.catWristbandId;
+    const wristRightId = p.avatar && p.avatar.catWristbandId;
+    const wristLeftIdRaw = p.avatar && p.avatar.catWristbandLeftId;
+    const wristLeftId = wristLeftIdRaw && wristLeftIdRaw !== wristRightId ? wristLeftIdRaw : null;
     const ownedWrists = Array.isArray(p.ownedCatWristbands) ? p.ownedCatWristbands : [];
-    if (wristId && ownedWrists.includes(wristId) && window.FishingDB && typeof FishingDB.getCatWristband === "function") {
-      const wb = FishingDB.getCatWristband(wristId);
-      if (wb) {
-        items.push({
-          shortName: isEn ? wb.nameEn : wb.name,
-          fullText: isEn ? `${wb.nameEn} (${wb.buffEn})` : `${wb.name} (${wb.buffTh})`
-        });
+    [
+      [wristRightId, isEn ? "Right Wrist" : "ข้อมือขวา"],
+      [wristLeftId, isEn ? "Left Wrist" : "ข้อมือซ้าย"]
+    ].forEach(([wid, sideLabel]) => {
+      if (wid && ownedWrists.includes(wid) && window.FishingDB && typeof FishingDB.getCatWristband === "function") {
+        const wb = FishingDB.getCatWristband(wid);
+        if (wb) {
+          items.push({
+            shortName: isEn ? `${wb.nameEn} (${sideLabel})` : `${wb.name} (${sideLabel})`,
+            fullText: isEn ? `${sideLabel}: ${wb.nameEn} (${wb.buffEn})` : `${sideLabel}: ${wb.name} (${wb.buffTh})`
+          });
+        }
       }
-    }
+    });
     const earsId = p.avatar && p.avatar.catEarsId;
     const ownedEars = Array.isArray(p.ownedCatEars) ? p.ownedCatEars : [];
     if (earsId && ownedEars.includes(earsId) && window.FishingDB && typeof FishingDB.getCatEars === "function") {
@@ -92,7 +99,7 @@ window.UI = (function () {
   let pendingMaintWarnedId = null;
   let pendingMaintOneMinId = null;
 
-  const APP_VERSION = "20261221f";
+  const APP_VERSION = "20261222l";
 
   function compareAppVersion(a, b) {
     const parse = (v) => {
@@ -131,6 +138,7 @@ window.UI = (function () {
     if (GameState.round && GameState.round.phase !== "idle") return false;
     if (window.MiniGame && typeof MiniGame.isActive === "function" && MiniGame.isActive()) return false;
     if (window.CatGarden && typeof CatGarden.isActive === "function" && CatGarden.isActive()) return false;
+    if (window.MysteryBox && typeof MysteryBox.isActive === "function" && MysteryBox.isActive()) return false;
     if (awaitingDailyGate) return false;
     const backdrop = document.getElementById("modal-backdrop");
     if (backdrop && !backdrop.hidden) return false;
@@ -3841,6 +3849,7 @@ window.UI = (function () {
     if (window.Shrine && typeof Shrine.cleanup === "function") Shrine.cleanup();
     if (window.Temple && typeof Temple.cleanup === "function") Temple.cleanup();
     if (window.CatGarden && typeof CatGarden.cleanup === "function") CatGarden.cleanup();
+    if (window.MysteryBox && typeof MysteryBox.cleanup === "function") MysteryBox.cleanup();
     if (window.DriftingWreck && typeof DriftingWreck.cleanup === "function") DriftingWreck.cleanup();
     body.innerHTML = "";
     if (theme && !options.skipBackdropCanvas && window.ItemArt && typeof ItemArt.createMenuBackdropCanvas === "function") {
@@ -3908,6 +3917,9 @@ window.UI = (function () {
     }
     if (window.Temple && typeof Temple.cleanup === "function") {
       Temple.cleanup();
+    }
+    if (window.MysteryBox && typeof MysteryBox.cleanup === "function") {
+      MysteryBox.cleanup();
     }
     if (window.CatGarden && typeof CatGarden.cleanup === "function") {
       CatGarden.cleanup();
@@ -5492,6 +5504,35 @@ window.UI = (function () {
       });
       body.appendChild(catShopBtn);
 
+      const mbQuota =
+        window.MysteryBox && typeof MysteryBox.getQuotaState === "function"
+          ? MysteryBox.getQuotaState()
+          : { count: 0, remaining: 8, wonToday: false };
+      const mysteryBtn = document.createElement("button");
+      mysteryBtn.type = "button";
+      mysteryBtn.className = "btn btn-primary btn-large special-spot-card";
+      mysteryBtn.style.width = "100%";
+      mysteryBtn.style.marginBottom = "0.75rem";
+      mysteryBtn.textContent = mbQuota.unlimited
+        ? isEnLang
+          ? "🎁 Lucky Meow Shake Booth (Admin Unlimited)"
+          : "🎁 ลานเขย่ากล่องเหมียวนำโชค (ทดสอบไม่จำกัด)"
+        : mbQuota.wonToday
+        ? isEnLang
+          ? "🎁 Lucky Meow Shake Booth (Won 999 Today!)"
+          : "🎁 ลานเขย่ากล่องเหมียวนำโชค (รับ 999 Coins แล้ววันนี้)"
+        : isEnLang
+        ? `🎁 Lucky Meow Shake Booth (${mbQuota.remaining}/8 left today)`
+        : `🎁 ลานเขย่ากล่องเหมียวนำโชค (เหลือ ${mbQuota.remaining}/8 ครั้งวันนี้)`;
+      mysteryBtn.addEventListener("click", () => {
+        if (window.MysteryBox && typeof MysteryBox.warmSpeech === "function") {
+          MysteryBox.warmSpeech();
+        }
+        AudioEngine.play("system/select.mp3", "ui", { volume: 0.7 });
+        openMysteryBoxTravel();
+      });
+      body.appendChild(mysteryBtn);
+
       const nestQuota = window.MiniGame && typeof MiniGame.getNestQuotaState === "function"
         ? MiniGame.getNestQuotaState()
         : { playsToday: 0, maxPlays: 5, wonToday: false, canEnter: true };
@@ -5911,6 +5952,38 @@ window.UI = (function () {
     });
   }
 
+  function openMysteryBoxTravel() {
+    const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    openModal(
+      isEn ? "🎁 Heading to Lucky Meow Shake Booth" : "🎁 กำลังไปลานเขย่ากล่องเหมียวนำโชค",
+      (body) => {
+        if (window.MysteryBox && typeof MysteryBox.mountTravel === "function") {
+          MysteryBox.mountTravel(body, () => openMysteryBoxSpot({ fromTravel: true }));
+        } else {
+          openMysteryBoxSpot({ fromTravel: true });
+        }
+      },
+      { hideClose: true, showBottomClose: false }
+    );
+  }
+
+  function openMysteryBoxSpot(options = {}) {
+    const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    setNextModalRefresher(() => openMysteryBoxSpot());
+    openModal(
+      isEn ? "🎁 Lucky Meow Shake Booth" : "🎁 ลานเขย่ากล่องเหมียวนำโชค",
+      (body) => {
+        if (window.MysteryBox && typeof MysteryBox.mount === "function") {
+          MysteryBox.mount(body, {
+            fromTravel: !!options.fromTravel,
+            onCoinsChanged: () => render()
+          });
+        }
+      },
+      { showBottomClose: true }
+    );
+  }
+
   function openCatShopTravel() {
     const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
     AudioEngine.play("environment/walk.mp3", "ui", { volume: 0.9, duck: true });
@@ -6059,6 +6132,7 @@ window.UI = (function () {
           shirtColor: "white",
           catShirtId: null,
           catWristbandId: null,
+          catWristbandLeftId: null,
           catEarsId: null,
           pantsColor: "white",
           shoeColor: "black"
@@ -6115,8 +6189,8 @@ window.UI = (function () {
                   : `หูแมว 6 สายพันธุ์ (เหนือศีรษะ) • มีแล้ว ${ownedList.length}/${list.length} คู่`
                 : isWrist
                 ? isEn
-                  ? `Cat Wristbands (Right Wrist) • ${ownedList.length}/${list.length}`
-                  : `สายรัดข้อมือลายน้องแมว (ข้อมือขวา) • มีแล้ว ${ownedList.length}/${list.length} ชิ้น`
+                  ? `Cat Wristbands (Right & Left Wrists) • ${ownedList.length}/${list.length}`
+                  : `สายรัดข้อมือลายน้องแมว (ข้อมือขวา + ซ้าย) • มีแล้ว ${ownedList.length}/${list.length} ชิ้น`
                 : isEn
                 ? `Cat-Pattern Shirts (Unisex) • ${ownedList.length}/${list.length}`
                 : `เสื้อลายน้องแมว Unisex • มีแล้ว ${ownedList.length}/${list.length} ตัว`
@@ -6128,25 +6202,28 @@ window.UI = (function () {
                   : `เงินคงเหลือ: ${p.coins.toLocaleString()} Coins | ราคาคู่ละ 24,999 Coins | ไม่บังผ้าคาดหน้าผาก บั๊บซ้อนกับอุปกรณ์อื่นได้ (ปิดบั๊บในลานดวล)`
                 : isWrist
                 ? isEn
-                  ? `Balance: ${p.coins.toLocaleString()} Coins | Price: 19,999 Coins each | Buffs stack with Headband & Cat Shirt (disabled in Duels).`
-                  : `เงินคงเหลือ: ${p.coins.toLocaleString()} Coins | ราคาชิ้นละ 19,999 Coins | บั๊บซ้อนกับผ้าคาดหน้าผากและเสื้อแมวได้ (ปิดบั๊บในลานดวล)`
+                  ? `Balance: ${p.coins.toLocaleString()} Coins | Price: 19,999 Coins each | Wear up to 2 different bands (Right + Left) — buffs stack! (Disabled in Duels)`
+                  : `เงินคงเหลือ: ${p.coins.toLocaleString()} Coins | ราคาชิ้นละ 19,999 Coins | สวมได้ 2 ข้าง (ขวา + ซ้าย คนละชิ้น) บั๊บซ้อนกันได้! (ปิดบั๊บในลานดวล)`
                 : isEn
                 ? `Balance: ${p.coins.toLocaleString()} Coins | Price: 11,999 Coins each | Buffs stack with Headband & Wristband (disabled in Duels).`
                 : `เงินคงเหลือ: ${p.coins.toLocaleString()} Coins | ราคาตัวละ 11,999 Coins | บั๊บคิดเสริมกับผ้าคาดหน้าผากและสายรัดข้อมือ (ปิดบั๊บในลานดวล)`
             }</p>
           </div>`;
-          if (curEquippedId) {
+          if (curEquippedId || (isWrist && av.catWristbandLeftId)) {
             const unequipBtn = document.createElement("button");
             unequipBtn.type = "button";
             unequipBtn.className = "btn btn-secondary btn-sm";
             unequipBtn.textContent = isEars
               ? isEn ? "Remove Cat Ears" : "ถอดหูแมว"
               : isWrist
-              ? isEn ? "Remove Wristband" : "ถอดสายรัดข้อมือ"
+              ? isEn ? "Remove Both Wrists" : "ถอดสายรัดทั้ง 2 ข้าง"
               : isEn ? "Remove Cat Shirt" : "ถอดเสื้อลายแมว";
             unequipBtn.addEventListener("click", () => {
               if (isEars) av.catEarsId = null;
-              else if (isWrist) av.catWristbandId = null;
+              else if (isWrist) {
+                av.catWristbandId = null;
+                av.catWristbandLeftId = null;
+              }
               else av.catShirtId = null;
               GameState.save();
               AudioEngine.play("system/select.mp3", "ui", { volume: 0.75 });
@@ -6154,7 +6231,7 @@ window.UI = (function () {
                 isEars
                   ? isEn ? "Removed cat ears." : "ถอดหูแมวแล้ว"
                   : isWrist
-                  ? isEn ? "Removed wristband." : "ถอดสายรัดข้อมือลายน้องแมวแล้ว"
+                  ? isEn ? "Removed both wristbands." : "ถอดสายรัดข้อมือทั้ง 2 ข้างแล้ว"
                   : isEn ? "Removed cat shirt." : "ถอดเสื้อลายน้องแมวแล้ว"
               );
               render();
@@ -6166,7 +6243,9 @@ window.UI = (function () {
 
           list.forEach((item) => {
             const owned = ownedList.includes(item.id);
-            const equipped = curEquippedId === item.id;
+            const eqRight = isWrist && av.catWristbandId === item.id;
+            const eqLeft = isWrist && av.catWristbandLeftId === item.id;
+            const equipped = isWrist ? eqRight || eqLeft : curEquippedId === item.id;
             const canAfford = p.coins >= item.price;
 
             const card = document.createElement("div");
@@ -6186,9 +6265,63 @@ window.UI = (function () {
             info.className = "modal-card-info";
             info.style.flex = "1";
             info.style.minWidth = "160px";
-            info.innerHTML = `<h3 style="margin:0;">${isEn ? item.nameEn : item.name}${equipped ? (isEn ? " [Equipped]" : " [สวมอยู่]") : owned ? (isEn ? " [Owned]" : " [มีแล้ว]") : ""}</h3>
+            const statusBadge = eqRight
+              ? isEn ? " [Right Wrist]" : " [ใส่มือขวาอยู่]"
+              : eqLeft
+              ? isEn ? " [Left Wrist]" : " [ใส่มือซ้ายอยู่]"
+              : equipped
+              ? isEn ? " [Equipped]" : " [สวมอยู่]"
+              : owned
+              ? isEn ? " [Owned]" : " [มีแล้ว]"
+              : "";
+            info.innerHTML = `<h3 style="margin:0;">${isEn ? item.nameEn : item.name}${statusBadge}</h3>
               <p style="margin:0.2rem 0 0;">${isEn ? `Buff: ${item.buffEn}` : `บั๊บ: ${item.buffTh}`} | ${owned ? (isEn ? "Owned" : "ซื้อแล้ว") : `${item.price.toLocaleString()} Coins`}</p>`;
             card.appendChild(info);
+
+            if (isWrist && owned) {
+              const btnWrap = document.createElement("div");
+              btnWrap.style.display = "flex";
+              btnWrap.style.gap = "0.4rem";
+              btnWrap.style.flexWrap = "wrap";
+              [
+                { side: "right", eq: eqRight, wearLbl: isEn ? "Right Wrist" : "ใส่มือขวา", rmLbl: isEn ? "Remove R" : "ถอดมือขวา" },
+                { side: "left", eq: eqLeft, wearLbl: isEn ? "Left Wrist" : "ใส่มือซ้าย", rmLbl: isEn ? "Remove L" : "ถอดมือซ้าย" }
+              ].forEach(({ side, eq, wearLbl, rmLbl }) => {
+                const wbBtn = document.createElement("button");
+                wbBtn.type = "button";
+                wbBtn.className = eq ? "btn btn-secondary btn-sm" : "btn btn-primary btn-sm";
+                wbBtn.textContent = eq ? rmLbl : wearLbl;
+                wbBtn.addEventListener("click", () => {
+                  if (side === "right") {
+                    if (eq) av.catWristbandId = null;
+                    else {
+                      if (av.catWristbandLeftId === item.id) av.catWristbandLeftId = null;
+                      av.catWristbandId = item.id;
+                    }
+                  } else {
+                    if (eq) av.catWristbandLeftId = null;
+                    else {
+                      if (av.catWristbandId === item.id) av.catWristbandId = null;
+                      av.catWristbandLeftId = item.id;
+                    }
+                  }
+                  GameState.save();
+                  AudioEngine.play("system/select.mp3", "ui", { volume: 0.85 });
+                  const sideTxt = side === "right" ? (isEn ? "right wrist" : "ข้อมือขวา") : (isEn ? "left wrist" : "ข้อมือซ้าย");
+                  ScreenReader.announceStatus(
+                    eq
+                      ? isEn ? `Removed ${item.nameEn} from ${sideTxt}.` : `ถอด${item.name}ออกจาก${sideTxt}แล้ว`
+                      : isEn ? `Equipped ${item.nameEn} on ${sideTxt}.` : `สวมใส่${item.name}ที่${sideTxt}แล้ว`
+                  );
+                  render();
+                  renderCatShopModal();
+                });
+                btnWrap.appendChild(wbBtn);
+              });
+              card.appendChild(btnWrap);
+              body.appendChild(card);
+              return;
+            }
 
             const btn = document.createElement("button");
             btn.type = "button";
@@ -6239,7 +6372,11 @@ window.UI = (function () {
                 p.coins = curCoins - realItem.price;
                 targetOwned.push(realItem.id);
                 if (isEars) av.catEarsId = realItem.id;
-                else if (isWrist) av.catWristbandId = realItem.id;
+                else if (isWrist) {
+                  if (!av.catWristbandId) av.catWristbandId = realItem.id;
+                  else if (!av.catWristbandLeftId && av.catWristbandId !== realItem.id) av.catWristbandLeftId = realItem.id;
+                  else av.catWristbandId = realItem.id;
+                }
                 else av.catShirtId = realItem.id;
                 GameState.save();
                 AudioEngine.play("supplies/coin_pay.mp3", "ui", { volume: 0.9 });
@@ -7032,42 +7169,53 @@ window.UI = (function () {
 
       const ownedCatWrists = Array.isArray(GameState.profile.ownedCatWristbands) ? GameState.profile.ownedCatWristbands : [];
       if (ownedCatWrists.length > 0 && window.FishingDB && Array.isArray(FishingDB.CAT_WRISTBANDS)) {
-        const wbCard = document.createElement("div");
-        wbCard.className = "modal-card";
         const isEnWb = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
-        wbCard.innerHTML = `<div class="modal-card-info"><label for="set-avatar-catwrist" style="font-weight:700">${isEnWb ? "⌚ Cat Wristbands (Owned)" : "⌚ สายรัดข้อมือลายน้องแมว (ที่ซื้อแล้ว)"}</label></div>`;
-        const wbSel = document.createElement("select");
-        wbSel.id = "set-avatar-catwrist";
-        const noneWbOpt = document.createElement("option");
-        noneWbOpt.value = "";
-        noneWbOpt.textContent = isEnWb ? "None" : "ไม่สวมใส่";
-        wbSel.appendChild(noneWbOpt);
-        ownedCatWrists.forEach((wid) => {
-          const wObj = FishingDB.getCatWristband(wid);
-          if (!wObj) return;
-          const opt = document.createElement("option");
-          opt.value = wObj.id;
-          opt.textContent = isEnWb ? `${wObj.nameEn} • ${wObj.buffEn}` : `${wObj.name} • ${wObj.buffTh}`;
-          wbSel.appendChild(opt);
+        [
+          { key: "catWristbandId", otherKey: "catWristbandLeftId", id: "set-avatar-catwrist", labelTh: "⌚ สายรัดข้อมือขวา (ที่ซื้อแล้ว)", labelEn: "⌚ Right Wristband (Owned)", sideTh: "ข้อมือขวา", sideEn: "right wrist" },
+          { key: "catWristbandLeftId", otherKey: "catWristbandId", id: "set-avatar-catwrist-left", labelTh: "⌚ สายรัดข้อมือซ้าย (ที่ซื้อแล้ว)", labelEn: "⌚ Left Wristband (Owned)", sideTh: "ข้อมือซ้าย", sideEn: "left wrist" }
+        ].forEach((slot) => {
+          const wbCard = document.createElement("div");
+          wbCard.className = "modal-card";
+          wbCard.innerHTML = `<div class="modal-card-info"><label for="${slot.id}" style="font-weight:700">${isEnWb ? slot.labelEn : slot.labelTh}</label></div>`;
+          const wbSel = document.createElement("select");
+          wbSel.id = slot.id;
+          const noneWbOpt = document.createElement("option");
+          noneWbOpt.value = "";
+          noneWbOpt.textContent = isEnWb ? "None" : "ไม่สวมใส่";
+          wbSel.appendChild(noneWbOpt);
+          ownedCatWrists.forEach((wid) => {
+            const wObj = FishingDB.getCatWristband(wid);
+            if (!wObj) return;
+            const opt = document.createElement("option");
+            opt.value = wObj.id;
+            opt.textContent = isEnWb ? `${wObj.nameEn} • ${wObj.buffEn}` : `${wObj.name} • ${wObj.buffTh}`;
+            wbSel.appendChild(opt);
+          });
+          wbSel.value = avatar[slot.key] || "";
+          wbSel.addEventListener("change", () => {
+            const pickedId = wbSel.value || "";
+            const ownedNow = Array.isArray(GameState.profile.ownedCatWristbands) ? GameState.profile.ownedCatWristbands : [];
+            const validPick = pickedId && ownedNow.includes(pickedId) ? pickedId : null;
+            if (validPick && avatar[slot.otherKey] === validPick) {
+              avatar[slot.otherKey] = null;
+              const otherSel = document.getElementById(slot.otherKey === "catWristbandId" ? "set-avatar-catwrist" : "set-avatar-catwrist-left");
+              if (otherSel) otherSel.value = "";
+            }
+            avatar[slot.key] = validPick;
+            if (setAvCanvas && typeof setAvCanvas.updateAvatar === "function") setAvCanvas.updateAvatar(avatar);
+            GameState.save();
+            render();
+            AudioEngine.play("system/select.mp3", "ui", { volume: 0.75 });
+            const picked = avatar[slot.key] ? FishingDB.getCatWristband(avatar[slot.key]) : null;
+            ScreenReader.announceStatus(
+              picked
+                ? isEnWb ? `Equipped ${picked.nameEn} on ${slot.sideEn}` : `สวมใส่${picked.name}ที่${slot.sideTh}แล้ว`
+                : isEnWb ? `Removed wristband from ${slot.sideEn}.` : `ถอดสายรัดข้อมือออกจาก${slot.sideTh}แล้ว`
+            );
+          });
+          wbCard.appendChild(wbSel);
+          avatarGroup.appendChild(wbCard);
         });
-        wbSel.value = avatar.catWristbandId || "";
-        wbSel.addEventListener("change", () => {
-          const pickedId = wbSel.value || "";
-          const ownedNow = Array.isArray(GameState.profile.ownedCatWristbands) ? GameState.profile.ownedCatWristbands : [];
-          avatar.catWristbandId = pickedId && ownedNow.includes(pickedId) ? pickedId : null;
-          if (setAvCanvas && typeof setAvCanvas.updateAvatar === "function") setAvCanvas.updateAvatar(avatar);
-          GameState.save();
-          render();
-          AudioEngine.play("system/select.mp3", "ui", { volume: 0.75 });
-          const picked = avatar.catWristbandId ? FishingDB.getCatWristband(avatar.catWristbandId) : null;
-          ScreenReader.announceStatus(
-            picked
-              ? isEnWb ? `Equipped ${picked.nameEn}` : `สวมใส่${picked.name}แล้ว`
-              : isEnWb ? "Removed wristband." : "ถอดสายรัดข้อมือลายน้องแมวแล้ว"
-          );
-        });
-        wbCard.appendChild(wbSel);
-        avatarGroup.appendChild(wbCard);
       }
 
       const ownedCatEars = Array.isArray(GameState.profile.ownedCatEars) ? GameState.profile.ownedCatEars : [];

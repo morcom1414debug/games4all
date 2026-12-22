@@ -39,6 +39,7 @@ window.GameState = (function () {
       shirtColor: "white",
       catShirtId: null,
       catWristbandId: null,
+      catWristbandLeftId: null,
       catEarsId: null,
       pantsColor: "white",
       shoeColor: pickRandomShoeColor()
@@ -68,6 +69,7 @@ window.GameState = (function () {
     trashBag: {},
     shrineDaily: { dateKey: "", count: 0, greatClaimed: false },
     templeDaily: { dateKey: "", count: 0, wonToday: false },
+    mysteryBoxDaily: { dateKey: "", count: 0, wonToday: false },
     wreckDaily: { dayKey: "", count: 0 },
     catPet: { streakDays: 0, todayKey: "", todayFedCount: 0, lastCompletedDayKey: "", pool: null, petCat: null },
     abyssLockDayKey: "",
@@ -248,6 +250,14 @@ window.GameState = (function () {
     ) {
       next.avatar.catWristbandId = null;
     }
+    if (
+      typeof next.avatar.catWristbandLeftId !== "string" ||
+      !next.avatar.catWristbandLeftId ||
+      !next.ownedCatWristbands.includes(next.avatar.catWristbandLeftId) ||
+      next.avatar.catWristbandLeftId === next.avatar.catWristbandId
+    ) {
+      next.avatar.catWristbandLeftId = null;
+    }
     if (!Array.isArray(next.ownedCatEars)) {
       next.ownedCatEars = [];
     } else {
@@ -380,6 +390,14 @@ window.GameState = (function () {
             wonToday: Boolean(parsed.templeDaily.wonToday)
           }
         : { dateKey: "", count: 0, wonToday: false };
+    next.mysteryBoxDaily =
+      parsed.mysteryBoxDaily && typeof parsed.mysteryBoxDaily === "object"
+        ? {
+            dateKey: String(parsed.mysteryBoxDaily.dateKey || ""),
+            count: Math.max(0, Math.min(8, Math.floor(Number(parsed.mysteryBoxDaily.count) || 0))),
+            wonToday: Boolean(parsed.mysteryBoxDaily.wonToday)
+          }
+        : { dateKey: "", count: 0, wonToday: false };
     next.wreckDaily =
       parsed.wreckDaily && typeof parsed.wreckDaily === "object"
         ? {
@@ -486,6 +504,9 @@ window.GameState = (function () {
       eclipseClearedDayKey: String(profile.eclipseClearedDayKey || ""),
       eclipseFails: Math.max(0, Math.floor(Number(profile.eclipseFails) || 0)),
       eclipseFailsDayKey: String(profile.eclipseFailsDayKey || ""),
+      mysteryBoxDateKey: String((profile.mysteryBoxDaily && profile.mysteryBoxDaily.dateKey) || ""),
+      mysteryBoxCount: Math.max(0, Math.min(8, Math.floor(Number(profile.mysteryBoxDaily && profile.mysteryBoxDaily.count) || 0))),
+      mysteryBoxWonToday: Boolean(profile.mysteryBoxDaily && profile.mysteryBoxDaily.wonToday),
       coinGiftCountsToday: (() => {
         const out = {};
         const today = getTodayDateKey();
@@ -677,6 +698,14 @@ window.GameState = (function () {
       if (profile.avatar && profile.avatar[avatarField] && !allowed.has(profile.avatar[avatarField])) {
         profile.avatar[avatarField] = null;
       }
+      if (ownedKey === "ownedCatWristbands" && profile.avatar) {
+        if (profile.avatar.catWristbandLeftId && !allowed.has(profile.avatar.catWristbandLeftId)) {
+          profile.avatar.catWristbandLeftId = null;
+        }
+        if (profile.avatar.catWristbandLeftId && profile.avatar.catWristbandLeftId === profile.avatar.catWristbandId) {
+          profile.avatar.catWristbandLeftId = null;
+        }
+      }
     });
 
     [
@@ -799,6 +828,22 @@ window.GameState = (function () {
     }
     if (verifiedEconomy.eclipseClearedDayKey === curDayKeyGuard && profile.eclipseClearedDayKey !== curDayKeyGuard) {
       profile.eclipseClearedDayKey = curDayKeyGuard;
+    }
+    if (verifiedEconomy.mysteryBoxDateKey === curDayKeyGuard) {
+      if (!profile.mysteryBoxDaily || typeof profile.mysteryBoxDaily !== "object" || profile.mysteryBoxDaily.dateKey !== curDayKeyGuard) {
+        profile.mysteryBoxDaily = {
+          dateKey: curDayKeyGuard,
+          count: verifiedEconomy.mysteryBoxCount,
+          wonToday: verifiedEconomy.mysteryBoxWonToday
+        };
+      } else {
+        if ((Number(profile.mysteryBoxDaily.count) || 0) < verifiedEconomy.mysteryBoxCount) {
+          profile.mysteryBoxDaily.count = verifiedEconomy.mysteryBoxCount;
+        }
+        if (verifiedEconomy.mysteryBoxWonToday && !profile.mysteryBoxDaily.wonToday) {
+          profile.mysteryBoxDaily.wonToday = true;
+        }
+      }
     }
     if (
       verifiedEconomy.eclipseFailsDayKey === curDayKeyGuard &&
@@ -1646,25 +1691,29 @@ window.GameState = (function () {
       }
     }
 
-    // 3. Cat wristband (สายรัดข้อมือลายน้องแมว — must be owned)
-    const wristId = profile && profile.avatar && profile.avatar.catWristbandId;
+    // 3. Cat wristbands (สายรัดข้อมือลายน้องแมว ข้อมือขวา + ข้อมือซ้าย — must be owned & distinct)
+    const wristRightId = profile && profile.avatar && profile.avatar.catWristbandId;
+    const wristLeftIdRaw = profile && profile.avatar && profile.avatar.catWristbandLeftId;
+    const wristLeftId = wristLeftIdRaw && wristLeftIdRaw !== wristRightId ? wristLeftIdRaw : null;
     const ownedWrists = profile && Array.isArray(profile.ownedCatWristbands) ? profile.ownedCatWristbands : [];
-    const wrist =
-      wristId &&
-      ownedWrists.includes(wristId) &&
-      window.FishingDB &&
-      typeof FishingDB.getCatWristband === "function"
-        ? FishingDB.getCatWristband(wristId)
-        : null;
-    if (wrist && wrist.buff) {
-      if (wrist.buff.type === "hp_reduce") {
-        hpDrainMult *= Math.max(0.1, 1 - (Number(wrist.buff.value) || 0));
-      } else if (wrist.buff.type === "raid_reduce") {
-        raidChanceMult *= Math.max(0.1, 1 - (Number(wrist.buff.value) || 0));
-      } else if (wrist.buff.type === "big_fish_bonus") {
-        bigFishBonus += Number(wrist.buff.value) || 0;
+    [wristRightId, wristLeftId].forEach((wid) => {
+      const wrist =
+        wid &&
+        ownedWrists.includes(wid) &&
+        window.FishingDB &&
+        typeof FishingDB.getCatWristband === "function"
+          ? FishingDB.getCatWristband(wid)
+          : null;
+      if (wrist && wrist.buff) {
+        if (wrist.buff.type === "hp_reduce") {
+          hpDrainMult *= Math.max(0.1, 1 - (Number(wrist.buff.value) || 0));
+        } else if (wrist.buff.type === "raid_reduce") {
+          raidChanceMult *= Math.max(0.1, 1 - (Number(wrist.buff.value) || 0));
+        } else if (wrist.buff.type === "big_fish_bonus") {
+          bigFishBonus += Number(wrist.buff.value) || 0;
+        }
       }
-    }
+    });
 
     hpDrainMult = Math.max(0.4, hpDrainMult);
     tensionGainMult = Math.max(0.5, tensionGainMult);

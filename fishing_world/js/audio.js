@@ -94,7 +94,7 @@ window.AudioEngine = (function () {
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
-  const AUDIO_VERSION = "20261221f";
+  const AUDIO_VERSION = "20261222l";
 
   const EN_SOCIAL_VOICE_MAP = {
     "social/admin_broadcast.mp3": "social/admin_broadcast_en.mp3",
@@ -320,6 +320,8 @@ window.AudioEngine = (function () {
         ? 1.05
         : bgmOverrideTrack === "environment/bgm_catgarden.mp3"
         ? 0.65
+        : bgmOverrideTrack && bgmOverrideTrack.startsWith("mystery/bgm_newyear_")
+        ? 0.55
         : bgmOverrideTrack
         ? 0.85
         : 0.75;
@@ -562,6 +564,51 @@ window.AudioEngine = (function () {
       "environment/bgm_shrine.mp3",
       "environment/bgm_temple.mp3",
       "environment/bgm_catgarden.mp3",
+      "mystery/bgm_newyear_1.mp3",
+      "mystery/bgm_newyear_2.mp3",
+      "mystery/bgm_newyear_3.mp3",
+      "mystery/welcome_mystery_th_1.mp3",
+      "mystery/welcome_mystery_th_2.mp3",
+      "mystery/welcome_mystery_th_3.mp3",
+      "mystery/welcome_mystery_en_1.mp3",
+      "mystery/welcome_mystery_en_2.mp3",
+      "mystery/welcome_mystery_en_3.mp3",
+      "mystery/shake.mp3",
+      "mystery/pop.mp3",
+      "mystery/boing.mp3",
+      "mystery/bonk.mp3",
+      "mystery/miss_honk.mp3",
+      "mystery/miss_twang.mp3",
+      "mystery/miss_squeek.mp3",
+      "mystery/miss_aarg.mp3",
+      "mystery/miss_cartdrum.mp3",
+      "mystery/miss_descdrum.mp3",
+      "mystery/miss_plasbnce.mp3",
+      "mystery/miss_fltfinal.mp3",
+      "mystery/miss_gong.mp3",
+      "mystery/miss_longhorn.mp3",
+      "mystery/miss_flush.mp3",
+      "mystery/miss_drop.mp3",
+      "mystery/miss_voc.mp3",
+      "mystery/fanfare.mp3",
+      "mystery/goat.mp3",
+      "mystery/horse.mp3",
+      "mystery/dog.mp3",
+      "mystery/cow.mp3",
+      "mystery/duck.mp3",
+      "mystery/frog.mp3",
+      "mystery/monkey.mp3",
+      "mystery/elephant.mp3",
+      "mystery/pig.mp3",
+      "mystery/donkey.mp3",
+      "mystery/bird.mp3",
+      "mystery/woodpecker.mp3",
+      "mystery/turkey.mp3",
+      "mystery/seal.mp3",
+      "mystery/otter.mp3",
+      "mystery/wolf.mp3",
+      "mystery/camel.mp3",
+      "mystery/gorilla.mp3",
       "equipment/sell.mp3",
       "supplies/cook_fry.mp3",
       "supplies/cook_boil.mp3",

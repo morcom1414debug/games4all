@@ -801,7 +801,20 @@ window.FishingDB = (function () {
     { id: "d_h_17", difficulty: "hard", title: "สะสมน้ำหนักปลารวมให้ได้ 58 กิโลกรัม", type: "weight_sum", goal: 58, rewardCoins: 250, rewardTokens: 1 },
     { id: "d_h_18", difficulty: "hard", title: "จับปลาด้วยเหยื่อปลอม 7 ตัว", type: "bait", targetId: "lure", goal: 7, rewardCoins: 200, rewardTokens: 1 },
     { id: "d_h_19", difficulty: "hard", title: "จับปลาด้วยเหยื่อลูกปลา 9 ตัว", type: "bait", targetId: "minnow", goal: 9, rewardCoins: 195, rewardTokens: 1 },
-    { id: "d_h_20", difficulty: "hard", title: "จับปลาช่อน 6 ตัว", type: "species", targetId: "snakehead", goal: 6, rewardCoins: 205, rewardTokens: 1 }
+    { id: "d_h_20", difficulty: "hard", title: "จับปลาช่อน 6 ตัว", type: "species", targetId: "snakehead", goal: 6, rewardCoins: 205, rewardTokens: 1 },
+    // เพิ่มภารกิจใหม่ 12 ข้อ (easy +4, medium +4, hard +4) สำหรับรอบทุก 6 ชั่วโมง
+    { id: "d_e_21", difficulty: "easy", title: "จับปลาหมอคางดำ 2 ตัว", type: "species", targetId: "black_chin", goal: 2, rewardCoins: 50, rewardTokens: 0 },
+    { id: "d_e_22", difficulty: "easy", title: "จับปลาปักเป้าน้ำจืด 2 ตัว", type: "species", targetId: "puffer", goal: 2, rewardCoins: 52, rewardTokens: 0 },
+    { id: "d_e_23", difficulty: "easy", title: "จับปลาซัคเกอร์ 2 ตัว", type: "species", targetId: "suckermouth", goal: 2, rewardCoins: 54, rewardTokens: 0 },
+    { id: "d_e_24", difficulty: "easy", title: "ตกปลาระยะ 1 ขึ้นไปให้ได้ 5 ตัว", type: "cast_min", minCastLevel: 1, goal: 5, rewardCoins: 48, rewardTokens: 0 },
+    { id: "d_m_21", difficulty: "medium", title: "จับปลากระสูบ 2 ตัว", type: "species", targetId: "krasoop", goal: 2, rewardCoins: 120, rewardTokens: 1 },
+    { id: "d_m_22", difficulty: "medium", title: "จับปลากราย 2 ตัว", type: "species", targetId: "krai", goal: 2, rewardCoins: 125, rewardTokens: 1 },
+    { id: "d_m_23", difficulty: "medium", title: "จับปลาปิรันย่า 2 ตัว", type: "species", targetId: "piranha", goal: 2, rewardCoins: 115, rewardTokens: 1 },
+    { id: "d_m_24", difficulty: "medium", title: "จับปลาน้ำหนักเกิน 5.5 กิโลกรัม 1 ตัว", type: "weight_over", goalWeight: 5.5, goal: 1, rewardCoins: 118, rewardTokens: 1 },
+    { id: "d_h_21", difficulty: "hard", title: "จับปลาบึกยักษ์ 1 ตัว", type: "species", targetId: "mekong", goal: 1, rewardCoins: 260, rewardTokens: 1 },
+    { id: "d_h_22", difficulty: "hard", title: "จับปลากระสูบ 4 ตัว", type: "species", targetId: "krasoop", goal: 4, rewardCoins: 230, rewardTokens: 1 },
+    { id: "d_h_23", difficulty: "hard", title: "จับปลากราย 4 ตัว", type: "species", targetId: "krai", goal: 4, rewardCoins: 240, rewardTokens: 1 },
+    { id: "d_h_24", difficulty: "hard", title: "สะสมน้ำหนักปลารวมให้ได้ 65 กิโลกรัม", type: "weight_sum", goal: 65, rewardCoins: 255, rewardTokens: 1 }
   ];
 
   const TIMES_OF_DAY = [

@@ -1283,9 +1283,12 @@ window.ItemArt = (function () {
     ctx.restore();
   }
 
-  function resolveAvatarWristband(av) {
-    return av && av.catWristbandId && window.FishingDB && typeof FishingDB.getCatWristband === "function"
-      ? FishingDB.getCatWristband(av.catWristbandId)
+  function resolveAvatarWristband(av, side = "right") {
+    const id = av ? (side === "left" ? av.catWristbandLeftId : av.catWristbandId) : null;
+    if (!id) return null;
+    if (side === "left" && av && av.catWristbandId && id === av.catWristbandId) return null;
+    return window.FishingDB && typeof FishingDB.getCatWristband === "function"
+      ? FishingDB.getCatWristband(id)
       : null;
   }
 
@@ -1524,9 +1527,13 @@ window.ItemArt = (function () {
     const shoulderX = isFemale ? 10 : 11.5;
     drawAvatarArm(ctx, -shoulderX, -3, -shoulderX - 3, 12, shirtHex, isFemale ? 4.4 : 5);
     drawAvatarArm(ctx, shoulderX, -3, shoulderX + 3, 12, shirtHex, isFemale ? 4.4 : 5);
-    const wbPortrait = resolveAvatarWristband(av);
-    if (wbPortrait) {
-      drawWristbandOnWrist(ctx, shoulderX + 2.4, 9.2, isFemale ? 5.2 : 5.8, 3.0, wbPortrait);
+    const wbPortraitR = resolveAvatarWristband(av, "right");
+    if (wbPortraitR) {
+      drawWristbandOnWrist(ctx, shoulderX + 2.4, 9.2, isFemale ? 5.2 : 5.8, 3.0, wbPortraitR);
+    }
+    const wbPortraitL = resolveAvatarWristband(av, "left");
+    if (wbPortraitL) {
+      drawWristbandOnWrist(ctx, -(shoulderX + 2.4), 9.2, isFemale ? 5.2 : 5.8, 3.0, wbPortraitL);
     }
 
     // เสื้อ (ทรงเพรียวสมส่วน)
@@ -1624,9 +1631,13 @@ window.ItemArt = (function () {
     const armW = isFemale ? 4.4 : 5;
     drawAvatarArm(ctx, -halfTorso, -48, -halfTorso - 4, -27, shirtHex, armW);
     drawAvatarArm(ctx, halfTorso, -48, halfTorso + 4, -27, shirtHex, armW);
-    const wbFull = resolveAvatarWristband(av);
-    if (wbFull) {
-      drawWristbandOnWrist(ctx, halfTorso + 3.2, -31.5, isFemale ? 5.4 : 6.0, 3.2, wbFull);
+    const wbFullR = resolveAvatarWristband(av, "right");
+    if (wbFullR) {
+      drawWristbandOnWrist(ctx, halfTorso + 3.2, -31.5, isFemale ? 5.4 : 6.0, 3.2, wbFullR);
+    }
+    const wbFullL = resolveAvatarWristband(av, "left");
+    if (wbFullL) {
+      drawWristbandOnWrist(ctx, -(halfTorso + 3.2), -31.5, isFemale ? 5.4 : 6.0, 3.2, wbFullL);
     }
 
     // ลำตัว (เสื้อ)
