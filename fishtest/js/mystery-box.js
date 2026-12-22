@@ -291,6 +291,48 @@ window.MysteryBox = (function () {
     return { breed, col, cat: { breedId: breed.id, colorId: col.id } };
   }
 
+  const SHAKE_ANIMAL_POOL = CRITTERS.map((c) => `mystery/${c.id}.mp3`).concat(Object.values(CAT_BREED_MEOW));
+  let speechTimer = null;
+  let lastShakeAnimalIdx = -1;
+
+  function cancelSpeech() {
+    if (speechTimer) {
+      clearTimeout(speechTimer);
+      speechTimer = null;
+    }
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    try {
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel();
+      }
+    } catch (e) {}
+  }
+
+  function speakResult(text, delayMs = 650) {
+    cancelSpeech();
+    if (!text) return;
+    speechTimer = setTimeout(() => {
+      speechTimer = null;
+      if (!active) return;
+      if (typeof window !== "undefined" && "speechSynthesis" in window && typeof SpeechSynthesisUtterance === "function") {
+        try {
+          if (window.AudioEngine && typeof AudioEngine.duckMusic === "function") {
+            AudioEngine.duckMusic(Math.max(2.0, text.length * 0.085));
+          }
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = isEn() ? "en-US" : "th-TH";
+          u.rate = 1.2;
+          u.volume = 1.0;
+          window.speechSynthesis.speak(u);
+          return;
+        } catch (e) {}
+      }
+      if (window.ScreenReader && typeof ScreenReader.announceResult === "function") {
+        ScreenReader.announceResult(text);
+      }
+    }, delayMs);
+  }
+
   function playWelcomeVoice() {
     if (!window.AudioEngine || !GameState.profile.settings.soundEnabled) return;
     const lang = isEn() ? "en" : "th";
@@ -303,6 +345,7 @@ window.MysteryBox = (function () {
   function cleanup() {
     active = false;
     shaking = false;
+    cancelSpeech();
     if (motionHandler && typeof window !== "undefined") {
       window.removeEventListener("devicemotion", motionHandler);
       motionHandler = null;
@@ -508,8 +551,79 @@ window.MysteryBox = (function () {
     confettiRaf = requestAnimationFrame(tick);
   }
 
+  function ensureFxStyles() {
+    if (typeof document === "undefined" || document.getElementById("mystery-box-fx-styles")) return;
+    const style = document.createElement("style");
+    style.id = "mystery-box-fx-styles";
+    style.textContent = `
+      @keyframes mbCheekyPop {
+        0% { transform: scale(0.25) rotate(-18deg); opacity: 0; }
+        65% { transform: scale(1.16) rotate(6deg); opacity: 1; }
+        100% { transform: scale(1) rotate(0deg); opacity: 1; }
+      }
+      @keyframes mbCheekyWiggle {
+        0%, 100% { transform: rotate(-6deg) translateY(0); }
+        50% { transform: rotate(6deg) translateY(-5px); }
+      }
+      @keyframes mbCatGrandPop {
+        0% { transform: scale(0.2) translateY(40px); opacity: 0; }
+        60% { transform: scale(1.18) translateY(-8px); opacity: 1; }
+        100% { transform: scale(1) translateY(0); opacity: 1; }
+      }
+      @keyframes mbCatFloat {
+        0%, 100% { transform: translateY(0) rotate(-3deg); }
+        50% { transform: translateY(-9px) rotate(3deg); }
+      }
+      @keyframes mbRaysSpin {
+        from { transform: translate(-50%, -50%) rotate(0deg); }
+        to { transform: translate(-50%, -50%) rotate(360deg); }
+      }
+      @keyframes mbRevealRing {
+        0% { transform: translate(-50%, -50%) scale(0.25); opacity: 0.95; }
+        100% { transform: translate(-50%, -50%) scale(2.4); opacity: 0; }
+      }
+      .mb-critter-pop {
+        display: inline-block;
+        animation: mbCheekyPop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards, mbCheekyWiggle 1.1s ease-in-out 0.6s infinite;
+      }
+      .mb-cat-grand {
+        position: relative;
+        display: inline-block;
+        animation: mbCatGrandPop 0.78s cubic-bezier(0.22, 1.4, 0.36, 1) forwards, mbCatFloat 2.1s ease-in-out 0.78s infinite;
+        filter: drop-shadow(0 8px 18px rgba(245, 158, 11, 0.55));
+        z-index: 2;
+      }
+      .mb-rays {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 260px;
+        height: 260px;
+        border-radius: 50%;
+        background: repeating-conic-gradient(from 0deg, rgba(253, 224, 71, 0.45) 0deg 14deg, transparent 14deg 30deg);
+        animation: mbRaysSpin 8s linear infinite;
+        pointer-events: none;
+        z-index: 0;
+      }
+      .mb-ring {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 110px;
+        height: 110px;
+        border-radius: 50%;
+        border: 5px solid #facc15;
+        animation: mbRevealRing 0.9s ease-out forwards;
+        pointer-events: none;
+        z-index: 1;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
   function mount(bodyEl, options = {}) {
     cleanup();
+    ensureFxStyles();
     active = true;
     onCoinsChangedCb = typeof options.onCoinsChanged === "function" ? options.onCoinsChanged : null;
 
@@ -692,16 +806,82 @@ window.MysteryBox = (function () {
         GameState.save();
         if (typeof onCoinsChangedCb === "function") onCoinsChangedCb();
 
-        // Draw cute cat from Fishing World CatData popping out!
+        // Grand reveal stage rays + exploding ring behind the cat!
+        const rays = document.createElement("div");
+        rays.className = "mb-rays";
+        rays.setAttribute("aria-hidden", "true");
+        const ring = document.createElement("div");
+        ring.className = "mb-ring";
+        ring.setAttribute("aria-hidden", "true");
+        artWrap.style.position = "relative";
+        artWrap.style.display = "inline-flex";
+        artWrap.style.alignItems = "center";
+        artWrap.style.justifyContent = "center";
+        artWrap.appendChild(rays);
+        artWrap.appendChild(ring);
+
+        // Draw cute cat from Fishing World CatData + golden crown + cheeky wink/blep face (exact head coords!)
         const catCanvas = document.createElement("canvas");
-        catCanvas.width = 160;
-        catCanvas.height = 140;
+        catCanvas.width = 180;
+        catCanvas.height = 160;
+        catCanvas.className = "mb-cat-grand";
         const cctx = catCanvas.getContext("2d");
         if (cctx && window.CatData && typeof CatData.drawCat === "function") {
-          CatData.drawCat(cctx, 80, 118, picked.cat, { scale: 1.9, mood: "happy", time: 1 });
+          const catScale = 2.05;
+          const drawX = 72;
+          const drawY = 138;
+          // CatData.drawCat head center is at local (hx=11, hy=-28)
+          const headX = drawX + 11 * catScale;
+          const headY = drawY - 28 * catScale;
+          // Use "happy" smile eyes as base so both eyes look joyful, then draw cheeky wink + blep precisely on head
+          CatData.drawCat(cctx, drawX, drawY, picked.cat, { scale: catScale, mood: "happy", time: 1 });
+          // Golden crown centered right on top of cat's head
+          cctx.save();
+          cctx.translate(headX, headY - 12.5 * catScale - 10);
+          cctx.fillStyle = "#fde047";
+          cctx.strokeStyle = "#b45309";
+          cctx.lineWidth = 2.4;
+          cctx.lineJoin = "round";
+          cctx.beginPath();
+          cctx.moveTo(-18, 12);
+          cctx.lineTo(-22, -4);
+          cctx.lineTo(-8, 4);
+          cctx.lineTo(0, -12);
+          cctx.lineTo(8, 4);
+          cctx.lineTo(22, -4);
+          cctx.lineTo(18, 12);
+          cctx.closePath();
+          cctx.fill();
+          cctx.stroke();
+          cctx.fillStyle = "#f43f5e";
+          cctx.beginPath();
+          cctx.arc(0, 6, 2.8, 0, Math.PI * 2);
+          cctx.fill();
+          cctx.restore();
+          // Rosy cheeks + playful blep tongue centered on cat's real muzzle (hx+1, hy+4.2)
+          cctx.save();
+          cctx.translate(headX, headY);
+          cctx.fillStyle = "rgba(251, 113, 133, 0.5)";
+          cctx.beginPath();
+          cctx.ellipse(-7.5 * catScale, 2.2 * catScale, 3.0 * catScale, 1.9 * catScale, 0, 0, Math.PI * 2);
+          cctx.ellipse(9.2 * catScale, 2.2 * catScale, 3.0 * catScale, 1.9 * catScale, 0, 0, Math.PI * 2);
+          cctx.fill();
+          // Playful blep tongue right under the nose
+          cctx.fillStyle = "#fb7185";
+          cctx.strokeStyle = "#9f1239";
+          cctx.lineWidth = 1.5;
+          cctx.beginPath();
+          cctx.ellipse(1.2 * catScale, 5.8 * catScale, 2.6 * catScale, 3.0 * catScale, 0.12, 0, Math.PI);
+          cctx.closePath();
+          cctx.fill();
+          cctx.stroke();
+          cctx.restore();
         }
         artWrap.appendChild(catCanvas);
         burstConfetti(fxCanvas);
+        setTimeout(() => {
+          if (active) burstConfetti(fxCanvas);
+        }, 420);
 
         const breedName = txt(picked.breed.nameTh, picked.breed.nameEn);
         const colName = txt(picked.col.nameTh, picked.col.nameEn);
@@ -716,41 +896,48 @@ window.MysteryBox = (function () {
 
         if (window.AudioEngine && GameState.profile.settings.soundEnabled) {
           const meowPath = CAT_BREED_MEOW[picked.breed.id] || "special/cat_happy.mp3";
-          AudioEngine.play(meowPath, "fish", { volume: 1.0 });
-          setTimeout(() => AudioEngine.play("mystery/fanfare.mp3", "alerts", { duck: true, volume: 0.9 }), 240);
-          setTimeout(() => AudioEngine.play("special/cat_happy.mp3", "fish", { volume: 0.95 }), 680);
+          // น้องแมว (แจ็คพอต) ต้องดังที่สุด!
+          AudioEngine.play(meowPath, "fish", { duck: true, volume: 1.25 });
+          setTimeout(() => {
+            if (active) AudioEngine.play("mystery/fanfare.mp3", "alerts", { duck: true, volume: 1.0 });
+          }, 220);
+          setTimeout(() => {
+            if (active) AudioEngine.play("special/cat_happy.mp3", "fish", { duck: true, volume: 1.25 });
+          }, 680);
         }
-        if (window.ScreenReader && typeof ScreenReader.announceResult === "function") {
-          ScreenReader.announceResult(
-            txt(
-              `ยินดีด้วย! เปิดเจอ${breedName} สี${colName} รับโบนัส ${JACKPOT_COINS} Coins เข้ากระเป๋าแล้ว คงเหลือ ${GameState.profile.coins.toLocaleString()} Coins และครบสิทธิ์วันนี้แล้วครับ`,
-              `Congratulations! Found a ${colName} ${breedName} and won ${JACKPOT_COINS} Coins! Total: ${GameState.profile.coins.toLocaleString()} Coins. Today's quota is complete.`
-            )
-          );
-        }
+        speakResult(
+          txt(
+            `ยินดีด้วย! เปิดเจอ${breedName} สี${colName} รับโบนัส ${JACKPOT_COINS} Coins เข้ากระเป๋าแล้ว คงเหลือ ${GameState.profile.coins.toLocaleString()} Coins และครบสิทธิ์วันนี้แล้วค่ะ`,
+            `Congratulations! Found a ${colName} ${breedName} and won ${JACKPOT_COINS} Coins! Total: ${GameState.profile.coins.toLocaleString()} Coins. Today's quota is complete.`
+          ),
+          900
+        );
       } else {
         GameState.save();
         const critter = CRITTERS[Math.floor(Math.random() * CRITTERS.length)];
-        artWrap.innerHTML = renderCritterSVG(critter.id);
+        artWrap.style.position = "relative";
+        artWrap.innerHTML = `<div class="mb-critter-pop">${renderCritterSVG(critter.id)}</div>`;
         const cName = txt(critter.nameTh, critter.nameEn);
         const cTaunt = txt(critter.tauntTh, critter.tauntEn);
         resultTitle.textContent = txt(`อุ๊ย! ออก${cName}`, `Oops! It's a ${cName}!`);
         resultSub.textContent = cTaunt;
 
         if (window.AudioEngine && GameState.profile.settings.soundEnabled) {
-          AudioEngine.play(`mystery/${critter.id}.mp3`, "fish", { volume: 0.95 });
+          // ตอนเปิดได้สัตว์ป่วน เสียงสัตว์ดังชัดกว่าตอนเขย่า
+          AudioEngine.play(`mystery/${critter.id}.mp3`, "fish", { duck: true, volume: 1.0 });
           const missSfx = MISS_SFX[Math.floor(Math.random() * MISS_SFX.length)];
-          setTimeout(() => AudioEngine.play(missSfx, "ui", { volume: 0.78 }), 350);
+          setTimeout(() => {
+            if (active) AudioEngine.play(missSfx, "ui", { volume: 0.65 });
+          }, 350);
         }
         const rem = Math.max(0, MAX_DAILY_SHAKES - nextCount);
-        if (window.ScreenReader && typeof ScreenReader.announceResult === "function") {
-          ScreenReader.announceResult(
-            txt(
-              `เปิดเจอ${cName}! ${cTaunt} เหลือสิทธิ์เขย่าวันนี้ ${rem} ครั้ง`,
-              `Got a ${cName}! ${cTaunt} ${rem} shakes left today.`
-            )
-          );
-        }
+        speakResult(
+          txt(
+            `เปิดเจอ${cName}! ${cTaunt} เหลือสิทธิ์เขย่าวันนี้ ${rem} ครั้ง`,
+            `Got a ${cName}! ${cTaunt} ${rem} shakes left today.`
+          ),
+          750
+        );
       }
       syncQuotaUI();
     }
@@ -762,6 +949,7 @@ window.MysteryBox = (function () {
         syncQuotaUI();
         return;
       }
+      cancelSpeech();
       shaking = true;
       shakeCount = 0;
       revealWrap.style.display = "none";
@@ -771,7 +959,7 @@ window.MysteryBox = (function () {
       syncQuotaUI();
 
       if (window.AudioEngine && GameState.profile.settings.soundEnabled) {
-        AudioEngine.play("mystery/shake.mp3", "ui", { volume: 0.85 });
+        AudioEngine.play("mystery/shake.mp3", "ui", { volume: 0.48 });
       }
       shakeLoopTimer = setInterval(() => {
         if (!active || !shaking) return;
@@ -780,8 +968,19 @@ window.MysteryBox = (function () {
         const ang = shakeCount % 2 === 0 ? -12 : 12;
         const sc = 1.04 + (shakeCount % 3) * 0.03;
         boxWrap.style.transform = `rotate(${ang}deg) scale(${sc})`;
-        if (shakeCount % 4 === 0 && window.AudioEngine && GameState.profile.settings.soundEnabled) {
-          AudioEngine.play("mystery/shake.mp3", "ui", { volume: 0.55 });
+        if (window.AudioEngine && GameState.profile.settings.soundEnabled) {
+          if (shakeCount % 4 === 0) {
+            AudioEngine.play("mystery/shake.mp3", "ui", { volume: 0.45 });
+          }
+          // เล่นเสียงสัตว์ทุกชนิด (18 สัตว์ป่วน + 6 แมว) เบาๆ สลับกันระหว่างเขย่า
+          if (shakeCount % 5 === 1 && SHAKE_ANIMAL_POOL.length > 0) {
+            let idx = Math.floor(Math.random() * SHAKE_ANIMAL_POOL.length);
+            if (SHAKE_ANIMAL_POOL.length > 1 && idx === lastShakeAnimalIdx) {
+              idx = (idx + 1) % SHAKE_ANIMAL_POOL.length;
+            }
+            lastShakeAnimalIdx = idx;
+            AudioEngine.play(SHAKE_ANIMAL_POOL[idx], "fish", { volume: 0.35 });
+          }
         }
       }, 110);
     }
@@ -814,6 +1013,12 @@ window.MysteryBox = (function () {
     }
 
     syncQuotaUI();
+    // ย้าย focus มาที่ปุ่มกดเขย่าอัตโนมัติเมื่อมาถึงร้าน (เอาชนะ focus default ของปุ่มปิดหน้าต่าง)
+    setTimeout(() => {
+      if (active && playBtn.isConnected && !playBtn.disabled) {
+        try { playBtn.focus(); } catch (e) {}
+      }
+    }, 60);
   }
 
   return {
