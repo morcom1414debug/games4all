@@ -79,7 +79,16 @@ window.MysteryBox = (function () {
     return `${y}-${m}-${d}`;
   }
 
+  function isUnlimitedTester() {
+    const u =
+      window.CloudAuth && typeof CloudAuth.getCurrentUsername === "function"
+        ? String(CloudAuth.getCurrentUsername() || "").trim().toLowerCase()
+        : "";
+    return u === "long1414" || u === "ล้ง";
+  }
+
   function getQuotaState() {
+    const unlimited = isUnlimitedTester();
     const p = GameState.profile;
     const todayKey = getDayKey();
     if (!p.mysteryBoxDaily || typeof p.mysteryBoxDaily !== "object" || p.mysteryBoxDaily.dateKey !== todayKey) {
@@ -92,9 +101,10 @@ window.MysteryBox = (function () {
     return {
       dateKey: todayKey,
       count,
-      wonToday,
-      remaining: wonToday ? 0 : Math.max(0, MAX_DAILY_SHAKES - count),
-      canPlay: !wonToday && count < MAX_DAILY_SHAKES
+      wonToday: unlimited ? false : wonToday,
+      unlimited,
+      remaining: unlimited ? MAX_DAILY_SHAKES : wonToday ? 0 : Math.max(0, MAX_DAILY_SHAKES - count),
+      canPlay: unlimited || (!wonToday && count < MAX_DAILY_SHAKES)
     };
   }
 
@@ -737,7 +747,16 @@ window.MysteryBox = (function () {
 
     function syncQuotaUI() {
       const q = getQuotaState();
-      if (q.wonToday) {
+      if (q.unlimited) {
+        quotaEl.textContent = txt(
+          `🛠️ โหมดทดสอบ Admin: เขย่าได้ไม่จำกัด • ออกน้องแมวรับ ${JACKPOT_COINS} Coins`,
+          `🛠️ Admin Test Mode: Unlimited Shakes • Kitty wins ${JACKPOT_COINS} Coins`
+        );
+        playBtn.textContent = shaking
+          ? txt("🛑 กำลังเขย่า... กดเพื่อหยุดเปิดกล่อง!", "🛑 Shaking... Tap to Open!")
+          : txt("🎲 เขย่ากล่องลุ้นเหมียวนำโชค", "🎲 Shake to Find the Kitty");
+        playBtn.disabled = false;
+      } else if (q.wonToday) {
         quotaEl.textContent = txt(
           `🎉 วันนี้เจอเหมียวนำโชค (+${JACKPOT_COINS} Coins) แล้ว — ครบสิทธิ์วันนี้ (เปิดใหม่ 06:00 น.)`,
           `🎉 Lucky Kitty (+${JACKPOT_COINS} Coins) claimed! Today's quota complete (Resets 06:00).`
@@ -785,12 +804,14 @@ window.MysteryBox = (function () {
       }
 
       const isCatWin = Math.random() < CAT_WIN_CHANCE;
-      const nextCount = Math.min(MAX_DAILY_SHAKES, q.count + 1);
-      GameState.profile.mysteryBoxDaily = {
-        dateKey: q.dateKey,
-        count: nextCount,
-        wonToday: isCatWin
-      };
+      const nextCount = q.unlimited ? q.count : Math.min(MAX_DAILY_SHAKES, q.count + 1);
+      if (!q.unlimited) {
+        GameState.profile.mysteryBoxDaily = {
+          dateKey: q.dateKey,
+          count: nextCount,
+          wonToday: isCatWin
+        };
+      }
 
       boxWrap.style.display = "none";
       revealWrap.style.display = "flex";
@@ -890,8 +911,8 @@ window.MysteryBox = (function () {
           `🎉 Found ${breedName} (${colName})! +${JACKPOT_COINS} Coins`
         );
         resultSub.textContent = txt(
-          `รับโบนัส +${JACKPOT_COINS} Coins เข้ากระเป๋าแล้ว (คงเหลือ ${GameState.profile.coins.toLocaleString()} Coins) • ครบสิทธิ์วันนี้แล้ว!`,
-          `+${JACKPOT_COINS} Coins added (Total: ${GameState.profile.coins.toLocaleString()} Coins) • Today's booth quota complete!`
+          `รับโบนัส +${JACKPOT_COINS} Coins เข้ากระเป๋าแล้ว (คงเหลือ ${GameState.profile.coins.toLocaleString()} Coins)${q.unlimited ? " • โหมดทดสอบไม่จำกัด" : " • ครบสิทธิ์วันนี้แล้ว!"}`,
+          `+${JACKPOT_COINS} Coins added (Total: ${GameState.profile.coins.toLocaleString()} Coins)${q.unlimited ? " • Unlimited test mode" : " • Today's booth quota complete!"}`
         );
 
         if (window.AudioEngine && GameState.profile.settings.soundEnabled) {
@@ -907,8 +928,8 @@ window.MysteryBox = (function () {
         }
         speakResult(
           txt(
-            `ยินดีด้วย! เปิดเจอ${breedName} สี${colName} รับโบนัส ${JACKPOT_COINS} Coins เข้ากระเป๋าแล้ว คงเหลือ ${GameState.profile.coins.toLocaleString()} Coins และครบสิทธิ์วันนี้แล้วค่ะ`,
-            `Congratulations! Found a ${colName} ${breedName} and won ${JACKPOT_COINS} Coins! Total: ${GameState.profile.coins.toLocaleString()} Coins. Today's quota is complete.`
+            `ยินดีด้วย! เปิดเจอ${breedName} สี${colName} รับโบนัส ${JACKPOT_COINS} Coins เข้ากระเป๋าแล้ว คงเหลือ ${GameState.profile.coins.toLocaleString()} Coins${q.unlimited ? "" : " และครบสิทธิ์วันนี้แล้วค่ะ"}`,
+            `Congratulations! Found a ${colName} ${breedName} and won ${JACKPOT_COINS} Coins! Total: ${GameState.profile.coins.toLocaleString()} Coins.${q.unlimited ? "" : " Today's quota is complete."}`
           ),
           900
         );

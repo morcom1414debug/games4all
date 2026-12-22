@@ -99,7 +99,7 @@ window.UI = (function () {
   let pendingMaintWarnedId = null;
   let pendingMaintOneMinId = null;
 
-  const APP_VERSION = "20261222g";
+  const APP_VERSION = "20261222h";
 
   function compareAppVersion(a, b) {
     const parse = (v) => {
@@ -5513,7 +5513,11 @@ window.UI = (function () {
       mysteryBtn.className = "btn btn-primary btn-large special-spot-card";
       mysteryBtn.style.width = "100%";
       mysteryBtn.style.marginBottom = "0.75rem";
-      mysteryBtn.textContent = mbQuota.wonToday
+      mysteryBtn.textContent = mbQuota.unlimited
+        ? isEnLang
+          ? "🎁 Lucky Meow Shake Booth (Admin Unlimited)"
+          : "🎁 ลานเขย่ากล่องเหมียวนำโชค (ทดสอบไม่จำกัด)"
+        : mbQuota.wonToday
         ? isEnLang
           ? "🎁 Lucky Meow Shake Booth (Won 999 Today!)"
           : "🎁 ลานเขย่ากล่องเหมียวนำโชค (รับ 999 Coins แล้ววันนี้)"
