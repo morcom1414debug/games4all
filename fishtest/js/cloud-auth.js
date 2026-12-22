@@ -101,6 +101,40 @@ const SessionStorage = {
 
 let currentUser = null;
 let saveDebounceTimer = null;
+let lastSyncedRevision = 0;
+let saveQueue = Promise.resolve(true);
+let mySessionId = "";
+let sessionSuperseded = false;
+
+function generateSessionId() {
+  return `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+async function claimActiveSession(key) {
+  if (!key) return;
+  mySessionId = generateSessionId();
+  sessionSuperseded = false;
+  try {
+    await set(ref(database, `${GAME_ID}/players/${key}/activeSessionId`), mySessionId);
+  } catch (e) {}
+}
+
+function detachSupersededSession() {
+  sessionSuperseded = true;
+  if (saveDebounceTimer) {
+    clearTimeout(saveDebounceTimer);
+    saveDebounceTimer = null;
+  }
+  clearSocialListeners();
+  currentUser = null;
+  mySessionId = "";
+  lastSyncedRevision = 0;
+}
+
+function syncRevisionFromUser(user) {
+  const rev = Number(user && user.profile && user.profile.profileRevision) || 0;
+  lastSyncedRevision = Math.max(0, Math.floor(rev));
+}
 
 async function findUser(username) {
   const key = encodeUserKey(username);
@@ -135,6 +169,8 @@ async function restoreSession() {
         return null;
       }
       currentUser = data;
+      syncRevisionFromUser(data);
+      await claimActiveSession(key);
       SessionStorage.save(data.username);
       return data;
     }
@@ -237,6 +273,8 @@ async function register(username, password, initialProfile) {
   await set(ref(database, `${GAME_ID}/players/${key}`), newUser);
   await syncLeaderboardEntry(key, cleanName, newUser.profile);
   currentUser = newUser;
+  syncRevisionFromUser(newUser);
+  await claimActiveSession(key);
   SessionStorage.save(cleanName);
   return newUser;
 }
@@ -352,6 +390,8 @@ async function login(username, password) {
   }
 
   currentUser = user;
+  syncRevisionFromUser(user);
+  await claimActiveSession(key);
   SessionStorage.save(user.username);
   if (user.profile) {
     syncLeaderboardEntry(encodeUserKey(user.username), user.username, user.profile);
@@ -359,26 +399,57 @@ async function login(username, password) {
   return user;
 }
 
-async function saveProfileNow(profile) {
-  if (!currentUser || !currentUser.username) return;
-  const key = encodeUserKey(currentUser.username);
-  try {
-    const cleanProf = JSON.parse(JSON.stringify(profile));
-    cleanProf.coins = sanitizeNumber(cleanProf.coins, 0);
-    cleanProf.tokens = sanitizeNumber(cleanProf.tokens, 0);
-    cleanProf.caughtTotal = sanitizeNumber(cleanProf.caughtTotal, 0);
-    await update(ref(database, `${GAME_ID}/players/${key}`), {
-      profile: cleanProf,
-      updatedAt: Date.now()
-    });
-    await syncLeaderboardEntry(key, currentUser.username, cleanProf);
-  } catch (e) {
-    console.warn("บันทึก Cloud Save ไม่สำเร็จ:", e);
-  }
+function saveProfileNow(profile) {
+  if (!currentUser || !currentUser.username || sessionSuperseded) return Promise.resolve(false);
+  const runSave = async () => {
+    if (!currentUser || !currentUser.username || sessionSuperseded) return false;
+    const key = encodeUserKey(currentUser.username);
+    try {
+      const cleanProf = JSON.parse(JSON.stringify(profile));
+      cleanProf.coins = sanitizeNumber(cleanProf.coins, 0);
+      cleanProf.tokens = sanitizeNumber(cleanProf.tokens, 0);
+      cleanProf.caughtTotal = sanitizeNumber(cleanProf.caughtTotal, 0);
+      const nextRev = Math.max(
+        lastSyncedRevision,
+        Math.floor(Number(cleanProf.profileRevision) || 0)
+      ) + 1;
+      cleanProf.profileRevision = nextRev;
+      const nowTs = Date.now();
+      const profileRef = ref(database, `${GAME_ID}/players/${key}/profile`);
+      const txRes = await runTransaction(
+        profileRef,
+        (currentProf) => {
+          if (currentProf && typeof currentProf === "object") {
+            const remoteRev = Math.floor(Number(currentProf.profileRevision) || 0);
+            // Prevent stale tab/device from overwriting newer cloud progress
+            if (remoteRev > lastSyncedRevision) {
+              return;
+            }
+          }
+          return cleanProf;
+        },
+        { applyLocally: false }
+      );
+      if (!txRes.committed) {
+        console.warn("ข้ามการบันทึกเซฟเก่าเพื่อป้องกันทับข้อมูลใหม่จากอุปกรณ์/แท็บอื่น");
+        return false;
+      }
+      profile.profileRevision = nextRev;
+      lastSyncedRevision = nextRev;
+      await update(ref(database, `${GAME_ID}/players/${key}`), { updatedAt: nowTs }).catch(() => {});
+      await syncLeaderboardEntry(key, currentUser.username, cleanProf);
+      return true;
+    } catch (e) {
+      console.warn("บันทึก Cloud Save ไม่สำเร็จ:", e);
+      return false;
+    }
+  };
+  saveQueue = saveQueue.then(runSave, runSave);
+  return saveQueue;
 }
 
 function saveProfile(profile) {
-  if (!currentUser || !currentUser.username) return;
+  if (!currentUser || !currentUser.username || sessionSuperseded) return;
   if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
   saveDebounceTimer = setTimeout(() => {
     saveDebounceTimer = null;
@@ -508,6 +579,20 @@ function subscribeSocial(handlers) {
       emitMod();
     });
     activeSocialUnsubs.push(unsubBan, unsubMute);
+  }
+  if (typeof handlers.onSessionReplaced === "function") {
+    const unsubSess = onValue(ref(database, `${GAME_ID}/players/${myKey}/activeSessionId`), (snap) => {
+      const remoteSid = snap.exists() ? String(snap.val() || "") : "";
+      if (mySessionId && remoteSid && remoteSid !== mySessionId && !sessionSuperseded) {
+        sessionSuperseded = true;
+        if (saveDebounceTimer) {
+          clearTimeout(saveDebounceTimer);
+          saveDebounceTimer = null;
+        }
+        handlers.onSessionReplaced();
+      }
+    });
+    activeSocialUnsubs.push(unsubSess);
   }
   if (typeof handlers.onAdminBroadcasts === "function") {
     const bQuery = query(ref(database, `${GAME_ID}/adminBroadcasts`), limitToLast(20));
@@ -874,10 +959,12 @@ function createRandomDuelArena() {
   const weatherId = weatherIds[Math.floor(Math.random() * weatherIds.length)];
   const timeIndex = Math.floor(Math.random() * 4);
   const allFish = (window.FishingDB && FishingDB.FISH) || [];
-  const shuffled = allFish
+  const duelMainBossBan = new Set(["emerald_leviathan", "storm_leviathan", "solaris_emperor"]);
+  const allowedFish = allFish.filter((f) => f && !f.isNuisance && !duelMainBossBan.has(f.id));
+  const shuffled = allowedFish
     .map((f) => ({ id: f.id, r: Math.random() }))
     .sort((a, b) => a.r - b.r)
-    .slice(0, Math.min(7, allFish.length))
+    .slice(0, Math.min(7, allowedFish.length))
     .map((x) => x.id);
   return {
     spotId: "duel_arena",
@@ -1665,6 +1752,9 @@ function logout() {
     clearTimeout(saveDebounceTimer);
     saveDebounceTimer = null;
   }
+  lastSyncedRevision = 0;
+  mySessionId = "";
+  sessionSuperseded = false;
   const myKey = getCurrentUserKey();
   if (myKey) {
     set(ref(database, `${GAME_ID}/players/${myKey}/presence`), {
@@ -1727,6 +1817,8 @@ async function sendAdminBroadcast({
   eventLabel,
   maintenanceMode,
   maintenanceDelayMinutes,
+  forceUpdateMode,
+  targetVersion,
   freeCoinsAmount,
   freeCoinsStartHour,
   freeCoinsRepeat
@@ -1776,6 +1868,8 @@ async function sendAdminBroadcast({
     eventLabel: String(eventLabel || ""),
     maintenanceMode: !!maintenanceMode,
     maintenanceStartsAt,
+    forceUpdateMode: !!forceUpdateMode,
+    targetVersion: String(targetVersion || "").slice(0, 40),
     freeCoinsAmount: coinsAmt,
     freeCoinsStartHour: startHour,
     freeCoinsRepeat: repeatMode,
@@ -1916,6 +2010,7 @@ window.CloudAuth = {
   login,
   saveProfile,
   saveProfileNow,
+  detachSupersededSession,
   logout,
   setPresence,
   subscribeSocial,

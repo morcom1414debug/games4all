@@ -31,11 +31,16 @@ window.GameState = (function () {
     playerHp: 100,
     clearedMinigameSpots: [],
     ownedCatShirts: [],
+    ownedCatWristbands: [],
+    ownedCatEars: [],
     avatar: {
       created: false,
       gender: "male",
       shirtColor: "white",
       catShirtId: null,
+      catWristbandId: null,
+      catWristbandLeftId: null,
+      catEarsId: null,
       pantsColor: "white",
       shoeColor: pickRandomShoeColor()
     },
@@ -222,6 +227,56 @@ window.GameState = (function () {
       !next.ownedCatShirts.includes(next.avatar.catShirtId)
     ) {
       next.avatar.catShirtId = null;
+    }
+    if (!Array.isArray(next.ownedCatWristbands)) {
+      next.ownedCatWristbands = [];
+    } else {
+      const validWristIds = new Set(
+        window.FishingDB && Array.isArray(FishingDB.CAT_WRISTBANDS)
+          ? FishingDB.CAT_WRISTBANDS.map((w) => w.id)
+          : []
+      );
+      next.ownedCatWristbands = Array.from(
+        new Set(
+          next.ownedCatWristbands.filter((id) => typeof id === "string" && (validWristIds.size === 0 || validWristIds.has(id)))
+        )
+      );
+    }
+    if (
+      typeof next.avatar.catWristbandId !== "string" ||
+      !next.avatar.catWristbandId ||
+      !next.ownedCatWristbands.includes(next.avatar.catWristbandId)
+    ) {
+      next.avatar.catWristbandId = null;
+    }
+    if (
+      typeof next.avatar.catWristbandLeftId !== "string" ||
+      !next.avatar.catWristbandLeftId ||
+      !next.ownedCatWristbands.includes(next.avatar.catWristbandLeftId) ||
+      next.avatar.catWristbandLeftId === next.avatar.catWristbandId
+    ) {
+      next.avatar.catWristbandLeftId = null;
+    }
+    if (!Array.isArray(next.ownedCatEars)) {
+      next.ownedCatEars = [];
+    } else {
+      const validEarIds = new Set(
+        window.FishingDB && Array.isArray(FishingDB.CAT_EARS)
+          ? FishingDB.CAT_EARS.map((e) => e.id)
+          : []
+      );
+      next.ownedCatEars = Array.from(
+        new Set(
+          next.ownedCatEars.filter((id) => typeof id === "string" && (validEarIds.size === 0 || validEarIds.has(id)))
+        )
+      );
+    }
+    if (
+      typeof next.avatar.catEarsId !== "string" ||
+      !next.avatar.catEarsId ||
+      !next.ownedCatEars.includes(next.avatar.catEarsId)
+    ) {
+      next.avatar.catEarsId = null;
     }
     if (!next.avatar.shoeColor) {
       next.avatar.shoeColor = pickRandomShoeColor();
@@ -422,6 +477,9 @@ window.GameState = (function () {
       emeraldLeviathanCount: Math.max(0, Math.floor(Number(profile.dex && profile.dex.emerald_leviathan && profile.dex.emerald_leviathan.count) || 0)),
       stormLeviathanCount: Math.max(0, Math.floor(Number(profile.dex && profile.dex.storm_leviathan && profile.dex.storm_leviathan.count) || 0)),
       hasPetCat: !!(profile.catPet && profile.catPet.petCat),
+      ownedCatShirts: Array.isArray(profile.ownedCatShirts) ? profile.ownedCatShirts.slice() : [],
+      ownedCatWristbands: Array.isArray(profile.ownedCatWristbands) ? profile.ownedCatWristbands.slice() : [],
+      ownedCatEars: Array.isArray(profile.ownedCatEars) ? profile.ownedCatEars.slice() : [],
       catStreakDays: Math.max(0, Math.floor(Number(profile.catPet && profile.catPet.streakDays) || 0)),
       abyssClearCount: Math.max(0, Math.floor(Number(profile.abyssClearCount) || 0)),
       abyssClearCountDayKey: String(profile.abyssClearCountDayKey || ""),
@@ -467,6 +525,12 @@ window.GameState = (function () {
         ? FishingDB.BAGS
         : ownedKey === "ownedCharms"
         ? FishingDB.CHARMS
+        : ownedKey === "ownedCatShirts"
+        ? FishingDB.CAT_SHIRTS
+        : ownedKey === "ownedCatWristbands"
+        ? FishingDB.CAT_WRISTBANDS
+        : ownedKey === "ownedCatEars"
+        ? FishingDB.CAT_EARS
         : null;
     return Array.isArray(list) ? list.find((it) => it.id === itemId) || null : null;
   }
@@ -595,6 +659,42 @@ window.GameState = (function () {
     } else {
       profile.baits.eclipse_bait = Math.floor(rawEclipseBait);
     }
+
+    // Anti-cheat for Meow Fizz Boutique (Cat Shirts 11,999 / Wristbands 19,999 / Cat Ears 24,999)
+    [
+      ["ownedCatShirts", "catShirtId", FishingDB.CAT_SHIRTS],
+      ["ownedCatWristbands", "catWristbandId", FishingDB.CAT_WRISTBANDS],
+      ["ownedCatEars", "catEarsId", FishingDB.CAT_EARS]
+    ].forEach(([ownedKey, avatarField, catalog]) => {
+      const validIds = new Set(Array.isArray(catalog) ? catalog.map((it) => it.id) : []);
+      const baseOwned = Array.isArray(verifiedEconomy[ownedKey]) ? verifiedEconomy[ownedKey] : [];
+      const curList = Array.isArray(profile[ownedKey]) ? profile[ownedKey] : [];
+      const allowed = new Set(baseOwned.filter((id) => validIds.size === 0 || validIds.has(id)));
+      let remSpent = Math.max(0, spentCoins);
+      curList.forEach((id) => {
+        if (allowed.has(id)) return;
+        if (validIds.size > 0 && !validIds.has(id)) return;
+        const item = lookupGearItem(ownedKey, id);
+        if (!item) return;
+        const needCoins = Number(item.price) || 0;
+        if (needCoins > 0 && remSpent >= needCoins) {
+          remSpent -= needCoins;
+          allowed.add(id);
+        }
+      });
+      profile[ownedKey] = Array.from(allowed);
+      if (profile.avatar && profile.avatar[avatarField] && !allowed.has(profile.avatar[avatarField])) {
+        profile.avatar[avatarField] = null;
+      }
+      if (ownedKey === "ownedCatWristbands" && profile.avatar) {
+        if (profile.avatar.catWristbandLeftId && !allowed.has(profile.avatar.catWristbandLeftId)) {
+          profile.avatar.catWristbandLeftId = null;
+        }
+        if (profile.avatar.catWristbandLeftId && profile.avatar.catWristbandLeftId === profile.avatar.catWristbandId) {
+          profile.avatar.catWristbandLeftId = null;
+        }
+      }
+    });
 
     [
       ["ownedRods", "equippedRodId", "rod_1", "rodLevel", (id) => FishingDB.getRod(id).level],
@@ -804,6 +904,11 @@ window.GameState = (function () {
       regular: (profile.caughtTotal || 0) >= 50,
       rare_hunter: ((profile.stats && profile.stats.tier3PlusCount) || 0) >= 10,
       legend_slayer: !!(profile.dex && profile.dex.mekong && profile.dex.mekong.count >= 1),
+      abyss_challenger: !!(profile.dex && profile.dex.abyss_gargoyle && Number(profile.dex.abyss_gargoyle.count) >= 1),
+      abyss_conqueror: !!(profile.dex && profile.dex.emerald_leviathan && Number(profile.dex.emerald_leviathan.count) >= 1),
+      maelstrom_challenger: !!(profile.dex && profile.dex.thunder_shark && Number(profile.dex.thunder_shark.count) >= 1),
+      maelstrom_conqueror: !!(profile.dex && profile.dex.storm_leviathan && Number(profile.dex.storm_leviathan.count) >= 1),
+      eclipse_conqueror: !!(profile.dex && profile.dex.solaris_emperor && Number(profile.dex.solaris_emperor.count) >= 1),
       duel_novice: dWins >= 1,
       duel_master: dWins >= 5,
       group_duel_champ: gWins3 >= 1,
@@ -1004,6 +1109,123 @@ window.GameState = (function () {
       if (adminGranted && window.CloudAuth && typeof CloudAuth.saveProfile === "function") {
         CloudAuth.saveProfile(profile);
       }
+    }
+    // One-time fixed cat partner grant & progress restore for tester account "lonely" ONLY (stays a normal non-admin player)
+    const curUserLower =
+      window.CloudAuth && typeof CloudAuth.getCurrentUsername === "function"
+        ? String(CloudAuth.getCurrentUsername() || "").trim().toLowerCase()
+        : "";
+    if (curUserLower === "lonely") {
+      let lonelyChanged = false;
+      const fixedLonelyCat = {
+        id: "scottish_cream_fold_17",
+        breedId: "scottish",
+        colorId: "cream_fold",
+        nameTh: "โมจิ",
+        nameEn: "Mochi"
+      };
+      if (!profile.catPet || typeof profile.catPet !== "object") {
+        profile.catPet = { streakDays: 0, todayKey: "", todayFedCount: 0, lastCompletedDayKey: "", pool: null, petCat: null };
+      }
+      if (!profile.testerCatGrantLonelyFixed20261220) {
+        const todayKey = getDayKey0600();
+        if (!Array.isArray(profile.catPet.pool) || profile.catPet.pool.length < 30) {
+          profile.catPet.pool =
+            window.CatData && typeof CatData.createInitialPool === "function"
+              ? CatData.createInitialPool()
+              : [Object.assign({}, fixedLonelyCat)];
+        }
+        profile.catPet.petCat = Object.assign({}, fixedLonelyCat);
+        profile.catPet.streakDays = Math.max(7, Number(profile.catPet.streakDays) || 0);
+        profile.catPet.todayKey = todayKey;
+        profile.catPet.lastCompletedDayKey = todayKey;
+        profile.testerCatGrantLonely20261220 = true;
+        profile.testerCatGrantLonelyFixed20261220 = true;
+        lonelyChanged = true;
+      }
+      if (!profile.lonelyRestore20261220) {
+        // Compensate +100,000 coins on top of current balance
+        profile.coins = Math.max(0, Math.floor(Number(profile.coins) || 0)) + 100000;
+        // Restore Stage 8 ("dam") unlock
+        if (!Array.isArray(profile.unlockedSpots)) profile.unlockedSpots = ["dock"];
+        if (!profile.unlockedSpots.includes("dock")) profile.unlockedSpots.unshift("dock");
+        if (!profile.unlockedSpots.includes("dam")) profile.unlockedSpots.push("dam");
+        // Restore balanced dex summing to 465 fish including Stage 9 sub-boss abyss_gargoyle (139.25 kg)
+        if (!profile.dex || typeof profile.dex !== "object") profile.dex = {};
+        const targetDex = {
+          tilapia: { count: 72, maxWeight: 2.85, maxLengthCm: 48 },
+          barb: { count: 62, maxWeight: 1.85, maxLengthCm: 38 },
+          carp: { count: 54, maxWeight: 4.65, maxLengthCm: 64 },
+          gourami: { count: 48, maxWeight: 0.92, maxLengthCm: 28 },
+          catfish: { count: 50, maxWeight: 7.4, maxLengthCm: 88 },
+          snakehead: { count: 42, maxWeight: 5.5, maxLengthCm: 76 },
+          wien: { count: 18, maxWeight: 11.2, maxLengthCm: 92 },
+          yisok: { count: 16, maxWeight: 13.8, maxLengthCm: 102 },
+          chado: { count: 15, maxWeight: 13.5, maxLengthCm: 104 },
+          kang: { count: 13, maxWeight: 17.6, maxLengthCm: 118 },
+          krasoop: { count: 11, maxWeight: 9.2, maxLengthCm: 82 },
+          krai: { count: 11, maxWeight: 12.6, maxLengthCm: 96 },
+          legendary: { count: 4, maxWeight: 44.5, maxLengthCm: 162 },
+          golden: { count: 5, maxWeight: 7.2, maxLengthCm: 80 },
+          mekong: { count: 3, maxWeight: 68.4, maxLengthCm: 192 },
+          black_chin: { count: 14, maxWeight: 0.82, maxLengthCm: 26 },
+          puffer: { count: 10, maxWeight: 0.54, maxLengthCm: 22 },
+          suckermouth: { count: 10, maxWeight: 1.48, maxLengthCm: 42 },
+          piranha: { count: 6, maxWeight: 1.95, maxLengthCm: 36 },
+          abyss_gargoyle: { count: 1, maxWeight: 139.25, maxLengthCm: 178 }
+        };
+        Object.keys(targetDex).forEach((fid) => {
+          const tgt = targetDex[fid];
+          const prev = profile.dex[fid] && typeof profile.dex[fid] === "object" ? profile.dex[fid] : {};
+          profile.dex[fid] = {
+            count: Math.max(Math.max(0, Math.floor(Number(prev.count) || 0)), tgt.count),
+            maxWeight: Math.max(Number(prev.maxWeight) || 0, tgt.maxWeight),
+            maxLengthCm: Math.max(Number(prev.maxLengthCm) || 0, tgt.maxLengthCm)
+          };
+        });
+        let dexSum = 0;
+        let t3Sum = 0;
+        let maxW = 139.25;
+        Object.keys(profile.dex).forEach((fid) => {
+          const entry = profile.dex[fid];
+          const cnt = Math.max(0, Math.floor(Number(entry && entry.count) || 0));
+          dexSum += cnt;
+          if ((Number(entry && entry.maxWeight) || 0) > maxW) maxW = Number(entry.maxWeight);
+          const fInfo = window.FishingDB && typeof FishingDB.getFish === "function" ? FishingDB.getFish(fid) : null;
+          if (fInfo && Number(fInfo.rarityTier) >= 3) t3Sum += cnt;
+        });
+        profile.caughtTotal = Math.max(465, dexSum);
+        if (!profile.stats || typeof profile.stats !== "object") profile.stats = {};
+        profile.stats.maxWeight = Math.max(Number(profile.stats.maxWeight) || 0, maxW);
+        profile.stats.tier3PlusCount = Math.max(Number(profile.stats.tier3PlusCount) || 0, t3Sum);
+        profile.lonelyRestore20261220 = true;
+        lonelyChanged = true;
+      }
+      if (!profile.lonelyCompensate2_20261220) {
+        profile.coins = Math.max(0, Math.floor(Number(profile.coins) || 0)) + 100000;
+        profile.tokens = Math.max(0, Math.floor(Number(profile.tokens) || 0)) + 500;
+        profile.lonelyCompensate2_20261220 = true;
+        lonelyChanged = true;
+      }
+      if (lonelyChanged) {
+        syncUnlockedTitles();
+        syncVerifiedEconomy();
+        if (window.CloudAuth && typeof CloudAuth.saveProfileNow === "function") {
+          CloudAuth.saveProfileNow(profile);
+        } else if (window.CloudAuth && typeof CloudAuth.saveProfile === "function") {
+          CloudAuth.saveProfile(profile);
+        }
+      }
+    }
+    const prevTitleCount = Array.isArray(profile.unlockedTitles) ? profile.unlockedTitles.length : 0;
+    syncUnlockedTitles();
+    if (
+      Array.isArray(profile.unlockedTitles) &&
+      profile.unlockedTitles.length > prevTitleCount &&
+      window.CloudAuth &&
+      typeof CloudAuth.saveProfileNow === "function"
+    ) {
+      CloudAuth.saveProfileNow(profile);
     }
     syncVerifiedEconomy();
     round.phase = "idle";
@@ -1268,6 +1490,29 @@ window.GameState = (function () {
     return null;
   }
 
+  function getActiveForceUpdate() {
+    if (!liveBroadcasts.length) return null;
+    const now =
+      window.CloudAuth && typeof CloudAuth.getServerNow === "function"
+        ? CloudAuth.getServerNow()
+        : Date.now();
+    const sorted = liveBroadcasts.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    for (const b of sorted) {
+      if (!b || !b.forceUpdateMode) continue;
+      const exp = Number(b.expiresAt) || 0;
+      if (exp > 0 && now >= exp) continue;
+      return {
+        broadcastId: b.id,
+        title: b.label || "ประกาศอัปเดตเวอร์ชันใหม่",
+        text: b.text || "",
+        targetVersion: String(b.targetVersion || ""),
+        expiresAt: exp,
+        createdAt: b.createdAt || 0
+      };
+    }
+    return null;
+  }
+
   function formatDateKey(ts) {
     const d = new Date(ts);
     const y = d.getFullYear();
@@ -1372,11 +1617,26 @@ window.GameState = (function () {
   function getAccessoryBuffs() {
     const inDuel = !!(round && round.duel) || profile.spotId === "duel_arena";
     if (inDuel) {
-      return { hpDrainMult: 1.0, tensionGainMult: 1.0, coinsMult: 1.0, inDuel: true };
+      return {
+        hpDrainMult: 1.0,
+        tensionGainMult: 1.0,
+        coinsMult: 1.0,
+        raidChanceMult: 1.0,
+        bigFishBonus: 0,
+        biteSpeedMult: 1.0,
+        hookWindowBonus: 0,
+        junkChanceMult: 1.0,
+        inDuel: true
+      };
     }
     let hpDrainMult = 1.0;
     let tensionGainMult = 1.0;
     let coinsMult = 1.0;
+    let raidChanceMult = 1.0;
+    let bigFishBonus = 0;
+    let biteSpeedMult = 1.0;
+    let hookWindowBonus = 0;
+    let junkChanceMult = 1.0;
 
     // 1. Headband charm (ผ้าคาดหน้าผาก)
     const chId = profile && profile.equippedCharmId;
@@ -1403,9 +1663,67 @@ window.GameState = (function () {
       }
     }
 
+    // 3. Cat wristbands (สายรัดข้อมือลายน้องแมว ข้อมือขวา + ข้อมือซ้าย — must be owned & distinct)
+    const wristRightId = profile && profile.avatar && profile.avatar.catWristbandId;
+    const wristLeftIdRaw = profile && profile.avatar && profile.avatar.catWristbandLeftId;
+    const wristLeftId = wristLeftIdRaw && wristLeftIdRaw !== wristRightId ? wristLeftIdRaw : null;
+    const ownedWrists = profile && Array.isArray(profile.ownedCatWristbands) ? profile.ownedCatWristbands : [];
+    [wristRightId, wristLeftId].forEach((wid) => {
+      const wrist =
+        wid &&
+        ownedWrists.includes(wid) &&
+        window.FishingDB &&
+        typeof FishingDB.getCatWristband === "function"
+          ? FishingDB.getCatWristband(wid)
+          : null;
+      if (wrist && wrist.buff) {
+        if (wrist.buff.type === "hp_reduce") {
+          hpDrainMult *= Math.max(0.1, 1 - (Number(wrist.buff.value) || 0));
+        } else if (wrist.buff.type === "raid_reduce") {
+          raidChanceMult *= Math.max(0.1, 1 - (Number(wrist.buff.value) || 0));
+        } else if (wrist.buff.type === "big_fish_bonus") {
+          bigFishBonus += Number(wrist.buff.value) || 0;
+        }
+      }
+    });
+
     hpDrainMult = Math.max(0.4, hpDrainMult);
     tensionGainMult = Math.max(0.5, tensionGainMult);
-    return { hpDrainMult, tensionGainMult, coinsMult, inDuel: false };
+    raidChanceMult = Math.max(0.25, raidChanceMult);
+    bigFishBonus = Math.min(0.5, Math.max(0, bigFishBonus));
+    // 4. Cat ears (หูแมว 6 สายพันธุ์ — must be owned)
+    const earsId = profile && profile.avatar && profile.avatar.catEarsId;
+    const ownedEars = profile && Array.isArray(profile.ownedCatEars) ? profile.ownedCatEars : [];
+    const ears =
+      earsId &&
+      ownedEars.includes(earsId) &&
+      window.FishingDB &&
+      typeof FishingDB.getCatEars === "function"
+        ? FishingDB.getCatEars(earsId)
+        : null;
+    if (ears && ears.buff) {
+      if (ears.buff.type === "bite_speed") {
+        biteSpeedMult *= Math.max(0.5, 1 - (Number(ears.buff.value) || 0));
+      } else if (ears.buff.type === "hook_window") {
+        hookWindowBonus += Number(ears.buff.value) || 0;
+      } else if (ears.buff.type === "junk_reduce") {
+        junkChanceMult *= Math.max(0.2, 1 - (Number(ears.buff.value) || 0));
+      }
+    }
+    biteSpeedMult = Math.max(0.5, biteSpeedMult);
+    hookWindowBonus = Math.min(1.5, Math.max(0, hookWindowBonus));
+    junkChanceMult = Math.max(0.3, junkChanceMult);
+    return {
+      hpDrainMult,
+      tensionGainMult,
+      coinsMult,
+      raidChanceMult,
+      bigFishBonus,
+      biteSpeedMult,
+      hookWindowBonus,
+      junkChanceMult,
+      inDuel: false
+    };
   }
 
   return {
@@ -1433,6 +1751,7 @@ window.GameState = (function () {
     getActiveEvent,
     getActiveMaintenance,
     getPendingMaintenance,
+    getActiveForceUpdate,
     getTimedFreeCoinsStatus,
     claimTimedFreeCoins,
     consumeNewlyUnlockedTitles,

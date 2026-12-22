@@ -16,24 +16,36 @@ window.Missions = (function () {
     return h >>> 0;
   }
 
-  // รอบภารกิจประจำวัน: 06:00-18:00 และ 18:00-06:00 (ข้ามเที่ยงคืน)
+  // รอบภารกิจประจำวัน 4 รอบ (ทุก 6 ชั่วโมง): 06:00-12:00, 12:00-18:00, 18:00-00:00, 00:00-06:00
   function getDailySlotInfo(now = new Date()) {
     const hour = now.getHours();
-    const isDaySlot = hour >= 6 && hour < 18;
-    let baseDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const y = now.getFullYear();
+    const m = now.getMonth();
+    const d = now.getDate();
+    const baseDate = new Date(y, m, d);
+    let slotCode;
+    let label;
     let expiresAt;
 
-    if (isDaySlot) {
-      expiresAt = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 18, 0, 0, 0).getTime();
+    if (hour >= 6 && hour < 12) {
+      slotCode = "06";
+      label = "รอบเช้า (06:00 – 12:00)";
+      expiresAt = new Date(y, m, d, 12, 0, 0, 0).getTime();
+    } else if (hour >= 12 && hour < 18) {
+      slotCode = "12";
+      label = "รอบบ่าย (12:00 – 18:00)";
+      expiresAt = new Date(y, m, d, 18, 0, 0, 0).getTime();
     } else if (hour >= 18) {
-      expiresAt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 6, 0, 0, 0).getTime();
+      slotCode = "18";
+      label = "รอบค่ำ (18:00 – 00:00)";
+      expiresAt = new Date(y, m, d + 1, 0, 0, 0, 0).getTime();
     } else {
-      baseDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-      expiresAt = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 6, 0, 0, 0).getTime();
+      slotCode = "00";
+      label = "รอบดึก (00:00 – 06:00)";
+      expiresAt = new Date(y, m, d, 6, 0, 0, 0).getTime();
     }
 
-    const slotId = `${formatDateKey(baseDate)}_${isDaySlot ? "06" : "18"}`;
-    const label = isDaySlot ? "รอบกลางวัน (06:00 – 18:00)" : "รอบกลางคืน (18:00 – 06:00)";
+    const slotId = `${formatDateKey(baseDate)}_${slotCode}`;
     return {
       slotId,
       label,

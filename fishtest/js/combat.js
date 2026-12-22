@@ -31,8 +31,12 @@ window.Combat = (function () {
     if (!hasAnyFishMeat()) return;
 
     raidDryRounds += 1;
-    const hitChance = Math.random() < FISHING_RAID_CHANCE;
-    const hitPity = raidDryRounds >= raidNextPityTarget;
+    const raidMult =
+      window.GameState && typeof GameState.getAccessoryBuffs === "function"
+        ? GameState.getAccessoryBuffs().raidChanceMult
+        : 1.0;
+    const hitChance = Math.random() < FISHING_RAID_CHANCE * raidMult;
+    const hitPity = raidDryRounds >= Math.round(raidNextPityTarget / Math.max(0.4, raidMult));
     if (!hitChance && !hitPity) return;
 
     raidDryRounds = 0;
@@ -123,7 +127,14 @@ window.Combat = (function () {
     const minW = fishData.minWeight;
     const maxW = fishData.maxWeight;
     const [wMinRatio, wMaxRatio] = cfg.weightRange || [0, 1];
-    const weightRoll = wMinRatio + Math.random() * (wMaxRatio - wMinRatio);
+    let weightRoll = wMinRatio + Math.random() * (wMaxRatio - wMinRatio);
+    const bigBonus =
+      window.GameState && typeof GameState.getAccessoryBuffs === "function"
+        ? GameState.getAccessoryBuffs().bigFishBonus || 0
+        : 0;
+    if (bigBonus > 0 && Math.random() < bigBonus) {
+      weightRoll = Math.min(wMaxRatio, weightRoll + (wMaxRatio - weightRoll) * 0.55);
+    }
     const weight = +(minW + weightRoll * (maxW - minW)).toFixed(2);
     const sizeRatio = (weight - minW) / Math.max(0.1, maxW - minW);
     const sizeScale = 0.85 + sizeRatio * 0.33; // 0.85x (เล็ก) ถึง 1.18x (ใหญ่)
@@ -661,6 +672,12 @@ window.Combat = (function () {
             profile.unlockedTitles.push("maelstrom_conqueror");
           }
           profile.equippedTitleId = "maelstrom_conqueror";
+        } else if (fish.id === "solaris_emperor") {
+          if (!Array.isArray(profile.unlockedTitles)) profile.unlockedTitles = ["rookie"];
+          if (!profile.unlockedTitles.includes("eclipse_conqueror")) {
+            profile.unlockedTitles.push("eclipse_conqueror");
+          }
+          profile.equippedTitleId = "eclipse_conqueror";
         } else if (fish.id === "thunder_shark") {
           if (!Array.isArray(profile.unlockedTitles)) profile.unlockedTitles = ["rookie"];
           if (!profile.unlockedTitles.includes("maelstrom_challenger")) {

@@ -11,15 +11,16 @@ window.FishAI = (function () {
     const lv = Math.max(1, Math.min(3, Number(castLevel || GameState.round.castLevel) || 1));
     const bait = FishingDB.getBait(baitId);
     const flt = FishingDB.getFloat(GameState.profile.equippedFloatId);
+    const duelMainBossBan = new Set(["emerald_leviathan", "storm_leviathan", "solaris_emperor"]);
     const duelFishIds =
       spotId === "duel_arena" &&
       GameState.round.duel &&
       GameState.round.duel.arena &&
       Array.isArray(GameState.round.duel.arena.fishIds)
-        ? GameState.round.duel.arena.fishIds
+        ? GameState.round.duel.arena.fishIds.filter((id) => !duelMainBossBan.has(id))
         : null;
     const pool = duelFishIds
-      ? FishingDB.FISH.filter((f) => duelFishIds.includes(f.id))
+      ? FishingDB.FISH.filter((f) => duelFishIds.includes(f.id) && !f.isNuisance && !duelMainBossBan.has(f.id))
       : spotId === "emerald_abyss"
       ? FishingDB.FISH.filter((f) => f.id === "abyss_gargoyle" || f.id === "emerald_leviathan")
       : spotId === "tempest_maelstrom"

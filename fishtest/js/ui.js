@@ -1,4 +1,68 @@
 window.UI = (function () {
+  function getEquippedAccessoriesSummary(profile, isEn = false) {
+    const items = [];
+    const p = profile || GameState.profile || {};
+    const shirtId = p.avatar && p.avatar.catShirtId;
+    const ownedShirts = Array.isArray(p.ownedCatShirts) ? p.ownedCatShirts : [];
+    if (shirtId && ownedShirts.includes(shirtId) && window.FishingDB && typeof FishingDB.getCatShirt === "function") {
+      const sh = FishingDB.getCatShirt(shirtId);
+      if (sh) {
+        items.push({
+          shortName: isEn ? sh.nameEn : sh.name,
+          fullText: isEn ? `${sh.nameEn} (${sh.buffEn})` : `${sh.name} (${sh.buffTh})`
+        });
+      }
+    }
+    const charmId = p.equippedCharmId;
+    if (charmId && window.FishingDB && typeof FishingDB.getCharm === "function") {
+      const ch = FishingDB.getCharm(charmId);
+      if (ch) {
+        const chName = isEn && window.I18N ? I18N.tText(ch.name) : ch.name;
+        const pct = ch.hpDrainMult ? Math.round((1 - Number(ch.hpDrainMult)) * 100) : 0;
+        const buffTxt = pct > 0 ? (isEn ? `HP loss -${pct}%` : `ลดการเสีย HP ${pct}%`) : "";
+        items.push({
+          shortName: chName,
+          fullText: buffTxt ? `${chName} (${buffTxt})` : chName
+        });
+      }
+    }
+    // ช่องสำหรับอุปกรณ์เสริมในอนาคต (เช่น หมวก, แว่นตา, นาฬิกา) เพิ่มต่อตรงนี้ได้เลย
+    const wristRightId = p.avatar && p.avatar.catWristbandId;
+    const wristLeftIdRaw = p.avatar && p.avatar.catWristbandLeftId;
+    const wristLeftId = wristLeftIdRaw && wristLeftIdRaw !== wristRightId ? wristLeftIdRaw : null;
+    const ownedWrists = Array.isArray(p.ownedCatWristbands) ? p.ownedCatWristbands : [];
+    [
+      [wristRightId, isEn ? "Right Wrist" : "ข้อมือขวา"],
+      [wristLeftId, isEn ? "Left Wrist" : "ข้อมือซ้าย"]
+    ].forEach(([wid, sideLabel]) => {
+      if (wid && ownedWrists.includes(wid) && window.FishingDB && typeof FishingDB.getCatWristband === "function") {
+        const wb = FishingDB.getCatWristband(wid);
+        if (wb) {
+          items.push({
+            shortName: isEn ? `${wb.nameEn} (${sideLabel})` : `${wb.name} (${sideLabel})`,
+            fullText: isEn ? `${sideLabel}: ${wb.nameEn} (${wb.buffEn})` : `${sideLabel}: ${wb.name} (${wb.buffTh})`
+          });
+        }
+      }
+    });
+    const earsId = p.avatar && p.avatar.catEarsId;
+    const ownedEars = Array.isArray(p.ownedCatEars) ? p.ownedCatEars : [];
+    if (earsId && ownedEars.includes(earsId) && window.FishingDB && typeof FishingDB.getCatEars === "function") {
+      const ce = FishingDB.getCatEars(earsId);
+      if (ce) {
+        items.push({
+          shortName: isEn ? ce.nameEn : ce.name,
+          fullText: isEn ? `${ce.nameEn} (${ce.buffEn})` : `${ce.name} (${ce.buffTh})`
+        });
+      }
+    }
+    return {
+      items,
+      shortText: items.map((x) => x.shortName).join(" + "),
+      fullText: items.map((x) => x.fullText).join(" • ")
+    };
+  }
+
   function escapeHtml(str) {
     return String(str || "")
       .replace(/&/g, "&amp;")
@@ -27,11 +91,136 @@ window.UI = (function () {
   let latestAdminBroadcasts = [];
   let isMaintenanceModalOpen = false;
   let activeMaintenanceId = null;
+  let isForceUpdateModalOpen = false;
+  let activeForceUpdateId = null;
   let maintenanceCheckTimer = null;
   let pendingMaintTimer = null;
   let pendingMaintOneMinTimer = null;
   let pendingMaintWarnedId = null;
   let pendingMaintOneMinId = null;
+
+  const APP_VERSION = "20261222c";
+
+  function compareAppVersion(a, b) {
+    const parse = (v) => {
+      const m = String(v || "").trim().match(/^(\d+)([a-z]*)$/i);
+      return m ? { num: Number(m[1]) || 0, suf: (m[2] || "").toLowerCase() } : { num: 0, suf: String(v || "") };
+    };
+    const pa = parse(a);
+    const pb = parse(b);
+    if (pa.num !== pb.num) return pa.num < pb.num ? -1 : 1;
+    if (pa.suf.length !== pb.suf.length) return pa.suf.length < pb.suf.length ? -1 : 1;
+    if (pa.suf !== pb.suf) return pa.suf < pb.suf ? -1 : 1;
+    return 0;
+  }
+
+  function reloadWithCacheBust() {
+    try {
+      if (window.location && window.location.protocol !== "file:") {
+        const base = window.location.origin + window.location.pathname;
+        window.location.replace(`${base}?u=${Date.now()}`);
+        return;
+      }
+    } catch (e) {}
+    window.location.reload();
+  }
+  let pendingVersionUpdate = "";
+  let versionCheckTimer = null;
+  let versionRetryTimer = null;
+  let versionReloadTimer = null;
+  let lastVersionFetchAt = 0;
+  let versionNoticeShown = false;
+  let versionVisibilityAttached = false;
+
+  function isSafeToAutoReload() {
+    if (GameState.round && GameState.round.duel) return false;
+    if (activeGroupLobbyId) return false;
+    if (GameState.round && GameState.round.phase !== "idle") return false;
+    if (window.MiniGame && typeof MiniGame.isActive === "function" && MiniGame.isActive()) return false;
+    if (window.CatGarden && typeof CatGarden.isActive === "function" && CatGarden.isActive()) return false;
+    if (awaitingDailyGate) return false;
+    const backdrop = document.getElementById("modal-backdrop");
+    if (backdrop && !backdrop.hidden) return false;
+    return true;
+  }
+
+  function tryApplyVersionUpdate() {
+    if (!pendingVersionUpdate || versionReloadTimer) return;
+    const isEnVer = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    if (isSafeToAutoReload()) {
+      if (versionRetryTimer) {
+        clearInterval(versionRetryTimer);
+        versionRetryTimer = null;
+      }
+      const msg = isEnVer
+        ? "New game update found. Reloading in 3 seconds..."
+        : "พบอัปเดตเวอร์ชันใหม่ กำลังรีเฟรชหน้าเกมใน 3 วินาที...";
+      if (typeof showScreenToast === "function") showScreenToast(msg, "🔄");
+      if (window.ScreenReader && typeof ScreenReader.announceStatus === "function") {
+        ScreenReader.announceStatus(msg);
+      }
+      if (
+        window.CloudAuth &&
+        typeof CloudAuth.getCurrentUsername === "function" &&
+        CloudAuth.getCurrentUsername() &&
+        typeof CloudAuth.saveProfileNow === "function"
+      ) {
+        CloudAuth.saveProfileNow(GameState.profile).catch(() => {});
+      }
+      versionReloadTimer = setTimeout(() => {
+        reloadWithCacheBust();
+      }, 3000);
+      return;
+    }
+    if (!versionNoticeShown) {
+      versionNoticeShown = true;
+      const busyMsg = isEnVer
+        ? "New update ready — will reload automatically when idle"
+        : "พบอัปเดตเวอร์ชันใหม่ — จะรีเฟรชให้อัตโนมัติเมื่อจบตานี้";
+      if (typeof showScreenToast === "function") showScreenToast(busyMsg, "🔄");
+    }
+    if (!versionRetryTimer) {
+      versionRetryTimer = setInterval(() => {
+        tryApplyVersionUpdate();
+      }, 15000);
+    }
+  }
+
+  async function checkAppVersionUpdate(force = false, silent = false) {
+    if (pendingVersionUpdate) return true;
+    if (window.location && window.location.protocol === "file:") return false;
+    const now = Date.now();
+    if (!force && now - lastVersionFetchAt < 60000) return false;
+    lastVersionFetchAt = now;
+    try {
+      const res = await fetch(`./version.json?t=${now}`, { cache: "no-store" });
+      if (!res || !res.ok) return false;
+      const data = await res.json();
+      const remoteVer = data && data.version ? String(data.version).trim() : "";
+      if (remoteVer && remoteVer !== APP_VERSION) {
+        pendingVersionUpdate = remoteVer;
+        if (!silent) tryApplyVersionUpdate();
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function startVersionWatcher() {
+    if (!versionCheckTimer) {
+      versionCheckTimer = setInterval(() => {
+        checkAppVersionUpdate(false);
+      }, 180000);
+    }
+    if (!versionVisibilityAttached && typeof document !== "undefined") {
+      versionVisibilityAttached = true;
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+          checkAppVersionUpdate(false);
+        }
+      });
+    }
+  }
 
   function clearPendingMaintTimers() {
     if (pendingMaintTimer) {
@@ -182,7 +371,17 @@ window.UI = (function () {
       isMaintenanceModalOpen = false;
       activeMaintenanceId = null;
       closeModal(true);
-      showScreenToast("ระบบเปิดให้บริการตามปกติแล้ว!", "✅");
+      const isEnM = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+      const backMsg = isEnM
+        ? "Service is back online! Reloading to the latest version..."
+        : "ระบบเปิดให้บริการตามปกติแล้ว กำลังรีเฟรชเพื่อรับเวอร์ชันล่าสุด...";
+      showScreenToast(backMsg, "✅");
+      if (window.ScreenReader && typeof ScreenReader.announceStatus === "function") {
+        ScreenReader.announceStatus(backMsg);
+      }
+      if (!versionReloadTimer) {
+        versionReloadTimer = setTimeout(reloadWithCacheBust, 1500);
+      }
     }
 
     clearPendingMaintTimers();
@@ -222,6 +421,136 @@ window.UI = (function () {
     } else {
       pendingMaintWarnedId = null;
       pendingMaintOneMinId = null;
+    }
+  }
+
+  function syncForceUpdateLock() {
+    const isLoggedIn = !!(
+      window.CloudAuth &&
+      typeof CloudAuth.getCurrentUsername === "function" &&
+      CloudAuth.getCurrentUsername()
+    );
+    const isAdmin = !!(window.CloudAuth && typeof CloudAuth.isAdmin === "function" && CloudAuth.isAdmin());
+    const hasMaint = !!(
+      window.GameState &&
+      typeof GameState.getActiveMaintenance === "function" &&
+      GameState.getActiveMaintenance()
+    );
+    if (hasMaint) return;
+
+    const fu =
+      window.GameState && typeof GameState.getActiveForceUpdate === "function"
+        ? GameState.getActiveForceUpdate()
+        : null;
+    let appliedId = "";
+    try {
+      appliedId = localStorage.getItem("fw_applied_update_bcast") || "";
+    } catch (e) {}
+
+    const needsUpdate = !!(
+      fu &&
+      isLoggedIn &&
+      !isAdmin &&
+      (!fu.targetVersion || compareAppVersion(APP_VERSION, fu.targetVersion) < 0) &&
+      appliedId !== fu.broadcastId
+    );
+
+    if (needsUpdate) {
+      const r = GameState.round;
+      if (pendingSentDuel && window.CloudAuth && typeof CloudAuth.cancelSentDuelInvite === "function") {
+        CloudAuth.cancelSentDuelInvite(pendingSentDuel.targetKey).catch(() => {});
+      }
+      if (activeGroupLobbyId && window.CloudAuth && typeof CloudAuth.cancelGroupDuelLobby === "function") {
+        CloudAuth.cancelGroupDuelLobby(activeGroupLobbyId).catch(() => {});
+      }
+      clearActiveGroupLobby();
+      clearPendingSentDuel();
+      pendingDuelInvite = null;
+      stopDuelTimers();
+      if (r.duel) {
+        const activeDuel = r.duel;
+        duelResultOpenedId = activeDuel.id;
+        if (window.CloudAuth && typeof CloudAuth.abortDuel === "function") {
+          CloudAuth.abortDuel(activeDuel.id, "maintenance").catch(() => {});
+        }
+        const ret = duelReturnState || { screen: "lobby", spotId: "dock" };
+        if (GameState.profile.spotId === "duel_arena" || ret.spotId) {
+          GameState.profile.spotId = ret.spotId && ret.spotId !== "duel_arena" ? ret.spotId : "dock";
+        }
+        r.duel = null;
+        GameState.save();
+        FishAI.populateSpot();
+      }
+      if (r.phase !== "idle") {
+        r.phase = "idle";
+        r.activeFish = null;
+        r.isTreasure = false;
+        r.activeTreasure = null;
+        r.biteStage = 0;
+        r.tension = 0;
+        r.reelProgress = 0;
+        r.isFishRunning = false;
+      }
+      if (window.MiniGame && typeof MiniGame.isActive === "function" && MiniGame.isActive()) {
+        MiniGame.stop();
+      }
+      if (window.CatGarden && typeof CatGarden.isActive === "function" && CatGarden.isActive() && typeof CatGarden.stop === "function") {
+        CatGarden.stop();
+      }
+      const backdrop = document.getElementById("modal-backdrop");
+      const modalVisible = backdrop && !backdrop.hidden;
+      if (!isForceUpdateModalOpen || !modalVisible || activeForceUpdateId !== fu.broadcastId) {
+        isForceUpdateModalOpen = true;
+        activeForceUpdateId = fu.broadcastId;
+        const isEnFu = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+        openModal(
+          isEnFu ? "🔄 New Update Available" : "🔄 มีอัปเดตเวอร์ชันใหม่",
+          (body) => {
+            const card = document.createElement("div");
+            card.className = "modal-card";
+            card.style.flexDirection = "column";
+            card.style.alignItems = "stretch";
+            card.style.gap = "0.75rem";
+            card.innerHTML = `<div class="modal-card-info">
+              <h3>${escapeHtml(fu.title || (isEnFu ? "New Update Available" : "ประกาศอัปเดตเวอร์ชันใหม่"))}</h3>
+              <p>${escapeHtml(fu.text || "")}</p>
+              <p style="margin-top:0.5rem;opacity:0.9;">${escapeHtml(
+                isEnFu
+                  ? "Please tap the button below to update to the latest version, then tap OK on the Daily Missions screen to continue."
+                  : "กรุณากดปุ่มด้านล่างเพื่ออัปเดตเป็นเวอร์ชันล่าสุด จากนั้นกดตกลงที่หน้าภารกิจประจำวันเพื่อเล่นต่อ"
+              )}</p>
+            </div>`;
+            const updBtn = document.createElement("button");
+            updBtn.type = "button";
+            updBtn.className = "btn btn-primary btn-large";
+            updBtn.textContent = isEnFu ? "🔄 Update Now" : "🔄 อัปเดตเกมตอนนี้";
+            updBtn.addEventListener("click", async () => {
+              updBtn.disabled = true;
+              updBtn.textContent = isEnFu ? "Updating..." : "กำลังอัปเดตเกม...";
+              try {
+                localStorage.setItem("fw_applied_update_bcast", fu.broadcastId);
+              } catch (e) {}
+              if (window.CloudAuth && typeof CloudAuth.saveProfileNow === "function") {
+                await Promise.race([
+                  CloudAuth.saveProfileNow(GameState.profile).catch(() => {}),
+                  new Promise((resolve) => setTimeout(resolve, 1500))
+                ]);
+              }
+              reloadWithCacheBust();
+            });
+            card.appendChild(updBtn);
+            body.appendChild(card);
+          },
+          { hideClose: true, focusHeading: true }
+        );
+      }
+      return;
+    }
+
+    if (isForceUpdateModalOpen) {
+      isForceUpdateModalOpen = false;
+      activeForceUpdateId = null;
+      closeModal(true);
     }
   }
   const claimedGiftIds = new Set();
@@ -1984,6 +2313,8 @@ window.UI = (function () {
     lastSeenChatAtByFriend = {};
     activeChatFriendKey = null;
     announcedRareCatchIds.clear();
+    isForceUpdateModalOpen = false;
+    activeForceUpdateId = null;
     if (screenToastTimer) {
       clearTimeout(screenToastTimer);
       screenToastTimer = null;
@@ -2341,6 +2672,7 @@ window.UI = (function () {
           }
         }
         syncMaintenanceLock();
+        syncForceUpdateLock();
         checkTimedFreeCoinsClaim();
         if (awaitingDailyGate) renderDailyGateBroadcasts();
         if (currentScreen === "lobby") render();
@@ -2356,6 +2688,50 @@ window.UI = (function () {
           openAuthModal();
           ScreenReader.announceAlert("บัญชีนี้ถูกระงับชั่วคราว");
         }
+      },
+      onSessionReplaced: () => {
+        stopSocialSession();
+        stopDuelSession();
+        if (window.CloudAuth && typeof CloudAuth.detachSupersededSession === "function") {
+          CloudAuth.detachSupersededSession();
+        }
+        if (window.MiniGame && typeof MiniGame.isActive === "function" && MiniGame.isActive()) {
+          MiniGame.stop();
+        }
+        GameState.round.phase = "idle";
+        GameState.round.activeFish = null;
+        showScreen("lobby", false);
+        const isEnSess = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+        openModal(
+          isEnSess ? "⚠️ Account Opened Elsewhere" : "⚠️ บัญชีถูกเปิดใช้งานจากแท็บหรือเครื่องอื่น",
+          (body) => {
+            const card = document.createElement("div");
+            card.className = "modal-card";
+            card.style.flexDirection = "column";
+            card.style.alignItems = "stretch";
+            card.style.gap = "0.75rem";
+            card.innerHTML = `<div class="modal-card-info">
+              <p>${escapeHtml(
+                isEnSess
+                  ? "This account was opened in another tab or device. Saving has been paused in this tab to protect your progress from being overwritten."
+                  : "บัญชีนี้ถูกเปิดใช้งานจากแท็บหรืออุปกรณ์อื่นแล้ว เพื่อป้องกันเซฟเก่าทับข้อมูลใหม่ ระบบจึงหยุดการบันทึกในหน้านี้"
+              )}</p>
+            </div>`;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "btn btn-primary";
+            btn.textContent = isEnSess ? "🔄 Reload Game" : "🔄 รีเฟรชหน้าเกม";
+            btn.addEventListener("click", () => window.location.reload());
+            card.appendChild(btn);
+            body.appendChild(card);
+          },
+          { hideClose: true, focusHeading: true }
+        );
+        ScreenReader.announceAlert(
+          isEnSess
+            ? "This account was opened in another tab or device. Please reload the game."
+            : "บัญชีนี้ถูกเปิดใช้งานจากแท็บหรือเครื่องอื่น กรุณารีเฟรชหน้าเกม"
+        );
       }
     });
 
@@ -2735,6 +3111,7 @@ window.UI = (function () {
     applyAccessibilityClasses();
     showScreen("lobby", false);
     render();
+    startVersionWatcher();
     if (window.CloudAuth) {
       if (CloudAuth.hasSavedSession()) {
         ScreenReader.announceStatus("กำลังเชื่อมต่อบัญชีออนไลน์...");
@@ -2896,9 +3273,12 @@ window.UI = (function () {
         (p.dex && p.dex.storm_leviathan && Number(p.dex.storm_leviathan.count) >= 1)
       );
       const hasCat = !!(p.catPet && p.catPet.petCat);
-      const hasRod8 = p.equippedRodId === "rod_8";
-      const hasLine8 = p.equippedLineId === "line_8";
-      const hasFloat8 = p.equippedFloatId === "float_8" || p.equippedFloatId === "float_token_gold";
+      const hasRod8 = p.equippedRodId === "rod_8" || (isBypass && p.equippedRodId === "rod_admin_cosmos");
+      const hasLine8 = p.equippedLineId === "line_8" || (isBypass && p.equippedLineId === "line_admin_cosmos");
+      const hasFloat8 =
+        p.equippedFloatId === "float_8" ||
+        p.equippedFloatId === "float_token_gold" ||
+        (isBypass && p.equippedFloatId === "float_admin_cosmos");
       const dayKey = getAbyssDayKey0600();
       const lockedToday = p.eclipseLockDayKey === dayKey;
       const maxEclipseFish = isBypass ? 90 : 30;
@@ -2967,13 +3347,22 @@ window.UI = (function () {
     }
     const damUnlocked = Missions.isSpotUnlocked("dam");
     const hasCat = !!(p.catPet && p.catPet.petCat);
-    const hasRod6 = p.equippedRodId === "rod_6" || p.equippedRodId === "rod_7" || p.equippedRodId === "rod_8";
-    const hasLine6 = p.equippedLineId === "line_6" || p.equippedLineId === "line_7" || p.equippedLineId === "line_8";
+    const hasRod6 =
+      p.equippedRodId === "rod_6" ||
+      p.equippedRodId === "rod_7" ||
+      p.equippedRodId === "rod_8" ||
+      (isBypass && p.equippedRodId === "rod_admin_cosmos");
+    const hasLine6 =
+      p.equippedLineId === "line_6" ||
+      p.equippedLineId === "line_7" ||
+      p.equippedLineId === "line_8" ||
+      (isBypass && p.equippedLineId === "line_admin_cosmos");
     const hasFloatTop =
       p.equippedFloatId === "float_6" ||
       p.equippedFloatId === "float_7" ||
       p.equippedFloatId === "float_8" ||
-      p.equippedFloatId === "float_token_gold";
+      p.equippedFloatId === "float_token_gold" ||
+      (isBypass && p.equippedFloatId === "float_admin_cosmos");
     const dayKey = getAbyssDayKey0600();
     const lockedToday = (isMaelstrom ? p.maelstromLockDayKey : p.abyssLockDayKey) === dayKey;
     const clearCount = isMaelstrom
@@ -3307,9 +3696,11 @@ window.UI = (function () {
         };
       }
     }
+    const accSum = getEquippedAccessoriesSummary(p, false);
+    const accOverview = accSum.shortText ? ` | สวม: ${accSum.shortText}` : "";
     const overviewText = `${spot.name} ${timeObj.name} อากาศ${weather.name} | HP ${hp}% | จับได้ ${p.caughtTotal} ตัว | ${p.coins.toLocaleString()} Coins | คันเบ็ด ${ScreenReader.describeRodAngle(
       r.rodAngle
-    )} | เหยื่อ${bait.name} (${p.baits[bait.id] || 0}) | ${castShort} | ${phaseLabels[r.phase] || r.phase}${nearbySuffix}${duelOverview}`;
+    )} | เหยื่อ${bait.name} (${p.baits[bait.id] || 0}) | ${castShort} | ${phaseLabels[r.phase] || r.phase}${nearbySuffix}${duelOverview}${accOverview}`;
     setTextIfChanged("ui-status-overview", overviewText);
 
     const timeIcons = { morning: "🌅", day: "☀️", evening: "🌆", night: "🌙" };
@@ -5097,9 +5488,11 @@ window.UI = (function () {
       catShopBtn.style.width = "100%";
       catShopBtn.style.marginBottom = "0.75rem";
       const ownedCount = Array.isArray(GameState.profile.ownedCatShirts) ? GameState.profile.ownedCatShirts.length : 0;
+      const ownedWristCnt = Array.isArray(GameState.profile.ownedCatWristbands) ? GameState.profile.ownedCatWristbands.length : 0;
+      const ownedEarsCnt = Array.isArray(GameState.profile.ownedCatEars) ? GameState.profile.ownedCatEars.length : 0;
       catShopBtn.textContent = isEnLang
-        ? `🛍️ Meow Fizz Boutique (Cat Shirts ${ownedCount}/18)`
-        : `🛍️ ร้านน้องเหมียวซู่ซ่า (เสื้อลายแมว ${ownedCount}/18)`;
+        ? `🛍️ Meow Fizz Boutique (Shirts ${ownedCount}/18 • Wristbands ${ownedWristCnt}/12 • Ears ${ownedEarsCnt}/6)`
+        : `🛍️ ร้านน้องเหมียวซู่ซ่า (เสื้อ ${ownedCount}/18 • สายรัด ${ownedWristCnt}/12 • หูแมว ${ownedEarsCnt}/6)`;
       catShopBtn.addEventListener("click", () => {
         AudioEngine.play("system/select.mp3", "ui", { volume: 0.7 });
         openCatShopTravel();
@@ -5630,6 +6023,10 @@ window.UI = (function () {
           if (shirtInfo.catShirt && window.ItemArt && typeof ItemArt.drawCatShirtGraphic === "function") {
             ItemArt.drawCatShirtGraphic(ctx, 0, -35, 11, shirtInfo.catShirt, false);
           }
+          const walkWb = window.ItemArt && ItemArt.resolveAvatarWristband ? ItemArt.resolveAvatarWristband(av) : null;
+          if (walkWb && ItemArt.drawWristbandOnWrist) {
+            ItemArt.drawWristbandOnWrist(ctx, isFemale ? 11.5 : 13.5, -26, isFemale ? 5.2 : 5.8, 2.8, walkWb);
+          }
           if (window.ItemArt && typeof ItemArt.drawAvatarHead === "function") {
             ItemArt.drawAvatarHead(ctx, 0, -62, 12, isFemale);
           }
@@ -5654,31 +6051,123 @@ window.UI = (function () {
     const pick = 1 + Math.floor(Math.random() * 3);
     AudioEngine.play(`system/welcome_catshop_${lang}_${pick}.mp3`, "alerts", { duck: true, volume: 1.0 });
 
+    let activeTab = "shirts";
+
     const renderCatShopModal = () => {
       const p = GameState.profile;
       if (!Array.isArray(p.ownedCatShirts)) p.ownedCatShirts = [];
-      const av = p.avatar || (p.avatar = { created: true, gender: "male", shirtColor: "white", catShirtId: null, pantsColor: "white", shoeColor: "black" });
+      if (!Array.isArray(p.ownedCatWristbands)) p.ownedCatWristbands = [];
+      if (!Array.isArray(p.ownedCatEars)) p.ownedCatEars = [];
+      const av =
+        p.avatar ||
+        (p.avatar = {
+          created: true,
+          gender: "male",
+          shirtColor: "white",
+          catShirtId: null,
+          catWristbandId: null,
+          catWristbandLeftId: null,
+          catEarsId: null,
+          pantsColor: "white",
+          shoeColor: "black"
+        });
       const shirts = (window.FishingDB && FishingDB.CAT_SHIRTS) || [];
+      const wristbands = (window.FishingDB && FishingDB.CAT_WRISTBANDS) || [];
+      const earsList = (window.FishingDB && FishingDB.CAT_EARS) || [];
+      const isWrist = activeTab === "wristbands";
+      const isEars = activeTab === "ears";
+      const list = isEars ? earsList : isWrist ? wristbands : shirts;
+      const ownedList = isEars ? p.ownedCatEars : isWrist ? p.ownedCatWristbands : p.ownedCatShirts;
+      const curEquippedId = isEars ? av.catEarsId : isWrist ? av.catWristbandId : av.catShirtId;
 
       openModal(
         isEn ? "🛍️ Meow Fizz Boutique" : "🛍️ ร้านน้องเหมียวซู่ซ่า",
         (body) => {
+          // Category tabs (like normal shop)
+          const tabsRow = document.createElement("div");
+          tabsRow.className = "shop-tabs";
+          tabsRow.setAttribute("role", "tablist");
+          tabsRow.style.display = "flex";
+          tabsRow.style.gap = "0.5rem";
+          tabsRow.style.marginBottom = "0.75rem";
+          tabsRow.style.flexWrap = "wrap";
+
+          [
+            { id: "shirts", label: isEn ? `👕 Cat Shirts (${shirts.length})` : `👕 เสื้อลายแมว (${shirts.length})` },
+            { id: "wristbands", label: isEn ? `⌚ Wristbands (${wristbands.length})` : `⌚ สายรัดข้อมือ (${wristbands.length})` },
+            { id: "ears", label: isEn ? `🐱 Cat Ears (${earsList.length})` : `🐱 หูแมว (${earsList.length})` }
+          ].forEach((tab) => {
+            const tBtn = document.createElement("button");
+            tBtn.type = "button";
+            tBtn.setAttribute("role", "tab");
+            tBtn.setAttribute("aria-selected", activeTab === tab.id ? "true" : "false");
+            tBtn.className = activeTab === tab.id ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm";
+            tBtn.textContent = tab.label;
+            tBtn.addEventListener("click", () => {
+              if (activeTab === tab.id) return;
+              activeTab = tab.id;
+              AudioEngine.play("system/select.mp3", "ui", { volume: 0.7 });
+              renderCatShopModal();
+            });
+            tabsRow.appendChild(tBtn);
+          });
+          body.appendChild(tabsRow);
+
           const headCard = document.createElement("div");
           headCard.className = "modal-card";
           headCard.innerHTML = `<div class="modal-card-info">
-            <h3>${isEn ? `Cat-Pattern Shirts (Unisex) • ${p.ownedCatShirts.length}/${shirts.length}` : `เสื้อลายน้องแมว Unisex • มีแล้ว ${p.ownedCatShirts.length}/${shirts.length} ตัว`}</h3>
-            <p>${isEn ? `Balance: ${p.coins.toLocaleString()} Coins | Price: 11,999 Coins each | Buffs stack with Headband (disabled in Duels).` : `เงินคงเหลือ: ${p.coins.toLocaleString()} Coins | ราคาตัวละ 11,999 Coins | บั๊บคิดเสริมกับผ้าคาดหน้าผาก (ปิดบั๊บในลานดวล)`}</p>
+            <h3>${
+              isEars
+                ? isEn
+                  ? `Cat Ears (6 Breeds) • ${ownedList.length}/${list.length}`
+                  : `หูแมว 6 สายพันธุ์ (เหนือศีรษะ) • มีแล้ว ${ownedList.length}/${list.length} คู่`
+                : isWrist
+                ? isEn
+                  ? `Cat Wristbands (Right & Left Wrists) • ${ownedList.length}/${list.length}`
+                  : `สายรัดข้อมือลายน้องแมว (ข้อมือขวา + ซ้าย) • มีแล้ว ${ownedList.length}/${list.length} ชิ้น`
+                : isEn
+                ? `Cat-Pattern Shirts (Unisex) • ${ownedList.length}/${list.length}`
+                : `เสื้อลายน้องแมว Unisex • มีแล้ว ${ownedList.length}/${list.length} ตัว`
+            }</h3>
+            <p>${
+              isEars
+                ? isEn
+                  ? `Balance: ${p.coins.toLocaleString()} Coins | Price: 24,999 Coins each | Never covers headband (buffs disabled in Duels).`
+                  : `เงินคงเหลือ: ${p.coins.toLocaleString()} Coins | ราคาคู่ละ 24,999 Coins | ไม่บังผ้าคาดหน้าผาก บั๊บซ้อนกับอุปกรณ์อื่นได้ (ปิดบั๊บในลานดวล)`
+                : isWrist
+                ? isEn
+                  ? `Balance: ${p.coins.toLocaleString()} Coins | Price: 19,999 Coins each | Wear up to 2 different bands (Right + Left) — buffs stack! (Disabled in Duels)`
+                  : `เงินคงเหลือ: ${p.coins.toLocaleString()} Coins | ราคาชิ้นละ 19,999 Coins | สวมได้ 2 ข้าง (ขวา + ซ้าย คนละชิ้น) บั๊บซ้อนกันได้! (ปิดบั๊บในลานดวล)`
+                : isEn
+                ? `Balance: ${p.coins.toLocaleString()} Coins | Price: 11,999 Coins each | Buffs stack with Headband & Wristband (disabled in Duels).`
+                : `เงินคงเหลือ: ${p.coins.toLocaleString()} Coins | ราคาตัวละ 11,999 Coins | บั๊บคิดเสริมกับผ้าคาดหน้าผากและสายรัดข้อมือ (ปิดบั๊บในลานดวล)`
+            }</p>
           </div>`;
-          if (av.catShirtId) {
+          if (curEquippedId || (isWrist && av.catWristbandLeftId)) {
             const unequipBtn = document.createElement("button");
             unequipBtn.type = "button";
             unequipBtn.className = "btn btn-secondary btn-sm";
-            unequipBtn.textContent = isEn ? "Remove Cat Shirt" : "ถอดเสื้อลายแมว";
+            unequipBtn.textContent = isEars
+              ? isEn ? "Remove Cat Ears" : "ถอดหูแมว"
+              : isWrist
+              ? isEn ? "Remove Both Wrists" : "ถอดสายรัดทั้ง 2 ข้าง"
+              : isEn ? "Remove Cat Shirt" : "ถอดเสื้อลายแมว";
             unequipBtn.addEventListener("click", () => {
-              av.catShirtId = null;
+              if (isEars) av.catEarsId = null;
+              else if (isWrist) {
+                av.catWristbandId = null;
+                av.catWristbandLeftId = null;
+              }
+              else av.catShirtId = null;
               GameState.save();
               AudioEngine.play("system/select.mp3", "ui", { volume: 0.75 });
-              ScreenReader.announceStatus(isEn ? "Removed cat shirt." : "ถอดเสื้อลายน้องแมวแล้ว");
+              ScreenReader.announceStatus(
+                isEars
+                  ? isEn ? "Removed cat ears." : "ถอดหูแมวแล้ว"
+                  : isWrist
+                  ? isEn ? "Removed both wristbands." : "ถอดสายรัดข้อมือทั้ง 2 ข้างแล้ว"
+                  : isEn ? "Removed cat shirt." : "ถอดเสื้อลายน้องแมวแล้ว"
+              );
               render();
               renderCatShopModal();
             });
@@ -5686,10 +6175,12 @@ window.UI = (function () {
           }
           body.appendChild(headCard);
 
-          shirts.forEach((shirt) => {
-            const owned = p.ownedCatShirts.includes(shirt.id);
-            const equipped = av.catShirtId === shirt.id;
-            const canAfford = p.coins >= shirt.price;
+          list.forEach((item) => {
+            const owned = ownedList.includes(item.id);
+            const eqRight = isWrist && av.catWristbandId === item.id;
+            const eqLeft = isWrist && av.catWristbandLeftId === item.id;
+            const equipped = isWrist ? eqRight || eqLeft : curEquippedId === item.id;
+            const canAfford = p.coins >= item.price;
 
             const card = document.createElement("div");
             card.className = "modal-card";
@@ -5697,16 +6188,74 @@ window.UI = (function () {
             card.style.alignItems = "center";
             card.style.gap = "0.75rem";
             card.style.flexWrap = "wrap";
-            if (window.ItemArt && typeof ItemArt.createCatShirtPreviewCanvas === "function") {
-              card.appendChild(ItemArt.createCatShirtPreviewCanvas(shirt, 132, 74));
+            if (isEars && window.ItemArt && typeof ItemArt.createCatEarsPreviewCanvas === "function") {
+              card.appendChild(ItemArt.createCatEarsPreviewCanvas(item, 132, 74));
+            } else if (isWrist && window.ItemArt && typeof ItemArt.createCatWristbandPreviewCanvas === "function") {
+              card.appendChild(ItemArt.createCatWristbandPreviewCanvas(item, 132, 64));
+            } else if (!isWrist && !isEars && window.ItemArt && typeof ItemArt.createCatShirtPreviewCanvas === "function") {
+              card.appendChild(ItemArt.createCatShirtPreviewCanvas(item, 132, 74));
             }
             const info = document.createElement("div");
             info.className = "modal-card-info";
             info.style.flex = "1";
             info.style.minWidth = "160px";
-            info.innerHTML = `<h3 style="margin:0;">${isEn ? shirt.nameEn : shirt.name}${equipped ? (isEn ? " [Equipped]" : " [สวมอยู่]") : owned ? (isEn ? " [Owned]" : " [มีแล้ว]") : ""}</h3>
-              <p style="margin:0.2rem 0 0;">${isEn ? `Buff: ${shirt.buffEn}` : `บั๊บ: ${shirt.buffTh}`} | ${owned ? (isEn ? "Owned" : "ซื้อแล้ว") : `${shirt.price.toLocaleString()} Coins`}</p>`;
+            const statusBadge = eqRight
+              ? isEn ? " [Right Wrist]" : " [ใส่มือขวาอยู่]"
+              : eqLeft
+              ? isEn ? " [Left Wrist]" : " [ใส่มือซ้ายอยู่]"
+              : equipped
+              ? isEn ? " [Equipped]" : " [สวมอยู่]"
+              : owned
+              ? isEn ? " [Owned]" : " [มีแล้ว]"
+              : "";
+            info.innerHTML = `<h3 style="margin:0;">${isEn ? item.nameEn : item.name}${statusBadge}</h3>
+              <p style="margin:0.2rem 0 0;">${isEn ? `Buff: ${item.buffEn}` : `บั๊บ: ${item.buffTh}`} | ${owned ? (isEn ? "Owned" : "ซื้อแล้ว") : `${item.price.toLocaleString()} Coins`}</p>`;
             card.appendChild(info);
+
+            if (isWrist && owned) {
+              const btnWrap = document.createElement("div");
+              btnWrap.style.display = "flex";
+              btnWrap.style.gap = "0.4rem";
+              btnWrap.style.flexWrap = "wrap";
+              [
+                { side: "right", eq: eqRight, wearLbl: isEn ? "Right Wrist" : "ใส่มือขวา", rmLbl: isEn ? "Remove R" : "ถอดมือขวา" },
+                { side: "left", eq: eqLeft, wearLbl: isEn ? "Left Wrist" : "ใส่มือซ้าย", rmLbl: isEn ? "Remove L" : "ถอดมือซ้าย" }
+              ].forEach(({ side, eq, wearLbl, rmLbl }) => {
+                const wbBtn = document.createElement("button");
+                wbBtn.type = "button";
+                wbBtn.className = eq ? "btn btn-secondary btn-sm" : "btn btn-primary btn-sm";
+                wbBtn.textContent = eq ? rmLbl : wearLbl;
+                wbBtn.addEventListener("click", () => {
+                  if (side === "right") {
+                    if (eq) av.catWristbandId = null;
+                    else {
+                      if (av.catWristbandLeftId === item.id) av.catWristbandLeftId = null;
+                      av.catWristbandId = item.id;
+                    }
+                  } else {
+                    if (eq) av.catWristbandLeftId = null;
+                    else {
+                      if (av.catWristbandId === item.id) av.catWristbandId = null;
+                      av.catWristbandLeftId = item.id;
+                    }
+                  }
+                  GameState.save();
+                  AudioEngine.play("system/select.mp3", "ui", { volume: 0.85 });
+                  const sideTxt = side === "right" ? (isEn ? "right wrist" : "ข้อมือขวา") : (isEn ? "left wrist" : "ข้อมือซ้าย");
+                  ScreenReader.announceStatus(
+                    eq
+                      ? isEn ? `Removed ${item.nameEn} from ${sideTxt}.` : `ถอด${item.name}ออกจาก${sideTxt}แล้ว`
+                      : isEn ? `Equipped ${item.nameEn} on ${sideTxt}.` : `สวมใส่${item.name}ที่${sideTxt}แล้ว`
+                  );
+                  render();
+                  renderCatShopModal();
+                });
+                btnWrap.appendChild(wbBtn);
+              });
+              card.appendChild(btnWrap);
+              body.appendChild(card);
+              return;
+            }
 
             const btn = document.createElement("button");
             btn.type = "button";
@@ -5718,11 +6267,13 @@ window.UI = (function () {
               btn.className = "btn btn-primary btn-sm";
               btn.textContent = isEn ? "Wear" : "สวมใส่";
               btn.addEventListener("click", () => {
-                av.catShirtId = shirt.id;
+                if (isEars) av.catEarsId = item.id;
+                else if (isWrist) av.catWristbandId = item.id;
+                else av.catShirtId = item.id;
                 GameState.save();
                 AudioEngine.play("system/select.mp3", "ui", { volume: 0.85 });
                 ScreenReader.announceStatus(
-                  isEn ? `Equipped ${shirt.nameEn}` : `สวมใส่${shirt.name}แล้ว`
+                  isEn ? `Equipped ${item.nameEn}` : `สวมใส่${item.name}แล้ว`
                 );
                 render();
                 renderCatShopModal();
@@ -5730,30 +6281,44 @@ window.UI = (function () {
             } else {
               btn.className = canAfford ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm";
               btn.textContent = canAfford
-                ? isEn ? `Buy (${shirt.price.toLocaleString()})` : `ซื้อ (${shirt.price.toLocaleString()})`
+                ? isEn ? `Buy (${item.price.toLocaleString()})` : `ซื้อ (${item.price.toLocaleString()})`
                 : isEn ? "Not enough Coins" : "Coins ไม่พอ";
               btn.disabled = !canAfford;
               btn.addEventListener("click", () => {
-                const realShirt =
-                  window.FishingDB && typeof FishingDB.getCatShirt === "function"
-                    ? FishingDB.getCatShirt(shirt.id)
-                    : null;
-                if (!realShirt || p.ownedCatShirts.includes(realShirt.id)) return;
+                const realItem = isEars
+                  ? window.FishingDB && typeof FishingDB.getCatEars === "function"
+                    ? FishingDB.getCatEars(item.id)
+                    : null
+                  : isWrist
+                  ? window.FishingDB && typeof FishingDB.getCatWristband === "function"
+                    ? FishingDB.getCatWristband(item.id)
+                    : null
+                  : window.FishingDB && typeof FishingDB.getCatShirt === "function"
+                  ? FishingDB.getCatShirt(item.id)
+                  : null;
+                const targetOwned = isEars ? p.ownedCatEars : isWrist ? p.ownedCatWristbands : p.ownedCatShirts;
+                if (!realItem || targetOwned.includes(realItem.id)) return;
                 const curCoins = Number(p.coins);
-                if (!Number.isFinite(curCoins) || curCoins < realShirt.price) {
+                if (!Number.isFinite(curCoins) || curCoins < realItem.price) {
                   AudioEngine.play("system/fail.mp3", "ui", { volume: 0.8 });
                   return;
                 }
-                p.coins = curCoins - realShirt.price;
-                p.ownedCatShirts.push(realShirt.id);
-                av.catShirtId = realShirt.id;
+                p.coins = curCoins - realItem.price;
+                targetOwned.push(realItem.id);
+                if (isEars) av.catEarsId = realItem.id;
+                else if (isWrist) {
+                  if (!av.catWristbandId) av.catWristbandId = realItem.id;
+                  else if (!av.catWristbandLeftId && av.catWristbandId !== realItem.id) av.catWristbandLeftId = realItem.id;
+                  else av.catWristbandId = realItem.id;
+                }
+                else av.catShirtId = realItem.id;
                 GameState.save();
                 AudioEngine.play("supplies/coin_pay.mp3", "ui", { volume: 0.9 });
                 setTimeout(() => AudioEngine.play("system/success.mp3", "alerts", { duck: true, volume: 0.95 }), 180);
                 ScreenReader.announceResult(
                   isEn
-                    ? `Bought and equipped ${realShirt.nameEn}! ${realShirt.buffEn}.`
-                    : `ซื้อและสวมใส่${realShirt.name}สำเร็จ! บั๊บ: ${realShirt.buffTh}`
+                    ? `Bought and equipped ${realItem.nameEn}! ${realItem.buffEn}.`
+                    : `ซื้อและสวมใส่${realItem.name}สำเร็จ! บั๊บ: ${realItem.buffTh}`
                 );
                 render();
                 renderCatShopModal();
@@ -5953,7 +6518,7 @@ window.UI = (function () {
     if (!container) return;
     const nowMs = getDuelNow();
     const active = (Array.isArray(latestAdminBroadcasts) ? latestAdminBroadcasts : []).filter(
-      (b) => b && b.id && !b.maintenanceMode && (!b.expiresAt || nowMs < Number(b.expiresAt))
+      (b) => b && b.id && !b.maintenanceMode && !b.forceUpdateMode && (!b.expiresAt || nowMs < Number(b.expiresAt))
     );
     container.innerHTML = "";
     if (!active.length) return;
@@ -5982,6 +6547,7 @@ window.UI = (function () {
 
   function openDailyEntryGate() {
     awaitingDailyGate = true;
+    const gateVersionCheckPromise = checkAppVersionUpdate(true, true).catch(() => false);
     const dailyInfo =
       window.Missions && typeof Missions.getDailyMissionsStatus === "function"
         ? Missions.getDailyMissionsStatus()
@@ -6056,6 +6622,25 @@ window.UI = (function () {
             if (!granted) {
               ScreenReader.announceAlert("iOS ยังไม่ได้อนุญาต Motion สามารถใช้ปุ่มบนหน้าจอแทนได้");
             }
+          }
+          await Promise.race([
+            gateVersionCheckPromise,
+            new Promise((resolve) => setTimeout(resolve, 1500))
+          ]);
+          if (pendingVersionUpdate) {
+            const isEnUpd = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+            const updMsg = isEnUpd
+              ? "New game update found. Reloading..."
+              : "พบอัปเดตเวอร์ชันใหม่ กำลังอัปเดตเกม...";
+            okBtn.textContent = updMsg;
+            if (typeof showScreenToast === "function") showScreenToast(updMsg, "🔄");
+            if (window.ScreenReader && typeof ScreenReader.announceStatus === "function") {
+              ScreenReader.announceStatus(updMsg);
+            }
+            setTimeout(() => {
+              reloadWithCacheBust();
+            }, 600);
+            return;
           }
           awaitingDailyGate = false;
           pickNextLobbyGreeting();
@@ -6516,6 +7101,97 @@ window.UI = (function () {
         avatarGroup.appendChild(csCard);
       }
 
+      const ownedCatWrists = Array.isArray(GameState.profile.ownedCatWristbands) ? GameState.profile.ownedCatWristbands : [];
+      if (ownedCatWrists.length > 0 && window.FishingDB && Array.isArray(FishingDB.CAT_WRISTBANDS)) {
+        const isEnWb = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+        [
+          { key: "catWristbandId", otherKey: "catWristbandLeftId", id: "set-avatar-catwrist", labelTh: "⌚ สายรัดข้อมือขวา (ที่ซื้อแล้ว)", labelEn: "⌚ Right Wristband (Owned)", sideTh: "ข้อมือขวา", sideEn: "right wrist" },
+          { key: "catWristbandLeftId", otherKey: "catWristbandId", id: "set-avatar-catwrist-left", labelTh: "⌚ สายรัดข้อมือซ้าย (ที่ซื้อแล้ว)", labelEn: "⌚ Left Wristband (Owned)", sideTh: "ข้อมือซ้าย", sideEn: "left wrist" }
+        ].forEach((slot) => {
+          const wbCard = document.createElement("div");
+          wbCard.className = "modal-card";
+          wbCard.innerHTML = `<div class="modal-card-info"><label for="${slot.id}" style="font-weight:700">${isEnWb ? slot.labelEn : slot.labelTh}</label></div>`;
+          const wbSel = document.createElement("select");
+          wbSel.id = slot.id;
+          const noneWbOpt = document.createElement("option");
+          noneWbOpt.value = "";
+          noneWbOpt.textContent = isEnWb ? "None" : "ไม่สวมใส่";
+          wbSel.appendChild(noneWbOpt);
+          ownedCatWrists.forEach((wid) => {
+            const wObj = FishingDB.getCatWristband(wid);
+            if (!wObj) return;
+            const opt = document.createElement("option");
+            opt.value = wObj.id;
+            opt.textContent = isEnWb ? `${wObj.nameEn} • ${wObj.buffEn}` : `${wObj.name} • ${wObj.buffTh}`;
+            wbSel.appendChild(opt);
+          });
+          wbSel.value = avatar[slot.key] || "";
+          wbSel.addEventListener("change", () => {
+            const pickedId = wbSel.value || "";
+            const ownedNow = Array.isArray(GameState.profile.ownedCatWristbands) ? GameState.profile.ownedCatWristbands : [];
+            const validPick = pickedId && ownedNow.includes(pickedId) ? pickedId : null;
+            if (validPick && avatar[slot.otherKey] === validPick) {
+              avatar[slot.otherKey] = null;
+              const otherSel = document.getElementById(slot.otherKey === "catWristbandId" ? "set-avatar-catwrist" : "set-avatar-catwrist-left");
+              if (otherSel) otherSel.value = "";
+            }
+            avatar[slot.key] = validPick;
+            if (setAvCanvas && typeof setAvCanvas.updateAvatar === "function") setAvCanvas.updateAvatar(avatar);
+            GameState.save();
+            render();
+            AudioEngine.play("system/select.mp3", "ui", { volume: 0.75 });
+            const picked = avatar[slot.key] ? FishingDB.getCatWristband(avatar[slot.key]) : null;
+            ScreenReader.announceStatus(
+              picked
+                ? isEnWb ? `Equipped ${picked.nameEn} on ${slot.sideEn}` : `สวมใส่${picked.name}ที่${slot.sideTh}แล้ว`
+                : isEnWb ? `Removed wristband from ${slot.sideEn}.` : `ถอดสายรัดข้อมือออกจาก${slot.sideTh}แล้ว`
+            );
+          });
+          wbCard.appendChild(wbSel);
+          avatarGroup.appendChild(wbCard);
+        });
+      }
+
+      const ownedCatEars = Array.isArray(GameState.profile.ownedCatEars) ? GameState.profile.ownedCatEars : [];
+      if (ownedCatEars.length > 0 && window.FishingDB && Array.isArray(FishingDB.CAT_EARS)) {
+        const ceCard = document.createElement("div");
+        ceCard.className = "modal-card";
+        const isEnCe = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+        ceCard.innerHTML = `<div class="modal-card-info"><label for="set-avatar-catears" style="font-weight:700">${isEnCe ? "🐱 Cat Ears (Owned)" : "🐱 หูแมว (ที่ซื้อแล้ว)"}</label></div>`;
+        const ceSel = document.createElement("select");
+        ceSel.id = "set-avatar-catears";
+        const noneCeOpt = document.createElement("option");
+        noneCeOpt.value = "";
+        noneCeOpt.textContent = isEnCe ? "None" : "ไม่สวมใส่";
+        ceSel.appendChild(noneCeOpt);
+        ownedCatEars.forEach((eid) => {
+          const eObj = FishingDB.getCatEars(eid);
+          if (!eObj) return;
+          const opt = document.createElement("option");
+          opt.value = eObj.id;
+          opt.textContent = isEnCe ? `${eObj.nameEn} • ${eObj.buffEn}` : `${eObj.name} • ${eObj.buffTh}`;
+          ceSel.appendChild(opt);
+        });
+        ceSel.value = avatar.catEarsId || "";
+        ceSel.addEventListener("change", () => {
+          const pickedId = ceSel.value || "";
+          const ownedNow = Array.isArray(GameState.profile.ownedCatEars) ? GameState.profile.ownedCatEars : [];
+          avatar.catEarsId = pickedId && ownedNow.includes(pickedId) ? pickedId : null;
+          if (setAvCanvas && typeof setAvCanvas.updateAvatar === "function") setAvCanvas.updateAvatar(avatar);
+          GameState.save();
+          render();
+          AudioEngine.play("system/select.mp3", "ui", { volume: 0.75 });
+          const picked = avatar.catEarsId ? FishingDB.getCatEars(avatar.catEarsId) : null;
+          ScreenReader.announceStatus(
+            picked
+              ? isEnCe ? `Equipped ${picked.nameEn}` : `สวมใส่${picked.name}แล้ว`
+              : isEnCe ? "Removed cat ears." : "ถอดหูแมวแล้ว"
+          );
+        });
+        ceCard.appendChild(ceSel);
+        avatarGroup.appendChild(ceCard);
+      }
+
       renderColorSelect(avatarGroup, "set-avatar-pants", "สีกางเกง", avatar.pantsColor, (colorObj) => {
         avatar.pantsColor = colorObj.id;
         if (setAvCanvas && typeof setAvCanvas.updateAvatar === "function") setAvCanvas.updateAvatar(avatar);
@@ -6676,6 +7352,51 @@ window.UI = (function () {
 
       resetCard.appendChild(resetBtn);
       dataGroup.appendChild(resetCard);
+
+      const isEnSet = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+      const verCard = document.createElement("div");
+      verCard.className = "modal-card";
+      verCard.innerHTML = `<div class="modal-card-info">
+        <h3>${isEnSet ? "Game Version & Update" : "เวอร์ชันเกมและการอัปเดต"}</h3>
+        <p>${
+          isEnSet
+            ? `Current version: ${escapeHtml(APP_VERSION)} — Save & reload to get the latest version.`
+            : `เวอร์ชันปัจจุบัน: ${escapeHtml(APP_VERSION)} — บันทึกข้อมูลและรีเฟรชเพื่อรับเวอร์ชันล่าสุด`
+        }</p>
+      </div>`;
+      const updateGameBtn = document.createElement("button");
+      updateGameBtn.type = "button";
+      updateGameBtn.className = "btn btn-primary";
+      updateGameBtn.textContent = isEnSet ? "🔄 Update / Reload Game" : "🔄 อัปเดต / รีเฟรชเกม";
+      updateGameBtn.setAttribute(
+        "aria-label",
+        isEnSet
+          ? `Save progress and reload game to latest version (current ${APP_VERSION})`
+          : `บันทึกข้อมูลและรีเฟรชเกมเพื่อรับเวอร์ชันล่าสุด (ปัจจุบัน ${APP_VERSION})`
+      );
+      updateGameBtn.addEventListener("click", async () => {
+        updateGameBtn.disabled = true;
+        updateGameBtn.textContent = isEnSet ? "Updating..." : "กำลังรีเฟรชเกม...";
+        if (window.ScreenReader && typeof ScreenReader.announceStatus === "function") {
+          ScreenReader.announceStatus(
+            isEnSet ? "Saving progress and reloading game..." : "กำลังบันทึกข้อมูลและรีเฟรชเกม..."
+          );
+        }
+        if (
+          window.CloudAuth &&
+          typeof CloudAuth.getCurrentUsername === "function" &&
+          CloudAuth.getCurrentUsername() &&
+          typeof CloudAuth.saveProfileNow === "function"
+        ) {
+          await Promise.race([
+            CloudAuth.saveProfileNow(GameState.profile).catch(() => {}),
+            new Promise((resolve) => setTimeout(resolve, 1500))
+          ]);
+        }
+        reloadWithCacheBust();
+      });
+      verCard.appendChild(updateGameBtn);
+      dataGroup.appendChild(verCard);
     });
   }
 
@@ -7989,13 +8710,18 @@ window.UI = (function () {
     const line = FishingDB.getLine(p.equippedLineId || p.lineLevel);
     const floatObj = FishingDB.getFloat(p.equippedFloatId);
     const bagObj = FishingDB.getBag(p.equippedBagId);
-    const dexCount = Object.keys(p.fishDex || {}).length;
+    const dexObj = p.dex && typeof p.dex === "object" ? p.dex : {};
+    const dexCount = Object.keys(dexObj).filter((k) => dexObj[k] && Number(dexObj[k].count) > 0).length;
     const totalSpecies = (FishingDB.FISH || []).length;
     const unlockedSpotsCount = Array.isArray(p.unlockedSpots) ? p.unlockedSpots.length : 1;
     const totalSpotsCount = (FishingDB.SPOTS || []).length;
     const hp = Math.round(typeof p.playerHp === "number" ? p.playerHp : 100);
     const duelTotal = (p.duelStats && p.duelStats.total) || { wins: 0, losses: 0, ties: 0 };
-    const maxWeight = Number(p.maxWeightCaught || 0).toFixed(2);
+    const dexMaxWeight = Object.keys(dexObj).reduce((mx, k) => {
+      const w = Number(dexObj[k] && dexObj[k].maxWeight) || 0;
+      return w > mx ? w : mx;
+    }, 0);
+    const maxWeight = Math.max(Number(p.stats && p.stats.maxWeight) || 0, dexMaxWeight).toFixed(2);
     const cp =
       window.CatGarden && typeof CatGarden.ensureCatPetState === "function"
         ? CatGarden.ensureCatPetState()
@@ -8007,10 +8733,27 @@ window.UI = (function () {
       (body) => {
         const heroCard = document.createElement("div");
         heroCard.className = "modal-card";
+        const accProf = getEquippedAccessoriesSummary(p, isEn);
+        let heroCanvas = null;
         if (window.ItemArt && typeof ItemArt.createProfileSceneCanvas === "function") {
-          heroCard.appendChild(ItemArt.createProfileSceneCanvas(p.avatar, petCat, 240, 116));
+          heroCanvas = ItemArt.createProfileSceneCanvas(p.avatar, petCat, 240, 116);
         } else if (window.ItemArt && typeof ItemArt.createAvatarCanvas === "function") {
-          heroCard.appendChild(ItemArt.createAvatarCanvas(p.avatar, 64, 64));
+          heroCanvas = ItemArt.createAvatarCanvas(p.avatar, 64, 64);
+        }
+        if (heroCanvas) {
+          heroCanvas.setAttribute("role", "img");
+          heroCanvas.removeAttribute("aria-hidden");
+          heroCanvas.setAttribute(
+            "aria-label",
+            accProf.shortText
+              ? isEn
+                ? `Avatar wearing ${accProf.shortText}`
+                : `รูปตัวละครสวม${accProf.shortText}`
+              : isEn
+              ? "Player avatar (no extra accessories equipped)"
+              : "รูปตัวละคร (ยังไม่ได้สวมอุปกรณ์เสริมเพิ่มเติม)"
+          );
+          heroCard.appendChild(heroCanvas);
         }
 
         const displayName = cloudUser || (isEn ? "Angler (Offline)" : "นักตกปลา (โหมดออฟไลน์)");
@@ -8024,11 +8767,18 @@ window.UI = (function () {
             : "ชาย";
         const heroInfo = document.createElement("div");
         heroInfo.className = "modal-card-info";
+        const accLine = accProf.fullText
+          ? isEn
+            ? `<p>Accessories: ${escapeHtml(accProf.fullText)}</p>`
+            : `<p>อุปกรณ์เสริมที่สวม: ${escapeHtml(accProf.fullText)}</p>`
+          : isEn
+          ? `<p>Accessories: None equipped</p>`
+          : `<p>อุปกรณ์เสริมที่สวม: ยังไม่ได้สวมอุปกรณ์เสริม</p>`;
         heroInfo.innerHTML = isEn
           ? `<h3>${escapeHtml(displayName)} [${escapeHtml(tStr(myTitle.name))}]</h3>
-             <p>Gender: ${genderText} | Spot: ${escapeHtml(tStr(spot.name))} | HP: ${hp}%</p>`
+             <p>Gender: ${genderText} | Spot: ${escapeHtml(tStr(spot.name))} | HP: ${hp}%</p>${accLine}`
           : `<h3>${escapeHtml(displayName)} [${escapeHtml(myTitle.name)}]</h3>
-             <p>เพศ: ${genderText} | สถานที่: ${escapeHtml(spot.name)} | พลังกาย: ${hp}%</p>`;
+             <p>เพศ: ${genderText} | สถานที่: ${escapeHtml(spot.name)} | พลังกาย: ${hp}%</p>${accLine}`;
         heroCard.appendChild(heroInfo);
         body.appendChild(heroCard);
 
@@ -8305,6 +9055,7 @@ window.UI = (function () {
         maintSel.className = "control-select";
         [
           { value: "false", label: "แจ้งข่าวอัปเดตอย่างเดียว (ยังเล่นได้ปกติ)" },
+          { value: "force_update", label: "🔄 บังคับอัปเดตเวอร์ชัน (ล็อกหน้าจอจนกว่าผู้เล่นจะกดอัปเดต)" },
           { value: "true", label: "🔒 ปิดปรับปรุงระบบชั่วคราว (ล็อกไม่ให้ผู้เล่นทั่วไปเข้าเล่น)" }
         ].forEach((m) => {
           const opt = document.createElement("option");
@@ -8401,6 +9152,7 @@ window.UI = (function () {
           const evId = catSel.value === "event" ? evSel.value || "none" : "none";
           const evObj = (window.GameState && GameState.EVENT_EFFECTS && GameState.EVENT_EFFECTS[evId]) || null;
           const isMaint = catSel.value === "update" && maintSel.value === "true";
+          const isForceUpdate = catSel.value === "update" && maintSel.value === "force_update";
           const maintDelayMins = isMaint ? Number(maintDelaySel.value) || 0 : 0;
           const isFreeCoins = catSel.value === "event" && evId === "free_coins";
           const fcAmt = isFreeCoins ? Number(amtSel.value) || 100 : 0;
@@ -8413,16 +9165,38 @@ window.UI = (function () {
             : "";
           sendBtn.disabled = true;
           try {
+            let targetVer = "";
+            if (isForceUpdate) {
+              targetVer = APP_VERSION;
+              try {
+                if (window.location && window.location.protocol !== "file:") {
+                  const res = await Promise.race([
+                    fetch(`./version.json?t=${Date.now()}`, { cache: "no-store" }),
+                    new Promise((resolve) => setTimeout(() => resolve(null), 1500))
+                  ]);
+                  if (res && res.ok) {
+                    const vj = await res.json();
+                    if (vj && vj.version) targetVer = String(vj.version).trim();
+                  }
+                }
+              } catch (e) {}
+            }
             await CloudAuth.sendAdminBroadcast({
               category: catObj.id,
-              icon: isMaint ? "🔒" : isFreeCoins ? "🪙" : catObj.icon,
-              label: isMaint ? "ปิดปรับปรุงระบบชั่วคราว" : catObj.label,
+              icon: isMaint ? "🔒" : isForceUpdate ? "🔄" : isFreeCoins ? "🪙" : catObj.icon,
+              label: isMaint
+                ? "ปิดปรับปรุงระบบชั่วคราว"
+                : isForceUpdate
+                ? "ประกาศอัปเดตเวอร์ชันใหม่"
+                : catObj.label,
               text,
               durationHours: durHours,
               eventEffect: evId,
               eventLabel: evLabelText,
               maintenanceMode: isMaint,
               maintenanceDelayMinutes: maintDelayMins,
+              forceUpdateMode: isForceUpdate,
+              targetVersion: isForceUpdate ? targetVer : "",
               freeCoinsAmount: fcAmt,
               freeCoinsStartHour: fcHour,
               freeCoinsRepeat: fcRepeat
@@ -8502,11 +9276,15 @@ window.UI = (function () {
           const maintBadge = b.maintenanceMode
             ? `<p style="color:#ff8f8f;font-weight:600;">🔒 โหมดปิดปรับปรุง (ล็อกผู้เล่นทั่วไป)</p>`
             : "";
+          const fuBadge = b.forceUpdateMode
+            ? `<p style="color:#7dd3fc;font-weight:600;">🔄 โหมดบังคับอัปเดต${b.targetVersion ? ` (v${escapeHtml(b.targetVersion)})` : ""}</p>`
+            : "";
           bCard.innerHTML = `<div class="modal-card-info">
             <h3>${escapeHtml(b.icon || "📢")} ${escapeHtml(b.label || "ประกาศจากผู้ดูแล")}</h3>
             <p>${escapeHtml(b.text || "")}</p>
             ${evBadge}
             ${maintBadge}
+            ${fuBadge}
             <p style="opacity:0.8;font-size:0.85em;">ส่งเมื่อ: ${escapeHtml(createdStr)} | สถานะ: ${escapeHtml(statusText)}</p>
           </div>`;
           const delBBtn = document.createElement("button");
@@ -10180,8 +10958,8 @@ window.UI = (function () {
       : isEn ? "⚔️ ABYSS SUB-BOSS DEFEATED!" : "⚔️ ปราบรองบอสแห่งห้วงลึกสำเร็จ!";
     const titleSuffix = isEclipse
       ? isEn
-        ? " Broadcasted to all players across the waters!"
-        : " • ประกาศก้องความสำเร็จให้ผู้เล่นทั่วคุ้งน้ำทราบแล้ว!"
+        ? " Unlocked & equipped secret title: ☀️ Conqueror of the Solar Emperor! Broadcasted to all players across the waters!"
+        : " • ปลดล็อกและสวมใส่ฉายาลับ: ☀️ ผู้พิชิตมังกรสุริยัน อัตโนมัติแล้ว! และประกาศก้องความสำเร็จให้ผู้เล่นทั่วคุ้งน้ำทราบแล้ว!"
       : isMaelstrom
       ? isMainBoss
         ? isEn

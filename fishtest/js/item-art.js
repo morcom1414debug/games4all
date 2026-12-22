@@ -939,6 +939,136 @@ window.ItemArt = (function () {
     }
   }
 
+  function resolveAvatarCatEars(av) {
+    return av && av.catEarsId && window.FishingDB && typeof FishingDB.getCatEars === "function"
+      ? FishingDB.getCatEars(av.catEarsId)
+      : null;
+  }
+
+  function drawAvatarCatEars(ctx, r, facing, opts) {
+    const earsId =
+      opts && opts.catEarsId !== undefined
+        ? opts.catEarsId
+        : (window.GameState && GameState.profile && GameState.profile.avatar && GameState.profile.avatar.catEarsId) || "";
+    const ears =
+      earsId && window.FishingDB && typeof FishingDB.getCatEars === "function"
+        ? FishingDB.getCatEars(earsId)
+        : null;
+    if (!ears || !ctx) return;
+
+    const isFold = ears.breed === "scottish";
+    const isPersian = ears.breed === "persian";
+    const isSiamese = ears.breed === "siamese";
+    const isShorthair = ears.breed === "shorthair";
+    const outerCol = isSiamese ? ears.point : ears.body;
+    const innerCol = ears.inner || "#f9a8d4";
+    const lineCol = "rgba(15, 23, 42, 0.42)";
+
+    const drawOneEar = (cx, cy, tiltRad, sizeScale, isFar) => {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(tiltRad);
+      ctx.scale(sizeScale, sizeScale);
+      ctx.fillStyle = outerCol;
+      ctx.strokeStyle = lineCol;
+      ctx.lineWidth = Math.max(0.8, r * 0.08);
+      ctx.lineJoin = "round";
+      if (isFar) ctx.globalAlpha = 0.85;
+
+      if (isFold) {
+        // Scottish Fold: cute folded ear resting cleanly along top-side of head
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.28, r * 0.14);
+        ctx.quadraticCurveTo(0, -r * 0.42, r * 0.44, -r * 0.08);
+        ctx.quadraticCurveTo(r * 0.34, r * 0.26, -r * 0.12, r * 0.2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = innerCol;
+        ctx.beginPath();
+        ctx.ellipse(r * 0.12, r * 0.06, r * 0.14, r * 0.07, 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (isPersian) {
+        // Persian: short, rounded, fluffy ears with white ear-tuft
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.32, r * 0.16);
+        ctx.quadraticCurveTo(-r * 0.24, -r * 0.48, 0, -r * 0.5);
+        ctx.quadraticCurveTo(r * 0.24, -r * 0.48, r * 0.32, r * 0.16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = innerCol;
+        ctx.beginPath();
+        ctx.ellipse(0, -r * 0.14, r * 0.15, r * 0.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Fluffy white tuft
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(-r * 0.06, r * 0.04, r * 0.08, 0, Math.PI * 2);
+        ctx.arc(r * 0.06, r * 0.04, r * 0.07, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Upright cat ears (Siamese taller/slimmer, Shorthair wider w/ stripes)
+        const h = isSiamese ? r * 0.72 : isShorthair ? r * 0.56 : r * 0.62;
+        const w = isShorthair ? r * 0.34 : r * 0.29;
+        ctx.beginPath();
+        ctx.moveTo(-w, r * 0.14);
+        ctx.quadraticCurveTo(-w * 0.55, -h * 0.78, 0, -h);
+        ctx.quadraticCurveTo(w * 0.55, -h * 0.78, w, r * 0.14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Inner pink ear
+        ctx.fillStyle = innerCol;
+        ctx.beginPath();
+        ctx.moveTo(-w * 0.54, r * 0.06);
+        ctx.lineTo(0, -h * 0.68);
+        ctx.lineTo(w * 0.54, r * 0.06);
+        ctx.closePath();
+        ctx.fill();
+        // Tabby stripe accent for American Shorthair
+        if (isShorthair) {
+          ctx.strokeStyle = ears.point;
+          ctx.lineWidth = Math.max(0.7, r * 0.07);
+          ctx.beginPath();
+          ctx.moveTo(-w * 0.35, -h * 0.42);
+          ctx.lineTo(-w * 0.12, -h * 0.22);
+          ctx.moveTo(w * 0.35, -h * 0.42);
+          ctx.lineTo(w * 0.12, -h * 0.22);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    };
+
+    if (facing === "side") {
+      // Side profile: far ear slightly behind, near ear crisp in front on crown
+      drawOneEar(r * 0.06, -r * 0.88, isFold ? 0.4 : 0.12, 0.88, true);
+      drawOneEar(-r * 0.24, -r * 0.86, isFold ? -0.35 : -0.18, 1.0, false);
+    } else {
+      // Front view: symmetric pair resting naturally on hair crown above headband
+      drawOneEar(-r * 0.56, -r * 0.82, isFold ? -0.78 : -0.36, 1.0, false);
+      drawOneEar(r * 0.56, -r * 0.82, isFold ? 0.78 : 0.36, 1.0, false);
+    }
+  }
+
+  function createCatEarsPreviewCanvas(ears, width = 132, height = 74) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    canvas.setAttribute("aria-hidden", "true");
+    canvas.style.borderRadius = "8px";
+    canvas.style.background = "rgba(15, 23, 42, 0.48)";
+    canvas.style.border = "1px solid rgba(255,255,255,0.16)";
+    const ctx = canvas.getContext("2d");
+    // Draw zoomed avatar head wearing this exact pair of cat ears (no headband needed in preview)
+    drawAvatarHead(ctx, width * 0.5, height * 0.62, 19, false, {
+      charmId: "",
+      catEarsId: ears.id
+    });
+    return canvas;
+  }
+
   function drawAvatarHead(ctx, x, y, r, isFemale, opts = {}) {
     if (!ctx) return;
     const facing = opts.facing || "front";
@@ -1019,6 +1149,7 @@ window.ItemArt = (function () {
       ctx.quadraticCurveTo(r * 0.52, r * 0.56, r * 0.74, r * 0.38);
       ctx.stroke();
       drawAvatarHeadband(ctx, r, "side", opts);
+      drawAvatarCatEars(ctx, r, "side", opts);
       ctx.restore();
       return;
     }
@@ -1120,6 +1251,7 @@ window.ItemArt = (function () {
     ctx.stroke();
 
     drawAvatarHeadband(ctx, r, "front", opts);
+    drawAvatarCatEars(ctx, r, "front", opts);
 
     ctx.restore();
   }
@@ -1149,6 +1281,79 @@ window.ItemArt = (function () {
     ctx.arc(ex, ey, Math.max(2.2, width * 0.45), 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+  }
+
+  function resolveAvatarWristband(av, side = "right") {
+    const id = av ? (side === "left" ? av.catWristbandLeftId : av.catWristbandId) : null;
+    if (!id) return null;
+    if (side === "left" && av && av.catWristbandId && id === av.catWristbandId) return null;
+    return window.FishingDB && typeof FishingDB.getCatWristband === "function"
+      ? FishingDB.getCatWristband(id)
+      : null;
+  }
+
+  function drawWristbandOnWrist(ctx, x, y, width, height, wb) {
+    if (!wb || !ctx) return;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = wb.hex;
+    ctx.strokeStyle = "rgba(15, 23, 42, 0.5)";
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.roundRect(-width / 2, -height / 2, width, height, Math.min(2, height / 2));
+    ctx.fill();
+    ctx.stroke();
+    // Tiny cat dots/heads on the slim band
+    ctx.fillStyle = wb.catBody || "#ffffff";
+    [-width * 0.28, 0, width * 0.28].forEach((ox) => {
+      ctx.beginPath();
+      ctx.arc(ox, 0, Math.max(0.85, height * 0.28), 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
+  function createCatWristbandPreviewCanvas(wb, width = 132, height = 64) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    canvas.setAttribute("aria-hidden", "true");
+    canvas.style.borderRadius = "8px";
+    canvas.style.background = "rgba(15, 23, 42, 0.48)";
+    canvas.style.border = "1px solid rgba(255,255,255,0.16)";
+    const ctx = canvas.getContext("2d");
+
+    // Slim curved band with 4 tiny breed-accurate cat heads
+    const bx = 14;
+    const bw = width - 28;
+    const by = height * 0.5 - 11;
+    const bh = 22;
+    ctx.fillStyle = wb.hex;
+    ctx.strokeStyle = "rgba(255,255,255,0.4)";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner stitched highlight
+    ctx.strokeStyle = "rgba(255,255,255,0.28)";
+    ctx.lineWidth = 0.8;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(bx + 6, by + 3);
+    ctx.lineTo(bx + bw - 6, by + 3);
+    ctx.moveTo(bx + 6, by + bh - 3);
+    ctx.lineTo(bx + bw - 6, by + bh - 3);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 4 cute cat heads along the wristband
+    for (let i = 0; i < 4; i++) {
+      const cx = bx + 16 + (i * (bw - 32)) / 3;
+      drawCatShirtGraphic(ctx, cx, height * 0.5 + 0.5, 13, wb, false);
+    }
+    return canvas;
   }
 
   function resolveAvatarShirtInfo(av) {
@@ -1322,6 +1527,14 @@ window.ItemArt = (function () {
     const shoulderX = isFemale ? 10 : 11.5;
     drawAvatarArm(ctx, -shoulderX, -3, -shoulderX - 3, 12, shirtHex, isFemale ? 4.4 : 5);
     drawAvatarArm(ctx, shoulderX, -3, shoulderX + 3, 12, shirtHex, isFemale ? 4.4 : 5);
+    const wbPortraitR = resolveAvatarWristband(av, "right");
+    if (wbPortraitR) {
+      drawWristbandOnWrist(ctx, shoulderX + 2.4, 9.2, isFemale ? 5.2 : 5.8, 3.0, wbPortraitR);
+    }
+    const wbPortraitL = resolveAvatarWristband(av, "left");
+    if (wbPortraitL) {
+      drawWristbandOnWrist(ctx, -(shoulderX + 2.4), 9.2, isFemale ? 5.2 : 5.8, 3.0, wbPortraitL);
+    }
 
     // เสื้อ (ทรงเพรียวสมส่วน)
     ctx.fillStyle = shirtHex;
@@ -1334,7 +1547,8 @@ window.ItemArt = (function () {
 
     // ใบหน้า + ทรงผมตามเพศ (เรียวสมส่วน)
     drawAvatarHead(ctx, 0, -16, 10.5, isFemale, {
-      charmId: avatar && avatar.charmId !== undefined ? avatar.charmId : undefined
+      charmId: avatar && avatar.charmId !== undefined ? avatar.charmId : undefined,
+      catEarsId: avatar && avatar.catEarsId ? avatar.catEarsId : null
     });
 
     ctx.restore();
@@ -1417,6 +1631,14 @@ window.ItemArt = (function () {
     const armW = isFemale ? 4.4 : 5;
     drawAvatarArm(ctx, -halfTorso, -48, -halfTorso - 4, -27, shirtHex, armW);
     drawAvatarArm(ctx, halfTorso, -48, halfTorso + 4, -27, shirtHex, armW);
+    const wbFullR = resolveAvatarWristband(av, "right");
+    if (wbFullR) {
+      drawWristbandOnWrist(ctx, halfTorso + 3.2, -31.5, isFemale ? 5.4 : 6.0, 3.2, wbFullR);
+    }
+    const wbFullL = resolveAvatarWristband(av, "left");
+    if (wbFullL) {
+      drawWristbandOnWrist(ctx, -(halfTorso + 3.2), -31.5, isFemale ? 5.4 : 6.0, 3.2, wbFullL);
+    }
 
     // ลำตัว (เสื้อ)
     ctx.fillStyle = shirtHex;
@@ -1431,7 +1653,9 @@ window.ItemArt = (function () {
     ctx.stroke();
 
     // หัว + ใบหน้ายิ้มแย้ม + ทรงผมตามเพศ
-    drawAvatarHead(ctx, 0, -64, 11.5, isFemale);
+    drawAvatarHead(ctx, 0, -64, 11.5, isFemale, {
+      catEarsId: av && av.catEarsId ? av.catEarsId : null
+    });
     ctx.restore();
 
     if (hasCat) {
@@ -1766,8 +1990,13 @@ window.ItemArt = (function () {
     drawAvatarHead,
     drawAvatarPortrait,
     resolveAvatarShirtInfo,
+    resolveAvatarWristband,
+    resolveAvatarCatEars,
+    drawWristbandOnWrist,
     drawCatShirtGraphic,
     createCatShirtPreviewCanvas,
+    createCatWristbandPreviewCanvas,
+    createCatEarsPreviewCanvas,
     createCelebrationCanvas,
     createMenuBackdropCanvas,
     drawRecycleBag,

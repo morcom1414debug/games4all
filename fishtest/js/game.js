@@ -191,10 +191,16 @@ window.GameMain = (function () {
     }
     if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
       ItemArt.drawAvatarArm(ctx, isFemale ? 6 : 7, -29, 10, -25, shirtHex, armW);
+      const fWb = ItemArt.resolveAvatarWristband ? ItemArt.resolveAvatarWristband(av) : null;
+      if (fWb && ItemArt.drawWristbandOnWrist) {
+        ItemArt.drawWristbandOnWrist(ctx, 9.2, -25.8, 4.6, 2.5, fWb);
+      }
     }
     // หัว + ใบหน้ายิ้มแย้ม + แยกเพศ
     if (window.ItemArt && typeof ItemArt.drawAvatarHead === "function") {
-      ItemArt.drawAvatarHead(ctx, 0, -39, 7.5, isFemale);
+      ItemArt.drawAvatarHead(ctx, 0, -39, 7.5, isFemale, {
+        catEarsId: av && av.catEarsId ? av.catEarsId : null
+      });
     } else {
       ctx.fillStyle = "#f2c6a0";
       ctx.beginPath();
@@ -323,6 +329,10 @@ window.GameMain = (function () {
     // แขนหน้าแกว่งตามจังหวะเดิน (มีแขนเสื้อและมือ)
     if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
       ItemArt.drawAvatarArm(ctx, 2, -68, 6 - stride * 10, -44, shirtHex, isFemale ? 6 : 7);
+      const pWb = ItemArt.resolveAvatarWristband ? ItemArt.resolveAvatarWristband(avatar) : null;
+      if (pWb && ItemArt.drawWristbandOnWrist) {
+        ItemArt.drawWristbandOnWrist(ctx, 5.2 - stride * 8.2, -48.5, isFemale ? 6.8 : 7.6, 3.6, pWb);
+      }
     } else {
       ctx.strokeStyle = "#f2c6a0";
       ctx.lineWidth = 7;

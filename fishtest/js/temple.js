@@ -2,7 +2,7 @@ window.Temple = (function () {
   const MAX_DAILY_ROUNDS = 5;
   const TOTAL_SWINGS = 15;
   const WIN_THRESHOLD = 14;
-  const WIN_BONUS_COINS = 100;
+  const WIN_BONUS_COINS = 999;
 
   // คาบเวลาแกว่ง 1 รอบ (มิลลิวินาที): ช้า -> กลาง -> เร็วขึ้นเล็กน้อย (ไม่เร็วเกินไป)
   const SWING_PERIODS_MS = [
@@ -993,8 +993,8 @@ window.Temple = (function () {
     const desc = document.createElement("p");
     desc.className = "intro-text shrine-intro-text";
     desc.textContent = txt(
-      "ตีระฆังให้ตรงจังหวะเมื่อระฆังแกว่งเข้ามาหาตัว เพื่อขอพรรับ 100 Coins",
-      "Strike the bell in rhythm as it swings toward you to earn a 100 Coins blessing."
+      `ตีระฆังให้ตรงจังหวะเมื่อระฆังแกว่งเข้ามาหาตัว เพื่อขอพรรับ ${WIN_BONUS_COINS} Coins`,
+      `Strike the bell in rhythm as it swings toward you to earn a ${WIN_BONUS_COINS} Coins blessing.`
     );
     bodyEl.appendChild(desc);
 
