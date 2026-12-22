@@ -99,7 +99,7 @@ window.UI = (function () {
   let pendingMaintWarnedId = null;
   let pendingMaintOneMinId = null;
 
-  const APP_VERSION = "20261222c";
+  const APP_VERSION = "20261222d";
 
   function compareAppVersion(a, b) {
     const parse = (v) => {
@@ -138,6 +138,7 @@ window.UI = (function () {
     if (GameState.round && GameState.round.phase !== "idle") return false;
     if (window.MiniGame && typeof MiniGame.isActive === "function" && MiniGame.isActive()) return false;
     if (window.CatGarden && typeof CatGarden.isActive === "function" && CatGarden.isActive()) return false;
+    if (window.MysteryBox && typeof MysteryBox.isActive === "function" && MysteryBox.isActive()) return false;
     if (awaitingDailyGate) return false;
     const backdrop = document.getElementById("modal-backdrop");
     if (backdrop && !backdrop.hidden) return false;
@@ -3848,6 +3849,7 @@ window.UI = (function () {
     if (window.Shrine && typeof Shrine.cleanup === "function") Shrine.cleanup();
     if (window.Temple && typeof Temple.cleanup === "function") Temple.cleanup();
     if (window.CatGarden && typeof CatGarden.cleanup === "function") CatGarden.cleanup();
+    if (window.MysteryBox && typeof MysteryBox.cleanup === "function") MysteryBox.cleanup();
     if (window.DriftingWreck && typeof DriftingWreck.cleanup === "function") DriftingWreck.cleanup();
     body.innerHTML = "";
     if (theme && !options.skipBackdropCanvas && window.ItemArt && typeof ItemArt.createMenuBackdropCanvas === "function") {
@@ -3915,6 +3917,9 @@ window.UI = (function () {
     }
     if (window.Temple && typeof Temple.cleanup === "function") {
       Temple.cleanup();
+    }
+    if (window.MysteryBox && typeof MysteryBox.cleanup === "function") {
+      MysteryBox.cleanup();
     }
     if (window.CatGarden && typeof CatGarden.cleanup === "function") {
       CatGarden.cleanup();
@@ -5499,6 +5504,28 @@ window.UI = (function () {
       });
       body.appendChild(catShopBtn);
 
+      const mbQuota =
+        window.MysteryBox && typeof MysteryBox.getQuotaState === "function"
+          ? MysteryBox.getQuotaState()
+          : { count: 0, remaining: 8, wonToday: false };
+      const mysteryBtn = document.createElement("button");
+      mysteryBtn.type = "button";
+      mysteryBtn.className = "btn btn-primary btn-large special-spot-card";
+      mysteryBtn.style.width = "100%";
+      mysteryBtn.style.marginBottom = "0.75rem";
+      mysteryBtn.textContent = mbQuota.wonToday
+        ? isEnLang
+          ? "🎁 Lucky Meow Shake Booth (Won 999 Today!)"
+          : "🎁 ลานเขย่ากล่องเหมียวนำโชค (รับ 999 Coins แล้ววันนี้)"
+        : isEnLang
+        ? `🎁 Lucky Meow Shake Booth (${mbQuota.remaining}/8 left today)`
+        : `🎁 ลานเขย่ากล่องเหมียวนำโชค (เหลือ ${mbQuota.remaining}/8 ครั้งวันนี้)`;
+      mysteryBtn.addEventListener("click", () => {
+        AudioEngine.play("system/select.mp3", "ui", { volume: 0.7 });
+        openMysteryBoxTravel();
+      });
+      body.appendChild(mysteryBtn);
+
       const nestQuota = window.MiniGame && typeof MiniGame.getNestQuotaState === "function"
         ? MiniGame.getNestQuotaState()
         : { playsToday: 0, maxPlays: 5, wonToday: false, canEnter: true };
@@ -5916,6 +5943,38 @@ window.UI = (function () {
         });
       }
     });
+  }
+
+  function openMysteryBoxTravel() {
+    const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    openModal(
+      isEn ? "🎁 Heading to Lucky Meow Shake Booth" : "🎁 กำลังไปลานเขย่ากล่องเหมียวนำโชค",
+      (body) => {
+        if (window.MysteryBox && typeof MysteryBox.mountTravel === "function") {
+          MysteryBox.mountTravel(body, () => openMysteryBoxSpot({ fromTravel: true }));
+        } else {
+          openMysteryBoxSpot({ fromTravel: true });
+        }
+      },
+      { hideClose: true, showBottomClose: false }
+    );
+  }
+
+  function openMysteryBoxSpot(options = {}) {
+    const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    setNextModalRefresher(() => openMysteryBoxSpot());
+    openModal(
+      isEn ? "🎁 Lucky Meow Shake Booth" : "🎁 ลานเขย่ากล่องเหมียวนำโชค",
+      (body) => {
+        if (window.MysteryBox && typeof MysteryBox.mount === "function") {
+          MysteryBox.mount(body, {
+            fromTravel: !!options.fromTravel,
+            onCoinsChanged: () => render()
+          });
+        }
+      },
+      { showBottomClose: true }
+    );
   }
 
   function openCatShopTravel() {

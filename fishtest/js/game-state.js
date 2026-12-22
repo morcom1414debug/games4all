@@ -69,6 +69,7 @@ window.GameState = (function () {
     trashBag: {},
     shrineDaily: { dateKey: "", count: 0, greatClaimed: false },
     templeDaily: { dateKey: "", count: 0, wonToday: false },
+    mysteryBoxDaily: { dateKey: "", count: 0, wonToday: false },
     wreckDaily: { dayKey: "", count: 0 },
     catPet: { streakDays: 0, todayKey: "", todayFedCount: 0, lastCompletedDayKey: "", pool: null, petCat: null },
     abyssLockDayKey: "",
@@ -389,6 +390,14 @@ window.GameState = (function () {
             wonToday: Boolean(parsed.templeDaily.wonToday)
           }
         : { dateKey: "", count: 0, wonToday: false };
+    next.mysteryBoxDaily =
+      parsed.mysteryBoxDaily && typeof parsed.mysteryBoxDaily === "object"
+        ? {
+            dateKey: String(parsed.mysteryBoxDaily.dateKey || ""),
+            count: Math.max(0, Math.min(8, Math.floor(Number(parsed.mysteryBoxDaily.count) || 0))),
+            wonToday: Boolean(parsed.mysteryBoxDaily.wonToday)
+          }
+        : { dateKey: "", count: 0, wonToday: false };
     next.wreckDaily =
       parsed.wreckDaily && typeof parsed.wreckDaily === "object"
         ? {
@@ -495,6 +504,9 @@ window.GameState = (function () {
       eclipseClearedDayKey: String(profile.eclipseClearedDayKey || ""),
       eclipseFails: Math.max(0, Math.floor(Number(profile.eclipseFails) || 0)),
       eclipseFailsDayKey: String(profile.eclipseFailsDayKey || ""),
+      mysteryBoxDateKey: String((profile.mysteryBoxDaily && profile.mysteryBoxDaily.dateKey) || ""),
+      mysteryBoxCount: Math.max(0, Math.min(8, Math.floor(Number(profile.mysteryBoxDaily && profile.mysteryBoxDaily.count) || 0))),
+      mysteryBoxWonToday: Boolean(profile.mysteryBoxDaily && profile.mysteryBoxDaily.wonToday),
       coinGiftCountsToday: (() => {
         const out = {};
         const today = getTodayDateKey();
@@ -816,6 +828,22 @@ window.GameState = (function () {
     }
     if (verifiedEconomy.eclipseClearedDayKey === curDayKeyGuard && profile.eclipseClearedDayKey !== curDayKeyGuard) {
       profile.eclipseClearedDayKey = curDayKeyGuard;
+    }
+    if (verifiedEconomy.mysteryBoxDateKey === curDayKeyGuard) {
+      if (!profile.mysteryBoxDaily || typeof profile.mysteryBoxDaily !== "object" || profile.mysteryBoxDaily.dateKey !== curDayKeyGuard) {
+        profile.mysteryBoxDaily = {
+          dateKey: curDayKeyGuard,
+          count: verifiedEconomy.mysteryBoxCount,
+          wonToday: verifiedEconomy.mysteryBoxWonToday
+        };
+      } else {
+        if ((Number(profile.mysteryBoxDaily.count) || 0) < verifiedEconomy.mysteryBoxCount) {
+          profile.mysteryBoxDaily.count = verifiedEconomy.mysteryBoxCount;
+        }
+        if (verifiedEconomy.mysteryBoxWonToday && !profile.mysteryBoxDaily.wonToday) {
+          profile.mysteryBoxDaily.wonToday = true;
+        }
+      }
     }
     if (
       verifiedEconomy.eclipseFailsDayKey === curDayKeyGuard &&
