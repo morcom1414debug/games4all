@@ -99,7 +99,7 @@ window.UI = (function () {
   let pendingMaintWarnedId = null;
   let pendingMaintOneMinId = null;
 
-  const APP_VERSION = "20261222h";
+  const APP_VERSION = "20261222j";
 
   function compareAppVersion(a, b) {
     const parse = (v) => {
@@ -5525,6 +5525,9 @@ window.UI = (function () {
         ? `🎁 Lucky Meow Shake Booth (${mbQuota.remaining}/8 left today)`
         : `🎁 ลานเขย่ากล่องเหมียวนำโชค (เหลือ ${mbQuota.remaining}/8 ครั้งวันนี้)`;
       mysteryBtn.addEventListener("click", () => {
+        if (window.MysteryBox && typeof MysteryBox.warmSpeech === "function") {
+          MysteryBox.warmSpeech();
+        }
         AudioEngine.play("system/select.mp3", "ui", { volume: 0.7 });
         openMysteryBoxTravel();
       });
