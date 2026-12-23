@@ -7,20 +7,13 @@
 window.MysteryBox = (function () {
   const MAX_DAILY_SHAKES = 8;
   const JACKPOT_COINS = 999;
-  const COOLDOWN_SEC = 6;
+  const COOLDOWN_SEC = 8;
+  const WELCOME_LOCK_SEC = 4;
   const CAT_WIN_CHANCE = 1 / 7; // ~14.3% ต่อครั้ง (เหมือน act1)
   const MISS_SFX = [
-    "mystery/miss_aarg.mp3",
-    "mystery/miss_cartdrum.mp3",
     "mystery/miss_descdrum.mp3",
-    "mystery/miss_plasbnce.mp3",
-    "mystery/miss_squeek.mp3",
-    "mystery/miss_fltfinal.mp3",
-    "mystery/miss_gong.mp3",
-    "mystery/miss_longhorn.mp3",
     "mystery/miss_flush.mp3",
-    "mystery/miss_drop.mp3",
-    "mystery/miss_voc.mp3"
+    "mystery/miss_drop.mp3"
   ];
 
   // สัตว์ป่วน 18 ชนิด (นำ SVG + เสียงมาจาก act1, รวมแพะเป็นสัตว์ป่วน, ตัดแมวออกเพื่อใช้ 6 สายพันธุ์ของเกมตกปลา)
@@ -45,15 +38,8 @@ window.MysteryBox = (function () {
     { id: "gorilla", nameTh: "น้องกอริลลา", nameEn: "Gorilla", tauntTh: "อู๊วว! ทุบอกโชว์พลัง แต่ยังไม่เจอแมวน้า!", tauntEn: "Ooh! Strong chest thump, but no kitty!" }
   ];
 
-  // แมปสายพันธุ์ทั้ง 6 กับเสียงร้องใน audio/special/
-  const CAT_BREED_MEOW = {
-    siamese: "special/cat_meow_1.mp3",
-    khaomanee: "special/cat_meow_2.mp3",
-    suphalak: "special/cat_meow_3.mp3",
-    scottish: "special/cat_meow_4.mp3",
-    shorthair: "special/cat_meow_5.mp3",
-    persian: "special/cat_meow_6.mp3"
-  };
+  // เสียงน้องเหมียวเฉพาะในลานเขย่าน้องเหมียว (ไม่กระทบไฟล์เสียงแมวของเกมตกปลาหลัก)
+  const CAT_SHAKE_SFX = "mystery/cat_shake.mp3";
 
   let active = false;
   let shaking = false;
@@ -88,14 +74,16 @@ window.MysteryBox = (function () {
   }
 
   function isUnlimitedTester() {
-    const u =
-      window.CloudAuth && typeof CloudAuth.getCurrentUsername === "function"
-        ? String(CloudAuth.getCurrentUsername() || "").trim().toLowerCase()
-        : "";
-    return u === "long1414" || u === "ล้ง";
+    if (window.GameState && typeof GameState.isBypassAccount === "function") {
+      return Boolean(GameState.isBypassAccount());
+    }
+    return false;
   }
 
   function getQuotaState() {
+    if (window.GameState && typeof GameState.guardEconomyIntegrity === "function") {
+      GameState.guardEconomyIntegrity();
+    }
     const unlimited = isUnlimitedTester();
     const p = GameState.profile;
     const todayKey = getDayKey();
@@ -309,7 +297,7 @@ window.MysteryBox = (function () {
     return { breed, col, cat: { breedId: breed.id, colorId: col.id } };
   }
 
-  const SHAKE_ANIMAL_POOL = CRITTERS.map((c) => `mystery/${c.id}.mp3`).concat(Object.values(CAT_BREED_MEOW));
+  const SHAKE_ANIMAL_POOL = CRITTERS.map((c) => `mystery/${c.id}.mp3`).concat([CAT_SHAKE_SFX]);
   let speechTimer = null;
   let lastShakeAnimalIdx = -1;
   let resultTimers = [];
@@ -391,7 +379,6 @@ window.MysteryBox = (function () {
   function cleanup(preserveBgm = false) {
     active = false;
     shaking = false;
-    cooldownUntil = 0;
     cancelSpeech();
     clearResultTimers();
     clearCooldownTimer();
@@ -798,13 +785,22 @@ window.MysteryBox = (function () {
       return Math.max(0, Math.ceil((cooldownUntil - Date.now()) / 1000));
     }
 
-    function startCooldown() {
+    function startCooldown(durationSec = COOLDOWN_SEC, reuseLonger = false) {
       clearCooldownTimer();
-      cooldownUntil = Date.now() + COOLDOWN_SEC * 1000;
+      const targetUntil = Date.now() + Math.max(0, Number(durationSec) || 0) * 1000;
+      if (!reuseLonger || targetUntil > cooldownUntil) {
+        cooldownUntil = targetUntil;
+      }
       syncQuotaUI();
       cooldownTimer = setInterval(() => {
         if (!active) {
           clearCooldownTimer();
+          return;
+        }
+        if (!getQuotaState().canPlay) {
+          cooldownUntil = 0;
+          clearCooldownTimer();
+          syncQuotaUI();
           return;
         }
         const left = getCooldownLeftSec();
@@ -815,7 +811,7 @@ window.MysteryBox = (function () {
           if (window.AudioEngine && GameState.profile.settings.soundEnabled) {
             AudioEngine.play("system/select.mp3", "ui", { volume: 1.0 });
           }
-          if (playBtn.isConnected && !playBtn.disabled) {
+          if (playBtn.isConnected && !playBtn.disabled && document.activeElement !== playBtn) {
             try { playBtn.focus(); } catch (e) {}
           }
         } else {
@@ -827,6 +823,12 @@ window.MysteryBox = (function () {
     function syncQuotaUI() {
       const q = getQuotaState();
       const cdLeft = getCooldownLeftSec();
+      const setCooldownVisual = (locked) => {
+        playBtn.disabled = false;
+        playBtn.setAttribute("aria-disabled", locked ? "true" : "false");
+        playBtn.style.opacity = locked ? "0.6" : "";
+        playBtn.style.cursor = locked ? "not-allowed" : "";
+      };
       if (q.unlimited) {
         quotaEl.textContent = txt(
           `🛠️ โหมดทดสอบ Admin: เขย่าได้ไม่จำกัด • ออกน้องแมวรับ ${JACKPOT_COINS} Coins`,
@@ -834,12 +836,12 @@ window.MysteryBox = (function () {
         );
         if (cdLeft > 0) {
           playBtn.textContent = txt(`⏳ รออีก ${cdLeft} วินาที...`, `⏳ Wait ${cdLeft}s...`);
-          playBtn.disabled = true;
+          setCooldownVisual(true);
         } else {
           playBtn.textContent = shaking
             ? txt("🛑 กำลังเขย่า... กดเพื่อหยุดเปิดกล่อง!", "🛑 Shaking... Tap to Open!")
             : txt("🎲 เขย่ากล่องลุ้นเหมียวนำโชค", "🎲 Shake to Find the Kitty");
-          playBtn.disabled = false;
+          setCooldownVisual(false);
         }
       } else if (q.wonToday) {
         quotaEl.textContent = txt(
@@ -848,6 +850,9 @@ window.MysteryBox = (function () {
         );
         playBtn.textContent = txt("🎉 ครบสิทธิ์วันนี้แล้ว (เปิด 06:00 น.)", "🎉 Completed Today (Opens 06:00)");
         playBtn.disabled = true;
+        playBtn.setAttribute("aria-disabled", "true");
+        playBtn.style.opacity = "";
+        playBtn.style.cursor = "";
       } else if (q.remaining <= 0) {
         quotaEl.textContent = txt(
           `สิทธิ์เขย่าวันนี้ครบ ${MAX_DAILY_SHAKES}/${MAX_DAILY_SHAKES} ครั้งแล้ว (เปิดใหม่พรุ่งนี้ 06:00 น.)`,
@@ -855,6 +860,9 @@ window.MysteryBox = (function () {
         );
         playBtn.textContent = txt(`ครบ ${MAX_DAILY_SHAKES}/${MAX_DAILY_SHAKES} ครั้งแล้ว`, `${MAX_DAILY_SHAKES}/${MAX_DAILY_SHAKES} Limit Reached`);
         playBtn.disabled = true;
+        playBtn.setAttribute("aria-disabled", "true");
+        playBtn.style.opacity = "";
+        playBtn.style.cursor = "";
       } else {
         quotaEl.textContent = txt(
           `สิทธิ์เขย่าวันนี้: เหลือ ${q.remaining} / ${MAX_DAILY_SHAKES} ครั้ง • ออกน้องแมวรับ ${JACKPOT_COINS} Coins`,
@@ -862,12 +870,12 @@ window.MysteryBox = (function () {
         );
         if (cdLeft > 0) {
           playBtn.textContent = txt(`⏳ รออีก ${cdLeft} วินาที...`, `⏳ Wait ${cdLeft}s...`);
-          playBtn.disabled = true;
+          setCooldownVisual(true);
         } else {
           playBtn.textContent = shaking
             ? txt("🛑 กำลังเขย่า... กดเพื่อหยุดเปิดกล่อง!", "🛑 Shaking... Tap to Open!")
             : txt("🎲 เขย่ากล่องลุ้นเหมียวนำโชค", "🎲 Shake to Find the Kitty");
-          playBtn.disabled = false;
+          setCooldownVisual(false);
         }
       }
       playBtn.setAttribute("aria-pressed", shaking ? "true" : "false");
@@ -908,7 +916,7 @@ window.MysteryBox = (function () {
       artWrap.innerHTML = "";
 
       if (window.AudioEngine && GameState.profile.settings.soundEnabled) {
-        AudioEngine.play("mystery/pop.mp3", "ui", { volume: 0.9 });
+        AudioEngine.play("mystery/pop.mp3", "ui", { volume: 0.75 });
       }
 
       if (isCatWin) {
@@ -1006,18 +1014,16 @@ window.MysteryBox = (function () {
         );
 
         if (window.AudioEngine && GameState.profile.settings.soundEnabled) {
-          const meowPath = CAT_BREED_MEOW[picked.breed.id] || "special/cat_happy.mp3";
-          // จังหวะและความดังตรงตาม act1 + เพิ่มเสียงน้องแมวขึ้นอีก 15%!
-          AudioEngine.play(meowPath, "alerts", { duck: true, volume: 1.5 });
+          // เว้นจังหวะให้เสียงเปิดกล่องจบก่อน แล้วค่อยเล่นเสียงแมวเด่นๆ ตามด้วย fanfare (ลดเสียงลงไม่ให้กลบแมว)
           resultTimers.push(
             setTimeout(() => {
-              if (active) AudioEngine.play("mystery/fanfare.mp3", "alerts", { duck: true, volume: 1.2 });
-            }, 320)
+              if (active) AudioEngine.play(CAT_SHAKE_SFX, "alerts", { duck: true, volume: 1.5 });
+            }, 450)
           );
           resultTimers.push(
             setTimeout(() => {
-              if (active) AudioEngine.play("special/cat_happy.mp3", "alerts", { duck: true, volume: 1.44 });
-            }, 680)
+              if (active) AudioEngine.play("mystery/fanfare.mp3", "alerts", { duck: true, volume: 0.85 });
+            }, 1450)
           );
         }
         speakResult(
@@ -1025,7 +1031,7 @@ window.MysteryBox = (function () {
             `ยินดีด้วย! เปิดเจอ${breedName} สี${colName} รับโบนัส ${JACKPOT_COINS} Coins เข้ากระเป๋าแล้ว คงเหลือ ${GameState.profile.coins.toLocaleString()} Coins${q.unlimited ? "" : " และครบสิทธิ์วันนี้แล้วค่ะ"}`,
             `Congratulations! Found a ${colName} ${breedName} and won ${JACKPOT_COINS} Coins! Total: ${GameState.profile.coins.toLocaleString()} Coins.${q.unlimited ? "" : " Today's quota is complete."}`
           ),
-          1450
+          2400
         );
       } else {
         GameState.save();
@@ -1038,13 +1044,17 @@ window.MysteryBox = (function () {
         resultSub.textContent = cTaunt;
 
         if (window.AudioEngine && GameState.profile.settings.soundEnabled) {
-          // จังหวะและความดังตรงตาม act1 + เพิ่มเสียงสัตว์ทุกชนิดขึ้นอีก 15%!
-          AudioEngine.play(`mystery/${critter.id}.mp3`, "alerts", { duck: true, volume: 1.38 });
+          // เว้นจังหวะลุ้นหลังเปิดกล่อง แล้วเล่นเสียงสัตว์เด่นๆ ตามด้วยเสียงตบมุข
+          resultTimers.push(
+            setTimeout(() => {
+              if (active) AudioEngine.play(`mystery/${critter.id}.mp3`, "alerts", { duck: true, volume: 1.38 });
+            }, 450)
+          );
           const missSfx = MISS_SFX[Math.floor(Math.random() * MISS_SFX.length)];
           resultTimers.push(
             setTimeout(() => {
-              if (active) AudioEngine.play(missSfx, "ui", { volume: 0.95 });
-            }, 650)
+              if (active) AudioEngine.play(missSfx, "ui", { volume: 0.9 });
+            }, 1550)
           );
         }
         const rem = Math.max(0, MAX_DAILY_SHAKES - nextCount);
@@ -1053,7 +1063,7 @@ window.MysteryBox = (function () {
             `เปิดเจอ${cName}! ${cTaunt} เหลือสิทธิ์เขย่าวันนี้ ${rem} ครั้ง`,
             `Got a ${cName}! ${cTaunt} ${rem} shakes left today.`
           ),
-          1900
+          2500
         );
       }
       const qAfter = getQuotaState();
@@ -1095,7 +1105,7 @@ window.MysteryBox = (function () {
           if (shakeCount % 4 === 0) {
             AudioEngine.play("mystery/shake.mp3", "ui", { volume: 0.45 });
           }
-          // เล่นเสียงสัตว์ทุกชนิด (18 สัตว์ป่วน + 6 แมว) เบาๆ สลับกันระหว่างเขย่า
+          // เล่นเสียงสัตว์ทุกชนิด (18 สัตว์ป่วน + 1 แมว) เบาๆ สลับกันระหว่างเขย่า
           if (shakeCount % 5 === 1 && SHAKE_ANIMAL_POOL.length > 0) {
             let idx = Math.floor(Math.random() * SHAKE_ANIMAL_POOL.length);
             if (SHAKE_ANIMAL_POOL.length > 1 && idx === lastShakeAnimalIdx) {
@@ -1109,7 +1119,7 @@ window.MysteryBox = (function () {
     }
 
     playBtn.addEventListener("click", () => {
-      if (getCooldownLeftSec() > 0) return;
+      if (getCooldownLeftSec() > 0 || playBtn.getAttribute("aria-disabled") === "true") return;
       warmSpeech();
       if (!shaking) startShaking();
       else openBoxAndReveal();
@@ -1137,7 +1147,21 @@ window.MysteryBox = (function () {
       window.addEventListener("devicemotion", motionHandler);
     }
 
-    syncQuotaUI();
+    const initialQuota = getQuotaState();
+    if (initialQuota.canPlay) {
+      if (window.AudioEngine && GameState.profile.settings.soundEnabled) {
+        // ล็อกปุ่มรอเสียง NPC ต้อนรับ 4 วินาที (ถ้ามีคูลดาวน์ 8 วิค้างอยู่นานกว่าให้ยึดเวลาที่มากกว่า)
+        startCooldown(WELCOME_LOCK_SEC, true);
+      } else if (getCooldownLeftSec() > 0) {
+        startCooldown(0, true);
+      } else {
+        cooldownUntil = 0;
+        syncQuotaUI();
+      }
+    } else {
+      cooldownUntil = 0;
+      syncQuotaUI();
+    }
     // ย้าย focus มาที่ปุ่มกดเขย่าอัตโนมัติเมื่อมาถึงร้าน (เอาชนะ focus default ของปุ่มปิดหน้าต่าง)
     setTimeout(() => {
       if (active && playBtn.isConnected && !playBtn.disabled) {

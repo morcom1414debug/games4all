@@ -1790,6 +1790,7 @@ window.GameState = (function () {
     reclaimChartBonusGoldenBait,
     getServerNowMs,
     getDayKey0600,
-    isBypassAccount
+    isBypassAccount,
+    guardEconomyIntegrity
   };
 })();

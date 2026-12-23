@@ -1,7 +1,7 @@
 window.DriftingWreck = (function () {
   const MAX_DAILY_VISITS = 2;
   const MIN_HP_TO_ENTER = 25;
-  const NEXT_ROUND_DELAY_MS = 7000;
+  const NEXT_ROUND_DELAY_MS = 5000;
 
   let active = false;
   let rafId = null;
@@ -678,10 +678,10 @@ window.DriftingWreck = (function () {
     const quotaAfter = getQuotaState();
     const shouldStayForNextRound = !isRandomEncounter && (quotaAfter.unlimited || quotaAfter.remaining > 0);
     const tailTh = shouldStayForNextRound
-      ? ` — รอ 7 วินาทีเพื่อเปิดหีบรอบต่อไป (${quotaAfter.unlimited ? "ไม่จำกัด" : `เหลือ ${quotaAfter.remaining}/${quotaAfter.max} รอบ`})`
+      ? ` — รอ 5 วินาทีเพื่อเปิดหีบรอบต่อไป (${quotaAfter.unlimited ? "ไม่จำกัด" : `เหลือ ${quotaAfter.remaining}/${quotaAfter.max} รอบ`})`
       : " — กำลังพากลับหมู่บ้าน...";
     const tailEn = shouldStayForNextRound
-      ? ` — Wait 7s for next chest (${quotaAfter.unlimited ? "Unlimited" : `${quotaAfter.remaining}/${quotaAfter.max} left`})`
+      ? ` — Wait 5s for next chest (${quotaAfter.unlimited ? "Unlimited" : `${quotaAfter.remaining}/${quotaAfter.max} left`})`
       : " — Returning to village...";
 
     const out = chosenChest.outcome;

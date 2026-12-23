@@ -94,7 +94,7 @@ window.AudioEngine = (function () {
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
-  const AUDIO_VERSION = "20261222n";
+  const AUDIO_VERSION = "20261223k";
 
   const EN_SOCIAL_VOICE_MAP = {
     "social/admin_broadcast.mp3": "social/admin_broadcast_en.mp3",
@@ -577,19 +577,10 @@ window.AudioEngine = (function () {
       "mystery/pop.mp3",
       "mystery/boing.mp3",
       "mystery/bonk.mp3",
-      "mystery/miss_honk.mp3",
-      "mystery/miss_twang.mp3",
-      "mystery/miss_squeek.mp3",
-      "mystery/miss_aarg.mp3",
-      "mystery/miss_cartdrum.mp3",
       "mystery/miss_descdrum.mp3",
-      "mystery/miss_plasbnce.mp3",
-      "mystery/miss_fltfinal.mp3",
-      "mystery/miss_gong.mp3",
-      "mystery/miss_longhorn.mp3",
       "mystery/miss_flush.mp3",
       "mystery/miss_drop.mp3",
-      "mystery/miss_voc.mp3",
+      "mystery/cat_shake.mp3",
       "mystery/fanfare.mp3",
       "mystery/goat.mp3",
       "mystery/horse.mp3",
