@@ -751,12 +751,16 @@ window.Shrine = (function () {
     ctx.fill();
 
     // ขาและรองเท้า
-    ctx.fillStyle = pantsHex;
-    ctx.fillRect(-12, -24, 9, 24);
-    ctx.fillRect(3, -24, 9, 24);
-    ctx.fillStyle = shoeHex;
-    ctx.fillRect(-14, -3, 12, 6);
-    ctx.fillRect(2, -3, 12, 6);
+    if (window.ItemArt && typeof ItemArt.drawAvatarLegs === "function") {
+      ItemArt.drawAvatarLegs(ctx, av, { x: 0, waistY: -24, legLen: 24, legW: 9, gap: 6, shoeHex, showShoes: true });
+    } else {
+      ctx.fillStyle = pantsHex;
+      ctx.fillRect(-12, -24, 9, 24);
+      ctx.fillRect(3, -24, 9, 24);
+      ctx.fillStyle = shoeHex;
+      ctx.fillRect(-14, -3, 12, 6);
+      ctx.fillRect(2, -3, 12, 6);
+    }
 
     // ลำตัว (เสื้อ)
     const isFemale = av.gender === "female";
@@ -1126,23 +1130,27 @@ window.Shrine = (function () {
       ctx.fill();
 
       // ขาและรองเท้าขยับก้าวเดิน
-      ctx.save();
-      ctx.translate(-4, -22);
-      ctx.rotate(walkCycle * 0.35);
-      ctx.fillStyle = pantsHex;
-      ctx.fillRect(-4, 0, 8, 22);
-      ctx.fillStyle = shoeHex;
-      ctx.fillRect(-4, 19, 11, 5);
-      ctx.restore();
+      if (window.ItemArt && typeof ItemArt.drawAvatarLegs === "function") {
+        ItemArt.drawAvatarLegs(ctx, av, { x: 0, waistY: -22, legLen: 22, legW: 7, gap: 2, shoeHex, showShoes: true, walkAngle: walkCycle * 0.35 });
+      } else {
+        ctx.save();
+        ctx.translate(-4, -22);
+        ctx.rotate(walkCycle * 0.35);
+        ctx.fillStyle = pantsHex;
+        ctx.fillRect(-4, 0, 8, 22);
+        ctx.fillStyle = shoeHex;
+        ctx.fillRect(-4, 19, 11, 5);
+        ctx.restore();
 
-      ctx.save();
-      ctx.translate(4, -22);
-      ctx.rotate(-walkCycle * 0.35);
-      ctx.fillStyle = pantsHex;
-      ctx.fillRect(-4, 0, 8, 22);
-      ctx.fillStyle = shoeHex;
-      ctx.fillRect(-4, 19, 11, 5);
-      ctx.restore();
+        ctx.save();
+        ctx.translate(4, -22);
+        ctx.rotate(-walkCycle * 0.35);
+        ctx.fillStyle = pantsHex;
+        ctx.fillRect(-4, 0, 8, 22);
+        ctx.fillStyle = shoeHex;
+        ctx.fillRect(-4, 19, 11, 5);
+        ctx.restore();
+      }
 
       // แขนหลังแกว่งสลับจังหวะก้าวเดิน
       if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {

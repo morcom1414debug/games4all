@@ -832,14 +832,18 @@ window.MiniGame = (function () {
 
     ctx.save();
     ctx.translate(w * 0.5, Math.min(h * 0.85, h - 94));
-    ctx.strokeStyle = pantsHex;
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.moveTo(-6, -24);
-    ctx.lineTo(-7, 0);
-    ctx.moveTo(6, -24);
-    ctx.lineTo(7, 0);
-    ctx.stroke();
+    if (window.ItemArt && typeof ItemArt.drawAvatarLegs === "function") {
+      ItemArt.drawAvatarLegs(ctx, av, { x: 0, waistY: -24, legLen: 24, legW: 7.5, gap: 4, showShoes: false });
+    } else {
+      ctx.strokeStyle = pantsHex;
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(-6, -24);
+      ctx.lineTo(-7, 0);
+      ctx.moveTo(6, -24);
+      ctx.lineTo(7, 0);
+      ctx.stroke();
+    }
 
     const isFemale = av.gender === "female";
     const armW = isFemale ? 5 : 5.8;
@@ -979,12 +983,16 @@ window.MiniGame = (function () {
     ctx.ellipse(0, 4 - jumpBob, 24, 6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = pantsHex;
-    ctx.fillRect(-10, -22, 8, 22);
-    ctx.fillRect(2, -22, 8, 22);
-    ctx.fillStyle = shoeHex;
-    ctx.fillRect(-12, -3, 11, 5);
-    ctx.fillRect(1, -3, 11, 5);
+    if (window.ItemArt && typeof ItemArt.drawAvatarLegs === "function") {
+      ItemArt.drawAvatarLegs(ctx, av, { x: 0, waistY: -22, legLen: 22, legW: 8, gap: 4, shoeHex, showShoes: true });
+    } else {
+      ctx.fillStyle = pantsHex;
+      ctx.fillRect(-10, -22, 8, 22);
+      ctx.fillRect(2, -22, 8, 22);
+      ctx.fillStyle = shoeHex;
+      ctx.fillRect(-12, -3, 11, 5);
+      ctx.fillRect(1, -3, 11, 5);
+    }
 
     const armRaise = nestScene === "victory" || nestScene === "level_clear" ? -64 : nestScene === "defeat" ? -26 : -44;
     if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {

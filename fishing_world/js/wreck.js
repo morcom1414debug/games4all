@@ -609,12 +609,16 @@ window.DriftingWreck = (function () {
 
     ctx.save();
     ctx.translate(78, 224);
-    ctx.fillStyle = pantsHex;
-    ctx.fillRect(-8, -22, 7, 22);
-    ctx.fillRect(2, -22, 7, 22);
-    ctx.fillStyle = shoeHex;
-    ctx.fillRect(-9, -3, 10, 5);
-    ctx.fillRect(2, -3, 10, 5);
+    if (window.ItemArt && typeof ItemArt.drawAvatarLegs === "function") {
+      ItemArt.drawAvatarLegs(ctx, av, { x: 0, waistY: -22, legLen: 22, legW: 7, gap: 3, shoeHex, showShoes: true });
+    } else {
+      ctx.fillStyle = pantsHex;
+      ctx.fillRect(-8, -22, 7, 22);
+      ctx.fillRect(2, -22, 7, 22);
+      ctx.fillStyle = shoeHex;
+      ctx.fillRect(-9, -3, 10, 5);
+      ctx.fillRect(2, -3, 10, 5);
+    }
     ctx.fillStyle = shirtHex;
     ctx.beginPath();
     ctx.roundRect(isFemale ? -11 : -13, -55, isFemale ? 22 : 26, 35, 6);
@@ -900,22 +904,26 @@ window.DriftingWreck = (function () {
 
       ctx.save();
       ctx.translate(px, py);
-      ctx.save();
-      ctx.translate(-4, -22);
-      ctx.rotate(walkCycle * 0.35);
-      ctx.fillStyle = pantsHex;
-      ctx.fillRect(-4, 0, 8, 22);
-      ctx.fillStyle = shoeHex;
-      ctx.fillRect(-4, 19, 11, 5);
-      ctx.restore();
-      ctx.save();
-      ctx.translate(4, -22);
-      ctx.rotate(-walkCycle * 0.35);
-      ctx.fillStyle = pantsHex;
-      ctx.fillRect(-4, 0, 8, 22);
-      ctx.fillStyle = shoeHex;
-      ctx.fillRect(-4, 19, 11, 5);
-      ctx.restore();
+      if (window.ItemArt && typeof ItemArt.drawAvatarLegs === "function") {
+        ItemArt.drawAvatarLegs(ctx, av, { x: 0, waistY: -22, legLen: 22, legW: 7, gap: 2, shoeHex, showShoes: true, walkAngle: walkCycle * 0.35 });
+      } else {
+        ctx.save();
+        ctx.translate(-4, -22);
+        ctx.rotate(walkCycle * 0.35);
+        ctx.fillStyle = pantsHex;
+        ctx.fillRect(-4, 0, 8, 22);
+        ctx.fillStyle = shoeHex;
+        ctx.fillRect(-4, 19, 11, 5);
+        ctx.restore();
+        ctx.save();
+        ctx.translate(4, -22);
+        ctx.rotate(-walkCycle * 0.35);
+        ctx.fillStyle = pantsHex;
+        ctx.fillRect(-4, 0, 8, 22);
+        ctx.fillStyle = shoeHex;
+        ctx.fillRect(-4, 19, 11, 5);
+        ctx.restore();
+      }
       ctx.fillStyle = shirtHex;
       ctx.beginPath();
       ctx.roundRect(isFemale ? -11 : -13, -55, isFemale ? 22 : 26, 35, 6);

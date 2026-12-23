@@ -169,14 +169,18 @@ window.GameMain = (function () {
     ctx.ellipse(0, 2, 12, 4, 0, 0, Math.PI * 2);
     ctx.fill();
     // ขา
-    ctx.strokeStyle = pantsHex;
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(-3, -14);
-    ctx.lineTo(-4, 0);
-    ctx.moveTo(3, -14);
-    ctx.lineTo(4, 0);
-    ctx.stroke();
+    if (window.ItemArt && typeof ItemArt.drawAvatarLegs === "function") {
+      ItemArt.drawAvatarLegs(ctx, av, { x: 0, waistY: -14, legLen: 14, legW: 4.5, gap: 2, showShoes: false });
+    } else {
+      ctx.strokeStyle = pantsHex;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(-3, -14);
+      ctx.lineTo(-4, 0);
+      ctx.moveTo(3, -14);
+      ctx.lineTo(4, 0);
+      ctx.stroke();
+    }
     // ตัว
     const armW = isFemale ? 3.8 : 4.4;
     if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
@@ -271,24 +275,28 @@ window.GameMain = (function () {
     ctx.ellipse(0, 2 + bob, 20, 6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // ขาซ้าย-ขวา + รองเท้า (ตาม shoeColor ที่สุ่มเก็บไว้)
+    // ขาซ้าย-ขวา + รองเท้า (ตาม shoeColor ที่สุ่มเก็บไว้ + รองรับกางเกงชาย/กระโปรงหญิง)
     const legSwing = stride * 12;
-    const drawLeg = (dx, liftY) => {
-      ctx.strokeStyle = pantsHex;
-      ctx.lineWidth = isFemale ? 9 : 10;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(0, -34);
-      ctx.lineTo(dx, -6 - liftY);
-      ctx.stroke();
+    if (window.ItemArt && typeof ItemArt.drawAvatarLegs === "function") {
+      ItemArt.drawAvatarLegs(ctx, avatar, { x: 0, waistY: -34, legLen: 34, legW: isFemale ? 8 : 9, gap: 3, shoeHex, showShoes: true, walkAngle: stride * 0.34 });
+    } else {
+      const drawLeg = (dx, liftY) => {
+        ctx.strokeStyle = pantsHex;
+        ctx.lineWidth = isFemale ? 9 : 10;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(0, -34);
+        ctx.lineTo(dx, -6 - liftY);
+        ctx.stroke();
 
-      ctx.fillStyle = shoeHex;
-      ctx.beginPath();
-      ctx.ellipse(dx + 4, -3 - liftY, 8, 4.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-    };
-    drawLeg(-legSwing, Math.max(0, -stride * 4));
-    drawLeg(legSwing, Math.max(0, stride * 4));
+        ctx.fillStyle = shoeHex;
+        ctx.beginPath();
+        ctx.ellipse(dx + 4, -3 - liftY, 8, 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      drawLeg(-legSwing, Math.max(0, -stride * 4));
+      drawLeg(legSwing, Math.max(0, stride * 4));
+    }
 
     // แขนหลังแกว่งสลับด้านกับแขนหน้า
     if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {

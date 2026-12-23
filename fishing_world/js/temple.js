@@ -694,12 +694,16 @@ window.Temple = (function () {
     ctx.ellipse(0, 4, 24, 6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = pantsHex;
-    ctx.fillRect(-10, -22, 8, 22);
-    ctx.fillRect(2, -22, 8, 22);
-    ctx.fillStyle = shoeHex;
-    ctx.fillRect(-12, -3, 11, 5);
-    ctx.fillRect(1, -3, 11, 5);
+    if (window.ItemArt && typeof ItemArt.drawAvatarLegs === "function") {
+      ItemArt.drawAvatarLegs(ctx, av, { x: 0, waistY: -22, legLen: 22, legW: 8, gap: 4, shoeHex, showShoes: true });
+    } else {
+      ctx.fillStyle = pantsHex;
+      ctx.fillRect(-10, -22, 8, 22);
+      ctx.fillRect(2, -22, 8, 22);
+      ctx.fillStyle = shoeHex;
+      ctx.fillRect(-12, -3, 11, 5);
+      ctx.fillRect(1, -3, 11, 5);
+    }
 
     const isFemale = av.gender === "female";
     ctx.fillStyle = shirtHex;
@@ -905,23 +909,27 @@ window.Temple = (function () {
       ctx.ellipse(0, 3, 20, 5, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.save();
-      ctx.translate(-4, -22);
-      ctx.rotate(walkCycle * 0.35);
-      ctx.fillStyle = pantsHex;
-      ctx.fillRect(-4, 0, 8, 22);
-      ctx.fillStyle = shoeHex;
-      ctx.fillRect(-4, 19, 11, 5);
-      ctx.restore();
+      if (window.ItemArt && typeof ItemArt.drawAvatarLegs === "function") {
+        ItemArt.drawAvatarLegs(ctx, av, { x: 0, waistY: -22, legLen: 22, legW: 7, gap: 2, shoeHex, showShoes: true, walkAngle: walkCycle * 0.35 });
+      } else {
+        ctx.save();
+        ctx.translate(-4, -22);
+        ctx.rotate(walkCycle * 0.35);
+        ctx.fillStyle = pantsHex;
+        ctx.fillRect(-4, 0, 8, 22);
+        ctx.fillStyle = shoeHex;
+        ctx.fillRect(-4, 19, 11, 5);
+        ctx.restore();
 
-      ctx.save();
-      ctx.translate(4, -22);
-      ctx.rotate(-walkCycle * 0.35);
-      ctx.fillStyle = pantsHex;
-      ctx.fillRect(-4, 0, 8, 22);
-      ctx.fillStyle = shoeHex;
-      ctx.fillRect(-4, 19, 11, 5);
-      ctx.restore();
+        ctx.save();
+        ctx.translate(4, -22);
+        ctx.rotate(-walkCycle * 0.35);
+        ctx.fillStyle = pantsHex;
+        ctx.fillRect(-4, 0, 8, 22);
+        ctx.fillStyle = shoeHex;
+        ctx.fillRect(-4, 19, 11, 5);
+        ctx.restore();
+      }
 
       if (window.ItemArt && typeof ItemArt.drawAvatarArm === "function") {
         ItemArt.drawAvatarArm(ctx, 0, -48, Math.sin(walkCycle * 0.35) * 10, -28, shirtHex, 6.5, "#f5d0a9");
