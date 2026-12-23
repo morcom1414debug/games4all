@@ -1071,6 +1071,78 @@ window.FishingDB = (function () {
       { id: "catears_shorthair", breed: "shorthair", breedTh: "อเมริกันชอร์ตแฮร์", breedEn: "American Shorthair", body: "#cbd5e1", point: "#334155", inner: "#f9a8d4", price: 24999, buff: { type: "junk_reduce", value: 0.15 }, name: "หูแมวอเมริกันชอร์ตแฮร์", nameEn: "American Shorthair Cat Ears", buffTh: "ลดโอกาสตกได้ขยะ 15%", buffEn: "Junk chance -15%" },
       { id: "catears_persian", breed: "persian", breedTh: "เปอร์เซีย", breedEn: "Persian", body: "#f8fafc", point: "#cbd5e1", inner: "#fbcfe8", price: 24999, buff: { type: "junk_reduce", value: 0.15 }, name: "หูแมวเปอร์เซีย (ปุยฟู)", nameEn: "Persian Fluffy Cat Ears", buffTh: "ลดโอกาสตกได้ขยะ 15%", buffEn: "Junk chance -15%" }
     ],
-    getCatEars: (id) => (window.FishingDB && window.FishingDB.CAT_EARS.find((e) => e.id === id)) || null
+    getCatEars: (id) => (window.FishingDB && window.FishingDB.CAT_EARS.find((e) => e.id === id)) || null,
+    CAT_BOTTOMS: (function () {
+      const PRICE = 14999;
+      const defs = [
+        {
+          pattern: "fishbone",
+          patternTh: "ลายก้างปลา",
+          patternEn: "Fishbone",
+          buff: { type: "raid_reduce", value: 0.1 },
+          buffTh: "ลดการเจอตัวป่วนกินปลา 10%",
+          buffEn: "Raid chance -10%",
+          colors: [
+            ["navy", "กรมท่า", "Navy", "#1e3a8a", "#e2e8f0"],
+            ["charcoal", "ดำชาร์โคล", "Charcoal", "#1e293b", "#cbd5e1"],
+            ["silver", "เทาเงิน", "Silver", "#64748b", "#f8fafc"]
+          ]
+        },
+        {
+          pattern: "scale",
+          patternTh: "ลายเกล็ดปลา",
+          patternEn: "Ocean Scale",
+          buff: { type: "hook_window", value: 0.25 },
+          buffTh: "เพิ่มเวลากดเกี่ยวเบ็ด +0.25 วิ",
+          buffEn: "Hook window +0.25s",
+          colors: [
+            ["ocean", "ฟ้าน้ำทะเล", "Ocean Blue", "#0369a1", "#bae6fd"],
+            ["mint", "เขียวมิ้นต์", "Mint", "#0f766e", "#a7f3d0"],
+            ["emerald", "เขียวมรกต", "Emerald", "#065f46", "#6ee7b7"]
+          ]
+        },
+        {
+          pattern: "paw",
+          patternTh: "ลายอุ้งเท้าเหมียว",
+          patternEn: "Cat Paw",
+          buff: { type: "coins_bonus", value: 0.04 },
+          buffTh: "ตกปลาได้ Coins เพิ่ม +4%",
+          buffEn: "Catch Coins +4%",
+          colors: [
+            ["coral", "ชมพูคอรัล", "Coral Pink", "#f43f5e", "#ffe4e6"],
+            ["cream", "ครีมวานิลลา", "Vanilla Cream", "#e7d3b0", "#7c2d12"],
+            ["lavender", "ม่วงลาเวนเดอร์", "Lavender", "#6d28d9", "#ede9fe"]
+          ]
+        }
+      ];
+      const out = [];
+      defs.forEach((d) => {
+        d.colors.forEach(([cid, cTh, cEn, hex, accent]) => {
+          out.push({
+            id: `catbottom_${d.pattern}_${cid}`,
+            pattern: d.pattern,
+            patternTh: d.patternTh,
+            patternEn: d.patternEn,
+            colorId: cid,
+            colorTh: cTh,
+            colorEn: cEn,
+            hex,
+            accent,
+            price: PRICE,
+            buff: d.buff,
+            name: `กางเกง/กระโปรง${d.patternTh} สี${cTh}`,
+            nameEn: `${d.patternEn} Bottom (${cEn})`,
+            nameMaleTh: `กางเกง${d.patternTh} สี${cTh}`,
+            nameFemaleTh: `กระโปรง${d.patternTh} สี${cTh}`,
+            nameMaleEn: `${d.patternEn} Pants (${cEn})`,
+            nameFemaleEn: `${d.patternEn} Skirt (${cEn})`,
+            buffTh: d.buffTh,
+            buffEn: d.buffEn
+          });
+        });
+      });
+      return out;
+    })(),
+    getCatBottom: (id) => (window.FishingDB && window.FishingDB.CAT_BOTTOMS.find((b) => b.id === id)) || null
   };
 })();

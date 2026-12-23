@@ -952,12 +952,16 @@ window.CatGarden = (function () {
 
     ctx.save();
     ctx.translate(px, py);
-    ctx.fillStyle = pantsHex;
-    ctx.fillRect(-8, -18, 6, 18);
-    ctx.fillRect(2, -18, 6, 18);
-    ctx.fillStyle = shoeHex;
-    ctx.fillRect(-10, -2, 8, 4);
-    ctx.fillRect(2, -2, 8, 4);
+    if (window.ItemArt && typeof ItemArt.drawAvatarLegs === "function") {
+      ItemArt.drawAvatarLegs(ctx, av, { x: 0, waistY: -18, legLen: 18, legW: 6, gap: 4, shoeHex, showShoes: true });
+    } else {
+      ctx.fillStyle = pantsHex;
+      ctx.fillRect(-8, -18, 6, 18);
+      ctx.fillRect(2, -18, 6, 18);
+      ctx.fillStyle = shoeHex;
+      ctx.fillRect(-10, -2, 8, 4);
+      ctx.fillRect(2, -2, 8, 4);
+    }
     const isFemale = av.gender === "female";
     const catArmW = isFemale ? 4.5 : 5.2;
     const isTossing = now < feedbackUntil;
@@ -1214,23 +1218,27 @@ window.CatGarden = (function () {
       ctx.ellipse(0, 3, 20, 5, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.save();
-      ctx.translate(-4, -22);
-      ctx.rotate(walkCycle * 0.35);
-      ctx.fillStyle = pantsHex;
-      ctx.fillRect(-4, 0, 8, 22);
-      ctx.fillStyle = shoeHex;
-      ctx.fillRect(-4, 19, 11, 5);
-      ctx.restore();
+      if (window.ItemArt && typeof ItemArt.drawAvatarLegs === "function") {
+        ItemArt.drawAvatarLegs(ctx, av, { x: 0, waistY: -22, legLen: 22, legW: 7, gap: 2, shoeHex, showShoes: true, walkAngle: walkCycle * 0.35 });
+      } else {
+        ctx.save();
+        ctx.translate(-4, -22);
+        ctx.rotate(walkCycle * 0.35);
+        ctx.fillStyle = pantsHex;
+        ctx.fillRect(-4, 0, 8, 22);
+        ctx.fillStyle = shoeHex;
+        ctx.fillRect(-4, 19, 11, 5);
+        ctx.restore();
 
-      ctx.save();
-      ctx.translate(4, -22);
-      ctx.rotate(-walkCycle * 0.35);
-      ctx.fillStyle = pantsHex;
-      ctx.fillRect(-4, 0, 8, 22);
-      ctx.fillStyle = shoeHex;
-      ctx.fillRect(-4, 19, 11, 5);
-      ctx.restore();
+        ctx.save();
+        ctx.translate(4, -22);
+        ctx.rotate(-walkCycle * 0.35);
+        ctx.fillStyle = pantsHex;
+        ctx.fillRect(-4, 0, 8, 22);
+        ctx.fillStyle = shoeHex;
+        ctx.fillRect(-4, 19, 11, 5);
+        ctx.restore();
+      }
 
       const isFemaleWalk = av.gender === "female";
       const walkSwing = Math.sin(walkCycle * 0.35) * 10;

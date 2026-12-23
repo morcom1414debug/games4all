@@ -33,6 +33,7 @@ window.GameState = (function () {
     ownedCatShirts: [],
     ownedCatWristbands: [],
     ownedCatEars: [],
+    ownedCatBottoms: [],
     avatar: {
       created: false,
       gender: "male",
@@ -41,6 +42,7 @@ window.GameState = (function () {
       catWristbandId: null,
       catWristbandLeftId: null,
       catEarsId: null,
+      catBottomId: null,
       pantsColor: "white",
       shoeColor: pickRandomShoeColor()
     },
@@ -257,6 +259,27 @@ window.GameState = (function () {
       next.avatar.catWristbandLeftId === next.avatar.catWristbandId
     ) {
       next.avatar.catWristbandLeftId = null;
+    }
+    if (!Array.isArray(next.ownedCatBottoms)) {
+      next.ownedCatBottoms = [];
+    } else {
+      const validBottomIds = new Set(
+        window.FishingDB && Array.isArray(FishingDB.CAT_BOTTOMS)
+          ? FishingDB.CAT_BOTTOMS.map((b) => b.id)
+          : []
+      );
+      next.ownedCatBottoms = Array.from(
+        new Set(
+          next.ownedCatBottoms.filter((id) => typeof id === "string" && (validBottomIds.size === 0 || validBottomIds.has(id)))
+        )
+      );
+    }
+    if (
+      typeof next.avatar.catBottomId !== "string" ||
+      !next.avatar.catBottomId ||
+      !next.ownedCatBottoms.includes(next.avatar.catBottomId)
+    ) {
+      next.avatar.catBottomId = null;
     }
     if (!Array.isArray(next.ownedCatEars)) {
       next.ownedCatEars = [];
@@ -489,6 +512,7 @@ window.GameState = (function () {
       ownedCatShirts: Array.isArray(profile.ownedCatShirts) ? profile.ownedCatShirts.slice() : [],
       ownedCatWristbands: Array.isArray(profile.ownedCatWristbands) ? profile.ownedCatWristbands.slice() : [],
       ownedCatEars: Array.isArray(profile.ownedCatEars) ? profile.ownedCatEars.slice() : [],
+      ownedCatBottoms: Array.isArray(profile.ownedCatBottoms) ? profile.ownedCatBottoms.slice() : [],
       catStreakDays: Math.max(0, Math.floor(Number(profile.catPet && profile.catPet.streakDays) || 0)),
       abyssClearCount: Math.max(0, Math.floor(Number(profile.abyssClearCount) || 0)),
       abyssClearCountDayKey: String(profile.abyssClearCountDayKey || ""),
@@ -543,6 +567,8 @@ window.GameState = (function () {
         ? FishingDB.CAT_WRISTBANDS
         : ownedKey === "ownedCatEars"
         ? FishingDB.CAT_EARS
+        : ownedKey === "ownedCatBottoms"
+        ? FishingDB.CAT_BOTTOMS
         : null;
     return Array.isArray(list) ? list.find((it) => it.id === itemId) || null : null;
   }
@@ -672,9 +698,10 @@ window.GameState = (function () {
       profile.baits.eclipse_bait = Math.floor(rawEclipseBait);
     }
 
-    // Anti-cheat for Meow Fizz Boutique (Cat Shirts 11,999 / Wristbands 19,999 / Cat Ears 24,999)
+    // Anti-cheat for Meow Fizz Boutique (Cat Shirts 11,999 / Bottoms 14,999 / Wristbands 19,999 / Cat Ears 24,999)
     [
       ["ownedCatShirts", "catShirtId", FishingDB.CAT_SHIRTS],
+      ["ownedCatBottoms", "catBottomId", FishingDB.CAT_BOTTOMS],
       ["ownedCatWristbands", "catWristbandId", FishingDB.CAT_WRISTBANDS],
       ["ownedCatEars", "catEarsId", FishingDB.CAT_EARS]
     ].forEach(([ownedKey, avatarField, catalog]) => {
@@ -1714,6 +1741,26 @@ window.GameState = (function () {
         }
       }
     });
+
+    // 3b. Cat Bottoms (กางเกงชาย / กระโปรงหญิง — must be owned; stacks multiplicatively/additively within caps)
+    const bottomId = profile && profile.avatar && profile.avatar.catBottomId;
+    const ownedBottoms = profile && Array.isArray(profile.ownedCatBottoms) ? profile.ownedCatBottoms : [];
+    const bottom =
+      bottomId &&
+      ownedBottoms.includes(bottomId) &&
+      window.FishingDB &&
+      typeof FishingDB.getCatBottom === "function"
+        ? FishingDB.getCatBottom(bottomId)
+        : null;
+    if (bottom && bottom.buff) {
+      if (bottom.buff.type === "raid_reduce") {
+        raidChanceMult *= Math.max(0.1, 1 - (Number(bottom.buff.value) || 0));
+      } else if (bottom.buff.type === "hook_window") {
+        hookWindowBonus += Number(bottom.buff.value) || 0;
+      } else if (bottom.buff.type === "coins_bonus") {
+        coinsMult *= 1 + (Number(bottom.buff.value) || 0);
+      }
+    }
 
     hpDrainMult = Math.max(0.4, hpDrainMult);
     tensionGainMult = Math.max(0.5, tensionGainMult);

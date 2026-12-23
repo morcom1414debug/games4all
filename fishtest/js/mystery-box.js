@@ -515,12 +515,16 @@ window.MysteryBox = (function () {
       }
       ctx.save();
       ctx.translate(px, py - bob);
-      ctx.fillStyle = pantsHex;
-      ctx.fillRect(-6, -20, 5, 20);
-      ctx.fillRect(1, -20, 5, 20);
-      ctx.fillStyle = shoeHex;
-      ctx.fillRect(-7, -3, 7, 4);
-      ctx.fillRect(1, -3, 7, 4);
+      if (window.ItemArt && typeof ItemArt.drawAvatarLegs === "function") {
+        ItemArt.drawAvatarLegs(ctx, av, { x: 0, waistY: -20, legLen: 20, legW: 5, gap: 2, shoeHex, showShoes: true, walkAngle: Math.sin(t * 20) * 0.25 });
+      } else {
+        ctx.fillStyle = pantsHex;
+        ctx.fillRect(-6, -20, 5, 20);
+        ctx.fillRect(1, -20, 5, 20);
+        ctx.fillStyle = shoeHex;
+        ctx.fillRect(-7, -3, 7, 4);
+        ctx.fillRect(1, -3, 7, 4);
+      }
       ctx.fillStyle = shirtInfo.hex;
       ctx.beginPath();
       ctx.roundRect(isFemale ? -10 : -12, -50, isFemale ? 20 : 24, 30, 5);

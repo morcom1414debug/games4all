@@ -1283,6 +1283,267 @@ window.ItemArt = (function () {
     ctx.restore();
   }
 
+  function resolveAvatarBottom(av) {
+    const id = av && av.catBottomId;
+    if (!id) return null;
+    if (window.GameState && GameState.profile && av === GameState.profile.avatar) {
+      const owned = Array.isArray(GameState.profile.ownedCatBottoms) ? GameState.profile.ownedCatBottoms : [];
+      if (!owned.includes(id)) return null;
+    }
+    return window.FishingDB && typeof FishingDB.getCatBottom === "function"
+      ? FishingDB.getCatBottom(id)
+      : null;
+  }
+
+  function drawBottomPattern(ctx, x, y, w, h, bottom) {
+    if (!bottom || !ctx) return;
+    ctx.save();
+    ctx.strokeStyle = bottom.accent || "#ffffff";
+    ctx.fillStyle = bottom.accent || "#ffffff";
+    ctx.globalAlpha = 0.78;
+    const pat = bottom.pattern;
+    if (pat === "fishbone") {
+      ctx.lineWidth = Math.max(0.7, Math.min(1.2, w * 0.04));
+      ctx.lineCap = "round";
+      const cols = Math.max(1, Math.floor(w / 10));
+      const stepX = w / cols;
+      for (let c = 0; c < cols; c++) {
+        const cx = x + stepX * (c + 0.5);
+        const top = y + 2;
+        const bot = y + h - 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, top);
+        ctx.lineTo(cx, bot);
+        for (let ry = top + 2.5; ry < bot - 1.5; ry += 4) {
+          ctx.moveTo(cx - 2.6, ry - 1.2);
+          ctx.lineTo(cx, ry);
+          ctx.lineTo(cx + 2.6, ry - 1.2);
+        }
+        ctx.stroke();
+      }
+    } else if (pat === "scale") {
+      ctx.lineWidth = Math.max(0.7, Math.min(1.1, w * 0.035));
+      const r = Math.max(3.2, Math.min(4.8, h * 0.28));
+      let row = 0;
+      for (let ry = y + r * 0.9; ry <= y + h + r * 0.4; ry += r * 0.95) {
+        const off = row % 2 === 1 ? r * 0.9 : 0;
+        for (let rx = x - r + off; rx <= x + w + r; rx += r * 1.8) {
+          ctx.beginPath();
+          ctx.arc(rx, ry, r, 0.15 * Math.PI, 0.85 * Math.PI);
+          ctx.stroke();
+        }
+        row++;
+      }
+    } else if (pat === "paw") {
+      const stepX = Math.max(8, Math.min(12, w * 0.45));
+      const stepY = Math.max(7, Math.min(10, h * 0.45));
+      let rIdx = 0;
+      for (let py = y + 4.5; py < y + h - 1; py += stepY) {
+        const off = rIdx % 2 === 1 ? stepX * 0.45 : 0;
+        for (let px = x + 4.5 + off; px < x + w - 1; px += stepX) {
+          // Main pad
+          ctx.beginPath();
+          ctx.ellipse(px, py + 1.1, 2.0, 1.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          // Tiny toes
+          ctx.beginPath();
+          ctx.arc(px - 2.0, py - 1.1, 0.75, 0, Math.PI * 2);
+          ctx.arc(px - 0.7, py - 1.8, 0.75, 0, Math.PI * 2);
+          ctx.arc(px + 0.7, py - 1.8, 0.75, 0, Math.PI * 2);
+          ctx.arc(px + 2.0, py - 1.1, 0.75, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        rIdx++;
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawAvatarLegs(ctx, avatar, opts = {}) {
+    if (!ctx) return;
+    const av = avatar || { gender: "male", pantsColor: "black", shoeColor: "black" };
+    const isFemale = av.gender === "female";
+    const bottom = resolveAvatarBottom(av);
+    const pantsHex = (window.FishingDB && FishingDB.getAvatarColor(av.pantsColor).hex) || "#1e293b";
+    const shoeHex = opts.shoeHex || (window.FishingDB && FishingDB.getAvatarColor(av.shoeColor).hex) || "#334155";
+    const skinColor = "#f5d0b5";
+    const skinShade = "rgba(180, 110, 75, 0.28)";
+    const cx = Number(opts.x) || 0;
+    const waistY = opts.waistY !== undefined ? Number(opts.waistY) : -22;
+    const legLen = opts.legLen !== undefined ? Number(opts.legLen) : 22;
+    const legW = opts.legW !== undefined ? Number(opts.legW) : 6;
+    const gap = opts.gap !== undefined ? Number(opts.gap) : 3;
+    const showShoes = opts.showShoes !== false;
+    const walkAngle = Number(opts.walkAngle) || 0;
+    const mode = opts.mode || "full"; // "full" or "portrait"
+
+    const leftX = cx - gap / 2 - legW;
+    const rightX = cx + gap / 2;
+
+    ctx.save();
+    if (isFemale && bottom) {
+      // Beautiful bare lower legs (slim tapered calves + soft ankle contour)
+      const drawSlimLeg = (lx, ang) => {
+        ctx.save();
+        ctx.translate(lx + legW / 2, waistY + legLen * 0.35);
+        if (ang) ctx.rotate(ang);
+        const rem = legLen * 0.65;
+        const topW = Math.max(3.6, legW * 0.86);
+        const ankW = Math.max(2.6, legW * 0.56);
+        ctx.fillStyle = skinColor;
+        ctx.beginPath();
+        ctx.moveTo(-topW / 2, 0);
+        ctx.quadraticCurveTo(-topW * 0.58, rem * 0.42, -ankW / 2, rem);
+        ctx.lineTo(ankW / 2, rem);
+        ctx.quadraticCurveTo(topW * 0.58, rem * 0.42, topW / 2, 0);
+        ctx.closePath();
+        ctx.fill();
+        // Soft inner shadow contour
+        ctx.strokeStyle = skinShade;
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+        if (showShoes) {
+          ctx.fillStyle = shoeHex;
+          ctx.beginPath();
+          ctx.roundRect(-ankW / 2 - 1.5, rem - 2.6, ankW + 4.4, 3.8, 2);
+          ctx.fill();
+          // Tiny strap/mary-jane accent
+          ctx.fillStyle = "rgba(255,255,255,0.35)";
+          ctx.fillRect(-ankW / 2 - 0.6, rem - 2.0, ankW + 2.0, 0.9);
+        }
+        ctx.restore();
+      };
+      drawSlimLeg(leftX, walkAngle);
+      drawSlimLeg(rightX, -walkAngle);
+
+      // Elegant pleated A-line skirt
+      const skirtH = mode === "portrait" ? legLen * 0.92 : legLen * 0.55;
+      const topHalf = legW + gap / 2 + 1.2;
+      const botHalf = topHalf + (mode === "portrait" ? 4.2 : 5.2);
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx - topHalf, waistY);
+      ctx.lineTo(cx + topHalf, waistY);
+      ctx.quadraticCurveTo(cx + botHalf * 0.95, waistY + skirtH * 0.7, cx + botHalf, waistY + skirtH);
+      ctx.quadraticCurveTo(cx, waistY + skirtH + 2.2, cx - botHalf, waistY + skirtH);
+      ctx.quadraticCurveTo(cx - botHalf * 0.95, waistY + skirtH * 0.7, cx - topHalf, waistY);
+      ctx.closePath();
+      ctx.fillStyle = bottom.hex;
+      ctx.fill();
+      ctx.clip();
+      drawBottomPattern(ctx, cx - botHalf, waistY, botHalf * 2, skirtH + 2, bottom);
+      // Soft pleat lines
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.22)";
+      ctx.lineWidth = 0.85;
+      [-0.55, -0.18, 0.18, 0.55].forEach((f) => {
+        ctx.beginPath();
+        ctx.moveTo(cx + f * topHalf, waistY + 2);
+        ctx.lineTo(cx + f * botHalf, waistY + skirtH + 2);
+        ctx.stroke();
+      });
+      // Hem trim stripe
+      ctx.fillStyle = bottom.accent || "#ffffff";
+      ctx.globalAlpha = 0.55;
+      ctx.fillRect(cx - botHalf, waistY + skirtH - 1.8, botHalf * 2, 1.8);
+      ctx.restore();
+      // Subtle waistband & skirt outline
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.35)";
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(cx - topHalf, waistY);
+      ctx.lineTo(cx + topHalf, waistY);
+      ctx.quadraticCurveTo(cx + botHalf * 0.95, waistY + skirtH * 0.7, cx + botHalf, waistY + skirtH);
+      ctx.quadraticCurveTo(cx, waistY + skirtH + 2.2, cx - botHalf, waistY + skirtH);
+      ctx.quadraticCurveTo(cx - botHalf * 0.95, waistY + skirtH * 0.7, cx - topHalf, waistY);
+      ctx.closePath();
+      ctx.stroke();
+    } else {
+      // Male patterned pants (or default unpatterned pants for both genders)
+      const fillCol = bottom ? bottom.hex : pantsHex;
+      const drawSingleLeg = (lx, ang) => {
+        ctx.save();
+        ctx.translate(lx + legW / 2, waistY);
+        if (ang) ctx.rotate(ang);
+        ctx.fillStyle = fillCol;
+        ctx.beginPath();
+        ctx.roundRect(-legW / 2, 0, legW, legLen, [0, 0, 1.5, 1.5]);
+        ctx.fill();
+        if (bottom) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.roundRect(-legW / 2, 0, legW, legLen, [0, 0, 1.5, 1.5]);
+          ctx.clip();
+          drawBottomPattern(ctx, -legW / 2, 0, legW, legLen, bottom);
+          // Subtle cuff accent
+          ctx.fillStyle = bottom.accent || "#ffffff";
+          ctx.globalAlpha = 0.45;
+          ctx.fillRect(-legW / 2, legLen - 2.2, legW, 1.6);
+          ctx.restore();
+          ctx.strokeStyle = "rgba(15, 23, 42, 0.3)";
+          ctx.lineWidth = 0.7;
+          ctx.strokeRect(-legW / 2, 0, legW, legLen);
+        }
+        if (showShoes) {
+          ctx.fillStyle = shoeHex;
+          ctx.fillRect(-legW / 2 - 1.5, legLen - 2, legW + 2.5, 4);
+        }
+        ctx.restore();
+      };
+      drawSingleLeg(leftX, walkAngle);
+      drawSingleLeg(rightX, -walkAngle);
+      if (bottom) {
+        // Waistband bridge
+        ctx.fillStyle = bottom.hex;
+        ctx.fillRect(leftX, waistY, legW * 2 + gap, 2.8);
+      }
+    }
+    ctx.restore();
+  }
+
+  function createCatBottomPreviewCanvas(item, width = 132, height = 74) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    canvas.setAttribute("aria-hidden", "true");
+    const ctx = canvas.getContext("2d");
+    if (!ctx || !item) return canvas;
+
+    // Soft pastel studio backdrop
+    const bg = ctx.createLinearGradient(0, 0, 0, height);
+    bg.addColorStop(0, "#1e293b");
+    bg.addColorStop(1, "#0f172a");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, width, height);
+
+    // Draw Male Pants (left) + Female Pleated Skirt & Slim Legs (right) side-by-side!
+    drawAvatarLegs(ctx, { gender: "male", catBottomId: item.id, shoeColor: "black" }, {
+      x: width * 0.3,
+      waistY: 16,
+      legLen: 40,
+      legW: 11,
+      gap: 5,
+      shoeHex: "#334155",
+      mode: "full"
+    });
+    drawAvatarLegs(ctx, { gender: "female", catBottomId: item.id, shoeColor: "black" }, {
+      x: width * 0.72,
+      waistY: 16,
+      legLen: 40,
+      legW: 10,
+      gap: 4,
+      shoeHex: "#334155",
+      mode: "full"
+    });
+
+    ctx.fillStyle = "rgba(226, 232, 240, 0.8)";
+    ctx.font = "bold 9px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("♂", width * 0.3, 11);
+    ctx.fillText("♀", width * 0.72, 11);
+
+    return canvas;
+  }
+
   function resolveAvatarWristband(av, side = "right") {
     const id = av ? (side === "left" ? av.catWristbandLeftId : av.catWristbandId) : null;
     if (!id) return null;
@@ -1518,10 +1779,16 @@ window.ItemArt = (function () {
     ctx.translate(cx, cy);
     ctx.scale(scale, scale);
 
-    // กางเกงช่วงล่าง
-    ctx.fillStyle = pantsHex;
-    ctx.fillRect(-8, 14, 7, 11);
-    ctx.fillRect(1, 14, 7, 11);
+    // กางเกง/กระโปรงช่วงล่าง (รองรับทั้งกางเกงชายและกระโปรงหญิง)
+    drawAvatarLegs(ctx, av, {
+      x: 0,
+      waistY: 14,
+      legLen: 11,
+      legW: 7,
+      gap: 2,
+      showShoes: false,
+      mode: "portrait"
+    });
 
     // แขนซ้าย-ขวา + มือ
     const shoulderX = isFemale ? 10 : 11.5;
@@ -1618,13 +1885,17 @@ window.ItemArt = (function () {
     ctx.ellipse(0, 2, 16, 4.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // ขาและรองเท้า
-    ctx.fillStyle = pantsHex;
-    ctx.fillRect(-7.5, -22, 6, 22);
-    ctx.fillRect(1.5, -22, 6, 22);
-    ctx.fillStyle = shoeHex;
-    ctx.fillRect(-9, -2, 8.5, 4);
-    ctx.fillRect(0.5, -2, 8.5, 4);
+    // ขาและรองเท้า (รองรับกางเกงชายลายใหม่ / กระโปรงจีบหญิง + เรียวขา)
+    drawAvatarLegs(ctx, av, {
+      x: 0,
+      waistY: -22,
+      legLen: 22,
+      legW: 6,
+      gap: 3,
+      shoeHex,
+      showShoes: true,
+      mode: "full"
+    });
 
     // แขนซ้าย-ขวา + มือ
     const halfTorso = isFemale ? 10 : 11.5;
@@ -1992,11 +2263,14 @@ window.ItemArt = (function () {
     resolveAvatarShirtInfo,
     resolveAvatarWristband,
     resolveAvatarCatEars,
+    resolveAvatarBottom,
+    drawAvatarLegs,
     drawWristbandOnWrist,
     drawCatShirtGraphic,
     createCatShirtPreviewCanvas,
     createCatWristbandPreviewCanvas,
     createCatEarsPreviewCanvas,
+    createCatBottomPreviewCanvas,
     createCelebrationCanvas,
     createMenuBackdropCanvas,
     drawRecycleBag,
