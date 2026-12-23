@@ -10,17 +10,9 @@ window.MysteryBox = (function () {
   const COOLDOWN_SEC = 6;
   const CAT_WIN_CHANCE = 1 / 7; // ~14.3% ต่อครั้ง (เหมือน act1)
   const MISS_SFX = [
-    "mystery/miss_aarg.mp3",
-    "mystery/miss_cartdrum.mp3",
     "mystery/miss_descdrum.mp3",
-    "mystery/miss_plasbnce.mp3",
-    "mystery/miss_squeek.mp3",
-    "mystery/miss_fltfinal.mp3",
-    "mystery/miss_gong.mp3",
-    "mystery/miss_longhorn.mp3",
     "mystery/miss_flush.mp3",
-    "mystery/miss_drop.mp3",
-    "mystery/miss_voc.mp3"
+    "mystery/miss_drop.mp3"
   ];
 
   // สัตว์ป่วน 18 ชนิด (นำ SVG + เสียงมาจาก act1, รวมแพะเป็นสัตว์ป่วน, ตัดแมวออกเพื่อใช้ 6 สายพันธุ์ของเกมตกปลา)
@@ -45,15 +37,8 @@ window.MysteryBox = (function () {
     { id: "gorilla", nameTh: "น้องกอริลลา", nameEn: "Gorilla", tauntTh: "อู๊วว! ทุบอกโชว์พลัง แต่ยังไม่เจอแมวน้า!", tauntEn: "Ooh! Strong chest thump, but no kitty!" }
   ];
 
-  // แมปสายพันธุ์ทั้ง 6 กับเสียงร้องใน audio/special/
-  const CAT_BREED_MEOW = {
-    siamese: "special/cat_meow_1.mp3",
-    khaomanee: "special/cat_meow_2.mp3",
-    suphalak: "special/cat_meow_3.mp3",
-    scottish: "special/cat_meow_4.mp3",
-    shorthair: "special/cat_meow_5.mp3",
-    persian: "special/cat_meow_6.mp3"
-  };
+  // เสียงน้องเหมียวเฉพาะในลานเขย่าน้องเหมียว (ไม่กระทบไฟล์เสียงแมวของเกมตกปลาหลัก)
+  const CAT_SHAKE_SFX = "mystery/cat_shake.mp3";
 
   let active = false;
   let shaking = false;
@@ -88,14 +73,16 @@ window.MysteryBox = (function () {
   }
 
   function isUnlimitedTester() {
-    const u =
-      window.CloudAuth && typeof CloudAuth.getCurrentUsername === "function"
-        ? String(CloudAuth.getCurrentUsername() || "").trim().toLowerCase()
-        : "";
-    return u === "long1414" || u === "ล้ง";
+    if (window.GameState && typeof GameState.isBypassAccount === "function") {
+      return Boolean(GameState.isBypassAccount());
+    }
+    return false;
   }
 
   function getQuotaState() {
+    if (window.GameState && typeof GameState.guardEconomyIntegrity === "function") {
+      GameState.guardEconomyIntegrity();
+    }
     const unlimited = isUnlimitedTester();
     const p = GameState.profile;
     const todayKey = getDayKey();
@@ -309,7 +296,7 @@ window.MysteryBox = (function () {
     return { breed, col, cat: { breedId: breed.id, colorId: col.id } };
   }
 
-  const SHAKE_ANIMAL_POOL = CRITTERS.map((c) => `mystery/${c.id}.mp3`).concat(Object.values(CAT_BREED_MEOW));
+  const SHAKE_ANIMAL_POOL = CRITTERS.map((c) => `mystery/${c.id}.mp3`).concat([CAT_SHAKE_SFX]);
   let speechTimer = null;
   let lastShakeAnimalIdx = -1;
   let resultTimers = [];
@@ -1006,18 +993,12 @@ window.MysteryBox = (function () {
         );
 
         if (window.AudioEngine && GameState.profile.settings.soundEnabled) {
-          const meowPath = CAT_BREED_MEOW[picked.breed.id] || "special/cat_happy.mp3";
-          // จังหวะและความดังตรงตาม act1 + เพิ่มเสียงน้องแมวขึ้นอีก 15%!
-          AudioEngine.play(meowPath, "alerts", { duck: true, volume: 1.5 });
+          // เล่นเสียงแมวลานเขย่ารอบเดียวตามด้วย fanfare (ไม่ซ้ำกับเสียง cat_happy เดิม)
+          AudioEngine.play(CAT_SHAKE_SFX, "alerts", { duck: true, volume: 1.5 });
           resultTimers.push(
             setTimeout(() => {
               if (active) AudioEngine.play("mystery/fanfare.mp3", "alerts", { duck: true, volume: 1.2 });
             }, 320)
-          );
-          resultTimers.push(
-            setTimeout(() => {
-              if (active) AudioEngine.play("special/cat_happy.mp3", "alerts", { duck: true, volume: 1.44 });
-            }, 680)
           );
         }
         speakResult(
@@ -1044,7 +1025,7 @@ window.MysteryBox = (function () {
           resultTimers.push(
             setTimeout(() => {
               if (active) AudioEngine.play(missSfx, "ui", { volume: 0.95 });
-            }, 650)
+            }, 1200)
           );
         }
         const rem = Math.max(0, MAX_DAILY_SHAKES - nextCount);
@@ -1095,7 +1076,7 @@ window.MysteryBox = (function () {
           if (shakeCount % 4 === 0) {
             AudioEngine.play("mystery/shake.mp3", "ui", { volume: 0.45 });
           }
-          // เล่นเสียงสัตว์ทุกชนิด (18 สัตว์ป่วน + 6 แมว) เบาๆ สลับกันระหว่างเขย่า
+          // เล่นเสียงสัตว์ทุกชนิด (18 สัตว์ป่วน + 1 แมว) เบาๆ สลับกันระหว่างเขย่า
           if (shakeCount % 5 === 1 && SHAKE_ANIMAL_POOL.length > 0) {
             let idx = Math.floor(Math.random() * SHAKE_ANIMAL_POOL.length);
             if (SHAKE_ANIMAL_POOL.length > 1 && idx === lastShakeAnimalIdx) {
