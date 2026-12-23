@@ -1,15 +1,18 @@
 window.DriftingWreck = (function () {
   const MAX_DAILY_VISITS = 2;
   const MIN_HP_TO_ENTER = 25;
+  const NEXT_ROUND_DELAY_MS = 7000;
 
   let active = false;
   let rafId = null;
   let travelTimer = null;
   let revealTimer = null;
   let returnTimer = null;
+  let nextRoundTimer = null;
   let arriveVoiceTimer = null;
   let isRevealing = false;
   let roundDone = false;
+  let isRandomEncounter = false;
   let selectedIdx = -1;
   let revealStartMs = 0;
   let openAnimStartMs = 0;
@@ -286,6 +289,10 @@ window.DriftingWreck = (function () {
     if (returnTimer) {
       clearTimeout(returnTimer);
       returnTimer = null;
+    }
+    if (nextRoundTimer) {
+      clearTimeout(nextRoundTimer);
+      nextRoundTimer = null;
     }
     if (arriveVoiceTimer) {
       clearTimeout(arriveVoiceTimer);
@@ -639,12 +646,43 @@ window.DriftingWreck = (function () {
     rafId = requestAnimationFrame(drawScene);
   }
 
+  function setButtonsLocked(locked) {
+    if (!uiRefs || !uiRefs.buttons) return;
+    uiRefs.buttons.forEach((b) => {
+      b.disabled = false;
+      b.setAttribute("aria-disabled", locked ? "true" : "false");
+      b.style.opacity = locked ? "0.6" : "";
+      b.style.cursor = locked ? "not-allowed" : "";
+    });
+  }
+
+  function updateQuotaText(q) {
+    if (!uiRefs || !uiRefs.quotaEl) return;
+    uiRefs.quotaEl.textContent = q.unlimited
+      ? txt(
+          `โหมดทดสอบ (${CloudAuth.getCurrentUsername()}): เปิดหีบซากเรือได้ไม่จำกัด`,
+          `Test Mode (${CloudAuth.getCurrentUsername()}): Unlimited wreck chests`
+        )
+      : txt(
+          `สิทธิ์สำรวจวันนี้: เหลือ ${q.remaining}/${q.max} รอบ (รีเซ็ต 06:00 น.)`,
+          `Today's expeditions left: ${q.remaining}/${q.max} (resets 06:00)`
+        );
+  }
+
   function applyOutcomeAndBanner(chosenChest) {
     const p = GameState.profile;
     const quota = getQuotaState();
     if (!quota.unlimited) {
       p.wreckDaily = { dayKey: quota.dayKey, count: quota.count + 1 };
     }
+    const quotaAfter = getQuotaState();
+    const shouldStayForNextRound = !isRandomEncounter && (quotaAfter.unlimited || quotaAfter.remaining > 0);
+    const tailTh = shouldStayForNextRound
+      ? ` — รอ 7 วินาทีเพื่อเปิดหีบรอบต่อไป (${quotaAfter.unlimited ? "ไม่จำกัด" : `เหลือ ${quotaAfter.remaining}/${quotaAfter.max} รอบ`})`
+      : " — กำลังพากลับหมู่บ้าน...";
+    const tailEn = shouldStayForNextRound
+      ? ` — Wait 7s for next chest (${quotaAfter.unlimited ? "Unlimited" : `${quotaAfter.remaining}/${quotaAfter.max} left`})`
+      : " — Returning to village...";
 
     const out = chosenChest.outcome;
     let bannerText = "";
@@ -670,8 +708,8 @@ window.DriftingWreck = (function () {
         setTimeout(() => AudioEngine.play("system/success.mp3", "alerts", { volume: 0.85 }), 160);
       }
       bannerText = txt(
-        `${out.icon} ${out.nameTh} ได้รับ ${out.summaryTh} — กำลังพากลับหมู่บ้าน...`,
-        `${out.icon} ${out.nameEn} Received ${out.summaryEn} — Returning to village...`
+        `${out.icon} ${out.nameTh} ได้รับ ${out.summaryTh}${tailTh}`,
+        `${out.icon} ${out.nameEn} Received ${out.summaryEn}${tailEn}`
       );
     } else {
       bannerKind = "trap";
@@ -684,12 +722,13 @@ window.DriftingWreck = (function () {
         AudioEngine.play("special/wreck_trap.mp3", "alerts", { duck: true, volume: 0.95 });
       }
       bannerText = txt(
-        `${out.icon} กับดัก! ${out.nameTh} ${out.descTh} — กำลังพากลับหมู่บ้าน...`,
-        `${out.icon} Trap! ${out.nameEn} ${out.descEn} — Returning to village...`
+        `${out.icon} กับดัก! ${out.nameTh} ${out.descTh}${tailTh}`,
+        `${out.icon} Trap! ${out.nameEn} ${out.descEn}${tailEn}`
       );
     }
 
     GameState.save();
+    updateQuotaText(quotaAfter);
 
     if (uiRefs && uiRefs.bannerEl) {
       uiRefs.bannerEl.hidden = false;
@@ -701,26 +740,48 @@ window.DriftingWreck = (function () {
       ScreenReader.announceResult(bannerText);
     }
 
-    returnTimer = setTimeout(() => {
-      if (!active) return;
-      const cb = onDoneCb;
-      cleanup();
-      if (typeof cb === "function") cb();
-    }, 3600);
+    if (shouldStayForNextRound) {
+      nextRoundTimer = setTimeout(() => {
+        nextRoundTimer = null;
+        if (!active) return;
+        const qNow = getQuotaState();
+        if (!qNow.unlimited && qNow.remaining <= 0) {
+          const cb = onDoneCb;
+          cleanup();
+          if (typeof cb === "function") cb();
+          return;
+        }
+        roundDone = false;
+        isRevealing = false;
+        selectedIdx = -1;
+        chests = buildRoundChests();
+        updateQuotaText(qNow);
+        if (uiRefs && uiRefs.bannerEl) {
+          uiRefs.bannerEl.hidden = true;
+        }
+        setButtonsLocked(false);
+        if (window.AudioEngine && GameState.profile.settings.soundEnabled && typeof AudioEngine.play === "function") {
+          AudioEngine.play("system/select.mp3", "ui", { volume: 1.0 });
+        }
+      }, NEXT_ROUND_DELAY_MS);
+    } else {
+      returnTimer = setTimeout(() => {
+        if (!active) return;
+        const cb = onDoneCb;
+        cleanup();
+        if (typeof cb === "function") cb();
+      }, 3600);
+    }
   }
 
   function pickChest(idx) {
-    if (!active || isRevealing || roundDone) return;
+    if (!active || isRevealing || roundDone || nextRoundTimer) return;
     if (idx < 0 || idx >= chests.length) return;
     selectedIdx = idx;
     isRevealing = true;
     revealStartMs = performance.now();
 
-    if (uiRefs && uiRefs.buttons) {
-      uiRefs.buttons.forEach((b) => {
-        b.disabled = true;
-      });
-    }
+    setButtonsLocked(true);
     if (window.AudioEngine && typeof AudioEngine.play === "function") {
       AudioEngine.play("special/wreck_chest_open.mp3", "ui", { volume: 0.9 });
     }
@@ -885,6 +946,7 @@ window.DriftingWreck = (function () {
     active = true;
     selectedIdx = -1;
     chests = buildRoundChests();
+    isRandomEncounter = !!(options && options.fromSpecialEncounter);
     onDoneCb = typeof options.onComplete === "function" ? options.onComplete : null;
 
     if (window.AudioEngine && typeof AudioEngine.setBgmOverride === "function") {
@@ -929,7 +991,7 @@ window.DriftingWreck = (function () {
     canvas.height = 290;
     canvas.style.cursor = "pointer";
     canvas.addEventListener("click", (e) => {
-      if (isRevealing || roundDone) return;
+      if (isRevealing || roundDone || nextRoundTimer) return;
       const rect = canvas.getBoundingClientRect();
       const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
       const positions = [210, 330, 450];
@@ -999,7 +1061,7 @@ window.DriftingWreck = (function () {
         const hp = Math.round(typeof GameState.profile.playerHp === "number" ? GameState.profile.playerHp : 100);
         return q.canEnter && hp >= MIN_HP_TO_ENTER;
       },
-      mountEncounter: (bodyEl, options) => mount(bodyEl, options)
+      mountEncounter: (bodyEl, options) => mount(bodyEl, { ...(options || {}), fromSpecialEncounter: true })
     });
   }
 
