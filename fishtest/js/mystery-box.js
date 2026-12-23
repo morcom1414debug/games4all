@@ -7,7 +7,7 @@
 window.MysteryBox = (function () {
   const MAX_DAILY_SHAKES = 8;
   const JACKPOT_COINS = 999;
-  const COOLDOWN_SEC = 6;
+  const COOLDOWN_SEC = 7;
   const CAT_WIN_CHANCE = 1 / 7; // ~14.3% ต่อครั้ง (เหมือน act1)
   const MISS_SFX = [
     "mystery/miss_descdrum.mp3",
