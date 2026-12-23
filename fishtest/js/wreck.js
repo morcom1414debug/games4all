@@ -589,7 +589,7 @@ window.DriftingWreck = (function () {
     chests.forEach((ch, idx) => {
       const isChosen = idx === selectedIdx;
       const shaking = isChosen && isRevealing && !roundDone;
-      const opened = roundDone;
+      const opened = roundDone && isChosen;
       drawChest(ctx, positions[idx], 208, ch, { isChosen, shaking, opened }, now);
     });
 
@@ -691,25 +691,14 @@ window.DriftingWreck = (function () {
 
     GameState.save();
 
-    // Reveal the other 2 chests briefly in text
-    const otherSummary = chests
-      .filter((c) => c.index !== chosenChest.index)
-      .map((c) => {
-        const o = c.outcome;
-        const label = o.kind === "reward" ? txt(o.summaryTh, o.summaryEn) : txt(`กับดัก ${o.nameTh}`, `Trap: ${o.nameEn}`);
-        return txt(`หีบ ${c.index + 1}: ${label}`, `Chest ${c.index + 1}: ${label}`);
-      })
-      .join(" | ");
-
     if (uiRefs && uiRefs.bannerEl) {
       uiRefs.bannerEl.hidden = false;
       uiRefs.bannerEl.className = `shrine-bonus-banner wreck-result-banner ${bannerKind === "trap" ? "wreck-banner-trap" : "wreck-banner-good"}`;
-      uiRefs.bannerEl.innerHTML = `<strong>${bannerText}</strong><br><small>${otherSummary}</small>`;
+      uiRefs.bannerEl.innerHTML = `<strong>${bannerText}</strong>`;
     }
 
-    const srText = `${bannerText} (${otherSummary})`;
     if (window.ScreenReader && typeof ScreenReader.announceResult === "function") {
-      ScreenReader.announceResult(srText);
+      ScreenReader.announceResult(bannerText);
     }
 
     returnTimer = setTimeout(() => {

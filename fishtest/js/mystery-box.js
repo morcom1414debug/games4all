@@ -8,6 +8,7 @@ window.MysteryBox = (function () {
   const MAX_DAILY_SHAKES = 8;
   const JACKPOT_COINS = 999;
   const COOLDOWN_SEC = 8;
+  const WELCOME_LOCK_SEC = 4;
   const CAT_WIN_CHANCE = 1 / 7; // ~14.3% ต่อครั้ง (เหมือน act1)
   const MISS_SFX = [
     "mystery/miss_descdrum.mp3",
@@ -784,15 +785,22 @@ window.MysteryBox = (function () {
       return Math.max(0, Math.ceil((cooldownUntil - Date.now()) / 1000));
     }
 
-    function startCooldown(reuseExisting = false) {
+    function startCooldown(durationSec = COOLDOWN_SEC, reuseLonger = false) {
       clearCooldownTimer();
-      if (!reuseExisting || cooldownUntil <= Date.now()) {
-        cooldownUntil = Date.now() + COOLDOWN_SEC * 1000;
+      const targetUntil = Date.now() + Math.max(0, Number(durationSec) || 0) * 1000;
+      if (!reuseLonger || targetUntil > cooldownUntil) {
+        cooldownUntil = targetUntil;
       }
       syncQuotaUI();
       cooldownTimer = setInterval(() => {
         if (!active) {
           clearCooldownTimer();
+          return;
+        }
+        if (!getQuotaState().canPlay) {
+          cooldownUntil = 0;
+          clearCooldownTimer();
+          syncQuotaUI();
           return;
         }
         const left = getCooldownLeftSec();
@@ -803,7 +811,7 @@ window.MysteryBox = (function () {
           if (window.AudioEngine && GameState.profile.settings.soundEnabled) {
             AudioEngine.play("system/select.mp3", "ui", { volume: 1.0 });
           }
-          if (playBtn.isConnected && !playBtn.disabled) {
+          if (playBtn.isConnected && !playBtn.disabled && document.activeElement !== playBtn) {
             try { playBtn.focus(); } catch (e) {}
           }
         } else {
@@ -815,6 +823,12 @@ window.MysteryBox = (function () {
     function syncQuotaUI() {
       const q = getQuotaState();
       const cdLeft = getCooldownLeftSec();
+      const setCooldownVisual = (locked) => {
+        playBtn.disabled = false;
+        playBtn.setAttribute("aria-disabled", locked ? "true" : "false");
+        playBtn.style.opacity = locked ? "0.6" : "";
+        playBtn.style.cursor = locked ? "not-allowed" : "";
+      };
       if (q.unlimited) {
         quotaEl.textContent = txt(
           `🛠️ โหมดทดสอบ Admin: เขย่าได้ไม่จำกัด • ออกน้องแมวรับ ${JACKPOT_COINS} Coins`,
@@ -822,12 +836,12 @@ window.MysteryBox = (function () {
         );
         if (cdLeft > 0) {
           playBtn.textContent = txt(`⏳ รออีก ${cdLeft} วินาที...`, `⏳ Wait ${cdLeft}s...`);
-          playBtn.disabled = true;
+          setCooldownVisual(true);
         } else {
           playBtn.textContent = shaking
             ? txt("🛑 กำลังเขย่า... กดเพื่อหยุดเปิดกล่อง!", "🛑 Shaking... Tap to Open!")
             : txt("🎲 เขย่ากล่องลุ้นเหมียวนำโชค", "🎲 Shake to Find the Kitty");
-          playBtn.disabled = false;
+          setCooldownVisual(false);
         }
       } else if (q.wonToday) {
         quotaEl.textContent = txt(
@@ -836,6 +850,9 @@ window.MysteryBox = (function () {
         );
         playBtn.textContent = txt("🎉 ครบสิทธิ์วันนี้แล้ว (เปิด 06:00 น.)", "🎉 Completed Today (Opens 06:00)");
         playBtn.disabled = true;
+        playBtn.setAttribute("aria-disabled", "true");
+        playBtn.style.opacity = "";
+        playBtn.style.cursor = "";
       } else if (q.remaining <= 0) {
         quotaEl.textContent = txt(
           `สิทธิ์เขย่าวันนี้ครบ ${MAX_DAILY_SHAKES}/${MAX_DAILY_SHAKES} ครั้งแล้ว (เปิดใหม่พรุ่งนี้ 06:00 น.)`,
@@ -843,6 +860,9 @@ window.MysteryBox = (function () {
         );
         playBtn.textContent = txt(`ครบ ${MAX_DAILY_SHAKES}/${MAX_DAILY_SHAKES} ครั้งแล้ว`, `${MAX_DAILY_SHAKES}/${MAX_DAILY_SHAKES} Limit Reached`);
         playBtn.disabled = true;
+        playBtn.setAttribute("aria-disabled", "true");
+        playBtn.style.opacity = "";
+        playBtn.style.cursor = "";
       } else {
         quotaEl.textContent = txt(
           `สิทธิ์เขย่าวันนี้: เหลือ ${q.remaining} / ${MAX_DAILY_SHAKES} ครั้ง • ออกน้องแมวรับ ${JACKPOT_COINS} Coins`,
@@ -850,12 +870,12 @@ window.MysteryBox = (function () {
         );
         if (cdLeft > 0) {
           playBtn.textContent = txt(`⏳ รออีก ${cdLeft} วินาที...`, `⏳ Wait ${cdLeft}s...`);
-          playBtn.disabled = true;
+          setCooldownVisual(true);
         } else {
           playBtn.textContent = shaking
             ? txt("🛑 กำลังเขย่า... กดเพื่อหยุดเปิดกล่อง!", "🛑 Shaking... Tap to Open!")
             : txt("🎲 เขย่ากล่องลุ้นเหมียวนำโชค", "🎲 Shake to Find the Kitty");
-          playBtn.disabled = false;
+          setCooldownVisual(false);
         }
       }
       playBtn.setAttribute("aria-pressed", shaking ? "true" : "false");
@@ -1099,7 +1119,7 @@ window.MysteryBox = (function () {
     }
 
     playBtn.addEventListener("click", () => {
-      if (getCooldownLeftSec() > 0) return;
+      if (getCooldownLeftSec() > 0 || playBtn.getAttribute("aria-disabled") === "true") return;
       warmSpeech();
       if (!shaking) startShaking();
       else openBoxAndReveal();
@@ -1127,8 +1147,17 @@ window.MysteryBox = (function () {
       window.addEventListener("devicemotion", motionHandler);
     }
 
-    if (getCooldownLeftSec() > 0) {
-      startCooldown(true);
+    const initialQuota = getQuotaState();
+    if (initialQuota.canPlay) {
+      if (window.AudioEngine && GameState.profile.settings.soundEnabled) {
+        // ล็อกปุ่มรอเสียง NPC ต้อนรับ 4 วินาที (ถ้ามีคูลดาวน์ 8 วิค้างอยู่นานกว่าให้ยึดเวลาที่มากกว่า)
+        startCooldown(WELCOME_LOCK_SEC, true);
+      } else if (getCooldownLeftSec() > 0) {
+        startCooldown(0, true);
+      } else {
+        cooldownUntil = 0;
+        syncQuotaUI();
+      }
     } else {
       cooldownUntil = 0;
       syncQuotaUI();
