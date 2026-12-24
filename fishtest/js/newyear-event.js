@@ -23,7 +23,7 @@ window.NewYearEvent = (function () {
     "event/santa_2.mp3",
     "event/santa_3.mp3"
   ];
-  const INTRO_VIDEO_URL = "video/ny2026_intro.mp4?v=20261224g";
+  const INTRO_VIDEO_URL = "video/ny2026_intro.mp4?v=20261224m";
   const INTRO_SEEN_KEY = "fw_ny2026_intro_seen";
 
   let active = false;

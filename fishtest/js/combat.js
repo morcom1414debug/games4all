@@ -21,23 +21,24 @@ window.Combat = (function () {
 
   function maybeTriggerFishingRaid(delayMs) {
     const r = GameState.round;
-    if (GameState.profile.spotId === "emerald_abyss" || GameState.profile.spotId === "tempest_maelstrom" || GameState.profile.spotId === "eclipse_trench") return;
-    if (!window.MiniGame || typeof MiniGame.start !== "function") return;
-    if (isRaidBlockedNow()) return;
+    if (GameState.profile.spotId === "emerald_abyss" || GameState.profile.spotId === "tempest_maelstrom" || GameState.profile.spotId === "eclipse_trench") return false;
+    if (!window.MiniGame || typeof MiniGame.start !== "function") return false;
+    if (isRaidBlockedNow()) return false;
     if (raidCooldownRounds > 0) {
       raidCooldownRounds -= 1;
-      return;
+      return false;
     }
-    if (!hasAnyFishMeat()) return;
+    if (!hasAnyFishMeat()) return false;
 
     raidDryRounds += 1;
-    const raidMult =
+    const accBuffsRaid =
       window.GameState && typeof GameState.getAccessoryBuffs === "function"
-        ? GameState.getAccessoryBuffs().raidChanceMult
-        : 1.0;
+        ? GameState.getAccessoryBuffs()
+        : { raidChanceMult: 1.0, pestFishMult: 1.0 };
+    const raidMult = (Number(accBuffsRaid.raidChanceMult) || 1.0) * (Number(accBuffsRaid.pestFishMult) || 1.0);
     const hitChance = Math.random() < FISHING_RAID_CHANCE * raidMult;
     const hitPity = raidDryRounds >= Math.round(raidNextPityTarget / Math.max(0.4, raidMult));
-    if (!hitChance && !hitPity) return;
+    if (!hitChance && !hitPity) return false;
 
     raidDryRounds = 0;
     raidNextPityTarget = 6 + Math.floor(Math.random() * 4);
@@ -70,6 +71,7 @@ window.Combat = (function () {
       }
       MiniGame.start(spotId, spotId, { raidSingle: true });
     }, warnAt + 1400);
+    return true;
   }
 
   const CAST_DIFFICULTY = {
@@ -555,7 +557,10 @@ window.Combat = (function () {
     const hint = !endHintShown ? " (กด Space ตกต่อ หรือ Esc ออก)" : "";
     endHintShown = true;
     ScreenReader.announceResult(`${reason}${abyssMsgSuffix}${hint}`);
-    maybeTriggerFishingRaid(2900);
+    const raidHitLose = maybeTriggerFishingRaid(2900);
+    if (window.FishingDisasters && typeof FishingDisasters.maybeTriggerAfterCatch === "function") {
+      FishingDisasters.maybeTriggerAfterCatch(raidHitLose);
+    }
   }
 
   function winCatch() {
@@ -874,7 +879,10 @@ window.Combat = (function () {
         }
       }, 2600);
     } else if (!isNuisance) {
-      maybeTriggerFishingRaid(2900);
+      const raidHitWin = maybeTriggerFishingRaid(2900);
+      if (window.FishingDisasters && typeof FishingDisasters.maybeTriggerAfterCatch === "function") {
+        FishingDisasters.maybeTriggerAfterCatch(raidHitWin);
+      }
     }
   }
 

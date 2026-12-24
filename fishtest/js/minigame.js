@@ -833,7 +833,7 @@ window.MiniGame = (function () {
     ctx.save();
     ctx.translate(w * 0.5, Math.min(h * 0.85, h - 94));
     if (window.ItemArt && typeof ItemArt.drawAvatarLegs === "function") {
-      ItemArt.drawAvatarLegs(ctx, av, { x: 0, waistY: -24, legLen: 24, legW: 7.5, gap: 4, showShoes: false });
+      ItemArt.drawAvatarLegs(ctx, av, { x: 0, waistY: -24, legLen: 24, legW: 7.5, gap: 4, shoeHex: FishingDB.getAvatarColor(av.shoeColor).hex, showShoes: true });
     } else {
       ctx.strokeStyle = pantsHex;
       ctx.lineWidth = 8;

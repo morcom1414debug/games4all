@@ -69,6 +69,28 @@ window.UI = (function () {
         });
       }
     }
+    const shoeId = p.avatar && p.avatar.catShoeId;
+    const ownedShoes = Array.isArray(p.ownedCatShoes) ? p.ownedCatShoes : [];
+    if (shoeId && ownedShoes.includes(shoeId) && window.FishingDB && typeof FishingDB.getCatShoe === "function") {
+      const cs = FishingDB.getCatShoe(shoeId);
+      if (cs) {
+        items.push({
+          shortName: isEn ? cs.nameEn : cs.name,
+          fullText: isEn ? `${cs.nameEn} (${cs.buffEn})` : `${cs.name} (${cs.buffTh})`
+        });
+      }
+    }
+    const collarId = p.catPet && p.catPet.petCat ? p.catPet.collarId : null;
+    const ownedCollars = Array.isArray(p.ownedCatCollars) ? p.ownedCatCollars : [];
+    if (collarId && ownedCollars.includes(collarId) && window.FishingDB && typeof FishingDB.getCatCollar === "function") {
+      const cc = FishingDB.getCatCollar(collarId);
+      if (cc) {
+        items.push({
+          shortName: isEn ? cc.nameEn : cc.name,
+          fullText: isEn ? `${cc.nameEn} (${cc.buffEn})` : `${cc.name} (${cc.buffTh})`
+        });
+      }
+    }
     return {
       items,
       shortText: items.map((x) => x.shortName).join(" + "),
@@ -5224,9 +5246,13 @@ window.UI = (function () {
     if (!cleared.includes(toSpotId)) {
       return window.MiniGame ? "minigame" : null;
     }
-    // ครั้งต่อๆ ไปที่เดินไปข้างหน้า: 40% ตัวร้าย, 40% Special Spots (ถ้ามีสิทธิ์), 20% ไม่เจออะไร
+    // ครั้งต่อๆ ไปที่เดินไปข้างหน้า: 40% ตัวร้าย (ลดลงตามรองเท้าแฟชั่น), 40% Special Spots (ถ้ามีสิทธิ์), 20% ไม่เจออะไร
+    const travelMult =
+      window.GameState && typeof GameState.getAccessoryBuffs === "function"
+        ? Math.max(0.4, Number(GameState.getAccessoryBuffs().travelHazardMult) || 1.0)
+        : 1.0;
     const roll = Math.random();
-    if (roll < 0.4) {
+    if (roll < 0.4 * travelMult) {
       return window.MiniGame ? "minigame" : null;
     }
     if (roll < 0.8) {
@@ -5526,9 +5552,11 @@ window.UI = (function () {
       const ownedBottomsCnt = Array.isArray(GameState.profile.ownedCatBottoms) ? GameState.profile.ownedCatBottoms.length : 0;
       const ownedWristCnt = Array.isArray(GameState.profile.ownedCatWristbands) ? GameState.profile.ownedCatWristbands.length : 0;
       const ownedEarsCnt = Array.isArray(GameState.profile.ownedCatEars) ? GameState.profile.ownedCatEars.length : 0;
+      const ownedShoesCnt = Array.isArray(GameState.profile.ownedCatShoes) ? GameState.profile.ownedCatShoes.length : 0;
+      const ownedCollarsCnt = Array.isArray(GameState.profile.ownedCatCollars) ? GameState.profile.ownedCatCollars.length : 0;
       catShopBtn.textContent = isEnLang
-        ? `🛍️ Meow Fizz Boutique (Shirts ${ownedCount}/18 • Bottoms ${ownedBottomsCnt}/9 • Wristbands ${ownedWristCnt}/12 • Ears ${ownedEarsCnt}/6)`
-        : `🛍️ ร้านน้องเหมียวซู่ซ่า (เสื้อ ${ownedCount}/18 • กางเกง/กระโปรง ${ownedBottomsCnt}/9 • สายรัด ${ownedWristCnt}/12 • หูแมว ${ownedEarsCnt}/6)`;
+        ? `🛍️ Meow Fizz Boutique (Shirts ${ownedCount}/18 • Bottoms ${ownedBottomsCnt}/9 • Shoes ${ownedShoesCnt}/12 • Collars ${ownedCollarsCnt}/6 • Wrist ${ownedWristCnt}/12 • Ears ${ownedEarsCnt}/6)`
+        : `🛍️ ร้านน้องเหมียวซู่ซ่า (เสื้อ ${ownedCount}/18 • กางเกง/กระโปรง ${ownedBottomsCnt}/9 • รองเท้า ${ownedShoesCnt}/12 • ปลอกคอ ${ownedCollarsCnt}/6 • สายรัด ${ownedWristCnt}/12 • หูแมว ${ownedEarsCnt}/6)`;
       catShopBtn.addEventListener("click", () => {
         AudioEngine.play("system/select.mp3", "ui", { volume: 0.7 });
         openCatShopTravel();
@@ -6156,6 +6184,9 @@ window.UI = (function () {
       if (!Array.isArray(p.ownedCatWristbands)) p.ownedCatWristbands = [];
       if (!Array.isArray(p.ownedCatEars)) p.ownedCatEars = [];
       if (!Array.isArray(p.ownedCatBottoms)) p.ownedCatBottoms = [];
+      if (!Array.isArray(p.ownedCatShoes)) p.ownedCatShoes = [];
+      if (!Array.isArray(p.ownedCatCollars)) p.ownedCatCollars = [];
+      if (!p.catPet || typeof p.catPet !== "object") p.catPet = {};
       const av =
         p.avatar ||
         (p.avatar = {
@@ -6167,19 +6198,24 @@ window.UI = (function () {
           catWristbandLeftId: null,
           catEarsId: null,
           catBottomId: null,
+          catShoeId: null,
           pantsColor: "white",
           shoeColor: "black"
         });
       const shirts = (window.FishingDB && FishingDB.CAT_SHIRTS) || [];
       const bottoms = (window.FishingDB && FishingDB.CAT_BOTTOMS) || [];
+      const shoes = (window.FishingDB && FishingDB.CAT_SHOES) || [];
+      const collars = (window.FishingDB && FishingDB.CAT_COLLARS) || [];
       const wristbands = (window.FishingDB && FishingDB.CAT_WRISTBANDS) || [];
       const earsList = (window.FishingDB && FishingDB.CAT_EARS) || [];
       const isWrist = activeTab === "wristbands";
       const isEars = activeTab === "ears";
       const isBottom = activeTab === "bottoms";
-      const list = isBottom ? bottoms : isEars ? earsList : isWrist ? wristbands : shirts;
-      const ownedList = isBottom ? p.ownedCatBottoms : isEars ? p.ownedCatEars : isWrist ? p.ownedCatWristbands : p.ownedCatShirts;
-      const curEquippedId = isBottom ? av.catBottomId : isEars ? av.catEarsId : isWrist ? av.catWristbandId : av.catShirtId;
+      const isShoe = activeTab === "shoes";
+      const isCollar = activeTab === "collars";
+      const list = isCollar ? collars : isShoe ? shoes : isBottom ? bottoms : isEars ? earsList : isWrist ? wristbands : shirts;
+      const ownedList = isCollar ? p.ownedCatCollars : isShoe ? p.ownedCatShoes : isBottom ? p.ownedCatBottoms : isEars ? p.ownedCatEars : isWrist ? p.ownedCatWristbands : p.ownedCatShirts;
+      const curEquippedId = isCollar ? p.catPet.collarId : isShoe ? av.catShoeId : isBottom ? av.catBottomId : isEars ? av.catEarsId : isWrist ? av.catWristbandId : av.catShirtId;
       const isFemaleAv = av.gender === "female";
       const getBottomLabel = (it) =>
         isEn
@@ -6205,6 +6241,8 @@ window.UI = (function () {
           [
             { id: "shirts", label: isEn ? `👕 Cat Shirts (${shirts.length})` : `👕 เสื้อลายแมว (${shirts.length})` },
             { id: "bottoms", label: isEn ? `👖 Pants / Skirts (${bottoms.length})` : `👖 กางเกง/กระโปรง (${bottoms.length})` },
+            { id: "shoes", label: isEn ? `👟 Sneakers (${shoes.length})` : `👟 รองเท้าแฟชั่น (${shoes.length})` },
+            { id: "collars", label: isEn ? `🎀 Cat Collars (${collars.length})` : `🎀 ปลอกคอแมว (${collars.length})` },
             { id: "wristbands", label: isEn ? `⌚ Wristbands (${wristbands.length})` : `⌚ สายรัดข้อมือ (${wristbands.length})` },
             { id: "ears", label: isEn ? `🐱 Cat Ears (${earsList.length})` : `🐱 หูแมว (${earsList.length})` }
           ].forEach((tab) => {
@@ -6228,7 +6266,15 @@ window.UI = (function () {
           headCard.className = "modal-card";
           headCard.innerHTML = `<div class="modal-card-info">
             <h3>${
-              isBottom
+              isCollar
+                ? isEn
+                  ? `Partner Cat Collars (3 Buff Lines) • ${ownedList.length}/${list.length}`
+                  : `ปลอกคอน้องเหมียวคู่หู (3 สายบัฟ × 2 เส้น) • มีแล้ว ${ownedList.length}/${list.length} เส้น`
+                : isShoe
+                ? isEn
+                  ? `Fashion Sneakers (3 Buff Lines) • ${ownedList.length}/${list.length}`
+                  : `รองเท้าแฟชั่น (3 สายบัฟ × 4 คู่) • มีแล้ว ${ownedList.length}/${list.length} คู่`
+                : isBottom
                 ? isEn
                   ? `Patterned Pants (♂) / Pleated Skirts (♀) • ${ownedList.length}/${list.length}`
                   : `กางเกงชาย / กระโปรงจีบหญิง (3 ลาย × 3 สี) • มีแล้ว ${ownedList.length}/${list.length} ชิ้น`
@@ -6245,7 +6291,15 @@ window.UI = (function () {
                 : `เสื้อลายน้องแมว Unisex • มีแล้ว ${ownedList.length}/${list.length} ตัว`
             }</h3>
             <p>${
-              isBottom
+              isCollar
+                ? isEn
+                  ? `Balance: ${p.coins.toLocaleString()} Coins / ${Number(p.tokens || 0).toLocaleString()} Tokens | Price: 29,999 Coins + 129 Tokens each | ${p.catPet && p.catPet.petCat ? "Buffs stack (pest buff disabled in Duels)." : "Adopt a partner cat (7-day streak) to wear & activate buffs!"}`
+                  : `คงเหลือ: ${p.coins.toLocaleString()} Coins / ${Number(p.tokens || 0).toLocaleString()} Tokens | ราคาเส้นละ 29,999 Coins + 129 Tokens | ${p.catPet && p.catPet.petCat ? "บั๊บซ้อนกับอุปกรณ์อื่นได้ (ปิดบั๊บปลาป่วนในลานดวล)" : "ต้องมีแมวคู่หู (ภารกิจ 7 วัน) เพื่อสวมใส่และเปิดใช้งานบั๊บ!"}`
+                : isShoe
+                ? isEn
+                  ? `Balance: ${p.coins.toLocaleString()} Coins / ${Number(p.tokens || 0).toLocaleString()} Tokens | Price: 24,999 Coins + 99 Tokens each | Buffs stack (disabled in Duels).`
+                  : `คงเหลือ: ${p.coins.toLocaleString()} Coins / ${Number(p.tokens || 0).toLocaleString()} Tokens | ราคาคู่ละ 24,999 Coins + 99 Tokens | บั๊บซ้อนกับอุปกรณ์อื่นได้ (ปิดบั๊บในลานดวล)`
+                : isBottom
                 ? isEn
                   ? `Balance: ${p.coins.toLocaleString()} Coins | Price: 14,999 Coins each | Men wear long pants, women wear pleated skirts — buffs stack! (Disabled in Duels)`
                   : `เงินคงเหลือ: ${p.coins.toLocaleString()} Coins | ราคาชิ้นละ 14,999 Coins | ผู้ชายเป็นกางเกงขายาว ผู้หญิงเป็นกระโปรงจีบ บั๊บซ้อนกับอุปกรณ์อื่นได้! (ปิดบั๊บในลานดวล)`
@@ -6266,7 +6320,11 @@ window.UI = (function () {
             const unequipBtn = document.createElement("button");
             unequipBtn.type = "button";
             unequipBtn.className = "btn btn-secondary btn-sm";
-            unequipBtn.textContent = isBottom
+            unequipBtn.textContent = isCollar
+              ? isEn ? "Remove Cat Collar" : "ถอดปลอกคอแมว"
+              : isShoe
+              ? isEn ? "Remove Fashion Sneakers" : "ถอดรองเท้าแฟชั่น"
+              : isBottom
               ? isEn ? "Remove Pants / Skirt" : "ถอดกางเกง/กระโปรง"
               : isEars
               ? isEn ? "Remove Cat Ears" : "ถอดหูแมว"
@@ -6274,7 +6332,9 @@ window.UI = (function () {
               ? isEn ? "Remove Both Wrists" : "ถอดสายรัดทั้ง 2 ข้าง"
               : isEn ? "Remove Cat Shirt" : "ถอดเสื้อลายแมว";
             unequipBtn.addEventListener("click", () => {
-              if (isBottom) av.catBottomId = null;
+              if (isCollar) p.catPet.collarId = null;
+              else if (isShoe) av.catShoeId = null;
+              else if (isBottom) av.catBottomId = null;
               else if (isEars) av.catEarsId = null;
               else if (isWrist) {
                 av.catWristbandId = null;
@@ -6284,7 +6344,11 @@ window.UI = (function () {
               GameState.save();
               AudioEngine.play("system/select.mp3", "ui", { volume: 0.75 });
               ScreenReader.announceStatus(
-                isBottom
+                isCollar
+                  ? isEn ? "Removed cat collar." : "ถอดปลอกคอน้องเหมียวแล้ว"
+                  : isShoe
+                  ? isEn ? "Removed fashion sneakers." : "ถอดรองเท้าแฟชั่นแล้ว"
+                  : isBottom
                   ? isEn ? "Removed patterned pants/skirt." : "ถอดกางเกง/กระโปรงแล้ว"
                   : isEars
                   ? isEn ? "Removed cat ears." : "ถอดหูแมวแล้ว"
@@ -6304,7 +6368,9 @@ window.UI = (function () {
             const eqRight = isWrist && av.catWristbandId === item.id;
             const eqLeft = isWrist && av.catWristbandLeftId === item.id;
             const equipped = isWrist ? eqRight || eqLeft : curEquippedId === item.id;
-            const canAfford = p.coins >= item.price;
+            const canAfford =
+              p.coins >= item.price &&
+              (!item.tokenCost || (Number(p.tokens) || 0) >= item.tokenCost);
 
             const card = document.createElement("div");
             card.className = "modal-card";
@@ -6312,13 +6378,17 @@ window.UI = (function () {
             card.style.alignItems = "center";
             card.style.gap = "0.75rem";
             card.style.flexWrap = "wrap";
-            if (isBottom && window.ItemArt && typeof ItemArt.createCatBottomPreviewCanvas === "function") {
+            if (isCollar && window.ItemArt && typeof ItemArt.createCatCollarPreviewCanvas === "function") {
+              card.appendChild(ItemArt.createCatCollarPreviewCanvas(item, 132, 74));
+            } else if (isShoe && window.ItemArt && typeof ItemArt.createCatShoePreviewCanvas === "function") {
+              card.appendChild(ItemArt.createCatShoePreviewCanvas(item, 132, 74));
+            } else if (isBottom && window.ItemArt && typeof ItemArt.createCatBottomPreviewCanvas === "function") {
               card.appendChild(ItemArt.createCatBottomPreviewCanvas(item, 132, 74));
             } else if (isEars && window.ItemArt && typeof ItemArt.createCatEarsPreviewCanvas === "function") {
               card.appendChild(ItemArt.createCatEarsPreviewCanvas(item, 132, 74));
             } else if (isWrist && window.ItemArt && typeof ItemArt.createCatWristbandPreviewCanvas === "function") {
               card.appendChild(ItemArt.createCatWristbandPreviewCanvas(item, 132, 64));
-            } else if (!isBottom && !isWrist && !isEars && window.ItemArt && typeof ItemArt.createCatShirtPreviewCanvas === "function") {
+            } else if (!isCollar && !isShoe && !isBottom && !isWrist && !isEars && window.ItemArt && typeof ItemArt.createCatShirtPreviewCanvas === "function") {
               card.appendChild(ItemArt.createCatShirtPreviewCanvas(item, 132, 74));
             }
             const info = document.createElement("div");
@@ -6334,8 +6404,11 @@ window.UI = (function () {
               : owned
               ? isEn ? " [Owned]" : " [มีแล้ว]"
               : "";
+            const priceLabel = item.tokenCost
+              ? `${item.price.toLocaleString()} Coins + ${item.tokenCost} Tokens`
+              : `${item.price.toLocaleString()} Coins`;
             info.innerHTML = `<h3 style="margin:0;">${isBottom ? getBottomLabel(item) : isEn ? item.nameEn : item.name}${statusBadge}</h3>
-              <p style="margin:0.2rem 0 0;">${isEn ? `Buff: ${item.buffEn}` : `บั๊บ: ${item.buffTh}`} | ${owned ? (isEn ? "Owned" : "ซื้อแล้ว") : `${item.price.toLocaleString()} Coins`}</p>`;
+              <p style="margin:0.2rem 0 0;">${isEn ? `Buff: ${item.buffEn}` : `บั๊บ: ${item.buffTh}`} | ${owned ? (isEn ? "Owned" : "ซื้อแล้ว") : priceLabel}</p>`;
             card.appendChild(info);
 
             if (isWrist && owned) {
@@ -6393,7 +6466,9 @@ window.UI = (function () {
               btn.className = "btn btn-primary btn-sm";
               btn.textContent = isEn ? "Wear" : "สวมใส่";
               btn.addEventListener("click", () => {
-                if (isBottom) av.catBottomId = item.id;
+                if (isCollar) p.catPet.collarId = item.id;
+                else if (isShoe) av.catShoeId = item.id;
+                else if (isBottom) av.catBottomId = item.id;
                 else if (isEars) av.catEarsId = item.id;
                 else if (isWrist) av.catWristbandId = item.id;
                 else av.catShirtId = item.id;
@@ -6409,12 +6484,29 @@ window.UI = (function () {
               });
             } else {
               btn.className = canAfford ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm";
+              const buyLbl = item.tokenCost
+                ? isEn
+                  ? `Buy (${item.price.toLocaleString()} + ${item.tokenCost}T)`
+                  : `ซื้อ (${item.price.toLocaleString()} + ${item.tokenCost} Token)`
+                : isEn
+                ? `Buy (${item.price.toLocaleString()})`
+                : `ซื้อ (${item.price.toLocaleString()})`;
               btn.textContent = canAfford
-                ? isEn ? `Buy (${item.price.toLocaleString()})` : `ซื้อ (${item.price.toLocaleString()})`
+                ? buyLbl
+                : item.tokenCost
+                ? isEn ? "Not enough Coins/Tokens" : "Coins หรือ Tokens ไม่พอ"
                 : isEn ? "Not enough Coins" : "Coins ไม่พอ";
               btn.disabled = !canAfford;
               btn.addEventListener("click", () => {
-                const realItem = isBottom
+                const realItem = isCollar
+                  ? window.FishingDB && typeof FishingDB.getCatCollar === "function"
+                    ? FishingDB.getCatCollar(item.id)
+                    : null
+                  : isShoe
+                  ? window.FishingDB && typeof FishingDB.getCatShoe === "function"
+                    ? FishingDB.getCatShoe(item.id)
+                    : null
+                  : isBottom
                   ? window.FishingDB && typeof FishingDB.getCatBottom === "function"
                     ? FishingDB.getCatBottom(item.id)
                     : null
@@ -6429,16 +6521,21 @@ window.UI = (function () {
                   : window.FishingDB && typeof FishingDB.getCatShirt === "function"
                   ? FishingDB.getCatShirt(item.id)
                   : null;
-                const targetOwned = isBottom ? p.ownedCatBottoms : isEars ? p.ownedCatEars : isWrist ? p.ownedCatWristbands : p.ownedCatShirts;
+                const targetOwned = isCollar ? p.ownedCatCollars : isShoe ? p.ownedCatShoes : isBottom ? p.ownedCatBottoms : isEars ? p.ownedCatEars : isWrist ? p.ownedCatWristbands : p.ownedCatShirts;
                 if (!realItem || targetOwned.includes(realItem.id)) return;
                 const curCoins = Number(p.coins);
-                if (!Number.isFinite(curCoins) || curCoins < realItem.price) {
+                const curTokens = Number(p.tokens) || 0;
+                const needTok = Number(realItem.tokenCost) || 0;
+                if (!Number.isFinite(curCoins) || curCoins < realItem.price || (needTok > 0 && curTokens < needTok)) {
                   AudioEngine.play("system/fail.mp3", "ui", { volume: 0.8 });
                   return;
                 }
                 p.coins = curCoins - realItem.price;
+                if (needTok > 0) p.tokens = curTokens - needTok;
                 targetOwned.push(realItem.id);
-                if (isBottom) av.catBottomId = realItem.id;
+                if (isCollar) p.catPet.collarId = realItem.id;
+                else if (isShoe) av.catShoeId = realItem.id;
+                else if (isBottom) av.catBottomId = realItem.id;
                 else if (isEars) av.catEarsId = realItem.id;
                 else if (isWrist) {
                   if (!av.catWristbandId) av.catWristbandId = realItem.id;
@@ -7469,6 +7566,157 @@ window.UI = (function () {
         });
         cbCard.appendChild(cbSel);
         avatarGroup.appendChild(cbCard);
+      }
+
+      // Fashion Sneakers combo selector in Settings (does not modify original default shoeColor)
+      {
+        const isEnSh = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+        const ownedCatShoes = Array.isArray(GameState.profile.ownedCatShoes) ? GameState.profile.ownedCatShoes : [];
+        const activeCatShoe =
+          avatar.catShoeId && ownedCatShoes.includes(avatar.catShoeId) && window.FishingDB && typeof FishingDB.getCatShoe === "function"
+            ? FishingDB.getCatShoe(avatar.catShoeId)
+            : null;
+        const baseShoeColor = FishingDB.getAvatarColor(avatar.shoeColor);
+
+        const shCard = document.createElement("div");
+        shCard.className = "modal-card";
+        const shInfo = document.createElement("div");
+        shInfo.className = "modal-card-info";
+        shInfo.style.display = "flex";
+        shInfo.style.alignItems = "center";
+        shInfo.style.gap = "0.5rem";
+
+        const shDot = document.createElement("span");
+        shDot.className = "color-dot";
+        shDot.style.backgroundColor = activeCatShoe ? activeCatShoe.hex : baseShoeColor.hex;
+        shDot.setAttribute("aria-hidden", "true");
+
+        const shLabel = document.createElement("label");
+        shLabel.htmlFor = "set-avatar-shoes";
+        shLabel.style.fontWeight = "700";
+        shLabel.textContent = isEnSh ? "👟 Fashion Sneakers" : "👟 รองเท้าแฟชั่น";
+
+        shInfo.appendChild(shDot);
+        shInfo.appendChild(shLabel);
+        shCard.appendChild(shInfo);
+
+        const shSel = document.createElement("select");
+        shSel.id = "set-avatar-shoes";
+
+        if (ownedCatShoes.length > 0 && window.FishingDB && Array.isArray(FishingDB.CAT_SHOES)) {
+          const shGroup = document.createElement("optgroup");
+          shGroup.label = isEnSh ? "👟 Owned Fashion Sneakers" : "👟 รองเท้าแฟชั่น (ที่ซื้อแล้ว)";
+          ownedCatShoes.forEach((sid) => {
+            const sObj = FishingDB.getCatShoe(sid);
+            if (!sObj) return;
+            const opt = document.createElement("option");
+            opt.value = `cat:${sObj.id}`;
+            opt.textContent = isEnSh ? `${sObj.nameEn} • ${sObj.buffEn}` : `${sObj.name} • ${sObj.buffTh}`;
+            shGroup.appendChild(opt);
+          });
+          if (shGroup.children.length > 0) shSel.appendChild(shGroup);
+        }
+
+        const defaultOpt = document.createElement("option");
+        defaultOpt.value = "plain:default";
+        defaultOpt.textContent = isEnSh ? "Default Shoes (Original)" : "ไม่ใส่ (ใช้รองเท้าสีติดตัวเดิม)";
+        shSel.appendChild(defaultOpt);
+
+        shSel.value = activeCatShoe ? `cat:${activeCatShoe.id}` : "plain:default";
+        shSel.addEventListener("change", () => {
+          const val = String(shSel.value || "");
+          if (val.startsWith("cat:")) {
+            const pickedId = val.slice(4);
+            const ownedNow = Array.isArray(GameState.profile.ownedCatShoes) ? GameState.profile.ownedCatShoes : [];
+            const picked = pickedId && ownedNow.includes(pickedId) ? FishingDB.getCatShoe(pickedId) : null;
+            if (!picked) return;
+            avatar.catShoeId = picked.id;
+            shDot.style.backgroundColor = picked.hex;
+            if (setAvCanvas && typeof setAvCanvas.updateAvatar === "function") setAvCanvas.updateAvatar(avatar);
+            GameState.save();
+            render();
+            AudioEngine.play("system/select.mp3", "ui", { volume: 0.75 });
+            ScreenReader.announceStatus(isEnSh ? `Equipped ${picked.nameEn}` : `สวมใส่${picked.name}แล้ว`);
+          } else {
+            avatar.catShoeId = null;
+            shDot.style.backgroundColor = baseShoeColor.hex;
+            if (setAvCanvas && typeof setAvCanvas.updateAvatar === "function") setAvCanvas.updateAvatar(avatar);
+            GameState.save();
+            render();
+            AudioEngine.play("equipment/equip.mp3", "ui", { volume: 0.7 });
+            ScreenReader.announceStatus(isEnSh ? "Switched back to default shoes." : "กลับไปใส่รองเท้าติดตัวเดิมแล้ว");
+          }
+        });
+        shCard.appendChild(shSel);
+        avatarGroup.appendChild(shCard);
+      }
+
+      // Partner Cat Collar combo selector in Settings (shown when player owns collars)
+      {
+        const isEnCo = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+        const ownedCatCollars = Array.isArray(GameState.profile.ownedCatCollars) ? GameState.profile.ownedCatCollars : [];
+        if (ownedCatCollars.length > 0 && window.FishingDB && Array.isArray(FishingDB.CAT_COLLARS)) {
+          if (!GameState.profile.catPet || typeof GameState.profile.catPet !== "object") GameState.profile.catPet = {};
+          const activeCollar =
+            GameState.profile.catPet.collarId && ownedCatCollars.includes(GameState.profile.catPet.collarId)
+              ? FishingDB.getCatCollar(GameState.profile.catPet.collarId)
+              : null;
+          const coCard = document.createElement("div");
+          coCard.className = "modal-card";
+          const coInfo = document.createElement("div");
+          coInfo.className = "modal-card-info";
+          coInfo.style.display = "flex";
+          coInfo.style.alignItems = "center";
+          coInfo.style.gap = "0.5rem";
+
+          const coDot = document.createElement("span");
+          coDot.className = "color-dot";
+          coDot.style.backgroundColor = activeCollar ? activeCollar.hex : "#64748b";
+          coDot.setAttribute("aria-hidden", "true");
+
+          const coLabel = document.createElement("label");
+          coLabel.htmlFor = "set-cat-collar";
+          coLabel.style.fontWeight = "700";
+          coLabel.textContent = isEnCo ? "🎀 Partner Cat Collar" : "🎀 ปลอกคอน้องเหมียว";
+
+          coInfo.appendChild(coDot);
+          coInfo.appendChild(coLabel);
+          coCard.appendChild(coInfo);
+
+          const coSel = document.createElement("select");
+          coSel.id = "set-cat-collar";
+          const noneOptCo = document.createElement("option");
+          noneOptCo.value = "";
+          noneOptCo.textContent = isEnCo ? "None" : "ไม่ใส่ปลอกคอ";
+          coSel.appendChild(noneOptCo);
+          ownedCatCollars.forEach((cid) => {
+            const cObj = FishingDB.getCatCollar(cid);
+            if (!cObj) return;
+            const opt = document.createElement("option");
+            opt.value = cObj.id;
+            opt.textContent = isEnCo ? `${cObj.nameEn} • ${cObj.buffEn}` : `${cObj.name} • ${cObj.buffTh}`;
+            coSel.appendChild(opt);
+          });
+          coSel.value = activeCollar ? activeCollar.id : "";
+          coSel.addEventListener("change", () => {
+            const pickedId = String(coSel.value || "");
+            const ownedNow = Array.isArray(GameState.profile.ownedCatCollars) ? GameState.profile.ownedCatCollars : [];
+            const picked = pickedId && ownedNow.includes(pickedId) ? FishingDB.getCatCollar(pickedId) : null;
+            GameState.profile.catPet.collarId = picked ? picked.id : null;
+            coDot.style.backgroundColor = picked ? picked.hex : "#64748b";
+            if (setAvCanvas && typeof setAvCanvas.updateAvatar === "function") setAvCanvas.updateAvatar(avatar);
+            GameState.save();
+            render();
+            AudioEngine.play("system/select.mp3", "ui", { volume: 0.75 });
+            ScreenReader.announceStatus(
+              picked
+                ? isEnCo ? `Equipped ${picked.nameEn}` : `สวมใส่${picked.name}ให้น้องเหมียวแล้ว`
+                : isEnCo ? "Removed cat collar." : "ถอดปลอกคอน้องเหมียวแล้ว"
+            );
+          });
+          coCard.appendChild(coSel);
+          avatarGroup.appendChild(coCard);
+        }
       }
 
       const unlockedIds = GameState.profile.unlockedTitles || ["rookie"];
@@ -11356,12 +11604,21 @@ window.UI = (function () {
     onSecretSpotEjected("emerald_abyss", lostCoins);
   }
 
+  function restoreFishingFocus() {
+    const backdrop = document.getElementById("modal-backdrop");
+    const hasOpenModal = !!(backdrop && !backdrop.hidden);
+    if (currentScreen === "fishing" && !hasOpenModal && window.MotionControls && !MotionControls.isMobileDevice()) {
+      enterFocusMode(false);
+    }
+  }
+
   return {
     init,
     render,
     showScreen,
     enterFocusMode,
     exitFocusMode,
+    restoreFishingFocus,
     isFocusMode: () => inFocusMode,
     getCurrentScreen: () => currentScreen,
     refreshBaitSelector,
@@ -11381,6 +11638,10 @@ window.UI = (function () {
     openSettings,
     getNearbyOnlineFriends,
     closeModal,
+    isModalOpen: () => {
+      const backdrop = document.getElementById("modal-backdrop");
+      return Boolean((backdrop && !backdrop.hidden) || document.querySelector(".modal-overlay"));
+    },
     isModalDismissible: () => modalDismissible
   };
 })();

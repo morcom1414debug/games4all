@@ -170,7 +170,7 @@ window.GameMain = (function () {
     ctx.fill();
     // ขา
     if (window.ItemArt && typeof ItemArt.drawAvatarLegs === "function") {
-      ItemArt.drawAvatarLegs(ctx, av, { x: 0, waistY: -14, legLen: 14, legW: 4.5, gap: 2, showShoes: false });
+      ItemArt.drawAvatarLegs(ctx, av, { x: 0, waistY: -14, legLen: 14, legW: 4.5, gap: 2, shoeHex: FishingDB.getAvatarColor(av.shoeColor).hex, showShoes: true });
     } else {
       ctx.strokeStyle = pantsHex;
       ctx.lineWidth = 5;

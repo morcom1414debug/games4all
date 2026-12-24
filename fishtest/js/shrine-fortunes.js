@@ -384,7 +384,25 @@ window.ShrineFortunes = (function () {
   ];
 
   function pickRandom() {
-    return LIST[Math.floor(Math.random() * LIST.length)];
+    const greatMult =
+      window.GameState && typeof GameState.getAccessoryBuffs === "function"
+        ? Math.max(1.0, Number(GameState.getAccessoryBuffs().shrineGreatMult) || 1.0)
+        : 1.0;
+    if (greatMult <= 1.0) {
+      return LIST[Math.floor(Math.random() * LIST.length)];
+    }
+    let total = 0;
+    const weights = LIST.map((item) => {
+      const w = item.tier === "great" ? greatMult : 1.0;
+      total += w;
+      return w;
+    });
+    let r = Math.random() * total;
+    for (let i = 0; i < LIST.length; i++) {
+      r -= weights[i];
+      if (r <= 0) return LIST[i];
+    }
+    return LIST[0];
   }
 
   return {
