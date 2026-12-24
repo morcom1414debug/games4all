@@ -90,11 +90,15 @@ window.AudioEngine = (function () {
     const now = ctx.currentTime;
     const base = GameState.profile.settings.bgmEnabled ? BUS_DEFAULT_GAINS.music : 0;
     buses.music.gain.cancelScheduledValues(now);
+    if (durationSec <= 0) {
+      buses.music.gain.setTargetAtTime(base, now, 0.08);
+      return;
+    }
     buses.music.gain.setTargetAtTime(base * 0.28, now, 0.05);
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
-  const AUDIO_VERSION = "20261223o";
+  const AUDIO_VERSION = "20261224f";
 
   const EN_SOCIAL_VOICE_MAP = {
     "social/admin_broadcast.mp3": "social/admin_broadcast_en.mp3",
@@ -321,7 +325,7 @@ window.AudioEngine = (function () {
         : bgmOverrideTrack === "environment/bgm_catgarden.mp3"
         ? 0.65
         : bgmOverrideTrack && bgmOverrideTrack.startsWith("mystery/bgm_newyear_")
-        ? 0.55
+        ? 0.60
         : bgmOverrideTrack
         ? 0.85
         : 0.75;
@@ -567,6 +571,18 @@ window.AudioEngine = (function () {
       "mystery/bgm_newyear_1.mp3",
       "mystery/bgm_newyear_2.mp3",
       "mystery/bgm_newyear_3.mp3",
+      "event/santa.mp3",
+      "event/santa_2.mp3",
+      "event/santa_3.mp3",
+      "event/bell.mp3",
+      "event/brass_bell.mp3",
+      "event/drumroll.mp3",
+      "event/applause.mp3",
+      "event/cheer_whoo.mp3",
+      "event/fanfare.mp3",
+      "event/finale.mp3",
+      "event/ny2026_winner_announce_th.mp3",
+      "event/ny2026_winner_announce_en.mp3",
       "mystery/welcome_mystery_th_1.mp3",
       "mystery/welcome_mystery_th_2.mp3",
       "mystery/welcome_mystery_th_3.mp3",

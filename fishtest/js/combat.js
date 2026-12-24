@@ -642,6 +642,9 @@ window.Combat = (function () {
         profile.coins += earnedCoins;
         profile.tokens += earnedTokens;
         profile.caughtTotal += 1;
+        if (window.NewYearEvent && typeof NewYearEvent.onFishCaught === "function") {
+          NewYearEvent.onFishCaught();
+        }
         if (!profile.stats) profile.stats = { maxWeight: 0, tier2PlusCount: 0, tier3PlusCount: 0 };
         if (weight > (profile.stats.maxWeight || 0)) profile.stats.maxWeight = weight;
         if (fish.rarityTier >= 2) profile.stats.tier2PlusCount = (profile.stats.tier2PlusCount || 0) + 1;

@@ -1986,9 +1986,210 @@ async function setStatsTrackingEnabled(enabled) {
   return next;
 }
 
+// ---- New Year 2026 Event (Real-world Panda Plushie Giveaway) ----
+const NY2026_BASE = `${GAME_ID}/newYearEvent2026`;
+const NY2026_ANNOUNCE_MS = 72 * 3600 * 1000; // 3 days
+
+function isNy2026Excluded(username, key) {
+  const u = String(username || "").trim().toLowerCase();
+  const k = String(key || "").trim().toLowerCase();
+  return (
+    u === "long1414" ||
+    u === "ล้ง" ||
+    k === encodeUserKey("long1414") ||
+    k === encodeUserKey("ล้ง") ||
+    isLeaderboardExcluded(username, key)
+  );
+}
+
+async function ny2026FetchState() {
+  try {
+    const qSnap = await get(ref(database, `${NY2026_BASE}/qualifiers`));
+    const wSnap = await get(ref(database, `${NY2026_BASE}/winner`));
+    const qObj = qSnap && qSnap.exists() ? qSnap.val() || {} : {};
+    const qualifiers = Object.entries(qObj)
+      .filter(([userKey, v]) => v && v.username && v.qualifiedAt && !isNy2026Excluded(v.username, userKey))
+      .map(([userKey, v]) => ({
+        userKey,
+        username: String(v.username),
+        qualifiedAt: Number(v.qualifiedAt) || 0
+      }))
+      .sort((a, b) => a.qualifiedAt - b.qualifiedAt || a.username.localeCompare(b.username));
+    const winner = wSnap && wSnap.exists() ? wSnap.val() : null;
+    let winnerClaim = null;
+    let hasSubmittedClaim = false;
+    if (isAdminAccount()) {
+      const cSnap = await get(ref(database, `${NY2026_BASE}/winnerClaim`));
+      if (cSnap && cSnap.exists()) {
+        winnerClaim = cSnap.val();
+        hasSubmittedClaim = true;
+      }
+    } else if (winner && getCurrentUserKey() && winner.userKey === getCurrentUserKey()) {
+      const cSnap = await get(ref(database, `${NY2026_BASE}/winnerClaim/submittedAt`));
+      hasSubmittedClaim = !!(cSnap && cSnap.exists());
+    }
+    return { qualifiers, winner, winnerClaim, hasSubmittedClaim };
+  } catch (e) {
+    return { qualifiers: [], winner: null, winnerClaim: null, hasSubmittedClaim: false, error: e && e.message };
+  }
+}
+
+function ny2026Subscribe(callback) {
+  if (typeof callback !== "function") return () => {};
+  const state = { qualifiers: [], winner: null, winnerClaim: null, hasSubmittedClaim: false };
+  const emit = () => callback({ ...state, qualifiers: state.qualifiers.slice() });
+  const unsubs = [];
+  try {
+    unsubs.push(
+      onValue(ref(database, `${NY2026_BASE}/qualifiers`), (snap) => {
+        const qObj = snap && snap.exists() ? snap.val() || {} : {};
+        state.qualifiers = Object.entries(qObj)
+          .filter(([userKey, v]) => v && v.username && v.qualifiedAt && !isNy2026Excluded(v.username, userKey))
+          .map(([userKey, v]) => ({
+            userKey,
+            username: String(v.username),
+            qualifiedAt: Number(v.qualifiedAt) || 0
+          }))
+          .sort((a, b) => a.qualifiedAt - b.qualifiedAt || a.username.localeCompare(b.username));
+        emit();
+      })
+    );
+    unsubs.push(
+      onValue(ref(database, `${NY2026_BASE}/winner`), (snap) => {
+        state.winner = snap && snap.exists() ? snap.val() : null;
+        emit();
+      })
+    );
+    if (isAdminAccount()) {
+      unsubs.push(
+        onValue(ref(database, `${NY2026_BASE}/winnerClaim`), (snap) => {
+          state.winnerClaim = snap && snap.exists() ? snap.val() : null;
+          state.hasSubmittedClaim = !!state.winnerClaim;
+          emit();
+        })
+      );
+    } else {
+      unsubs.push(
+        onValue(ref(database, `${NY2026_BASE}/winnerClaim/submittedAt`), (snap) => {
+          state.hasSubmittedClaim = !!(snap && snap.exists());
+          emit();
+        })
+      );
+    }
+  } catch (e) {}
+  return () => {
+    unsubs.forEach((fn) => {
+      try { if (typeof fn === "function") fn(); } catch (e) {}
+    });
+  };
+}
+
+const NY2026_END_MS = new Date("2026-12-31T23:59:59+07:00").getTime();
+
+async function ny2026RegisterQualifier() {
+  if (!currentUser || !currentUser.username) return null;
+  if (getServerNow() > NY2026_END_MS) return null;
+  const myKey = getCurrentUserKey();
+  if (!myKey) return null;
+  // Admin accounts (long1414 / ล้ง) can play missions for testing, but are strictly excluded from the prize draw!
+  if (isAdminAccount() || isNy2026Excluded(currentUser.username, myKey)) {
+    try { await remove(ref(database, `${NY2026_BASE}/qualifiers/${myKey}`)); } catch (e) {}
+    return null;
+  }
+  const ev = window.GameState && GameState.profile && GameState.profile.newYearEvent2026;
+  const genuineAll =
+    ev &&
+    Number(ev.fishCaught) >= 100 &&
+    Number(ev.kittyWins) >= 3 &&
+    Number(ev.bellWins) >= 3 &&
+    Array.isArray(ev.giftedFriends) &&
+    new Set(ev.giftedFriends).size >= 8 &&
+    Number(ev.shrineGreat) >= 1;
+  if (!genuineAll) return null;
+  const qRef = ref(database, `${NY2026_BASE}/qualifiers/${myKey}`);
+  const result = await runTransaction(qRef, (existing) => {
+    if (existing && existing.qualifiedAt) return existing; // never overwrite earlier completion
+    return {
+      username: currentUser.username,
+      qualifiedAt: getServerNow()
+    };
+  });
+  return result && result.snapshot && result.snapshot.exists() ? result.snapshot.val() : null;
+}
+
+async function ny2026AdminDrawWinner() {
+  if (!isAdminAccount()) throw new Error("Admin only");
+  const st = await ny2026FetchState();
+  if (st.winner && st.winner.userKey) {
+    throw new Error("Already drawn");
+  }
+  const eligible = (st.qualifiers || []).filter((q) => !isNy2026Excluded(q.username, q.userKey));
+  if (eligible.length === 0) {
+    throw new Error("No qualifiers yet");
+  }
+  const picked = eligible[Math.floor(Math.random() * eligible.length)];
+  const now = getServerNow();
+  const winnerPayload = {
+    userKey: picked.userKey,
+    username: picked.username,
+    drawnAt: now,
+    announceUntil: now + NY2026_ANNOUNCE_MS,
+    drawnBy: currentUser ? currentUser.username : "admin"
+  };
+  const tx = await runTransaction(ref(database, `${NY2026_BASE}/winner`), (existing) => {
+    if (existing && existing.userKey) return existing;
+    return winnerPayload;
+  });
+  const saved = tx && tx.snapshot && tx.snapshot.val() ? tx.snapshot.val() : winnerPayload;
+  // Also fire a 72-hour social broadcast so every online player sees the announcement
+  try {
+    await push(ref(database, `${GAME_ID}/adminBroadcasts`), {
+      type: "announcement",
+      kind: "ny2026_winner",
+      title: `🐼 ประกาศผู้โชคดีน้องแพนด้าปีนไผ่: ${saved.username}!`,
+      message: `ประกาศ! ผู้โชคดีที่ได้รับตุ๊กตาน้องแพนด้าปีนไผ่คือ ${saved.username} กรุณาเข้าเมนูกิจกรรมปีใหม่ แท็บผู้โชคดี เพื่อส่งชื่อ เบอร์โทร และที่อยู่ให้แอดมินได้เลยจ้า!`,
+      expiresAt: saved.announceUntil,
+      createdAt: now,
+      createdBy: currentUser ? currentUser.username : "admin"
+    });
+  } catch (e) {}
+  return saved;
+}
+
+async function ny2026SubmitWinnerClaim({ fullName, phone, address }) {
+  const myKey = getCurrentUserKey();
+  if (!myKey || !currentUser) throw new Error("Not logged in");
+  const wSnap = await get(ref(database, `${NY2026_BASE}/winner`));
+  const winner = wSnap && wSnap.exists() ? wSnap.val() : null;
+  if (!winner || winner.userKey !== myKey) {
+    throw new Error("Only the winner can submit shipping details");
+  }
+  const cleanName = String(fullName || "").trim().slice(0, 120);
+  const cleanPhone = String(phone || "").trim().slice(0, 40);
+  const cleanAddr = String(address || "").trim().slice(0, 500);
+  if (!cleanName || !cleanPhone || !cleanAddr) {
+    throw new Error("Please fill in all fields");
+  }
+  const payload = {
+    userKey: myKey,
+    username: currentUser.username,
+    fullName: cleanName,
+    phone: cleanPhone,
+    address: cleanAddr,
+    submittedAt: getServerNow()
+  };
+  await set(ref(database, `${NY2026_BASE}/winnerClaim`), payload);
+  return { ok: true, submittedAt: payload.submittedAt };
+}
+
 window.CloudAuth = {
   GAME_ID,
   getServerNow,
+  ny2026FetchState,
+  ny2026Subscribe,
+  ny2026RegisterQualifier,
+  ny2026AdminDrawWinner,
+  ny2026SubmitWinnerClaim,
   hasSavedSession: () => !!SessionStorage.getSavedKey(),
   getCurrentUsername: () => (currentUser ? currentUser.username : null),
   getCurrentUserKey,
