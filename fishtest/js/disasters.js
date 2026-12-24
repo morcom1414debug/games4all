@@ -1,10 +1,10 @@
 /**
  * disasters.js
- * 🌊🌪️🦆 ภัยพิบัติสุดฮา 3 แบบ (เกิดเฉพาะด่านปกติ 1-8 หลังจบรอบตกปลา)
+ * 🌊🌪️🦆🐦 ภัยพิบัติสุดฮา 4 แบบ (เกิดเฉพาะด่านปกติ 1-8 หลังจบรอบตกปลา)
  * - ไม่มีในท้าดวล, ด่านบอส 9-11, และตอนเดินทาง
  * - ไม่เกิดซ้อนในรอบเดียวกับตัวป่วนมินิเกม (maybeTriggerFishingRaid)
  * - คูลดาวน์ 5 รอบ • สุ่มปกติ 12% • การันตี (Pity) 9-13 รอบ
- * - ซีนเกริ่นนำสลัว 2.8 วินาที (reduceMotion: 2.3 วินาที) พร้อมเสียงกริ่งปิรันย่า (combat/nuisance_catch.mp3)
+ * - ซีนเกริ่นนำสลัว 2.4 วินาที (reduceMotion: 2.0 วินาที) พร้อมเสียงกริ่งปิรันย่า (combat/nuisance_catch.mp3)
  * - ซีนภัย 8.2 วินาที (reduceMotion: 6.8 วินาที) Auto-return พร้อมคืน Focus Mode บน PC
  */
 window.FishingDisasters = (function () {
@@ -12,9 +12,9 @@ window.FishingDisasters = (function () {
   const CHANCE_PER_ROUND = 0.12;
   const PITY_MIN = 9;
   const PITY_MAX = 13;
-  const INTRO_DURATION_MS = 2800;
-  const INTRO_REDUCED_MS = 2300;
-  const INTRO_ANNOUNCE_MS = 700;
+  const INTRO_DURATION_MS = 2400;
+  const INTRO_REDUCED_MS = 2000;
+  const INTRO_ANNOUNCE_MS = 550;
   const SCENE_DURATION_MS = 8200;
   const REDUCED_DURATION_MS = 6800;
 
@@ -135,6 +135,12 @@ window.FishingDisasters = (function () {
         baitLostNameTh = bObj ? bObj.name : "เหยื่อ";
         baitLostNameEn = bObj ? (bObj.nameEn || bObj.name) : "bait";
       }
+    } else if (kind === "bird") {
+      // Unlucky Bird Drop
+      coinLoss = Math.min(1000, Math.floor(curCoins * 0.01));
+      p.coins = Math.max(0, curCoins - coinLoss);
+      hpLoss = 5;
+      p.playerHp = Math.max(5, curHp - hpLoss);
     } else {
       // quack stampede
       coinLoss = Math.min(2500, Math.floor(curCoins * 0.03));
@@ -166,44 +172,66 @@ window.FishingDisasters = (function () {
         if (!active) return;
         playTracked("combat/splash_big.mp3", "alerts", { duck: true, volume: 1.5 });
         playTracked("environment/waterfall_amb.mp3", "alerts", { volume: 1.5 });
-      }, 650));
+      }, 250));
       timers.push(setTimeout(() => {
         if (!active) return;
         playTracked("mystery/miss_flush.mp3", "alerts", { duck: true, volume: 1.5 });
-      }, 2200));
+      }, 1750));
       timers.push(setTimeout(() => {
         if (!active) return;
         playTracked("mystery/miss_drop.mp3", "alerts", { duck: true, volume: 1.35 });
-      }, 3300));
+      }, 2850));
       timers.push(setTimeout(() => {
         if (!active) return;
         playTracked("mystery/miss_descdrum.mp3", "alerts", { duck: true, volume: 1.35 });
-      }, 3950));
+      }, 3500));
     } else if (kind === "gust") {
       timers.push(setTimeout(() => {
         if (!active) return;
         playTracked("environment/thunder.mp3", "alerts", { duck: true, volume: 1.5 });
         playTracked("environment/wind.mp3", "alerts", { volume: 1.5 });
-      }, 650));
+      }, 250));
       timers.push(setTimeout(() => {
         if (!active) return;
         playTracked("mystery/miss_drop.mp3", "alerts", { duck: true, volume: 1.35 });
-      }, 2150));
+      }, 1700));
       timers.push(setTimeout(() => {
         if (!active) return;
         playTracked("mystery/boing.mp3", "alerts", { duck: true, volume: 1.35 });
-      }, 2800));
+      }, 2350));
       timers.push(setTimeout(() => {
         if (!active) return;
         playTracked("mystery/bonk.mp3", "alerts", { duck: true, volume: 1.35 });
-      }, 3350));
+      }, 2900));
       timers.push(setTimeout(() => {
         if (!active) return;
         playTracked("mystery/miss_descdrum.mp3", "alerts", { duck: true, volume: 1.35 });
-      }, 3900));
+      }, 3450));
+    } else if (kind === "bird") {
+      // Unlucky Bird Drop
+      timers.push(setTimeout(() => {
+        if (!active) return;
+        playTracked("mystery/bird.mp3", "alerts", { duck: true, volume: 1.5 });
+      }, 250));
+      timers.push(setTimeout(() => {
+        if (!active) return;
+        playTracked("mystery/miss_drop.mp3", "alerts", { duck: true, volume: 1.5 });
+      }, 1250));
+      timers.push(setTimeout(() => {
+        if (!active) return;
+        playTracked("mystery/bonk.mp3", "alerts", { duck: true, volume: 1.35 });
+      }, 1950));
+      timers.push(setTimeout(() => {
+        if (!active) return;
+        playTracked("mystery/miss_descdrum.mp3", "alerts", { duck: true, volume: 1.35 });
+      }, 2750));
+      timers.push(setTimeout(() => {
+        if (!active) return;
+        playTracked("mystery/bird.mp3", "alerts", { duck: true, volume: 1.15 });
+      }, 3550));
     } else {
       // Quack Stampede
-      [650, 950, 1250, 1550].forEach((ms) => {
+      [250, 550, 850, 1150].forEach((ms) => {
         timers.push(setTimeout(() => {
           if (!active) return;
           playTracked("mystery/duck.mp3", "alerts", { duck: true, volume: 1.5 });
@@ -212,24 +240,32 @@ window.FishingDisasters = (function () {
       timers.push(setTimeout(() => {
         if (!active) return;
         playTracked("mystery/bonk.mp3", "alerts", { duck: true, volume: 1.35 });
-      }, 1950));
+      }, 1550));
       timers.push(setTimeout(() => {
         if (!active) return;
         playTracked("mystery/boing.mp3", "alerts", { duck: true, volume: 1.35 });
-      }, 2400));
+      }, 2000));
       timers.push(setTimeout(() => {
         if (!active) return;
         playTracked("mystery/miss_descdrum.mp3", "alerts", { duck: true, volume: 1.35 });
-      }, 3050));
+      }, 2650));
       timers.push(setTimeout(() => {
         if (!active) return;
-        playTracked("event/applause.mp3", "alerts", { duck: true, volume: 1.25 });
-      }, 3850));
+        playTracked("mystery/duck.mp3", "alerts", { duck: true, volume: 1.15 });
+      }, 3500));
     }
   }
 
-  function drawScene(ctx, w, h, kind, elapsedSec) {
-    const shake = elapsedSec < 2.4 ? Math.sin(elapsedSec * 40) * 4 : 0;
+  function drawScene(ctx, w, h, kind, elapsedSec, isReduced) {
+    const shake = isReduced
+      ? 0
+      : kind === "bird"
+      ? elapsedSec >= 1.9 && elapsedSec < 2.55
+        ? Math.sin(elapsedSec * 45) * 4.5
+        : 0
+      : elapsedSec < 2.4
+      ? Math.sin(elapsedSec * 40) * 4
+      : 0;
     ctx.save();
     ctx.translate(shake, 0);
 
@@ -241,12 +277,29 @@ window.FishingDisasters = (function () {
     } else if (kind === "gust") {
       grad.addColorStop(0, "#1e293b");
       grad.addColorStop(1, "#475569");
+    } else if (kind === "bird") {
+      grad.addColorStop(0, "#38bdf8");
+      grad.addColorStop(1, "#e0f2fe");
     } else {
       grad.addColorStop(0, "#0284c7");
       grad.addColorStop(1, "#fde68a");
     }
     ctx.fillStyle = grad;
     ctx.fillRect(-10, 0, w + 20, h);
+
+    if (kind === "bird") {
+      // Fluffy clouds drifting across sunny sky
+      ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+      for (let i = 0; i < 3; i++) {
+        const cx = ((elapsedSec * 22 + i * 165) % (w + 140)) - 70;
+        const cy = 28 + (i % 2) * 18;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 16, 0, Math.PI * 2);
+        ctx.arc(cx + 16, cy - 5, 19, 0, Math.PI * 2);
+        ctx.arc(cx + 34, cy, 15, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
 
     // Ground bank
     ctx.fillStyle = "#4d7c0f";
@@ -261,6 +314,8 @@ window.FishingDisasters = (function () {
       ? w * 0.3 + Math.max(0, (elapsedSec - 0.5) * 45)
       : kind === "gust"
       ? w * 0.42 + Math.sin(elapsedSec * 8) * 18
+      : kind === "bird"
+      ? w * 0.48
       : w * 0.38;
     const py = kind === "gust"
       ? h * 0.72 - Math.abs(Math.sin(elapsedSec * 6)) * 22
@@ -269,6 +324,10 @@ window.FishingDisasters = (function () {
       ? Math.min(1.2, Math.max(0, (elapsedSec - 0.6) * 0.9))
       : kind === "gust"
       ? Math.sin(elapsedSec * 9) * 0.35
+      : kind === "bird"
+      ? elapsedSec >= 1.95
+        ? Math.sin((elapsedSec - 1.95) * 18) * 0.14
+        : 0
       : Math.sin(elapsedSec * 12) * 0.25;
 
     ctx.save();
@@ -334,6 +393,45 @@ window.FishingDisasters = (function () {
       ctx.font = "22px sans-serif";
       ctx.fillText("🪱", px + 40 + elapsedSec * 40, h * 0.35 + Math.sin(elapsedSec * 9) * 15);
       ctx.fillText("🪙", px + 75 + elapsedSec * 35, h * 0.45 + Math.cos(elapsedSec * 7) * 18);
+    } else if (kind === "bird") {
+      // Cheeky bird flying overhead and dropping a white surprise on the player's head!
+      const headY = py - 80;
+      const birdX = Math.min(w + 50, -30 + elapsedSec * 195);
+      const birdY = 38 + Math.sin(elapsedSec * 9) * 6;
+      ctx.font = "34px sans-serif";
+      ctx.fillText("🐦", birdX, birdY);
+
+      if (elapsedSec >= 1.25 && elapsedSec < 1.95) {
+        // Falling white drop
+        const t = (elapsedSec - 1.25) / 0.7;
+        const dropY = 44 + t * t * (headY - 40);
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(px, dropY, 7, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (elapsedSec >= 1.95) {
+        // Splat directly on top of player's head!
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(px, headY + 2, 16, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Side splash droplets
+        ctx.beginPath();
+        ctx.arc(px - 17, headY - 2, 4, 0, Math.PI * 2);
+        ctx.arc(px + 18, headY - 1, 3.5, 0, Math.PI * 2);
+        ctx.arc(px - 8, headY + 10, 3, 0, Math.PI * 2);
+        ctx.arc(px + 9, headY + 9, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+        // Embarrassed sweat drop
+        ctx.font = "20px sans-serif";
+        ctx.fillText("💦", px + 18, headY - 12);
+      }
     } else {
       // Quack Stampede: flock of ducks charging across!
       ctx.font = "34px sans-serif";
@@ -360,7 +458,7 @@ window.FishingDisasters = (function () {
     if (!_internal && !(window.GameState && typeof GameState.isBypassAccount === "function" && GameState.isBypassAccount())) {
       return false;
     }
-    const validKind = kind === "flood" || kind === "gust" || kind === "quack" ? kind : "flood";
+    const validKind = kind === "flood" || kind === "gust" || kind === "quack" || kind === "bird" ? kind : "flood";
     kind = validKind;
     const reduceMotion = !!(GameState.profile.settings && GameState.profile.settings.reduceMotion);
     const introMs = reduceMotion ? INTRO_REDUCED_MS : INTRO_DURATION_MS;
@@ -388,6 +486,13 @@ window.FishingDisasters = (function () {
             titleEn: "🌪️ Wild Gust!",
             bodyTh: `ลมกระโชกแรงพัดของกระจุย! เสีย ${outcome.coinLoss.toLocaleString()} Coins${outcome.baitLostQty > 0 ? `, ${outcome.baitLostNameTh} ${outcome.baitLostQty} ชิ้น` : ""} และ HP -${outcome.hpLoss}% (เหลือ HP ${outcome.hpAfter}%)`,
             bodyEn: `A fierce gust blew your gear away! Lost ${outcome.coinLoss.toLocaleString()} Coins${outcome.baitLostQty > 0 ? `, ${outcome.baitLostQty} ${outcome.baitLostNameEn}` : ""}, and -${outcome.hpLoss}% HP (${outcome.hpAfter}% left).`
+          }
+        : kind === "bird"
+        ? {
+            titleTh: "🐦 นกอึใส่หัว!",
+            titleEn: "🐦 Unlucky Bird Drop!",
+            bodyTh: `เจ้านกบินผ่านแล้วทิ้งระเบิดสีขาวลงกลางหัวเต็มๆ! ค่าทิชชู่ล้างหัว ${outcome.coinLoss.toLocaleString()} Coins และ HP -${outcome.hpLoss}% (คงเหลือ ${outcome.coinsAfter.toLocaleString()} Coins, HP ${outcome.hpAfter}%)`,
+            bodyEn: `A bird flew overhead and dropped a white surprise right on your head! Spent ${outcome.coinLoss.toLocaleString()} Coins on tissues and -${outcome.hpLoss}% HP (${outcome.coinsAfter.toLocaleString()} Coins, ${outcome.hpAfter}% HP left).`
           }
         : {
             titleTh: "🦆 ฝูงเป็ดซิ่งยกก๊ก!",
@@ -435,7 +540,7 @@ window.FishingDisasters = (function () {
     // Play the piranha/nuisance bell sound immediately on dim intro scene
     playTracked("combat/nuisance_catch.mp3", "alerts", { duck: true, volume: 1.05 });
 
-    // Announce surprise intro via ScreenReader at 0.7s (clear of bell attack)
+    // Announce surprise intro via ScreenReader at INTRO_ANNOUNCE_MS (0.55s, clear of bell attack)
     timers.push(setTimeout(() => {
       if (!active) return;
       const introSpeech = txt("โอ๊ะ เกิดเหตุไม่คาดคิด!", "Oh! Something unexpected happened!");
@@ -493,13 +598,18 @@ window.FishingDisasters = (function () {
 
       const startMs = performance.now();
       const ctx = canvas.getContext("2d");
-      const step = (now) => {
-        if (!active || !canvas.isConnected) return;
-        const elapsedSec = (now - startMs) * 0.001;
-        if (ctx) drawScene(ctx, canvas.width, canvas.height, kind, reduceMotion ? 1.5 : elapsedSec);
+      if (reduceMotion) {
+        // Static clear frame with no shake/looping RAF when Reduce Motion is enabled
+        if (ctx) drawScene(ctx, canvas.width, canvas.height, kind, kind === "bird" ? 2.05 : 1.5, true);
+      } else {
+        const step = (now) => {
+          if (!active || !canvas.isConnected) return;
+          const elapsedSec = (now - startMs) * 0.001;
+          if (ctx) drawScene(ctx, canvas.width, canvas.height, kind, elapsedSec, false);
+          rafId = requestAnimationFrame(step);
+        };
         rafId = requestAnimationFrame(step);
-      };
-      rafId = requestAnimationFrame(step);
+      }
 
       timers.push(setTimeout(() => {
         cleanup();
@@ -537,7 +647,7 @@ window.FishingDisasters = (function () {
     r.isUnlockPaused = true;
     r.lockoutUntil = Date.now() + 2400;
 
-    const kinds = ["flood", "gust", "quack"];
+    const kinds = ["flood", "gust", "quack", "bird"];
     const picked = kinds[Math.floor(Math.random() * kinds.length)];
     // Brief breath after catch banner before disaster strikes (locked to prevent casting over it)
     timers.push(setTimeout(() => {
