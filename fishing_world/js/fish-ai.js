@@ -106,6 +106,16 @@ window.FishAI = (function () {
         else if (f.rarityTier >= 4) weight *= 1.85;
       }
 
+      const isBossOrSub =
+        f.id === "emerald_leviathan" ||
+        f.id === "abyss_gargoyle" ||
+        f.id === "storm_leviathan" ||
+        f.id === "thunder_shark" ||
+        f.id === "solaris_emperor";
+      if (isBossOrSub && window.GameState && typeof GameState.getAccessoryBuffs === "function") {
+        const bb = Number(GameState.getAccessoryBuffs().bossBiteMult) || 1.0;
+        if (bb > 1.0) weight *= bb;
+      }
       return { fish: f, weight };
     });
 

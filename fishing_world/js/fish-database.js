@@ -1143,6 +1143,56 @@ window.FishingDB = (function () {
       });
       return out;
     })(),
-    getCatBottom: (id) => (window.FishingDB && window.FishingDB.CAT_BOTTOMS.find((b) => b.id === id)) || null
+    getCatBottom: (id) => (window.FishingDB && window.FishingDB.CAT_BOTTOMS.find((b) => b.id === id)) || null,
+    CAT_SHOES: (function () {
+      const PRICE_COINS = 24999;
+      const PRICE_TOKENS = 99;
+      const defs = [
+        // 1. Reduce 4 pest fish encounters -25% (4 pairs)
+        { id: "catshoe_offcloud", brand: "OFF-Cloud", pattern: "cloud", hex: "#f8fafc", accent: "#38bdf8", sole: "#e0f2fe", buff: { type: "pest_fish_reduce", value: 0.25 }, nameTh: "รองเท้า OFF-Cloud (ขาว-ฟ้าเมฆ)", nameEn: "OFF-Cloud Sneakers (White-Sky)", buffTh: "ลดการเจอปลาป่วน 4 ประเภท 25%", buffEn: "Pest fish encounters -25%" },
+        { id: "catshoe_abidas", brand: "ABIDAS", pattern: "stripes", hex: "#0f172a", accent: "#facc15", sole: "#f8fafc", buff: { type: "pest_fish_reduce", value: 0.25 }, nameTh: "รองเท้า ABIDAS (ดำ-ทอง 3 แถบ)", nameEn: "ABIDAS 3-Stripe (Black-Gold)", buffTh: "ลดการเจอปลาป่วน 4 ประเภท 25%", buffEn: "Pest fish encounters -25%" },
+        { id: "catshoe_mikeair", brand: "MIKE Air", pattern: "bolt", hex: "#dc2626", accent: "#f8fafc", sole: "#fef2f2", buff: { type: "pest_fish_reduce", value: 0.25 }, nameTh: "รองเท้า MIKE Air (แดง-ขาว สายฟ้าแมว)", nameEn: "MIKE Air Cat-Bolt (Red-White)", buffTh: "ลดการเจอปลาป่วน 4 ประเภท 25%", buffEn: "Pest fish encounters -25%" },
+        { id: "catshoe_pumaw", brand: "PUMAW", pattern: "paw", hex: "#fb7185", accent: "#fef3c7", sole: "#ffffff", buff: { type: "pest_fish_reduce", value: 0.25 }, nameTh: "รองเท้า PUMAW (ชมพู-ครีม อุ้งเท้าเหมียว)", nameEn: "PUMAW Paw-Sprint (Pink-Cream)", buffTh: "ลดการเจอปลาป่วน 4 ประเภท 25%", buffEn: "Pest fish encounters -25%" },
+        // 2. Reduce travel hazards -10% (4 pairs)
+        { id: "catshoe_columbo", brand: "COLUMBO", pattern: "trail", hex: "#14532d", accent: "#f97316", sole: "#e7e5e4", buff: { type: "travel_hazard_reduce", value: 0.1 }, nameTh: "รองเท้า COLUMBO (เขียวป่า-ส้ม เดินป่า)", nameEn: "COLUMBO Trail (Forest-Orange)", buffTh: "ลดการเจอตัวป่วนระหว่างเดินทาง 10%", buffEn: "Travel hazards -10%" },
+        { id: "catshoe_ozuka", brand: "O-ZUKA Meow", pattern: "tiger", hex: "#facc15", accent: "#1e293b", sole: "#fefce8", buff: { type: "travel_hazard_reduce", value: 0.1 }, nameTh: "รองเท้า O-ZUKA Meow (เหลือง-ดำ ลายเสือ)", nameEn: "O-ZUKA Meow Tiger (Yellow-Black)", buffTh: "ลดการเจอตัวป่วนระหว่างเดินทาง 10%", buffEn: "Travel hazards -10%" },
+        { id: "catshoe_southback", brand: "SOUTH-BACK", pattern: "stripes", hex: "#1e3a8a", accent: "#cbd5e1", sole: "#f1f5f9", buff: { type: "travel_hazard_reduce", value: 0.1 }, nameTh: "รองเท้า SOUTH-BACK (กรมท่า-เทาเงิน)", nameEn: "SOUTH-BACK Trek (Navy-Silver)", buffTh: "ลดการเจอตัวป่วนระหว่างเดินทาง 10%", buffEn: "Travel hazards -10%" },
+        { id: "catshoe_hokapok", brand: "HOKA-POK", pattern: "cloud", hex: "#6d28d9", accent: "#34d399", sole: "#ffffff", buff: { type: "travel_hazard_reduce", value: 0.1 }, nameTh: "รองเท้า HOKA-POK (ม่วง-มิ้นต์ พื้นนุ่ม)", nameEn: "HOKA-POK Cushion (Purple-Mint)", buffTh: "ลดการเจอตัวป่วนระหว่างเดินทาง 10%", buffEn: "Travel hazards -10%" },
+        // 3. Boss & sub-boss bite chance +20% (4 pairs)
+        { id: "catshoe_meowsuka", brand: "MEOW-SUKA", pattern: "scale", hex: "#eab308", accent: "#dc2626", sole: "#fffbeb", buff: { type: "boss_bite_bonus", value: 0.2 }, nameTh: "รองเท้า MEOW-SUKA Dragon (ทอง-แดง)", nameEn: "MEOW-SUKA Dragon (Gold-Red)", buffTh: "เพิ่มโอกาสกินเหยื่อบอส/รองบอสทุกตัว +20%", buffEn: "All boss & sub-boss bite +20%" },
+        { id: "catshoe_adiduck", brand: "ADIDUCK", pattern: "stripes", hex: "#0284c7", accent: "#fde047", sole: "#f0f9ff", buff: { type: "boss_bite_bonus", value: 0.2 }, nameTh: "รองเท้า ADIDUCK Gold (ฟ้าน้ำทะเล-ทอง)", nameEn: "ADIDUCK Gold (Ocean-Gold)", buffTh: "เพิ่มโอกาสกินเหยื่อบอส/รองบอสทุกตัว +20%", buffEn: "All boss & sub-boss bite +20%" },
+        { id: "catshoe_naikaew", brand: "NAI-KAEW", pattern: "bolt", hex: "#1d4ed8", accent: "#38bdf8", sole: "#eff6ff", buff: { type: "boss_bite_bonus", value: 0.2 }, nameTh: "รองเท้า NAI-KAEW Bolt (น้ำเงิน-ฟ้าสายฟ้า)", nameEn: "NAI-KAEW Bolt (Royal-Cyan)", buffTh: "เพิ่มโอกาสกินเหยื่อบอส/รองบอสทุกตัว +20%", buffEn: "All boss & sub-boss bite +20%" },
+        { id: "catshoe_offsolaris", brand: "OFF-Solaris", pattern: "scale", hex: "#0f172a", accent: "#f97316", sole: "#fef3c7", buff: { type: "boss_bite_bonus", value: 0.2 }, nameTh: "รองเท้า OFF-Solaris (ดำ-ส้มสุริยัน)", nameEn: "OFF-Solaris (Obsidian-Solar)", buffTh: "เพิ่มโอกาสกินเหยื่อบอส/รองบอสทุกตัว +20%", buffEn: "All boss & sub-boss bite +20%" }
+      ];
+      return defs.map((d) => ({
+        ...d,
+        price: PRICE_COINS,
+        tokenCost: PRICE_TOKENS,
+        name: d.nameTh
+      }));
+    })(),
+    getCatShoe: (id) => (window.FishingDB && window.FishingDB.CAT_SHOES.find((s) => s.id === id)) || null,
+    CAT_COLLARS: (function () {
+      const PRICE_COINS = 29999;
+      const PRICE_TOKENS = 129;
+      const defs = [
+        // 1. Reduce pest fish -15% (2 collars)
+        { id: "catcollar_ruby_bell", charm: "bell", hex: "#dc2626", accent: "#facc15", buff: { type: "pest_fish_reduce", value: 0.15 }, nameTh: "ปลอกคอกระดิ่งทองแดง", nameEn: "Ruby Bell Collar", buffTh: "ลดการเจอปลาป่วน 15%", buffEn: "Pest fish encounters -15%" },
+        { id: "catcollar_thunder_ribbon", charm: "bolt", hex: "#1e293b", accent: "#38bdf8", buff: { type: "pest_fish_reduce", value: 0.15 }, nameTh: "ปลอกคอริบบิ้นสายฟ้า", nameEn: "Thunder Ribbon Collar", buffTh: "ลดการเจอปลาป่วน 15%", buffEn: "Pest fish encounters -15%" },
+        // 2. Shrine Great Fortune chance +25% (2 collars)
+        { id: "catcollar_shrine_blessing", charm: "bow", hex: "#b91c1c", accent: "#fef3c7", charmColor: "#facc15", buff: { type: "shrine_great_bonus", value: 0.25 }, nameTh: "ปลอกคอศาลเจ้ามงคล", nameEn: "Shrine Blessing Collar", buffTh: "เพิ่มโอกาสเซียมซีดีมากที่ศาลเจ้า +25%", buffEn: "Shrine Great Fortune +25%" },
+        { id: "catcollar_star_fortune", charm: "star", hex: "#6d28d9", accent: "#fde047", buff: { type: "shrine_great_bonus", value: 0.25 }, nameTh: "ปลอกคอบัตรพรดารา", nameEn: "Star Fortune Collar", buffTh: "เพิ่มโอกาสเซียมซีดีมากที่ศาลเจ้า +25%", buffEn: "Shrine Great Fortune +25%" },
+        // 3. Lucky Meow Shake Booth kitty win chance +20% (2 collars)
+        { id: "catcollar_pastel_paw", charm: "paw", hex: "#f472b6", accent: "#fef3c7", buff: { type: "kitty_win_bonus", value: 0.2 }, nameTh: "ปลอกคออุ้งเท้าพาสเทล", nameEn: "Pastel Paw Collar", buffTh: "เพิ่มโอกาสเขย่าได้น้องเหมียว +20%", buffEn: "Lucky Kitty chance +20%" },
+        { id: "catcollar_lucky_jade", charm: "bell", hex: "#0f766e", accent: "#6ee7b7", charmColor: "#fde047", buff: { type: "kitty_win_bonus", value: 0.2 }, nameTh: "ปลอกคอมรกตนำโชค", nameEn: "Lucky Jade Collar", buffTh: "เพิ่มโอกาสเขย่าได้น้องเหมียว +20%", buffEn: "Lucky Kitty chance +20%" }
+      ];
+      return defs.map((d) => ({
+        ...d,
+        price: PRICE_COINS,
+        tokenCost: PRICE_TOKENS,
+        name: d.nameTh
+      }));
+    })(),
+    getCatCollar: (id) => (window.FishingDB && window.FishingDB.CAT_COLLARS.find((c) => c.id === id)) || null
   };
 })();

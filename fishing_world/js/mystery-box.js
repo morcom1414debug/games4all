@@ -905,7 +905,11 @@ window.MysteryBox = (function () {
         return;
       }
 
-      const isCatWin = Math.random() < CAT_WIN_CHANCE;
+      const kittyMult =
+        window.GameState && typeof GameState.getAccessoryBuffs === "function"
+          ? Math.max(1.0, Number(GameState.getAccessoryBuffs().kittyWinMult) || 1.0)
+          : 1.0;
+      const isCatWin = Math.random() < Math.min(0.6, CAT_WIN_CHANCE * kittyMult);
       const nextCount = q.unlimited ? q.count : Math.min(MAX_DAILY_SHAKES, q.count + 1);
       if (!q.unlimited) {
         GameState.profile.mysteryBoxDaily = {

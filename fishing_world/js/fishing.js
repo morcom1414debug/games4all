@@ -439,7 +439,7 @@
         : isAbyss || isEclipseBoss
         ? bait.id === "golden_bait"
         : bait.targets.includes(r.activeFish.id) || bait.id === "golden_bait";
-      const passChance = isEclipseBait
+      const rawPassChance = isEclipseBait
         ? isEclipseBoss && r.castLevel === 3
           ? 0.65
           : 1.0
@@ -468,6 +468,14 @@
         : likesBait
         ? 0.12
         : 0.6;
+      const bossBiteMult =
+        (isAbyss || isEclipseBoss) && likesBait && window.GameState && typeof GameState.getAccessoryBuffs === "function"
+          ? Math.max(1.0, Number(GameState.getAccessoryBuffs().bossBiteMult) || 1.0)
+          : 1.0;
+      const passChance =
+        bossBiteMult > 1.0 && rawPassChance < 1.0
+          ? Math.max(0.05, 1 - Math.min(0.95, (1 - rawPassChance) * bossBiteMult))
+          : rawPassChance;
       const allowSkip = isAbyss || isEclipseBait || (r.baitSkipCount || 0) < 2;
 
       if (allowSkip && Math.random() < passChance) {

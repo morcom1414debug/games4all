@@ -1283,6 +1283,147 @@ window.ItemArt = (function () {
     ctx.restore();
   }
 
+  function createCatCollarPreviewCanvas(item, width = 132, height = 74) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    canvas.setAttribute("aria-hidden", "true");
+    const ctx = canvas.getContext("2d");
+    if (!ctx || !item) return canvas;
+
+    const bg = ctx.createLinearGradient(0, 0, 0, height);
+    bg.addColorStop(0, "#1e293b");
+    bg.addColorStop(1, "#0f172a");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, width, height);
+
+    if (window.CatData && typeof CatData.drawCat === "function") {
+      const sampleCat =
+        (window.GameState && GameState.profile && GameState.profile.catPet && GameState.profile.catPet.petCat) ||
+        { breedId: "siamese", colorId: "cream_seal" };
+      CatData.drawCat(ctx, width * 0.48, height * 0.92, sampleCat, {
+        scale: 1.18,
+        mood: "happy",
+        collarId: item.id,
+        skipOwnerCheck: true
+      });
+    }
+    return canvas;
+  }
+
+  function resolveAvatarShoe(av) {
+    const id = av && av.catShoeId;
+    if (!id) return null;
+    if (window.GameState && GameState.profile && av === GameState.profile.avatar) {
+      const owned = Array.isArray(GameState.profile.ownedCatShoes) ? GameState.profile.ownedCatShoes : [];
+      if (!owned.includes(id)) return null;
+    }
+    return window.FishingDB && typeof FishingDB.getCatShoe === "function"
+      ? FishingDB.getCatShoe(id)
+      : null;
+  }
+
+  function drawSneakerAt(ctx, x, y, w, h, shoe, fallbackHex) {
+    if (!ctx) return;
+    if (!shoe) {
+      ctx.fillStyle = fallbackHex || "#334155";
+      ctx.fillRect(x, y, w, h);
+      return;
+    }
+    ctx.save();
+    ctx.translate(x, y);
+    // Athletic midsole/sole
+    const soleH = Math.max(1.4, h * 0.36);
+    ctx.fillStyle = shoe.sole || "#f8fafc";
+    ctx.beginPath();
+    ctx.roundRect(-0.5, h - soleH, w + 1.4, soleH + 0.4, Math.min(2, soleH / 2));
+    ctx.fill();
+    // Upper sneaker silhouette
+    ctx.fillStyle = shoe.hex || "#1e293b";
+    ctx.beginPath();
+    ctx.roundRect(0, -h * 0.15, w + 0.8, h - soleH + h * 0.25, [2.5, 4, 1, 1]);
+    ctx.fill();
+    // Pattern accent on side
+    ctx.strokeStyle = shoe.accent || "#facc15";
+    ctx.fillStyle = shoe.accent || "#facc15";
+    ctx.lineWidth = Math.max(0.8, h * 0.16);
+    ctx.lineCap = "round";
+    if (shoe.pattern === "stripes" || shoe.pattern === "tiger") {
+      [0.3, 0.5, 0.7].forEach((f) => {
+        ctx.beginPath();
+        ctx.moveTo(w * f - 0.5, h * 0.1);
+        ctx.lineTo(w * f + 1.0, h - soleH - 0.2);
+        ctx.stroke();
+      });
+    } else if (shoe.pattern === "bolt") {
+      ctx.beginPath();
+      ctx.moveTo(w * 0.22, h * 0.45);
+      ctx.lineTo(w * 0.55, h * 0.22);
+      ctx.lineTo(w * 0.48, h * 0.48);
+      ctx.lineTo(w * 0.82, h * 0.28);
+      ctx.stroke();
+    } else if (shoe.pattern === "cloud") {
+      [0.25, 0.52, 0.78].forEach((f) => {
+        ctx.beginPath();
+        ctx.arc(w * f, h - soleH * 0.45, Math.max(0.65, soleH * 0.3), 0, Math.PI * 2);
+        ctx.fill();
+      });
+    } else if (shoe.pattern === "paw") {
+      ctx.beginPath();
+      ctx.arc(w * 0.58, h * 0.34, Math.max(0.9, h * 0.19), 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(w * 0.18, h * 0.42);
+      ctx.quadraticCurveTo(w * 0.55, h * 0.05, w * 0.88, h * 0.45);
+      ctx.stroke();
+    }
+    // Outline for crisp silhouette at small scale
+    ctx.strokeStyle = "rgba(15, 23, 42, 0.35)";
+    ctx.lineWidth = 0.6;
+    ctx.beginPath();
+    ctx.roundRect(0, -h * 0.15, w + 0.8, h + 0.2, 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function createCatShoePreviewCanvas(item, width = 132, height = 74) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    canvas.setAttribute("aria-hidden", "true");
+    const ctx = canvas.getContext("2d");
+    if (!ctx || !item) return canvas;
+
+    const bg = ctx.createLinearGradient(0, 0, 0, height);
+    bg.addColorStop(0, "#1e293b");
+    bg.addColorStop(1, "#0f172a");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, width, height);
+
+    // Subtle floor shadow
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    ctx.beginPath();
+    ctx.ellipse(width * 0.5, height * 0.82, width * 0.38, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Back shoe (slightly higher & angled)
+    ctx.save();
+    ctx.translate(width * 0.22, height * 0.28);
+    ctx.rotate(-0.1);
+    drawSneakerAt(ctx, 0, 0, 56, 28, item, item.hex);
+    ctx.restore();
+
+    // Front hero shoe
+    ctx.save();
+    ctx.translate(width * 0.38, height * 0.36);
+    ctx.rotate(0.06);
+    drawSneakerAt(ctx, 0, 0, 62, 30, item, item.hex);
+    ctx.restore();
+
+    return canvas;
+  }
+
   function resolveAvatarBottom(av) {
     const id = av && av.catBottomId;
     if (!id) return null;
@@ -1403,13 +1544,18 @@ window.ItemArt = (function () {
         ctx.lineWidth = 0.7;
         ctx.stroke();
         if (showShoes) {
-          ctx.fillStyle = shoeHex;
-          ctx.beginPath();
-          ctx.roundRect(-ankW / 2 - 1.5, rem - 2.6, ankW + 4.4, 3.8, 2);
-          ctx.fill();
-          // Tiny strap/mary-jane accent
-          ctx.fillStyle = "rgba(255,255,255,0.35)";
-          ctx.fillRect(-ankW / 2 - 0.6, rem - 2.0, ankW + 2.0, 0.9);
+          const eqShoe = resolveAvatarShoe(av);
+          if (eqShoe) {
+            drawSneakerAt(ctx, -ankW / 2 - 1.6, rem - 3.0, ankW + 4.8, 4.4, eqShoe, shoeHex);
+          } else {
+            ctx.fillStyle = shoeHex;
+            ctx.beginPath();
+            ctx.roundRect(-ankW / 2 - 1.5, rem - 2.6, ankW + 4.4, 3.8, 2);
+            ctx.fill();
+            // Tiny strap/mary-jane accent
+            ctx.fillStyle = "rgba(255,255,255,0.35)";
+            ctx.fillRect(-ankW / 2 - 0.6, rem - 2.0, ankW + 2.0, 0.9);
+          }
         }
         ctx.restore();
       };
@@ -1484,8 +1630,8 @@ window.ItemArt = (function () {
           ctx.strokeRect(-legW / 2, 0, legW, legLen);
         }
         if (showShoes) {
-          ctx.fillStyle = shoeHex;
-          ctx.fillRect(-legW / 2 - 1.5, legLen - 2, legW + 2.5, 4);
+          const eqShoe = resolveAvatarShoe(av);
+          drawSneakerAt(ctx, -legW / 2 - 1.5, legLen - 2.6, legW + 3.0, eqShoe ? 4.8 : 4, eqShoe, shoeHex);
         }
         ctx.restore();
       };
@@ -2264,6 +2410,8 @@ window.ItemArt = (function () {
     resolveAvatarWristband,
     resolveAvatarCatEars,
     resolveAvatarBottom,
+    resolveAvatarShoe,
+    drawSneakerAt,
     drawAvatarLegs,
     drawWristbandOnWrist,
     drawCatShirtGraphic,
@@ -2271,6 +2419,8 @@ window.ItemArt = (function () {
     createCatWristbandPreviewCanvas,
     createCatEarsPreviewCanvas,
     createCatBottomPreviewCanvas,
+    createCatShoePreviewCanvas,
+    createCatCollarPreviewCanvas,
     createCelebrationCanvas,
     createMenuBackdropCanvas,
     drawRecycleBag,

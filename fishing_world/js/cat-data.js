@@ -374,6 +374,125 @@ window.CatData = (function () {
     drawCatLeg(-9, legSwing, true, legCol, pawCol);
     drawCatLeg(9, -legSwing, false, legCol, pawCol);
 
+    // ปลอกคอน้องเหมียว (แสดงเฉพาะแมวคู่หูของผู้เล่นทุกที่ หรือพรีวิวในร้านที่ส่ง opts.collarId — ไม่ไปโผล่บนแมวจร/แมวแจ็คพอต!)
+    (function drawEquippedCollar() {
+      const livePet =
+        window.GameState && GameState.profile && GameState.profile.catPet
+          ? GameState.profile.catPet.petCat
+          : null;
+      const isPlayerPartnerCat = Boolean(livePet && cat === livePet);
+      const collarId =
+        (opts && opts.collarId) ||
+        (cat && cat.collarId) ||
+        (isPlayerPartnerCat ? GameState.profile.catPet.collarId : null);
+      if (!collarId || !window.FishingDB || typeof FishingDB.getCatCollar !== "function") return;
+      // If using live player collar, verify ownership to block console spoofing
+      if (!opts.skipOwnerCheck && window.GameState && GameState.profile) {
+        const owned = Array.isArray(GameState.profile.ownedCatCollars) ? GameState.profile.ownedCatCollars : [];
+        if (!owned.includes(collarId)) return;
+      }
+      const collar = FishingDB.getCatCollar(collarId);
+      if (!collar) return;
+      ctx.save();
+      ctx.translate(9, -18.8);
+      // Curved woven collar band around the neck
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.45)";
+      ctx.lineWidth = 5.4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-9.5, -1.5);
+      ctx.quadraticCurveTo(1.5, 4.2, 11.5, -1.2);
+      ctx.stroke();
+
+      ctx.strokeStyle = collar.hex || "#dc2626";
+      ctx.lineWidth = 4.0;
+      ctx.beginPath();
+      ctx.moveTo(-9.2, -1.5);
+      ctx.quadraticCurveTo(1.5, 4.0, 11.2, -1.2);
+      ctx.stroke();
+
+      // Thin accent stitch
+      ctx.strokeStyle = collar.accent || "#facc15";
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(-8.2, -1.1);
+      ctx.quadraticCurveTo(1.5, 3.6, 10.2, -0.8);
+      ctx.stroke();
+
+      // Hanging charm right under chin
+      const cx = 3.2;
+      const cy = 4.2;
+      const cCol = collar.charmColor || collar.accent || "#facc15";
+      if (collar.charm === "bell") {
+        ctx.fillStyle = cCol;
+        ctx.strokeStyle = "rgba(15,23,42,0.5)";
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.arc(cx, cy + 0.6, 3.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Bell slit & shine
+        ctx.strokeStyle = "#78350f";
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(cx - 2.0, cy + 1.8);
+        ctx.lineTo(cx + 2.0, cy + 1.8);
+        ctx.stroke();
+        ctx.fillStyle = "rgba(255,255,255,0.75)";
+        ctx.beginPath();
+        ctx.arc(cx - 1.0, cy - 0.6, 0.9, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (collar.charm === "bow") {
+        ctx.fillStyle = collar.accent || "#fef3c7";
+        ctx.strokeStyle = "rgba(15,23,42,0.4)";
+        ctx.lineWidth = 0.6;
+        ctx.beginPath();
+        ctx.ellipse(cx - 3.0, cy, 2.8, 1.8, -0.25, 0, Math.PI * 2);
+        ctx.ellipse(cx + 3.0, cy, 2.8, 1.8, 0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = cCol;
+        ctx.beginPath();
+        ctx.arc(cx, cy + 0.4, 1.7, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (collar.charm === "star") {
+        ctx.fillStyle = cCol;
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const rad = i % 2 === 0 ? 3.5 : 1.5;
+          const a = (i * Math.PI) / 5 - Math.PI / 2;
+          const px = cx + Math.cos(a) * rad;
+          const py = cy + 0.5 + Math.sin(a) * rad;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else if (collar.charm === "bolt") {
+        ctx.fillStyle = cCol;
+        ctx.beginPath();
+        ctx.moveTo(cx + 1.0, cy - 2.6);
+        ctx.lineTo(cx - 2.0, cy + 0.8);
+        ctx.lineTo(cx + 0.2, cy + 0.8);
+        ctx.lineTo(cx - 1.2, cy + 3.8);
+        ctx.lineTo(cx + 2.2, cy + 0.0);
+        ctx.lineTo(cx + 0.0, cy + 0.0);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // Enamel paw charm
+        ctx.fillStyle = cCol;
+        ctx.beginPath();
+        ctx.arc(cx, cy + 0.7, 2.9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = collar.hex || "#f472b6";
+        ctx.beginPath();
+        ctx.arc(cx, cy + 1.3, 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    })();
+
     // หัวแมวทรงธรรมชาติ (มีแก้มและคาง ไม่กลมทื่อ)
     const hx = 11;
     const hy = -28;
