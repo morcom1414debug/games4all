@@ -3,23 +3,29 @@
  * 🌊🌪️🦆 ภัยพิบัติสุดฮา 3 แบบ (เกิดเฉพาะด่านปกติ 1-8 หลังจบรอบตกปลา)
  * - ไม่มีในท้าดวล, ด่านบอส 9-11, และตอนเดินทาง
  * - ไม่เกิดซ้อนในรอบเดียวกับตัวป่วนมินิเกม (maybeTriggerFishingRaid)
- * - คูลดาวน์ 12 รอบ • สุ่มปกติ 5% • การันตี (Pity) 20-26 รอบ
- * - Auto-return หลัง 7.2 วินาที (reduceMotion: 6.0 วินาที) พร้อมคืน Focus Mode บน PC
+ * - คูลดาวน์ 5 รอบ • สุ่มปกติ 12% • การันตี (Pity) 9-13 รอบ
+ * - ซีนเกริ่นนำสลัว 2.8 วินาที (reduceMotion: 2.3 วินาที) พร้อมเสียงกริ่งปิรันย่า (combat/nuisance_catch.mp3)
+ * - ซีนภัย 8.2 วินาที (reduceMotion: 6.8 วินาที) Auto-return พร้อมคืน Focus Mode บน PC
  */
 window.FishingDisasters = (function () {
   const COOLDOWN_ROUNDS = 5;
   const CHANCE_PER_ROUND = 0.12;
   const PITY_MIN = 9;
   const PITY_MAX = 13;
+  const INTRO_DURATION_MS = 2800;
+  const INTRO_REDUCED_MS = 2300;
+  const INTRO_ANNOUNCE_MS = 700;
   const SCENE_DURATION_MS = 8200;
   const REDUCED_DURATION_MS = 6800;
 
   let active = false;
+  let pendingTrigger = false;
   let cooldownRounds = 0;
   let dryRounds = 0;
   let nextPityTarget = PITY_MIN + Math.floor(Math.random() * (PITY_MAX - PITY_MIN + 1));
   let rafId = 0;
   let timers = [];
+  let activeAudioSources = [];
   let overlayEl = null;
 
   const BLOCKED_SPOTS = new Set(["duel_arena", "emerald_abyss", "tempest_maelstrom", "eclipse_trench"]);
@@ -42,15 +48,45 @@ window.FishingDisasters = (function () {
     }
   }
 
+  function stopActiveAudio() {
+    while (activeAudioSources.length) {
+      const src = activeAudioSources.pop();
+      try {
+        if (src && typeof src.stop === "function") src.stop();
+      } catch (e) {}
+    }
+  }
+
+  function playTracked(relPath, busName, opts) {
+    if (!window.AudioEngine || typeof AudioEngine.play !== "function" || !GameState.profile.settings.soundEnabled) return;
+    try {
+      const pr = AudioEngine.play(relPath, busName, opts);
+      if (pr && typeof pr.then === "function") {
+        pr.then((src) => {
+          if (src && typeof src.stop === "function") {
+            if (!active) {
+              try { src.stop(); } catch (e) {}
+            } else {
+              activeAudioSources.push(src);
+            }
+          }
+        }).catch(() => {});
+      }
+    } catch (e) {}
+  }
+
   function cleanup() {
     active = false;
+    pendingTrigger = false;
     clearTimers();
+    stopActiveAudio();
     if (overlayEl) {
       try { overlayEl.remove(); } catch (e) {}
       overlayEl = null;
     }
     if (window.GameState && GameState.round) {
       GameState.round.isUnlockPaused = false;
+      GameState.round.lockoutUntil = 0;
     }
   }
 
@@ -73,7 +109,8 @@ window.FishingDisasters = (function () {
   function applyDisasterOutcome(kind) {
     const p = GameState.profile;
     const curCoins = Math.max(0, Math.floor(Number(p.coins) || 0));
-    const curHp = typeof p.playerHp === "number" ? p.playerHp : 100;
+    const rawHp = Number(p.playerHp);
+    const curHp = Number.isFinite(rawHp) ? Math.max(0, rawHp) : 100;
     let coinLoss = 0;
     let hpLoss = 0;
     let baitLostNameTh = "";
@@ -117,76 +154,76 @@ window.FishingDisasters = (function () {
       baitLostNameTh,
       baitLostNameEn,
       coinsAfter: p.coins,
-      hpAfter: Math.round(p.playerHp)
+      hpAfter: Math.round(Number.isFinite(Number(p.playerHp)) ? Number(p.playerHp) : curHp)
     };
   }
 
   function playDisasterAudio(kind) {
     if (!window.AudioEngine || !GameState.profile.settings.soundEnabled) return;
-    AudioEngine.play("combat/warning.mp3", "alerts", { duck: true, volume: 1.15 });
+    playTracked("combat/warning.mp3", "alerts", { duck: true, volume: 1.35 });
     if (kind === "flood") {
       timers.push(setTimeout(() => {
         if (!active) return;
-        AudioEngine.play("combat/splash_big.mp3", "alerts", { duck: true, volume: 1.35 });
-        AudioEngine.play("environment/waterfall_amb.mp3", "environment", { volume: 1.05 });
+        playTracked("combat/splash_big.mp3", "alerts", { duck: true, volume: 1.5 });
+        playTracked("environment/waterfall_amb.mp3", "alerts", { volume: 1.5 });
       }, 650));
       timers.push(setTimeout(() => {
         if (!active) return;
-        AudioEngine.play("mystery/miss_flush.mp3", "alerts", { duck: true, volume: 1.25 });
+        playTracked("mystery/miss_flush.mp3", "alerts", { duck: true, volume: 1.5 });
       }, 2200));
       timers.push(setTimeout(() => {
         if (!active) return;
-        AudioEngine.play("mystery/miss_drop.mp3", "alerts", { duck: true, volume: 1.15 });
+        playTracked("mystery/miss_drop.mp3", "alerts", { duck: true, volume: 1.35 });
       }, 3300));
       timers.push(setTimeout(() => {
         if (!active) return;
-        AudioEngine.play("mystery/miss_descdrum.mp3", "alerts", { duck: true, volume: 1.2 });
+        playTracked("mystery/miss_descdrum.mp3", "alerts", { duck: true, volume: 1.35 });
       }, 3950));
     } else if (kind === "gust") {
       timers.push(setTimeout(() => {
         if (!active) return;
-        AudioEngine.play("environment/thunder.mp3", "alerts", { duck: true, volume: 1.3 });
-        AudioEngine.play("environment/wind.mp3", "environment", { volume: 1.1 });
+        playTracked("environment/thunder.mp3", "alerts", { duck: true, volume: 1.5 });
+        playTracked("environment/wind.mp3", "alerts", { volume: 1.5 });
       }, 650));
       timers.push(setTimeout(() => {
         if (!active) return;
-        AudioEngine.play("mystery/miss_drop.mp3", "alerts", { duck: true, volume: 1.2 });
+        playTracked("mystery/miss_drop.mp3", "alerts", { duck: true, volume: 1.35 });
       }, 2150));
       timers.push(setTimeout(() => {
         if (!active) return;
-        AudioEngine.play("mystery/boing.mp3", "alerts", { duck: true, volume: 1.15 });
+        playTracked("mystery/boing.mp3", "alerts", { duck: true, volume: 1.35 });
       }, 2800));
       timers.push(setTimeout(() => {
         if (!active) return;
-        AudioEngine.play("mystery/bonk.mp3", "alerts", { duck: true, volume: 1.15 });
+        playTracked("mystery/bonk.mp3", "alerts", { duck: true, volume: 1.35 });
       }, 3350));
       timers.push(setTimeout(() => {
         if (!active) return;
-        AudioEngine.play("mystery/miss_descdrum.mp3", "alerts", { duck: true, volume: 1.25 });
+        playTracked("mystery/miss_descdrum.mp3", "alerts", { duck: true, volume: 1.35 });
       }, 3900));
     } else {
       // Quack Stampede
       [650, 950, 1250, 1550].forEach((ms) => {
         timers.push(setTimeout(() => {
           if (!active) return;
-          AudioEngine.play("mystery/duck.mp3", "alerts", { duck: true, volume: 1.35 });
+          playTracked("mystery/duck.mp3", "alerts", { duck: true, volume: 1.5 });
         }, ms));
       });
       timers.push(setTimeout(() => {
         if (!active) return;
-        AudioEngine.play("mystery/bonk.mp3", "alerts", { duck: true, volume: 1.2 });
+        playTracked("mystery/bonk.mp3", "alerts", { duck: true, volume: 1.35 });
       }, 1950));
       timers.push(setTimeout(() => {
         if (!active) return;
-        AudioEngine.play("mystery/boing.mp3", "alerts", { duck: true, volume: 1.15 });
+        playTracked("mystery/boing.mp3", "alerts", { duck: true, volume: 1.35 });
       }, 2400));
       timers.push(setTimeout(() => {
         if (!active) return;
-        AudioEngine.play("mystery/miss_descdrum.mp3", "alerts", { duck: true, volume: 1.25 });
+        playTracked("mystery/miss_descdrum.mp3", "alerts", { duck: true, volume: 1.35 });
       }, 3050));
       timers.push(setTimeout(() => {
         if (!active) return;
-        AudioEngine.play("event/applause.mp3", "alerts", { duck: true, volume: 1.0 });
+        playTracked("event/applause.mp3", "alerts", { duck: true, volume: 1.25 });
       }, 3850));
     }
   }
@@ -325,14 +362,16 @@ window.FishingDisasters = (function () {
     }
     const validKind = kind === "flood" || kind === "gust" || kind === "quack" ? kind : "flood";
     kind = validKind;
+    const reduceMotion = !!(GameState.profile.settings && GameState.profile.settings.reduceMotion);
+    const introMs = reduceMotion ? INTRO_REDUCED_MS : INTRO_DURATION_MS;
+    const totalMs = reduceMotion ? REDUCED_DURATION_MS : SCENE_DURATION_MS;
+
     active = true;
     if (window.GameState && GameState.round) {
       GameState.round.isUnlockPaused = true;
-      GameState.round.lockoutUntil = Date.now() + SCENE_DURATION_MS + 600;
+      GameState.round.lockoutUntil = Date.now() + introMs + totalMs + 600;
     }
 
-    const reduceMotion = !!(GameState.profile.settings && GameState.profile.settings.reduceMotion);
-    const totalMs = reduceMotion ? REDUCED_DURATION_MS : SCENE_DURATION_MS;
     const outcome = applyDisasterOutcome(kind);
 
     const meta =
@@ -357,78 +396,124 @@ window.FishingDisasters = (function () {
             bodyEn: `A flock of ducks stampeded across your spot! Lost ${outcome.coinLoss.toLocaleString()} Coins and -${outcome.hpLoss}% HP (${outcome.coinsAfter.toLocaleString()} Coins, ${outcome.hpAfter}% HP left).`
           };
 
+    // Use role="dialog" + aria-live="off" and aria-hidden on inner content so SR never double-announces
     const ov = document.createElement("div");
     ov.className = "modal-overlay";
-    ov.setAttribute("role", "alertdialog");
-    ov.setAttribute("aria-modal", "true");
+    ov.setAttribute("role", "dialog");
+    ov.setAttribute("aria-live", "off");
+    ov.setAttribute("aria-label", txt("เกิดเหตุไม่คาดคิด", "Unexpected event"));
     ov.style.zIndex = "10030";
+    ov.style.background = "rgba(10, 15, 28, 0.88)";
+    ov.style.transition = "background 0.35s ease";
 
     const box = document.createElement("div");
     box.className = "modal-content";
+    box.setAttribute("aria-hidden", "true");
     box.style.maxWidth = "520px";
     box.style.textAlign = "center";
+    box.style.background = "rgba(15, 23, 42, 0.92)";
+    box.style.color = "#f8fafc";
+    box.style.border = "1px solid rgba(148, 163, 184, 0.25)";
 
-    const h2 = document.createElement("h2");
-    h2.textContent = txt(meta.titleTh, meta.titleEn);
-    h2.style.marginTop = "0";
-    box.appendChild(h2);
+    const introIcon = document.createElement("div");
+    introIcon.textContent = "❓";
+    introIcon.style.fontSize = "3rem";
+    introIcon.style.marginBottom = "0.5rem";
+    box.appendChild(introIcon);
 
-    const canvas = document.createElement("canvas");
-    canvas.width = 460;
-    canvas.height = 200;
-    canvas.setAttribute("aria-hidden", "true");
-    canvas.style.width = "100%";
-    canvas.style.borderRadius = "12px";
-    canvas.style.display = "block";
-    box.appendChild(canvas);
-
-    const desc = document.createElement("p");
-    desc.textContent = txt(meta.bodyTh, meta.bodyEn);
-    desc.style.fontSize = "1.02rem";
-    desc.style.margin = "0.75rem 0 0";
-    box.appendChild(desc);
-
-    const hint = document.createElement("small");
-    hint.textContent = txt("กำลังกลับไปตกปลาอัตโนมัติ...", "Returning to fishing automatically...");
-    hint.style.opacity = "0.8";
-    box.appendChild(hint);
+    const introTitle = document.createElement("h2");
+    introTitle.textContent = txt("เกิดเหตุไม่คาดคิด!", "Something unexpected happened!");
+    introTitle.style.margin = "0";
+    introTitle.style.fontSize = "1.45rem";
+    introTitle.style.color = "#fde68a";
+    box.appendChild(introTitle);
 
     ov.appendChild(box);
     document.body.appendChild(ov);
     overlayEl = ov;
 
-    playDisasterAudio(kind);
+    // Play the piranha/nuisance bell sound immediately on dim intro scene
+    playTracked("combat/nuisance_catch.mp3", "alerts", { duck: true, volume: 1.05 });
 
-    // Announce full result clearly after initial warning alarm
+    // Announce surprise intro via ScreenReader at 0.7s (clear of bell attack)
     timers.push(setTimeout(() => {
       if (!active) return;
-      if (window.ScreenReader && typeof ScreenReader.announceResult === "function") {
-        ScreenReader.announceResult(`${txt(meta.titleTh, meta.titleEn)} ${txt(meta.bodyTh, meta.bodyEn)}`);
+      const introSpeech = txt("โอ๊ะ เกิดเหตุไม่คาดคิด!", "Oh! Something unexpected happened!");
+      if (window.ScreenReader && typeof ScreenReader.announceAlert === "function") {
+        ScreenReader.announceAlert(introSpeech);
+      } else if (window.ScreenReader && typeof ScreenReader.announceResult === "function") {
+        ScreenReader.announceResult(introSpeech);
       }
-    }, 1200));
+    }, INTRO_ANNOUNCE_MS));
 
-    const startMs = performance.now();
-    const ctx = canvas.getContext("2d");
-    const step = (now) => {
-      if (!active || !canvas.isConnected) return;
-      const elapsedSec = (now - startMs) * 0.001;
-      if (ctx) drawScene(ctx, canvas.width, canvas.height, kind, reduceMotion ? 1.5 : elapsedSec);
-      rafId = requestAnimationFrame(step);
-    };
-    rafId = requestAnimationFrame(step);
-
+    // Phase 2: Enter the actual disaster scene after introMs
     timers.push(setTimeout(() => {
-      cleanup();
-      if (window.UI && typeof UI.render === "function") UI.render();
-      if (window.UI && typeof UI.restoreFishingFocus === "function") UI.restoreFishingFocus();
-      else if (window.UI && typeof UI.enterFocusMode === "function") UI.enterFocusMode(false);
-    }, totalMs));
+      if (!active || !box.isConnected) return;
+
+      ov.style.background = "";
+      box.style.background = "";
+      box.style.color = "";
+      box.style.border = "";
+      box.innerHTML = "";
+
+      const h2 = document.createElement("h2");
+      h2.textContent = txt(meta.titleTh, meta.titleEn);
+      h2.style.marginTop = "0";
+      box.appendChild(h2);
+
+      const canvas = document.createElement("canvas");
+      canvas.width = 460;
+      canvas.height = 200;
+      canvas.setAttribute("aria-hidden", "true");
+      canvas.style.width = "100%";
+      canvas.style.borderRadius = "12px";
+      canvas.style.display = "block";
+      box.appendChild(canvas);
+
+      const desc = document.createElement("p");
+      desc.textContent = txt(meta.bodyTh, meta.bodyEn);
+      desc.style.fontSize = "1.02rem";
+      desc.style.margin = "0.75rem 0 0";
+      box.appendChild(desc);
+
+      const hint = document.createElement("small");
+      hint.textContent = txt("กำลังกลับไปตกปลาอัตโนมัติ...", "Returning to fishing automatically...");
+      hint.style.opacity = "0.8";
+      box.appendChild(hint);
+
+      playDisasterAudio(kind);
+
+      // Announce full result EXACTLY ONCE after initial warning alarm
+      timers.push(setTimeout(() => {
+        if (!active) return;
+        if (window.ScreenReader && typeof ScreenReader.announceResult === "function") {
+          ScreenReader.announceResult(`${txt(meta.titleTh, meta.titleEn)} ${txt(meta.bodyTh, meta.bodyEn)}`);
+        }
+      }, 1200));
+
+      const startMs = performance.now();
+      const ctx = canvas.getContext("2d");
+      const step = (now) => {
+        if (!active || !canvas.isConnected) return;
+        const elapsedSec = (now - startMs) * 0.001;
+        if (ctx) drawScene(ctx, canvas.width, canvas.height, kind, reduceMotion ? 1.5 : elapsedSec);
+        rafId = requestAnimationFrame(step);
+      };
+      rafId = requestAnimationFrame(step);
+
+      timers.push(setTimeout(() => {
+        cleanup();
+        if (window.UI && typeof UI.render === "function") UI.render();
+        if (window.UI && typeof UI.restoreFishingFocus === "function") UI.restoreFishingFocus();
+        else if (window.UI && typeof UI.enterFocusMode === "function") UI.enterFocusMode(false);
+      }, totalMs));
+    }, introMs));
 
     return true;
   }
 
   function maybeTriggerAfterCatch(raidTriggered) {
-    if (active || raidTriggered) return false;
+    if (active || pendingTrigger || raidTriggered) return false;
     const p = GameState.profile;
     const r = GameState.round;
     if (!p || !r || r.duel || BLOCKED_SPOTS.has(p.spotId)) return false;
@@ -448,11 +533,22 @@ window.FishingDisasters = (function () {
     nextPityTarget = rollNextPity();
     cooldownRounds = COOLDOWN_ROUNDS;
 
+    pendingTrigger = true;
+    r.isUnlockPaused = true;
+    r.lockoutUntil = Date.now() + 2400;
+
     const kinds = ["flood", "gust", "quack"];
     const picked = kinds[Math.floor(Math.random() * kinds.length)];
-    // Brief breath after catch banner before disaster strikes
+    // Brief breath after catch banner before disaster strikes (locked to prevent casting over it)
     timers.push(setTimeout(() => {
-      if (GameState.round.duel || isAnyModalBlocking()) {
+      pendingTrigger = false;
+      const rr = GameState.round;
+      const pp = GameState.profile;
+      if (!rr || !pp || rr.duel || BLOCKED_SPOTS.has(pp.spotId) || isAnyModalBlocking() || (rr.phase && rr.phase !== "idle")) {
+        if (rr && !active) {
+          rr.isUnlockPaused = false;
+          rr.lockoutUntil = 0;
+        }
         return;
       }
       trigger(picked, true);

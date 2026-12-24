@@ -134,7 +134,7 @@ window.UI = (function () {
   let pendingMaintWarnedId = null;
   let pendingMaintOneMinId = null;
 
-  const APP_VERSION = "20261222n";
+  const APP_VERSION = "20261224q";
 
   function compareAppVersion(a, b) {
     const parse = (v) => {
