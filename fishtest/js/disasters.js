@@ -7,12 +7,12 @@
  * - Auto-return หลัง 7.2 วินาที (reduceMotion: 6.0 วินาที) พร้อมคืน Focus Mode บน PC
  */
 window.FishingDisasters = (function () {
-  const COOLDOWN_ROUNDS = 12;
-  const CHANCE_PER_ROUND = 0.05;
-  const PITY_MIN = 20;
-  const PITY_MAX = 26;
-  const SCENE_DURATION_MS = 7200;
-  const REDUCED_DURATION_MS = 6000;
+  const COOLDOWN_ROUNDS = 5;
+  const CHANCE_PER_ROUND = 0.12;
+  const PITY_MIN = 9;
+  const PITY_MAX = 13;
+  const SCENE_DURATION_MS = 8200;
+  const REDUCED_DURATION_MS = 6800;
 
   let active = false;
   let cooldownRounds = 0;
@@ -123,51 +123,71 @@ window.FishingDisasters = (function () {
 
   function playDisasterAudio(kind) {
     if (!window.AudioEngine || !GameState.profile.settings.soundEnabled) return;
-    AudioEngine.play("combat/warning.mp3", "alerts", { duck: true, volume: 0.95 });
+    AudioEngine.play("combat/warning.mp3", "alerts", { duck: true, volume: 1.15 });
     if (kind === "flood") {
       timers.push(setTimeout(() => {
         if (!active) return;
-        AudioEngine.play("combat/splash_big.mp3", "alerts", { duck: true, volume: 1.0 });
-        AudioEngine.play("environment/waterfall_amb.mp3", "environment", { volume: 0.9 });
+        AudioEngine.play("combat/splash_big.mp3", "alerts", { duck: true, volume: 1.35 });
+        AudioEngine.play("environment/waterfall_amb.mp3", "environment", { volume: 1.05 });
       }, 650));
       timers.push(setTimeout(() => {
         if (!active) return;
-        AudioEngine.play("mystery/miss_flush.mp3", "alerts", { duck: true, volume: 1.0 });
-      }, 2400));
-    } else if (kind === "gust") {
-      timers.push(setTimeout(() => {
-        if (!active) return;
-        AudioEngine.play("environment/thunder.mp3", "alerts", { duck: true, volume: 0.95 });
-        AudioEngine.play("environment/wind.mp3", "environment", { volume: 0.95 });
-      }, 650));
-      timers.push(setTimeout(() => {
-        if (!active) return;
-        AudioEngine.play("mystery/miss_drop.mp3", "alerts", { duck: true, volume: 0.95 });
+        AudioEngine.play("mystery/miss_flush.mp3", "alerts", { duck: true, volume: 1.25 });
       }, 2200));
       timers.push(setTimeout(() => {
         if (!active) return;
-        AudioEngine.play("mystery/miss_descdrum.mp3", "alerts", { duck: true, volume: 0.95 });
-      }, 2900));
+        AudioEngine.play("mystery/miss_drop.mp3", "alerts", { duck: true, volume: 1.15 });
+      }, 3300));
+      timers.push(setTimeout(() => {
+        if (!active) return;
+        AudioEngine.play("mystery/miss_descdrum.mp3", "alerts", { duck: true, volume: 1.2 });
+      }, 3950));
+    } else if (kind === "gust") {
+      timers.push(setTimeout(() => {
+        if (!active) return;
+        AudioEngine.play("environment/thunder.mp3", "alerts", { duck: true, volume: 1.3 });
+        AudioEngine.play("environment/wind.mp3", "environment", { volume: 1.1 });
+      }, 650));
+      timers.push(setTimeout(() => {
+        if (!active) return;
+        AudioEngine.play("mystery/miss_drop.mp3", "alerts", { duck: true, volume: 1.2 });
+      }, 2150));
+      timers.push(setTimeout(() => {
+        if (!active) return;
+        AudioEngine.play("mystery/boing.mp3", "alerts", { duck: true, volume: 1.15 });
+      }, 2800));
+      timers.push(setTimeout(() => {
+        if (!active) return;
+        AudioEngine.play("mystery/bonk.mp3", "alerts", { duck: true, volume: 1.15 });
+      }, 3350));
+      timers.push(setTimeout(() => {
+        if (!active) return;
+        AudioEngine.play("mystery/miss_descdrum.mp3", "alerts", { duck: true, volume: 1.25 });
+      }, 3900));
     } else {
       // Quack Stampede
-      [650, 1000, 1350].forEach((ms) => {
+      [650, 950, 1250, 1550].forEach((ms) => {
         timers.push(setTimeout(() => {
           if (!active) return;
-          AudioEngine.play("mystery/duck.mp3", "alerts", { duck: true, volume: 1.05 });
+          AudioEngine.play("mystery/duck.mp3", "alerts", { duck: true, volume: 1.35 });
         }, ms));
       });
       timers.push(setTimeout(() => {
         if (!active) return;
-        AudioEngine.play("mystery/bonk.mp3", "alerts", { duck: true, volume: 0.95 });
-      }, 1750));
+        AudioEngine.play("mystery/bonk.mp3", "alerts", { duck: true, volume: 1.2 });
+      }, 1950));
       timers.push(setTimeout(() => {
         if (!active) return;
-        AudioEngine.play("mystery/boing.mp3", "alerts", { duck: true, volume: 0.9 });
-      }, 2150));
+        AudioEngine.play("mystery/boing.mp3", "alerts", { duck: true, volume: 1.15 });
+      }, 2400));
       timers.push(setTimeout(() => {
         if (!active) return;
-        AudioEngine.play("mystery/miss_descdrum.mp3", "alerts", { duck: true, volume: 0.95 });
-      }, 2800));
+        AudioEngine.play("mystery/miss_descdrum.mp3", "alerts", { duck: true, volume: 1.25 });
+      }, 3050));
+      timers.push(setTimeout(() => {
+        if (!active) return;
+        AudioEngine.play("event/applause.mp3", "alerts", { duck: true, volume: 1.0 });
+      }, 3850));
     }
   }
 
