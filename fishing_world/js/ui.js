@@ -3083,6 +3083,19 @@ window.UI = (function () {
     document.getElementById("btn-open-dex").addEventListener("click", () => openDex());
     document.getElementById("btn-open-special")?.addEventListener("click", () => openSpecialSpotWithIntro());
     document.getElementById("btn-open-missions").addEventListener("click", () => openMissions());
+    document.getElementById("btn-open-newyear-event")?.addEventListener("click", () => {
+      AudioEngine.play("system/select.mp3", "ui", { volume: 0.75 });
+      const isEnNy = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+      openModal(
+        isEnNy ? "🎄 New Year 2026 Event — Panda Plushie!" : "🎄 ภารกิจส่งท้ายปี 2026 — ลุ้นน้องแพนด้าปีนไผ่!",
+        (body) => {
+          if (window.NewYearEvent && typeof NewYearEvent.mount === "function") {
+            NewYearEvent.mount(body);
+          }
+        },
+        { focusHeading: true }
+      );
+    });
     document.getElementById("btn-open-friends")?.addEventListener("click", () => openFriends());
     document.getElementById("btn-open-leaderboard")?.addEventListener("click", () => openLeaderboard("rare"));
     document.getElementById("btn-fishing-missions").addEventListener("click", () => openMissions());
@@ -3863,6 +3876,7 @@ window.UI = (function () {
     if (window.Temple && typeof Temple.cleanup === "function") Temple.cleanup();
     if (window.CatGarden && typeof CatGarden.cleanup === "function") CatGarden.cleanup();
     if (window.MysteryBox && typeof MysteryBox.cleanup === "function") MysteryBox.cleanup();
+    if (window.NewYearEvent && typeof NewYearEvent.cleanup === "function") NewYearEvent.cleanup();
     if (window.DriftingWreck && typeof DriftingWreck.cleanup === "function") DriftingWreck.cleanup();
     body.innerHTML = "";
     if (theme && !options.skipBackdropCanvas && window.ItemArt && typeof ItemArt.createMenuBackdropCanvas === "function") {
@@ -3933,6 +3947,9 @@ window.UI = (function () {
     }
     if (window.MysteryBox && typeof MysteryBox.cleanup === "function") {
       MysteryBox.cleanup();
+    }
+    if (window.NewYearEvent && typeof NewYearEvent.cleanup === "function") {
+      NewYearEvent.cleanup();
     }
     if (window.CatGarden && typeof CatGarden.cleanup === "function") {
       CatGarden.cleanup();

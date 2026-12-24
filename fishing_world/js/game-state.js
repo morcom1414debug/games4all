@@ -34,6 +34,15 @@ window.GameState = (function () {
     ownedCatWristbands: [],
     ownedCatEars: [],
     ownedCatBottoms: [],
+    newYearEvent2026: {
+      fishCaught: 0,
+      kittyWins: 0,
+      bellWins: 0,
+      giftedFriends: [],
+      shrineGreat: 0,
+      qualifiedAt: 0,
+      notifiedDone: {}
+    },
     avatar: {
       created: false,
       gender: "male",
@@ -513,6 +522,17 @@ window.GameState = (function () {
       ownedCatWristbands: Array.isArray(profile.ownedCatWristbands) ? profile.ownedCatWristbands.slice() : [],
       ownedCatEars: Array.isArray(profile.ownedCatEars) ? profile.ownedCatEars.slice() : [],
       ownedCatBottoms: Array.isArray(profile.ownedCatBottoms) ? profile.ownedCatBottoms.slice() : [],
+      ny2026: (function () {
+        const e = profile.newYearEvent2026 && typeof profile.newYearEvent2026 === "object" ? profile.newYearEvent2026 : {};
+        return {
+          fishCaught: Math.max(0, Math.min(100, Math.floor(Number(e.fishCaught) || 0))),
+          kittyWins: Math.max(0, Math.min(3, Math.floor(Number(e.kittyWins) || 0))),
+          bellWins: Math.max(0, Math.min(3, Math.floor(Number(e.bellWins) || 0))),
+          giftedFriends: Array.isArray(e.giftedFriends) ? Array.from(new Set(e.giftedFriends.filter((x) => typeof x === "string" && x.trim()))).slice(0, 8) : [],
+          shrineGreat: Math.max(0, Math.min(1, Math.floor(Number(e.shrineGreat) || 0))),
+          qualifiedAt: Math.max(0, Number(e.qualifiedAt) || 0)
+        };
+      })(),
       catStreakDays: Math.max(0, Math.floor(Number(profile.catPet && profile.catPet.streakDays) || 0)),
       abyssClearCount: Math.max(0, Math.floor(Number(profile.abyssClearCount) || 0)),
       abyssClearCountDayKey: String(profile.abyssClearCountDayKey || ""),
@@ -856,6 +876,48 @@ window.GameState = (function () {
     if (verifiedEconomy.eclipseClearedDayKey === curDayKeyGuard && profile.eclipseClearedDayKey !== curDayKeyGuard) {
       profile.eclipseClearedDayKey = curDayKeyGuard;
     }
+    if (verifiedEconomy.ny2026) {
+      const baseNy = verifiedEconomy.ny2026;
+      const curNy = profile.newYearEvent2026 && typeof profile.newYearEvent2026 === "object"
+        ? profile.newYearEvent2026
+        : (profile.newYearEvent2026 = { fishCaught: 0, kittyWins: 0, bellWins: 0, giftedFriends: [], shrineGreat: 0, qualifiedAt: 0, notifiedDone: {} });
+      const clampStep = (rawVal, baseVal, maxStep, maxCap) => {
+        const n = Math.max(0, Math.min(maxCap, Math.floor(Number(rawVal) || 0)));
+        if (n < baseVal) return baseVal;
+        if (n > baseVal + maxStep) return baseVal;
+        return n;
+      };
+      curNy.fishCaught = clampStep(curNy.fishCaught, baseNy.fishCaught, 2, 100);
+      curNy.kittyWins = clampStep(curNy.kittyWins, baseNy.kittyWins, 1, 3);
+      curNy.bellWins = clampStep(curNy.bellWins, baseNy.bellWins, 1, 3);
+      curNy.shrineGreat = clampStep(curNy.shrineGreat, baseNy.shrineGreat, 1, 1);
+      const baseGf = Array.isArray(baseNy.giftedFriends) ? baseNy.giftedFriends : [];
+      const curGf = Array.isArray(curNy.giftedFriends)
+        ? Array.from(new Set(curNy.giftedFriends.filter((x) => typeof x === "string" && x.trim()))).slice(0, 8)
+        : [];
+      const mergedGf = baseGf.slice();
+      let addedGf = 0;
+      curGf.forEach((fk) => {
+        if (!mergedGf.includes(fk) && addedGf < 1 && mergedGf.length < 8) {
+          mergedGf.push(fk);
+          addedGf += 1;
+        }
+      });
+      curNy.giftedFriends = mergedGf;
+      const genuineAll =
+        curNy.fishCaught >= 100 &&
+        curNy.kittyWins >= 3 &&
+        curNy.bellWins >= 3 &&
+        curNy.giftedFriends.length >= 8 &&
+        curNy.shrineGreat >= 1;
+      if (!genuineAll) {
+        curNy.qualifiedAt = 0;
+      } else if (baseNy.qualifiedAt > 0) {
+        curNy.qualifiedAt = baseNy.qualifiedAt;
+      }
+      if (!curNy.notifiedDone || typeof curNy.notifiedDone !== "object") curNy.notifiedDone = {};
+    }
+
     if (verifiedEconomy.mysteryBoxDateKey === curDayKeyGuard) {
       if (!profile.mysteryBoxDaily || typeof profile.mysteryBoxDaily !== "object" || profile.mysteryBoxDaily.dateKey !== curDayKeyGuard) {
         profile.mysteryBoxDaily = {
@@ -1370,6 +1432,37 @@ window.GameState = (function () {
     return getCoinGiftCountToday(friendKey) >= 3;
   }
 
+  const NY2026_END_MS = new Date("2026-12-31T23:59:59+07:00").getTime();
+
+  function isNewYearEventOpen() {
+    return getServerNowMs() <= NY2026_END_MS;
+  }
+
+  function ensureNewYearEventState() {
+    if (!profile.newYearEvent2026 || typeof profile.newYearEvent2026 !== "object") {
+      profile.newYearEvent2026 = {
+        fishCaught: 0,
+        kittyWins: 0,
+        bellWins: 0,
+        giftedFriends: [],
+        shrineGreat: 0,
+        qualifiedAt: 0,
+        notifiedDone: {}
+      };
+    }
+    const ev = profile.newYearEvent2026;
+    ev.fishCaught = Math.max(0, Math.min(100, Math.floor(Number(ev.fishCaught) || 0)));
+    ev.kittyWins = Math.max(0, Math.min(3, Math.floor(Number(ev.kittyWins) || 0)));
+    ev.bellWins = Math.max(0, Math.min(3, Math.floor(Number(ev.bellWins) || 0)));
+    ev.giftedFriends = Array.isArray(ev.giftedFriends)
+      ? Array.from(new Set(ev.giftedFriends.filter((x) => typeof x === "string" && x.trim()))).slice(0, 8)
+      : [];
+    ev.shrineGreat = Math.max(0, Math.min(1, Math.floor(Number(ev.shrineGreat) || 0)));
+    ev.qualifiedAt = Math.max(0, Number(ev.qualifiedAt) || 0);
+    if (!ev.notifiedDone || typeof ev.notifiedDone !== "object") ev.notifiedDone = {};
+    return ev;
+  }
+
   function recordCoinGiftSent(friendKey, amount) {
     const qty = Math.floor(Number(amount) || 0);
     const curCount = getCoinGiftCountToday(friendKey);
@@ -1381,6 +1474,9 @@ window.GameState = (function () {
     }
     profile.coins -= qty;
     profile.coinGiftLog[friendKey] = { dateKey: getTodayDateKey(), count: curCount + 1 };
+    if (window.NewYearEvent && typeof NewYearEvent.onCoinGiftSent === "function") {
+      NewYearEvent.onCoinGiftSent(friendKey);
+    }
     save();
     return true;
   }
@@ -1838,6 +1934,8 @@ window.GameState = (function () {
     getServerNowMs,
     getDayKey0600,
     isBypassAccount,
-    guardEconomyIntegrity
+    guardEconomyIntegrity,
+    isNewYearEventOpen,
+    ensureNewYearEventState
   };
 })();

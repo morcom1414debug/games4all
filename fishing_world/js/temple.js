@@ -416,6 +416,9 @@ window.Temple = (function () {
           wonToday: true
         };
       }
+      if (window.NewYearEvent && typeof NewYearEvent.onTempleBellWin === "function") {
+        NewYearEvent.onTempleBellWin();
+      }
       GameState.save();
       if (typeof onCoinsChangedCb === "function") {
         onCoinsChangedCb();

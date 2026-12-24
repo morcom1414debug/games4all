@@ -501,6 +501,9 @@ window.Shrine = (function () {
           greatClaimed: true
         };
       }
+      if (window.NewYearEvent && typeof NewYearEvent.onShrineGreatFortune === "function") {
+        NewYearEvent.onShrineGreatFortune();
+      }
       GameState.save();
       if (typeof onCoinsChangedCb === "function") {
         onCoinsChangedCb();

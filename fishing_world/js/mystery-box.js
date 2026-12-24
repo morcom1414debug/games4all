@@ -926,6 +926,9 @@ window.MysteryBox = (function () {
       if (isCatWin) {
         const picked = pickRandomCat();
         GameState.profile.coins = (Number(GameState.profile.coins) || 0) + JACKPOT_COINS;
+        if (window.NewYearEvent && typeof NewYearEvent.onKittyWin === "function") {
+          NewYearEvent.onKittyWin();
+        }
         GameState.save();
         if (typeof onCoinsChangedCb === "function") onCoinsChangedCb();
 

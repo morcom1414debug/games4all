@@ -1007,6 +1007,8 @@ window.I18N = (function () {
     "☀️ ผู้พิชิตมังกรสุริยัน": "☀️ Conqueror of the Solar Emperor",
     "ปราบและจับบอสมหาเทพมังกรสุริยันในก้นบึ้งสุริยคราสได้สำเร็จ": "Defeat and catch the Solar Emperor Dragon boss in the Eclipse Trench.",
     "ร้านน้องเหมียวซู่ซ่า": "Meow Fizz Boutique",
+    "กิจกรรมปีใหม่": "New Year Event",
+    "🎄 กิจกรรมปีใหม่": "🎄 New Year Event",
     "🛍️ ร้านน้องเหมียวซู่ซ่า": "🛍️ Meow Fizz Boutique",
     "⚔️ จอมศึกกลุ่มดาว": "⚔️ Squad Duel Champion",
     "👑 ราชันย์แห่งหมู่คณะ": "👑 King of the Brawl",
