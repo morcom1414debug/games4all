@@ -558,8 +558,12 @@ window.Combat = (function () {
     endHintShown = true;
     ScreenReader.announceResult(`${reason}${abyssMsgSuffix}${hint}`);
     const raidHitLose = maybeTriggerFishingRaid(2900);
-    if (window.FishingDisasters && typeof FishingDisasters.maybeTriggerAfterCatch === "function") {
-      FishingDisasters.maybeTriggerAfterCatch(raidHitLose);
+    const disasterHitLose =
+      window.FishingDisasters && typeof FishingDisasters.maybeTriggerAfterCatch === "function"
+        ? FishingDisasters.maybeTriggerAfterCatch(raidHitLose)
+        : false;
+    if (window.CharityEncounters && typeof CharityEncounters.maybeTriggerAfterCatch === "function") {
+      CharityEncounters.maybeTriggerAfterCatch(raidHitLose || disasterHitLose);
     }
   }
 
@@ -880,8 +884,12 @@ window.Combat = (function () {
       }, 2600);
     } else if (!isNuisance) {
       const raidHitWin = maybeTriggerFishingRaid(2900);
-      if (window.FishingDisasters && typeof FishingDisasters.maybeTriggerAfterCatch === "function") {
-        FishingDisasters.maybeTriggerAfterCatch(raidHitWin);
+      const disasterHitWin =
+        window.FishingDisasters && typeof FishingDisasters.maybeTriggerAfterCatch === "function"
+          ? FishingDisasters.maybeTriggerAfterCatch(raidHitWin)
+          : false;
+      if (window.CharityEncounters && typeof CharityEncounters.maybeTriggerAfterCatch === "function") {
+        CharityEncounters.maybeTriggerAfterCatch(raidHitWin || disasterHitWin);
       }
     }
   }

@@ -668,6 +668,9 @@ window.FishingDisasters = (function () {
 
   function maybeTriggerAfterCatch(raidTriggered) {
     if (active || pendingTrigger || raidTriggered) return false;
+    if (window.CharityEncounters && typeof CharityEncounters.isActive === "function" && CharityEncounters.isActive()) {
+      return false;
+    }
     const p = GameState.profile;
     const r = GameState.round;
     if (!p || !r || r.duel || BLOCKED_SPOTS.has(p.spotId)) return false;
@@ -718,6 +721,6 @@ window.FishingDisasters = (function () {
     maybeTriggerAfterCatch,
     trigger,
     cleanup,
-    isActive: () => active
+    isActive: () => active || pendingTrigger
   };
 })();

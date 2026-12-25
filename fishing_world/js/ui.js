@@ -123,7 +123,19 @@ window.UI = (function () {
   let pendingMaintWarnedId = null;
   let pendingMaintOneMinId = null;
 
-  const APP_VERSION = "20261224v";
+  function detectAppVersionFromScript() {
+    try {
+      const scripts = document.querySelectorAll('script[src*="js/ui.js"]');
+      for (const s of scripts) {
+        const src = s.getAttribute("src") || "";
+        const m = src.match(/[?&]v=([0-9a-zA-Z_.-]+)/);
+        if (m && m[1]) return m[1];
+      }
+    } catch (e) {}
+    return "20261225e";
+  }
+
+  const APP_VERSION = detectAppVersionFromScript();
 
   function compareAppVersion(a, b) {
     const parse = (v) => {
@@ -139,6 +151,11 @@ window.UI = (function () {
   }
 
   function reloadWithCacheBust() {
+    try {
+      if (pendingVersionUpdate) {
+        sessionStorage.setItem("fw_reloaded_for_ver", String(pendingVersionUpdate));
+      }
+    } catch (e) {}
     try {
       if (window.location && window.location.protocol !== "file:") {
         const base = window.location.origin + window.location.pathname;
@@ -163,6 +180,8 @@ window.UI = (function () {
     if (window.MiniGame && typeof MiniGame.isActive === "function" && MiniGame.isActive()) return false;
     if (window.CatGarden && typeof CatGarden.isActive === "function" && CatGarden.isActive()) return false;
     if (window.MysteryBox && typeof MysteryBox.isActive === "function" && MysteryBox.isActive()) return false;
+    if (window.FishingDisasters && typeof FishingDisasters.isActive === "function" && FishingDisasters.isActive()) return false;
+    if (window.CharityEncounters && typeof CharityEncounters.isActive === "function" && CharityEncounters.isActive()) return false;
     if (awaitingDailyGate) return false;
     const backdrop = document.getElementById("modal-backdrop");
     if (backdrop && !backdrop.hidden) return false;
@@ -222,7 +241,17 @@ window.UI = (function () {
       if (!res || !res.ok) return false;
       const data = await res.json();
       const remoteVer = data && data.version ? String(data.version).trim() : "";
+      if (remoteVer && remoteVer === APP_VERSION) {
+        try { sessionStorage.removeItem("fw_reloaded_for_ver"); } catch (e) {}
+        return false;
+      }
       if (remoteVer && remoteVer !== APP_VERSION) {
+        // Safety guard: never loop-reload for the exact same target version in this tab session
+        let alreadyReloadedFor = "";
+        try { alreadyReloadedFor = sessionStorage.getItem("fw_reloaded_for_ver") || ""; } catch (e) {}
+        if (alreadyReloadedFor === remoteVer) {
+          return false;
+        }
         pendingVersionUpdate = remoteVer;
         if (!silent) tryApplyVersionUpdate();
         return true;
