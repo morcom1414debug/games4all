@@ -9,7 +9,7 @@
  * - ครบ 30 ครั้งต่อประเภท ปลดล็อกฉายาใหม่ผ่าน GameState.fulfillCharityEncounter()
  */
 window.CharityEncounters = (function () {
-  const AUDIO_VER = "20261225e";
+  const AUDIO_VER = "20261225f";
   const COOLDOWN_ROUNDS = 4;
   const CHANCE_PER_ROUND = 0.16;
   const PITY_MIN = 7;
@@ -127,7 +127,7 @@ window.CharityEncounters = (function () {
     food: {
       ask: { th: [1, 2], en: [1] },
       give: { th: [1, 2], en: [1] },
-      refuse: { th: [], en: [1] }
+      refuse: { th: [2], en: [1] }
     },
     bait: {
       ask: { th: [1, 2], en: [1] },
