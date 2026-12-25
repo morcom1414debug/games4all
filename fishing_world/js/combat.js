@@ -953,7 +953,16 @@ window.Combat = (function () {
     r.tension = 0;
     r.reelProgress = 0;
     r.lockoutUntil = Date.now() + 2500;
-    maybeTriggerFishingRaid(2500);
+    const raidHitTr = maybeTriggerFishingRaid(2500);
+    if (
+      !r.duel &&
+      tr &&
+      tr.kind === "junk" &&
+      window.CharityEncounters &&
+      typeof CharityEncounters.maybeTriggerAfterCatch === "function"
+    ) {
+      CharityEncounters.maybeTriggerAfterCatch(raidHitTr);
+    }
   }
 
   return {

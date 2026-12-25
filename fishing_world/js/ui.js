@@ -132,7 +132,7 @@ window.UI = (function () {
         if (m && m[1]) return m[1];
       }
     } catch (e) {}
-    return "20261225f";
+    return "20261225g";
   }
 
   const APP_VERSION = detectAppVersionFromScript();
