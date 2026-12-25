@@ -889,7 +889,11 @@ window.FishingDB = (function () {
     { id: "abyss_conqueror", name: "👑 ผู้พิชิตวังมรกต", desc: "ปราบและจับบอสพญามัจฉามรกตในวังมรกตใต้บาดาลได้สำเร็จ" },
     { id: "maelstrom_challenger", name: "⚡ ผู้สยบฉลามอสุนี", desc: "ปราบรองบอสฉลามอสุนีบาตในวังวนอสนีบาทได้สำเร็จ" },
     { id: "maelstrom_conqueror", name: "🔱 จอมราชันย์แห่งพายุ", desc: "ปราบและจับบอสราชันย์มังกรสมุทรในวังวนอสนีบาทได้สำเร็จ" },
-    { id: "eclipse_conqueror", name: "☀️ ผู้พิชิตมังกรสุริยัน", desc: "ปราบและจับบอสมหาเทพมังกรสุริยันในก้นบึ้งสุริยคราสได้สำเร็จ" }
+    { id: "eclipse_conqueror", name: "☀️ ผู้พิชิตมังกรสุริยัน", desc: "ปราบและจับบอสมหาเทพมังกรสุริยันในก้นบึ้งสุริยคราสได้สำเร็จ" },
+    { id: "charity_coins", name: "😇 คุณพี่นักบุญ", nameEn: "Kind-Hearted Saint", desc: "แบ่ง Coins ช่วยคนหิวระหว่างตกปลาครบ 30 ครั้ง", descEn: "Share coins with hungry passersby 30 times while fishing" },
+    { id: "charity_food", name: "🍲 พ่อครัวใจดีแห่งคุ้งน้ำ", nameEn: "Riverbank Food Giver", desc: "แบ่งวัตถุดิบเนื้อปลาระหว่างตกปลาครบ 30 ครั้ง", descEn: "Share fish ingredients 30 times while fishing" },
+    { id: "charity_bait", name: "🪱 พี่ใหญ่สายแจกเหยื่อ", nameEn: "Bait Sponsor", desc: "แบ่งเหยื่อตกปลาระหว่างตกปลาครบ 30 ครั้ง", descEn: "Share fishing bait 30 times while fishing" },
+    { id: "charity_token", name: "💎 เจ้าพ่อสายเปย์คุ้งน้ำ", nameEn: "Generous Tycoon", desc: "แบ่ง Tokens ให้นักเดินทางระหว่างตกปลาครบ 30 ครั้ง", descEn: "Share tokens with travelers 30 times while fishing" }
   ];
 
   const CHARMS = [

@@ -18,11 +18,15 @@ window.FishingDisasters = (function () {
   const SCENE_DURATION_MS = 8200;
   const REDUCED_DURATION_MS = 6800;
 
+  const ALL_KINDS = ["flood", "gust", "quack", "bird"];
   let active = false;
   let pendingTrigger = false;
   let cooldownRounds = 0;
   let dryRounds = 0;
   let nextPityTarget = PITY_MIN + Math.floor(Math.random() * (PITY_MAX - PITY_MIN + 1));
+  let kindBag = [];
+  let lastKind = "";
+  let lastBagOrder = "";
   let rafId = 0;
   let timers = [];
   let activeAudioSources = [];
@@ -92,6 +96,45 @@ window.FishingDisasters = (function () {
 
   function rollNextPity() {
     return PITY_MIN + Math.floor(Math.random() * (PITY_MAX - PITY_MIN + 1));
+  }
+
+  function shuffleArray(arr) {
+    const out = arr.slice();
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = out[i];
+      out[i] = out[j];
+      out[j] = tmp;
+    }
+    return out;
+  }
+
+  function pickNextKind() {
+    if (!kindBag.length) {
+      let next = shuffleArray(ALL_KINDS);
+      for (let attempt = 0; attempt < 16; attempt++) {
+        const sameBoundary = lastKind && next[0] === lastKind;
+        const sameOrder = lastBagOrder && next.join(",") === lastBagOrder;
+        if (!sameBoundary && !sameOrder) break;
+        next = shuffleArray(ALL_KINDS);
+      }
+      if (lastKind && next[0] === lastKind) {
+        const swapIdx = next.findIndex((k) => k !== lastKind);
+        if (swapIdx > 0) {
+          const tmp = next[0];
+          next[0] = next[swapIdx];
+          next[swapIdx] = tmp;
+        }
+      }
+      if (lastBagOrder && next.join(",") === lastBagOrder && next.length >= 2) {
+        const tmp = next[next.length - 1];
+        next[next.length - 1] = next[next.length - 2];
+        next[next.length - 2] = tmp;
+      }
+      lastBagOrder = next.join(",");
+      kindBag = next;
+    }
+    return kindBag.shift();
   }
 
   function pickBasicBaitToLose() {
@@ -460,6 +503,7 @@ window.FishingDisasters = (function () {
     }
     const validKind = kind === "flood" || kind === "gust" || kind === "quack" || kind === "bird" ? kind : "flood";
     kind = validKind;
+    lastKind = kind;
     const reduceMotion = !!(GameState.profile.settings && GameState.profile.settings.reduceMotion);
     const introMs = reduceMotion ? INTRO_REDUCED_MS : INTRO_DURATION_MS;
     const totalMs = reduceMotion ? REDUCED_DURATION_MS : SCENE_DURATION_MS;
@@ -624,6 +668,12 @@ window.FishingDisasters = (function () {
 
   function maybeTriggerAfterCatch(raidTriggered) {
     if (active || pendingTrigger || raidTriggered) return false;
+    if (window.CharityEncounters && typeof CharityEncounters.isActive === "function" && CharityEncounters.isActive()) {
+      return false;
+    }
+    if (window.StreetVendors && typeof StreetVendors.isActive === "function" && StreetVendors.isActive()) {
+      return false;
+    }
     const p = GameState.profile;
     const r = GameState.round;
     if (!p || !r || r.duel || BLOCKED_SPOTS.has(p.spotId)) return false;
@@ -647,14 +697,14 @@ window.FishingDisasters = (function () {
     r.isUnlockPaused = true;
     r.lockoutUntil = Date.now() + 2400;
 
-    const kinds = ["flood", "gust", "quack", "bird"];
-    const picked = kinds[Math.floor(Math.random() * kinds.length)];
+    const picked = pickNextKind();
     // Brief breath after catch banner before disaster strikes (locked to prevent casting over it)
     timers.push(setTimeout(() => {
       pendingTrigger = false;
       const rr = GameState.round;
       const pp = GameState.profile;
       if (!rr || !pp || rr.duel || BLOCKED_SPOTS.has(pp.spotId) || isAnyModalBlocking() || (rr.phase && rr.phase !== "idle")) {
+        kindBag.unshift(picked);
         if (rr && !active) {
           rr.isUnlockPaused = false;
           rr.lockoutUntil = 0;
@@ -674,6 +724,6 @@ window.FishingDisasters = (function () {
     maybeTriggerAfterCatch,
     trigger,
     cleanup,
-    isActive: () => active
+    isActive: () => active || pendingTrigger
   };
 })();

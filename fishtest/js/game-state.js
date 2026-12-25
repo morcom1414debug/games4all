@@ -117,6 +117,7 @@ window.GameState = (function () {
     activeSecretChartSpotId: "",
     coinGiftLog: {},
     giftsSentCount: 0,
+    charityStats: { coins: 0, food: 0, bait: 0, token: 0 },
     equippedTitleId: "rookie",
     unlockedTitles: ["rookie"],
     claimedBroadcastCoinsIds: [],
@@ -373,6 +374,14 @@ window.GameState = (function () {
     next.missionsClaimed = Object.assign({}, parsed.missionsClaimed || {});
     next.coinGiftLog = Object.assign({}, parsed.coinGiftLog || {});
     next.giftsSentCount = Number(parsed.giftsSentCount) || 0;
+    const rawCharity = parsed.charityStats && typeof parsed.charityStats === "object" ? parsed.charityStats : {};
+    const safeCharityInt = (v) => Math.max(0, Math.min(99999, Math.floor(Number(v) || 0)));
+    next.charityStats = {
+      coins: safeCharityInt(rawCharity.coins),
+      food: safeCharityInt(rawCharity.food),
+      bait: safeCharityInt(rawCharity.bait),
+      token: safeCharityInt(rawCharity.token)
+    };
     next.equippedTitleId = parsed.equippedTitleId || "rookie";
     next.clearedMinigameSpots = Array.isArray(parsed.clearedMinigameSpots)
       ? parsed.clearedMinigameSpots.slice()
@@ -485,13 +494,25 @@ window.GameState = (function () {
           }
         : { dayKey: "", count: 0 };
     const cp = parsed.catPet && typeof parsed.catPet === "object" ? parsed.catPet : {};
+    const validCollarId =
+      typeof cp.collarId === "string" && cp.collarId && next.ownedCatCollars.includes(cp.collarId)
+        ? cp.collarId
+        : null;
+    const collarUnequipped = Boolean(cp.collarUnequipped);
+    const petObj = cp.petCat && typeof cp.petCat === "object" ? cp.petCat : null;
+    // Auto-equip first owned collar for players who bought one before the collarId persistence fix
+    const finalCollarId =
+      validCollarId ||
+      (!collarUnequipped && petObj && next.ownedCatCollars.length > 0 ? next.ownedCatCollars[0] : null);
     next.catPet = {
       streakDays: Math.max(0, Number(cp.streakDays) || 0),
       todayKey: String(cp.todayKey || ""),
       todayFedCount: Math.max(0, Number(cp.todayFedCount) || 0),
       lastCompletedDayKey: String(cp.lastCompletedDayKey || ""),
       pool: Array.isArray(cp.pool) ? cp.pool : null,
-      petCat: cp.petCat && typeof cp.petCat === "object" ? cp.petCat : null
+      petCat: petObj,
+      collarId: finalCollarId,
+      collarUnequipped
     };
     next.abyssClearCount = Math.max(0, Math.min(3, Math.floor(Number(parsed.abyssClearCount) || 0)));
     next.abyssClearCountDayKey = String(parsed.abyssClearCountDayKey || "");
@@ -1092,7 +1113,11 @@ window.GameState = (function () {
       group_duel_champ: gWins3 >= 1,
       group_duel_king: gWins3 >= 5,
       group_duel_legend: gMaxWon >= 6,
-      generous_friend: (profile.giftsSentCount || 0) >= 5
+      generous_friend: (profile.giftsSentCount || 0) >= 5,
+      charity_coins: !!(profile.charityStats && Number(profile.charityStats.coins) >= 30),
+      charity_food: !!(profile.charityStats && Number(profile.charityStats.food) >= 30),
+      charity_bait: !!(profile.charityStats && Number(profile.charityStats.bait) >= 30),
+      charity_token: !!(profile.charityStats && Number(profile.charityStats.token) >= 30)
     };
     Object.keys(checks).forEach((tid) => {
       if (checks[tid] && !profile.unlockedTitles.includes(tid)) {
@@ -2018,6 +2043,125 @@ window.GameState = (function () {
     };
   }
 
+  function fulfillCharityEncounter(kind, payload) {
+    if (kind !== "coins" && kind !== "food" && kind !== "bait" && kind !== "token") {
+      return { ok: false, reason: "invalid_kind" };
+    }
+    if (typeof guardEconomyIntegrity === "function") {
+      guardEconomyIntegrity();
+    }
+    if (!profile.charityStats || typeof profile.charityStats !== "object") {
+      profile.charityStats = { coins: 0, food: 0, bait: 0, token: 0 };
+    }
+    const p = payload && typeof payload === "object" ? payload : {};
+    let spentTextTh = "";
+    let spentTextEn = "";
+
+    if (kind === "coins") {
+      const amt = Math.floor(Number(p.amount) || 0);
+      if (amt < 50 || amt > 200) return { ok: false, reason: "invalid_amount" };
+      if ((Number(profile.coins) || 0) < amt) return { ok: false, reason: "insufficient_coins" };
+      profile.coins = Math.max(0, Math.floor(Number(profile.coins) || 0) - amt);
+      spentTextTh = `${amt.toLocaleString()} Coins`;
+      spentTextEn = `${amt.toLocaleString()} Coins`;
+    } else if (kind === "food") {
+      const tier = p.tier;
+      if (tier !== "common" && tier !== "uncommon" && tier !== "rare") {
+        return { ok: false, reason: "invalid_tier" };
+      }
+      if (!profile.fishMeat || typeof profile.fishMeat !== "object") {
+        return { ok: false, reason: "insufficient_food" };
+      }
+      const have = Math.max(0, Math.floor(Number(profile.fishMeat[tier]) || 0));
+      if (have < 1) return { ok: false, reason: "insufficient_food" };
+      profile.fishMeat[tier] = have - 1;
+      const thNames = { common: "เนื้อปลาทั่วไป", uncommon: "เนื้อปลาชั้นดี", rare: "เนื้อปลาชั้นเลิศ" };
+      const enNames = { common: "Common fish meat", uncommon: "Quality fish meat", rare: "Prime fish meat" };
+      spentTextTh = `${thNames[tier]} 1 ชิ้น`;
+      spentTextEn = `1 ${enNames[tier]}`;
+    } else if (kind === "bait") {
+      const baitId = String(p.baitId || "");
+      const qty = Math.floor(Number(p.qty) || 0);
+      if (!baitId || qty < 1 || qty > 2) return { ok: false, reason: "invalid_bait" };
+      if (!profile.baits || typeof profile.baits !== "object") {
+        return { ok: false, reason: "insufficient_bait" };
+      }
+      const baitObj = FishingDB && Array.isArray(FishingDB.BAITS)
+        ? FishingDB.BAITS.find((b) => b.id === baitId)
+        : null;
+      if (!baitObj) return { ok: false, reason: "invalid_bait" };
+      const have = Math.max(0, Math.floor(Number(profile.baits[baitId]) || 0));
+      if (have < qty) return { ok: false, reason: "insufficient_bait" };
+      profile.baits[baitId] = have - qty;
+      spentTextTh = `${baitObj.name} ${qty} ชิ้น`;
+      spentTextEn = `${qty} ${baitObj.nameEn || baitObj.name}`;
+    } else if (kind === "token") {
+      const qty = 1;
+      if ((Number(profile.tokens) || 0) < qty) return { ok: false, reason: "insufficient_token" };
+      profile.tokens = Math.max(0, Math.floor(Number(profile.tokens) || 0) - qty);
+      spentTextTh = "1 Token";
+      spentTextEn = "1 Token";
+    }
+
+    const prevTitlesLen = Array.isArray(profile.unlockedTitles) ? profile.unlockedTitles.length : 0;
+    profile.charityStats[kind] = Math.max(0, Math.min(99999, Math.floor(Number(profile.charityStats[kind]) || 0))) + 1;
+    syncUnlockedTitles();
+    const newlyUnlocked = Array.isArray(profile.unlockedTitles) && profile.unlockedTitles.length > prevTitlesLen
+      ? profile.unlockedTitles.slice(prevTitlesLen).map((tid) => FishingDB.getTitle(tid)).filter(Boolean)
+      : [];
+    save();
+    return {
+      ok: true,
+      kind,
+      count: profile.charityStats[kind],
+      spentTextTh,
+      spentTextEn,
+      newlyUnlocked
+    };
+  }
+
+  const STREET_VENDOR_CATALOG = {
+    meatball: { price: 80, hpRestore: 22, isDrink: false, nameTh: "ลูกชิ้นปิ้งเตาถ่านน้ำจิ้มเด็ด", nameEn: "Charcoal Meatball Skewers" },
+    longan: { price: 60, hpRestore: 18, isDrink: true, nameTh: "น้ำลำไยเย็นชื่นใจ", nameEn: "Iced Longan Drink" },
+    icecream: { price: 100, hpRestore: 28, isDrink: false, nameTh: "ไอติมกะทิทรงเครื่อง", nameEn: "Coconut Ice Cream" },
+    roti: { price: 120, hpRestore: 35, isDrink: false, nameTh: "โรตีกรอบราดนมฉ่ำๆ", nameEn: "Crispy Sweet Roti" }
+  };
+
+  function getStreetVendorCatalog() {
+    return STREET_VENDOR_CATALOG;
+  }
+
+  function purchaseStreetVendorItem(kind) {
+    const item = STREET_VENDOR_CATALOG[kind];
+    if (!item) return { ok: false, reason: "invalid_kind" };
+    if (typeof guardEconomyIntegrity === "function") {
+      guardEconomyIntegrity();
+    }
+    const curHp = Math.max(0, Math.min(100, Math.round(Number(profile.playerHp) || 0)));
+    if (curHp >= 100) return { ok: false, reason: "hp_full" };
+    const curCoins = Math.max(0, Math.floor(Number(profile.coins) || 0));
+    if (curCoins < item.price) return { ok: false, reason: "insufficient_coins" };
+
+    profile.coins = curCoins - item.price;
+    const nextHp = Math.min(100, curHp + item.hpRestore);
+    profile.playerHp = nextHp;
+    const gained = Math.max(0, nextHp - curHp);
+    save();
+    return {
+      ok: true,
+      kind,
+      price: item.price,
+      hpRestore: item.hpRestore,
+      gained,
+      prevHp: curHp,
+      nextHp,
+      coinsAfter: profile.coins,
+      isDrink: !!item.isDrink,
+      nameTh: item.nameTh,
+      nameEn: item.nameEn
+    };
+  }
+
   return {
     get profile() {
       return profile;
@@ -2057,6 +2201,9 @@ window.GameState = (function () {
     isBypassAccount,
     guardEconomyIntegrity,
     isNewYearEventOpen,
-    ensureNewYearEventState
+    ensureNewYearEventState,
+    fulfillCharityEncounter,
+    getStreetVendorCatalog,
+    purchaseStreetVendorItem
   };
 })();

@@ -558,8 +558,16 @@ window.Combat = (function () {
     endHintShown = true;
     ScreenReader.announceResult(`${reason}${abyssMsgSuffix}${hint}`);
     const raidHitLose = maybeTriggerFishingRaid(2900);
-    if (window.FishingDisasters && typeof FishingDisasters.maybeTriggerAfterCatch === "function") {
-      FishingDisasters.maybeTriggerAfterCatch(raidHitLose);
+    const disasterHitLose =
+      window.FishingDisasters && typeof FishingDisasters.maybeTriggerAfterCatch === "function"
+        ? FishingDisasters.maybeTriggerAfterCatch(raidHitLose)
+        : false;
+    const charityHitLose =
+      window.CharityEncounters && typeof CharityEncounters.maybeTriggerAfterCatch === "function"
+        ? CharityEncounters.maybeTriggerAfterCatch(raidHitLose || disasterHitLose)
+        : false;
+    if (window.StreetVendors && typeof StreetVendors.maybeTriggerAfterCatch === "function") {
+      StreetVendors.maybeTriggerAfterCatch(raidHitLose || disasterHitLose || charityHitLose);
     }
   }
 
@@ -880,8 +888,16 @@ window.Combat = (function () {
       }, 2600);
     } else if (!isNuisance) {
       const raidHitWin = maybeTriggerFishingRaid(2900);
-      if (window.FishingDisasters && typeof FishingDisasters.maybeTriggerAfterCatch === "function") {
-        FishingDisasters.maybeTriggerAfterCatch(raidHitWin);
+      const disasterHitWin =
+        window.FishingDisasters && typeof FishingDisasters.maybeTriggerAfterCatch === "function"
+          ? FishingDisasters.maybeTriggerAfterCatch(raidHitWin)
+          : false;
+      const charityHitWin =
+        window.CharityEncounters && typeof CharityEncounters.maybeTriggerAfterCatch === "function"
+          ? CharityEncounters.maybeTriggerAfterCatch(raidHitWin || disasterHitWin)
+          : false;
+      if (window.StreetVendors && typeof StreetVendors.maybeTriggerAfterCatch === "function") {
+        StreetVendors.maybeTriggerAfterCatch(raidHitWin || disasterHitWin || charityHitWin);
       }
     }
   }
@@ -945,7 +961,20 @@ window.Combat = (function () {
     r.tension = 0;
     r.reelProgress = 0;
     r.lockoutUntil = Date.now() + 2500;
-    maybeTriggerFishingRaid(2500);
+    const raidHitTr = maybeTriggerFishingRaid(2500);
+    if (
+      !r.duel &&
+      tr &&
+      tr.kind === "junk"
+    ) {
+      const charityHitJunk =
+        window.CharityEncounters && typeof CharityEncounters.maybeTriggerAfterCatch === "function"
+          ? CharityEncounters.maybeTriggerAfterCatch(raidHitTr)
+          : false;
+      if (window.StreetVendors && typeof StreetVendors.maybeTriggerAfterCatch === "function") {
+        StreetVendors.maybeTriggerAfterCatch(raidHitTr || charityHitJunk);
+      }
+    }
   }
 
   return {
