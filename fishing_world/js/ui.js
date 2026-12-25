@@ -80,17 +80,6 @@ window.UI = (function () {
         });
       }
     }
-    const collarId = p.catPet && p.catPet.petCat ? p.catPet.collarId : null;
-    const ownedCollars = Array.isArray(p.ownedCatCollars) ? p.ownedCatCollars : [];
-    if (collarId && ownedCollars.includes(collarId) && window.FishingDB && typeof FishingDB.getCatCollar === "function") {
-      const cc = FishingDB.getCatCollar(collarId);
-      if (cc) {
-        items.push({
-          shortName: isEn ? cc.nameEn : cc.name,
-          fullText: isEn ? `${cc.nameEn} (${cc.buffEn})` : `${cc.name} (${cc.buffTh})`
-        });
-      }
-    }
     return {
       items,
       shortText: items.map((x) => x.shortName).join(" + "),
@@ -6332,7 +6321,10 @@ window.UI = (function () {
               ? isEn ? "Remove Both Wrists" : "ถอดสายรัดทั้ง 2 ข้าง"
               : isEn ? "Remove Cat Shirt" : "ถอดเสื้อลายแมว";
             unequipBtn.addEventListener("click", () => {
-              if (isCollar) p.catPet.collarId = null;
+              if (isCollar) {
+                p.catPet.collarId = null;
+                p.catPet.collarUnequipped = true;
+              }
               else if (isShoe) av.catShoeId = null;
               else if (isBottom) av.catBottomId = null;
               else if (isEars) av.catEarsId = null;
@@ -6395,11 +6387,15 @@ window.UI = (function () {
             info.className = "modal-card-info";
             info.style.flex = "1";
             info.style.minWidth = "160px";
+            const hasPartnerCat = Boolean(p.catPet && p.catPet.petCat);
+            const collarBlocked = isCollar && !hasPartnerCat;
             const statusBadge = eqRight
               ? isEn ? " [Right Wrist]" : " [ใส่มือขวาอยู่]"
               : eqLeft
               ? isEn ? " [Left Wrist]" : " [ใส่มือซ้ายอยู่]"
-              : equipped
+              : collarBlocked && owned
+              ? isEn ? " [Owned • Needs Partner Cat]" : " [มีแล้ว • รอน้องแมวคู่หู]"
+              : equipped && !collarBlocked
               ? isEn ? " [Equipped]" : " [สวมอยู่]"
               : owned
               ? isEn ? " [Owned]" : " [มีแล้ว]"
@@ -6458,30 +6454,43 @@ window.UI = (function () {
 
             const btn = document.createElement("button");
             btn.type = "button";
-            if (equipped) {
+            if (equipped && !collarBlocked) {
               btn.className = "btn btn-secondary btn-sm";
               btn.textContent = isEn ? "Wearing" : "สวมอยู่แล้ว";
               btn.disabled = true;
             } else if (owned) {
-              btn.className = "btn btn-primary btn-sm";
-              btn.textContent = isEn ? "Wear" : "สวมใส่";
-              btn.addEventListener("click", () => {
-                if (isCollar) p.catPet.collarId = item.id;
-                else if (isShoe) av.catShoeId = item.id;
-                else if (isBottom) av.catBottomId = item.id;
-                else if (isEars) av.catEarsId = item.id;
-                else if (isWrist) av.catWristbandId = item.id;
-                else av.catShirtId = item.id;
-                GameState.save();
-                AudioEngine.play("system/select.mp3", "ui", { volume: 0.85 });
-                ScreenReader.announceStatus(
-                  isBottom
-                    ? isEn ? `Equipped ${getBottomLabel(item)}` : `สวมใส่${getBottomLabel(item)}แล้ว`
-                    : isEn ? `Equipped ${item.nameEn}` : `สวมใส่${item.name}แล้ว`
-                );
-                render();
-                renderCatShopModal();
-              });
+              if (collarBlocked) {
+                btn.className = "btn btn-secondary btn-sm";
+                btn.textContent = isEn ? "Needs Partner Cat (7d)" : "รอน้องแมวคู่หู (7 วัน)";
+                btn.disabled = true;
+              } else {
+                btn.className = "btn btn-primary btn-sm";
+                btn.textContent = isEn ? "Wear" : "สวมใส่";
+                btn.addEventListener("click", () => {
+                  if (isCollar) {
+                    p.catPet.collarId = item.id;
+                    p.catPet.collarUnequipped = false;
+                  }
+                  else if (isShoe) av.catShoeId = item.id;
+                  else if (isBottom) av.catBottomId = item.id;
+                  else if (isEars) av.catEarsId = item.id;
+                  else if (isWrist) av.catWristbandId = item.id;
+                  else av.catShirtId = item.id;
+                  GameState.save();
+                  AudioEngine.play("system/select.mp3", "ui", { volume: 0.85 });
+                  ScreenReader.announceStatus(
+                    isBottom
+                      ? isEn ? `Equipped ${getBottomLabel(item)}` : `สวมใส่${getBottomLabel(item)}แล้ว`
+                      : isEn ? `Equipped ${item.nameEn}` : `สวมใส่${item.name}แล้ว`
+                  );
+                  render();
+                  renderCatShopModal();
+                });
+              }
+            } else if (collarBlocked) {
+              btn.className = "btn btn-secondary btn-sm";
+              btn.textContent = isEn ? "Need Partner Cat (7d)" : "ต้องมีแมวคู่หู (7 วัน)";
+              btn.disabled = true;
             } else {
               btn.className = canAfford ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm";
               const buyLbl = item.tokenCost
@@ -6521,6 +6530,10 @@ window.UI = (function () {
                   : window.FishingDB && typeof FishingDB.getCatShirt === "function"
                   ? FishingDB.getCatShirt(item.id)
                   : null;
+                if (isCollar && !(p.catPet && p.catPet.petCat)) {
+                  AudioEngine.play("system/fail.mp3", "ui", { volume: 0.8 });
+                  return;
+                }
                 const targetOwned = isCollar ? p.ownedCatCollars : isShoe ? p.ownedCatShoes : isBottom ? p.ownedCatBottoms : isEars ? p.ownedCatEars : isWrist ? p.ownedCatWristbands : p.ownedCatShirts;
                 if (!realItem || targetOwned.includes(realItem.id)) return;
                 const curCoins = Number(p.coins);
@@ -6533,7 +6546,10 @@ window.UI = (function () {
                 p.coins = curCoins - realItem.price;
                 if (needTok > 0) p.tokens = curTokens - needTok;
                 targetOwned.push(realItem.id);
-                if (isCollar) p.catPet.collarId = realItem.id;
+                if (isCollar) {
+                  p.catPet.collarId = realItem.id;
+                  p.catPet.collarUnequipped = false;
+                }
                 else if (isShoe) av.catShoeId = realItem.id;
                 else if (isBottom) av.catBottomId = realItem.id;
                 else if (isEars) av.catEarsId = realItem.id;
@@ -7703,6 +7719,7 @@ window.UI = (function () {
             const ownedNow = Array.isArray(GameState.profile.ownedCatCollars) ? GameState.profile.ownedCatCollars : [];
             const picked = pickedId && ownedNow.includes(pickedId) ? FishingDB.getCatCollar(pickedId) : null;
             GameState.profile.catPet.collarId = picked ? picked.id : null;
+            GameState.profile.catPet.collarUnequipped = !picked;
             coDot.style.backgroundColor = picked ? picked.hex : "#64748b";
             if (setAvCanvas && typeof setAvCanvas.updateAvatar === "function") setAvCanvas.updateAvatar(avatar);
             GameState.save();
@@ -9307,11 +9324,23 @@ window.UI = (function () {
         if (petCat && window.CatData) {
           const breed = CatData.getBreed(petCat.breedId);
           const col = CatData.getColor(petCat.breedId, petCat.colorId);
+          const ownedCollarsProf = Array.isArray(p.ownedCatCollars) ? p.ownedCatCollars : [];
+          const activeCollarProf =
+            cp && cp.collarId && ownedCollarsProf.includes(cp.collarId) && window.FishingDB && typeof FishingDB.getCatCollar === "function"
+              ? FishingDB.getCatCollar(cp.collarId)
+              : null;
+          const collarLine = activeCollarProf
+            ? isEn
+              ? `<p>🎀 Collar: ${escapeHtml(activeCollarProf.nameEn)} (${escapeHtml(activeCollarProf.buffEn)})</p>`
+              : `<p>🎀 ปลอกคอที่ใส่: ${escapeHtml(activeCollarProf.name)} (${escapeHtml(activeCollarProf.buffTh)})</p>`
+            : isEn
+            ? `<p>🎀 Collar: None equipped</p>`
+            : `<p>🎀 ปลอกคอที่ใส่: ยังไม่ได้ใส่ปลอกคอ</p>`;
           catInfo.innerHTML = isEn
             ? `<h3>🐱 Partner Cat: ${escapeHtml(petCat.nameEn || petCat.nameTh)}</h3>
-               <p>Breed: ${escapeHtml(breed.nameEn)} (${escapeHtml(col.nameEn)})</p>`
+               <p>Breed: ${escapeHtml(breed.nameEn)} (${escapeHtml(col.nameEn)})</p>${collarLine}`
             : `<h3>🐱 น้องแมวคู่หู: น้อง${escapeHtml(petCat.nameTh)}</h3>
-               <p>สายพันธุ์: ${escapeHtml(breed.nameTh)} (${escapeHtml(col.nameTh)})</p>`;
+               <p>สายพันธุ์: ${escapeHtml(breed.nameTh)} (${escapeHtml(col.nameTh)})</p>${collarLine}`;
         } else {
           const days = cp && typeof cp.streakDays === "number" ? cp.streakDays : 0;
           catInfo.innerHTML = isEn

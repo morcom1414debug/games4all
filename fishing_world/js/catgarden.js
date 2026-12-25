@@ -524,6 +524,9 @@ window.CatGarden = (function () {
           const idx = Math.floor(Math.random() * cp.pool.length);
           unlockedPet = cp.pool[idx];
           cp.petCat = unlockedPet;
+          if (!cp.collarId && !cp.collarUnequipped && Array.isArray(p.ownedCatCollars) && p.ownedCatCollars.length > 0) {
+            cp.collarId = p.ownedCatCollars[0];
+          }
           cp.pool[idx] = CatData.createReplacementCat(cp.pool);
         }
       }

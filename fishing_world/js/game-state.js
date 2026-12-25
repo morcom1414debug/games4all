@@ -485,13 +485,25 @@ window.GameState = (function () {
           }
         : { dayKey: "", count: 0 };
     const cp = parsed.catPet && typeof parsed.catPet === "object" ? parsed.catPet : {};
+    const validCollarId =
+      typeof cp.collarId === "string" && cp.collarId && next.ownedCatCollars.includes(cp.collarId)
+        ? cp.collarId
+        : null;
+    const collarUnequipped = Boolean(cp.collarUnequipped);
+    const petObj = cp.petCat && typeof cp.petCat === "object" ? cp.petCat : null;
+    // Auto-equip first owned collar for players who bought one before the collarId persistence fix
+    const finalCollarId =
+      validCollarId ||
+      (!collarUnequipped && petObj && next.ownedCatCollars.length > 0 ? next.ownedCatCollars[0] : null);
     next.catPet = {
       streakDays: Math.max(0, Number(cp.streakDays) || 0),
       todayKey: String(cp.todayKey || ""),
       todayFedCount: Math.max(0, Number(cp.todayFedCount) || 0),
       lastCompletedDayKey: String(cp.lastCompletedDayKey || ""),
       pool: Array.isArray(cp.pool) ? cp.pool : null,
-      petCat: cp.petCat && typeof cp.petCat === "object" ? cp.petCat : null
+      petCat: petObj,
+      collarId: finalCollarId,
+      collarUnequipped
     };
     next.abyssClearCount = Math.max(0, Math.min(3, Math.floor(Number(parsed.abyssClearCount) || 0)));
     next.abyssClearCountDayKey = String(parsed.abyssClearCountDayKey || "");
