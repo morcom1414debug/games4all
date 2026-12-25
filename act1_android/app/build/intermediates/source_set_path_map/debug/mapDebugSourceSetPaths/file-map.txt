@@ -1,0 +1,7 @@
+th.or.tab.act2570.app-pngs-0 D:\games4all Tabgroup\01 z\act1_android\app\build\generated\res\pngs\debug
+th.or.tab.act2570.app-resValues-1 D:\games4all Tabgroup\01 z\act1_android\app\build\generated\res\resValues\debug
+th.or.tab.act2570.app-packageDebugResources-2 D:\games4all Tabgroup\01 z\act1_android\app\build\intermediates\incremental\debug\packageDebugResources\merged.dir
+th.or.tab.act2570.app-packageDebugResources-3 D:\games4all Tabgroup\01 z\act1_android\app\build\intermediates\incremental\debug\packageDebugResources\stripped.dir
+th.or.tab.act2570.app-debug-4 D:\games4all Tabgroup\01 z\act1_android\app\build\intermediates\merged_res\debug\mergeDebugResources
+th.or.tab.act2570.app-debug-5 D:\games4all Tabgroup\01 z\act1_android\app\src\debug\res
+th.or.tab.act2570.app-main-6 D:\games4all Tabgroup\01 z\act1_android\app\src\main\res

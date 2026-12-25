@@ -1,0 +1,2 @@
+th.or.tab.act2570:string/app_name = 0x7f020000
+th.or.tab.act2570:drawable/ic_launcher = 0x7f010000

@@ -1,0 +1,10 @@
+[
+    {
+        "merged": "C:\\Users\\morco\\.gradle\\daemon\\8.7\\th.or.tab.act2570.app-debug-4:\\drawable_ic_launcher.xml.flat",
+        "source": "C:\\Users\\morco\\.gradle\\daemon\\8.7\\th.or.tab.act2570.app-main-6:\\drawable\\ic_launcher.xml"
+    },
+    {
+        "merged": "th.or.tab.act2570.app-debug-4:/drawable_ic_launcher.xml.flat",
+        "source": "th.or.tab.act2570.app-main-6:/drawable/ic_launcher.xml"
+    }
+]

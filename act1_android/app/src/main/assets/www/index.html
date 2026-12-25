@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>ขอบคุณสมาชิก 1414Plus - อำลามะเมีย เชียร์มะแม 2570</title>
+  <link rel="stylesheet" href="styles.css?v=20261222q" />
+</head>
+<body>
+  <div id="sparkle-layer" class="sparkle-layer" aria-hidden="true"></div>
+  <canvas id="fx-canvas"></canvas>
+
+  <!-- Top-left Back button (shown inside the 3 games) -->
+  <button id="btn-back-menu" class="back-menu-btn hidden" type="button">
+    <span aria-hidden="true">⬅️</span> ย้อนกลับ
+  </button>
+
+  <!-- Top-right BGM Toggle button -->
+  <button id="btn-bgm-toggle" class="bgm-btn" type="button" aria-label="เปิดหรือปิดเพลงพื้นหลัง">
+    🎵
+  </button>
+
+  <!-- ==================== 3-GAME MENU SCREEN ==================== -->
+  <section id="screen-menu" class="screen">
+    <div id="menu-bg-mascots" class="bg-mascots" aria-hidden="true"></div>
+
+    <div class="menu-header">
+      <h1>ขอบคุณสมาชิก 1414Plus</h1>
+      <p>"อำลามะเมีย เชียร์มะแม 2570"</p>
+    </div>
+
+    <div class="games-grid">
+      <button id="card-game1" class="game-card" type="button" aria-label="1. เขย่าน้อง Animal ลุ้นปีแพะ เขย่ามือถือหรือกดปุ่ม ถ้าออกน้องแพะรับรางวัลใหญ่เลย">
+        <div class="game-card-icon" aria-hidden="true">🐐</div>
+        <div class="game-card-body">
+          <div class="game-card-title">1. เขย่าน้อง Animal ลุ้นปีแพะ</div>
+          <div class="game-card-desc">
+            เขย่ามือถือหรือกดปุ่ม! ถ้าออก <strong>"น้องแพะ"</strong> รับรางวัลใหญ่เลย (เล่นได้ทั้งมือถือและคอม)
+          </div>
+        </div>
+      </button>
+
+      <button id="card-game2" class="game-card" type="button" aria-label="2. ตู้สุ่มตัวเลขนำโชค สุ่มเลขตั้งแต่ 1 ถึงปลายทางที่กำหนดเองได้ ไม่ซ้ำเลขเดิม พร้อมปุ่มรีเซ็ต">
+        <div class="game-card-icon" aria-hidden="true">🎰</div>
+        <div class="game-card-body">
+          <div class="game-card-title">2. ตู้สุ่มตัวเลขนำโชค</div>
+          <div class="game-card-desc">
+            สุ่มเลขตั้งแต่ 1 ถึงปลายทางที่กำหนดเองได้ ไม่ซ้ำเลขเดิม พร้อมปุ่ม Reset
+          </div>
+        </div>
+      </button>
+
+      <button id="card-game3" class="game-card" type="button" aria-label="3. เขย่าท้าดวล 7 วินาที เริ่มเขย่าปุ๊บจับเวลา 7 วินาทีทันที โชว์คะแนนเต็มจอพร้อมเสียงประกาศแข่งกับเพื่อน">
+        <div class="game-card-icon" aria-hidden="true">⚡</div>
+        <div class="game-card-body">
+          <div class="game-card-title">3. เขย่าท้าดวล 7 วินาที</div>
+          <div class="game-card-desc">
+            เริ่มเขย่าปุ๊บ จับเวลา 7 วินาทีทันที! โชว์คะแนนเต็มจอพร้อมเสียงประกาศแข่งกับเพื่อน
+          </div>
+          <span id="g3-device-badge" class="mobile-only-pill hidden">
+            เล่นได้เฉพาะบนมือถือเท่านั้น
+          </span>
+        </div>
+      </button>
+    </div>
+  </section>
+
+  <!-- ==================== 3. GAME 1: ANIMAL SHAKE ==================== -->
+  <section id="screen-game1" class="screen hidden">
+    <div class="card-panel">
+      <div class="festive-badge"><span aria-hidden="true">🐐 </span>เกมที่ 1 ลุ้นปีมะแม</div>
+      <h2 class="main-heading" style="font-size: 1.45rem;">เขย่าน้อง Animal ลุ้นปีแพะ</h2>
+
+      <div id="g1-stage" class="g1-stage">
+        <span id="g1-shake-counter" class="g1-shake-counter hidden" aria-hidden="true">0</span>
+        <div id="g1-box" class="g1-box" aria-hidden="true">🎁</div>
+        <div id="g1-reveal" class="animal-reveal-wrap hidden">
+          <div id="g1-animal-art"></div>
+          <div id="g1-result-title" class="result-title"></div>
+          <p id="g1-result-sub" class="result-sub"></p>
+        </div>
+      </div>
+
+      <button id="btn-g1-play" class="btn-primary" type="button" aria-pressed="false" aria-label="เขย่ามือถือ หรือ กดปุ่มเพื่อเริ่มเขย่า">
+        <span aria-hidden="true">🎲 </span>เขย่ามือถือ หรือ กดปุ่มเพื่อเริ่มเขย่า
+      </button>
+
+      <div class="g1-gear-row" style="justify-content: center;">
+        <span id="g1-hint-text">เขย่าแล้วหยุดเพื่อเปิดกล่องลุ้นน้องแพะ!</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 4. GAME 2: LUCKY NUMBER CABINET ==================== -->
+  <section id="screen-game2" class="screen hidden">
+    <div class="card-panel">
+      <div class="festive-badge"><span aria-hidden="true">🎰 </span>เกมที่ 2 สุ่มเลขไม่ซ้ำ</div>
+      <h2 class="main-heading" style="font-size: 1.45rem;">ตู้สุ่มตัวเลขนำโชค</h2>
+
+      <div class="cabinet-frame">
+        <div class="cabinet-lights">
+          <span class="cabinet-bulb"></span><span class="cabinet-bulb"></span>
+          <span class="cabinet-bulb"></span><span class="cabinet-bulb"></span>
+          <span class="cabinet-bulb"></span><span class="cabinet-bulb"></span>
+          <span class="cabinet-bulb"></span>
+        </div>
+        <div class="cabinet-window">
+          <div class="cabinet-number-row">
+            <div id="g2-horse-mascot" class="g3-mascot g2-mascot" aria-hidden="true"></div>
+            <div id="g2-number" class="cabinet-number">--</div>
+            <div id="g2-goat-mascot" class="g3-mascot g2-mascot" aria-hidden="true"></div>
+          </div>
+          <div id="g2-status" class="cabinet-status">พร้อมสุ่มเลข 1 ถึง 40</div>
+        </div>
+      </div>
+
+      <div class="g2-controls">
+        <label>เริ่มที่ <strong>1</strong> ถึง</label>
+        <input id="g2-max-input" class="g2-max-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="40" aria-label="ตัวเลขปลายทาง" />
+        <button id="btn-g2-reset" class="btn-secondary" type="button" aria-label="รีเซ็ตกระดาน"><span aria-hidden="true">🔄 </span>Reset</button>
+      </div>
+
+      <button id="btn-g2-draw" class="btn-primary btn-gold" type="button" aria-pressed="false" aria-label="เขย่ามือถือ หรือ กดปุ่มเพื่อเริ่มเขย่า">
+        <span aria-hidden="true">🎰 </span>เขย่ามือถือ หรือ กดปุ่มเพื่อเริ่มเขย่า
+      </button>
+
+      <div class="g2-history-wrap">
+        <div class="g2-history-head">
+          <span>เลขที่ออกแล้ว (<span id="g2-drawn-count">0</span>)</span>
+          <span>เหลืออีก <span id="g2-left-count">40</span> เลข</span>
+        </div>
+        <div id="g2-balls" class="g2-balls"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 5. GAME 3: 7-SECOND SHAKE ==================== -->
+  <section id="screen-game3" class="screen hidden">
+    <div class="card-panel">
+      <div class="festive-badge"><span aria-hidden="true">⚡ </span>เกมที่ 3 เฉพาะมือถือ</div>
+      <h2 class="main-heading" style="font-size: 1.45rem;">เขย่าท้าดวล 7 วินาที</h2>
+
+      <div class="g3-arena">
+        <div class="g3-main-col">
+          <div id="g3-timer" class="g3-timer-ring">7.00 วินาที</div>
+          <div id="g3-phone-hint" class="g3-phone-hint" aria-hidden="true">📱</div>
+          <div class="g3-score-row">
+            <div id="g3-horse-mascot" class="g3-mascot" aria-hidden="true"></div>
+            <div id="g3-score" class="g3-score-giant">0</div>
+            <div id="g3-goat-mascot" class="g3-mascot" aria-hidden="true"></div>
+          </div>
+          <div id="g3-score-label" class="g3-score-label">
+            เริ่มเขย่าเมื่อไหร่ จับเวลา 7 วินาทีทันที!
+          </div>
+          <div id="g3-rank-badge" class="g3-rank-badge hidden"></div>
+          <div id="g3-best-badge" class="g3-best-badge hidden"></div>
+        </div>
+        <div class="g3-meter-wrap" aria-hidden="true">
+          <div id="g3-meter-fill" class="g3-meter-fill"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script src="animals.js?v=20261222q"></script>
+  <script src="audio.js?v=20261222q"></script>
+  <script src="app.js?v=20261222q"></script>
+</body>
+</html>

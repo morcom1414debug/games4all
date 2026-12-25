@@ -1,0 +1,34 @@
+{
+    "logs": [
+        {
+            "outputFile": "th.or.tab.act2570.app-debug-4:/values_values.arsc.flat",
+            "map": [
+                {
+                    "source": "D:\\games4all Tabgroup\\01 z\\act1_android\\app\\src\\main\\res\\values\\strings.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "47",
+                        "endOffsets": "98"
+                    }
+                }
+            ]
+        },
+        {
+            "outputFile": "C:\\Users\\morco\\.gradle\\daemon\\8.7\\th.or.tab.act2570.app-debug-4:\\values_values.arsc.flat",
+            "map": [
+                {
+                    "source": "D:\\games4all Tabgroup\\01 z\\act1_android\\app\\src\\main\\res\\values\\strings.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "48",
+                        "endOffsets": "99"
+                    }
+                }
+            ]
+        }
+    ]
+}

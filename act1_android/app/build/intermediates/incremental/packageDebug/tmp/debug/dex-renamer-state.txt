@@ -1,0 +1,7 @@
+#Fri Dec 25 16:40:13 ICT 2026
+base.1=D\:\\games4all Tabgroup\\01 z\\act1_android\\app\\build\\intermediates\\dex\\debug\\mergeProjectDexDebug\\1\\classes.dex
+path.1=1/classes.dex
+base.0=D\:\\games4all Tabgroup\\01 z\\act1_android\\app\\build\\intermediates\\dex\\debug\\mergeProjectDexDebug\\0\\classes.dex
+renamed.1=classes2.dex
+renamed.0=classes.dex
+path.0=0/classes.dex

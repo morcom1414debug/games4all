@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="180"
+    android:viewportHeight="180">
+    <!-- Festive crimson & gold circular background -->
+    <path
+        android:fillColor="#B91C1C"
+        android:pathData="M0,0h180v180h-180z" />
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M90,10 A80,80 0 1,0 90,170 A80,80 0 1,0 90,10 Z" />
+    <path
+        android:fillColor="#DC2626"
+        android:pathData="M90,18 A72,72 0 1,0 90,162 A72,72 0 1,0 90,18 Z" />
+
+    <!-- Golden crown -->
+    <path
+        android:fillColor="#FDE047"
+        android:strokeColor="#B45309"
+        android:strokeWidth="4"
+        android:strokeLineJoin="round"
+        android:pathData="M58,44 L72,22 L90,37 L108,22 L122,44 Z" />
+
+    <!-- Goat horns -->
+    <path
+        android:fillColor="#F59E0B"
+        android:strokeColor="#78350F"
+        android:strokeWidth="4"
+        android:pathData="M62,56 Q46,28 32,38 Q42,52 54,66 Z" />
+    <path
+        android:fillColor="#F59E0B"
+        android:strokeColor="#78350F"
+        android:strokeWidth="4"
+        android:pathData="M118,56 Q134,28 148,38 Q138,52 126,66 Z" />
+
+    <!-- Ears -->
+    <path
+        android:fillColor="#FEF3C7"
+        android:strokeColor="#78350F"
+        android:strokeWidth="4"
+        android:pathData="M21,79 Q23,68 41,73 Q55,77 53,87 Q50,95 34,90 Q20,86 21,79 Z" />
+    <path
+        android:fillColor="#FEF3C7"
+        android:strokeColor="#78350F"
+        android:strokeWidth="4"
+        android:pathData="M159,79 Q157,68 139,73 Q125,77 127,87 Q130,95 146,90 Q160,86 159,79 Z" />
+
+    <!-- Fluffy goat head -->
+    <path
+        android:fillColor="#FFFBEB"
+        android:strokeColor="#78350F"
+        android:strokeWidth="4.5"
+        android:pathData="M90,52 A50,50 0 1,0 90,152 A50,50 0 1,0 90,52 Z" />
+
+    <!-- Fluffy top hair -->
+    <path
+        android:fillColor="#FDE68A"
+        android:strokeColor="#78350F"
+        android:strokeWidth="3.5"
+        android:pathData="M68,54 Q90,40 112,54 Q104,68 90,64 Q76,68 68,54 Z" />
+
+    <!-- Cute beard -->
+    <path
+        android:fillColor="#FDE68A"
+        android:strokeColor="#78350F"
+        android:strokeWidth="3.5"
+        android:pathData="M78,146 Q90,168 102,146 Z" />
+
+    <!-- Muzzle -->
+    <path
+        android:fillColor="#FEF3C7"
+        android:strokeColor="#78350F"
+        android:strokeWidth="3"
+        android:pathData="M62,122 A28,18 0 1,0 118,122 A28,18 0 1,0 62,122 Z" />
+
+    <!-- Nostrils -->
+    <path
+        android:fillColor="#78350F"
+        android:pathData="M78,116 A3,3 0 1,0 84,116 A3,3 0 1,0 78,116 Z" />
+    <path
+        android:fillColor="#78350F"
+        android:pathData="M96,116 A3,3 0 1,0 102,116 A3,3 0 1,0 96,116 Z" />
+
+    <!-- Eyes -->
+    <path
+        android:fillColor="#1C1917"
+        android:pathData="M68,92 A6,6 0 1,0 80,92 A6,6 0 1,0 68,92 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M74,90 A2.2,2.2 0 1,0 78.4,90 A2.2,2.2 0 1,0 74,90 Z" />
+    <path
+        android:fillColor="#1C1917"
+        android:pathData="M100,92 A6,6 0 1,0 112,92 A6,6 0 1,0 100,92 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M106,90 A2.2,2.2 0 1,0 110.4,90 A2.2,2.2 0 1,0 106,90 Z" />
+
+    <!-- Rosy cheeks -->
+    <path
+        android:fillColor="#FDA4AF"
+        android:fillAlpha="0.85"
+        android:pathData="M57,105 A7,4.5 0 1,0 71,105 A7,4.5 0 1,0 57,105 Z" />
+    <path
+        android:fillColor="#FDA4AF"
+        android:fillAlpha="0.85"
+        android:pathData="M109,105 A7,4.5 0 1,0 123,105 A7,4.5 0 1,0 109,105 Z" />
+
+    <!-- Smile -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#1C1917"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:pathData="M80,110 Q90,119 100,110" />
+</vector>
