@@ -9,7 +9,7 @@
  * - ครบ 30 ครั้งต่อประเภท ปลดล็อกฉายาใหม่ผ่าน GameState.fulfillCharityEncounter()
  */
 window.CharityEncounters = (function () {
-  const AUDIO_VER = "20261225g";
+  const AUDIO_VER = "20261225i";
   const COOLDOWN_ROUNDS = 4;
   const CHANCE_PER_ROUND = 0.16;
   const PITY_MIN = 7;
@@ -861,6 +861,9 @@ window.CharityEncounters = (function () {
   function maybeTriggerAfterCatch(blockedByOther) {
     if (active || pendingTrigger || blockedByOther) return false;
     if (window.FishingDisasters && typeof FishingDisasters.isActive === "function" && FishingDisasters.isActive()) {
+      return false;
+    }
+    if (window.StreetVendors && typeof StreetVendors.isActive === "function" && StreetVendors.isActive()) {
       return false;
     }
     const p = GameState.profile;

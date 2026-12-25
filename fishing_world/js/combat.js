@@ -562,8 +562,12 @@ window.Combat = (function () {
       window.FishingDisasters && typeof FishingDisasters.maybeTriggerAfterCatch === "function"
         ? FishingDisasters.maybeTriggerAfterCatch(raidHitLose)
         : false;
-    if (window.CharityEncounters && typeof CharityEncounters.maybeTriggerAfterCatch === "function") {
-      CharityEncounters.maybeTriggerAfterCatch(raidHitLose || disasterHitLose);
+    const charityHitLose =
+      window.CharityEncounters && typeof CharityEncounters.maybeTriggerAfterCatch === "function"
+        ? CharityEncounters.maybeTriggerAfterCatch(raidHitLose || disasterHitLose)
+        : false;
+    if (window.StreetVendors && typeof StreetVendors.maybeTriggerAfterCatch === "function") {
+      StreetVendors.maybeTriggerAfterCatch(raidHitLose || disasterHitLose || charityHitLose);
     }
   }
 
@@ -888,8 +892,12 @@ window.Combat = (function () {
         window.FishingDisasters && typeof FishingDisasters.maybeTriggerAfterCatch === "function"
           ? FishingDisasters.maybeTriggerAfterCatch(raidHitWin)
           : false;
-      if (window.CharityEncounters && typeof CharityEncounters.maybeTriggerAfterCatch === "function") {
-        CharityEncounters.maybeTriggerAfterCatch(raidHitWin || disasterHitWin);
+      const charityHitWin =
+        window.CharityEncounters && typeof CharityEncounters.maybeTriggerAfterCatch === "function"
+          ? CharityEncounters.maybeTriggerAfterCatch(raidHitWin || disasterHitWin)
+          : false;
+      if (window.StreetVendors && typeof StreetVendors.maybeTriggerAfterCatch === "function") {
+        StreetVendors.maybeTriggerAfterCatch(raidHitWin || disasterHitWin || charityHitWin);
       }
     }
   }
@@ -957,11 +965,15 @@ window.Combat = (function () {
     if (
       !r.duel &&
       tr &&
-      tr.kind === "junk" &&
-      window.CharityEncounters &&
-      typeof CharityEncounters.maybeTriggerAfterCatch === "function"
+      tr.kind === "junk"
     ) {
-      CharityEncounters.maybeTriggerAfterCatch(raidHitTr);
+      const charityHitJunk =
+        window.CharityEncounters && typeof CharityEncounters.maybeTriggerAfterCatch === "function"
+          ? CharityEncounters.maybeTriggerAfterCatch(raidHitTr)
+          : false;
+      if (window.StreetVendors && typeof StreetVendors.maybeTriggerAfterCatch === "function") {
+        StreetVendors.maybeTriggerAfterCatch(raidHitTr || charityHitJunk);
+      }
     }
   }
 

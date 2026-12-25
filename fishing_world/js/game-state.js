@@ -2120,6 +2120,48 @@ window.GameState = (function () {
     };
   }
 
+  const STREET_VENDOR_CATALOG = {
+    meatball: { price: 80, hpRestore: 22, isDrink: false, nameTh: "ลูกชิ้นปิ้งเตาถ่านน้ำจิ้มเด็ด", nameEn: "Charcoal Meatball Skewers" },
+    longan: { price: 60, hpRestore: 18, isDrink: true, nameTh: "น้ำลำไยเย็นชื่นใจ", nameEn: "Iced Longan Drink" },
+    icecream: { price: 100, hpRestore: 28, isDrink: false, nameTh: "ไอติมกะทิทรงเครื่อง", nameEn: "Coconut Ice Cream" },
+    roti: { price: 120, hpRestore: 35, isDrink: false, nameTh: "โรตีกรอบราดนมฉ่ำๆ", nameEn: "Crispy Sweet Roti" }
+  };
+
+  function getStreetVendorCatalog() {
+    return STREET_VENDOR_CATALOG;
+  }
+
+  function purchaseStreetVendorItem(kind) {
+    const item = STREET_VENDOR_CATALOG[kind];
+    if (!item) return { ok: false, reason: "invalid_kind" };
+    if (typeof guardEconomyIntegrity === "function") {
+      guardEconomyIntegrity();
+    }
+    const curHp = Math.max(0, Math.min(100, Math.round(Number(profile.playerHp) || 0)));
+    if (curHp >= 100) return { ok: false, reason: "hp_full" };
+    const curCoins = Math.max(0, Math.floor(Number(profile.coins) || 0));
+    if (curCoins < item.price) return { ok: false, reason: "insufficient_coins" };
+
+    profile.coins = curCoins - item.price;
+    const nextHp = Math.min(100, curHp + item.hpRestore);
+    profile.playerHp = nextHp;
+    const gained = Math.max(0, nextHp - curHp);
+    save();
+    return {
+      ok: true,
+      kind,
+      price: item.price,
+      hpRestore: item.hpRestore,
+      gained,
+      prevHp: curHp,
+      nextHp,
+      coinsAfter: profile.coins,
+      isDrink: !!item.isDrink,
+      nameTh: item.nameTh,
+      nameEn: item.nameEn
+    };
+  }
+
   return {
     get profile() {
       return profile;
@@ -2160,6 +2202,8 @@ window.GameState = (function () {
     guardEconomyIntegrity,
     isNewYearEventOpen,
     ensureNewYearEventState,
-    fulfillCharityEncounter
+    fulfillCharityEncounter,
+    getStreetVendorCatalog,
+    purchaseStreetVendorItem
   };
 })();

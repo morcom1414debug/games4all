@@ -132,7 +132,7 @@ window.UI = (function () {
         if (m && m[1]) return m[1];
       }
     } catch (e) {}
-    return "20261225g";
+    return "20261225i";
   }
 
   const APP_VERSION = detectAppVersionFromScript();
@@ -182,6 +182,7 @@ window.UI = (function () {
     if (window.MysteryBox && typeof MysteryBox.isActive === "function" && MysteryBox.isActive()) return false;
     if (window.FishingDisasters && typeof FishingDisasters.isActive === "function" && FishingDisasters.isActive()) return false;
     if (window.CharityEncounters && typeof CharityEncounters.isActive === "function" && CharityEncounters.isActive()) return false;
+    if (window.StreetVendors && typeof StreetVendors.isActive === "function" && StreetVendors.isActive()) return false;
     if (awaitingDailyGate) return false;
     const backdrop = document.getElementById("modal-backdrop");
     if (backdrop && !backdrop.hidden) return false;
