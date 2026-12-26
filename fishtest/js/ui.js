@@ -132,7 +132,7 @@ window.UI = (function () {
         if (m && m[1]) return m[1];
       }
     } catch (e) {}
-    return "20261225i";
+    return "20261226d";
   }
 
   const APP_VERSION = detectAppVersionFromScript();
@@ -2997,6 +2997,9 @@ window.UI = (function () {
       if (r.travelTimer > 0) return;
       AudioEngine.init();
       AudioEngine.preloadCore();
+      if (window.MercyFish && typeof MercyFish.warmSpeech === "function") {
+        MercyFish.warmSpeech();
+      }
 
       let useMotion = MotionControls.isMobileDevice() && GameState.profile.settings.motionEnabled;
 

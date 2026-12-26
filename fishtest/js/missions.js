@@ -121,6 +121,16 @@ window.Missions = (function () {
     });
   }
 
+  function onMercyRelease() {
+    const p = GameState.profile;
+    const totalReleased = Math.max(0, Math.floor(Number(p.mercyReleasedCount) || 0));
+    FishingDB.MISSIONS.forEach((m) => {
+      if (m.type !== "mercy_release" || p.claimedMissions[m.id]) return;
+      p.missions[m.id] = Math.min(m.goal, totalReleased);
+    });
+    GameState.save();
+  }
+
   function findMissionEntry(missionId) {
     const main = FishingDB.MISSIONS.find((x) => x.id === missionId);
     if (main) return { mission: main, isDaily: false };
@@ -299,6 +309,7 @@ window.Missions = (function () {
 
   return {
     onFishCaught,
+    onMercyRelease,
     claim,
     claimMany,
     getClaimableMissions,

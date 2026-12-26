@@ -1165,6 +1165,7 @@ window.I18N = (function () {
     [/^จับปลาระดับไม่ธรรมดาขึ้นไป (\d+) ตัว$/, (_, n) => `Catch ${n} Uncommon+ fish`],
     [/^จับปลาหายากขึ้นไป (\d+) ตัว$/, (_, n) => `Catch ${n} Rare+ fish`],
     [/^จับปลาหายากหรือระดับตำนานครบ (\d+) ตัว$/, (_, n) => `Catch ${n} Rare or Legendary fish`],
+    [/^ใจบุญปล่อยปลาวอนขอครบ ([\d,]+) ตัว$/, (_, n) => `Mercifully release ${n} pleading fish`],
     [/^จับปลาด้วยเหยื่อปลอม (\d+) ตัว$/, (_, n) => `Catch ${n} fish with lures`],
     [/^จับทั้งหมด (\d+) ตัว$/, (_, n) => `Total caught: ${n}`],
     [/^จับปลาน้ำหนักเกิน ([\d.]+) กิโลกรัม(?: (\d+) ตัว)?$/, (_, w, n) => n ? `Catch ${n} fish over ${w} kg` : `Catch a fish over ${w} kg`],

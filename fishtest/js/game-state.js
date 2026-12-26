@@ -117,6 +117,7 @@ window.GameState = (function () {
     activeSecretChartSpotId: "",
     coinGiftLog: {},
     giftsSentCount: 0,
+    mercyReleasedCount: 0,
     charityStats: { coins: 0, food: 0, bait: 0, token: 0 },
     equippedTitleId: "rookie",
     unlockedTitles: ["rookie"],
@@ -374,6 +375,7 @@ window.GameState = (function () {
     next.missionsClaimed = Object.assign({}, parsed.missionsClaimed || {});
     next.coinGiftLog = Object.assign({}, parsed.coinGiftLog || {});
     next.giftsSentCount = Number(parsed.giftsSentCount) || 0;
+    next.mercyReleasedCount = Math.max(0, Math.floor(Number(parsed.mercyReleasedCount) || 0));
     const rawCharity = parsed.charityStats && typeof parsed.charityStats === "object" ? parsed.charityStats : {};
     const safeCharityInt = (v) => Math.max(0, Math.min(99999, Math.floor(Number(v) || 0)));
     next.charityStats = {
@@ -2162,6 +2164,35 @@ window.GameState = (function () {
     };
   }
 
+  function releaseMercyFish(earnedCoins) {
+    if (!(window.MercyFish && typeof MercyFish.hasAuthorizedRelease === "function" && MercyFish.hasAuthorizedRelease())) {
+      return { ok: false, reason: "unauthorized" };
+    }
+    if (typeof guardEconomyIntegrity === "function") {
+      guardEconomyIntegrity();
+    }
+    const safeEarned = Math.max(0, Math.floor(Number(earnedCoins) || 0));
+    const curCoins = Math.max(0, Math.floor(Number(profile.coins) || 0));
+    const rawPenalty = Math.floor(safeEarned * 0.2);
+    const coinDeducted = Math.min(curCoins, rawPenalty);
+    profile.coins = Math.max(0, curCoins - coinDeducted);
+
+    const rawHp = Number(profile.playerHp);
+    const curHp = Number.isFinite(rawHp) ? Math.max(0, Math.min(100, rawHp)) : 100;
+    const nextHp = Math.min(100, Math.round(curHp + 35));
+    profile.playerHp = nextHp;
+
+    profile.mercyReleasedCount = Math.max(0, Math.floor(Number(profile.mercyReleasedCount) || 0)) + 1;
+    save();
+    return {
+      ok: true,
+      coinDeducted,
+      coinsAfter: profile.coins,
+      hpAfter: nextHp,
+      releasedTotal: profile.mercyReleasedCount
+    };
+  }
+
   return {
     get profile() {
       return profile;
@@ -2204,6 +2235,7 @@ window.GameState = (function () {
     ensureNewYearEventState,
     fulfillCharityEncounter,
     getStreetVendorCatalog,
-    purchaseStreetVendorItem
+    purchaseStreetVendorItem,
+    releaseMercyFish
   };
 })();

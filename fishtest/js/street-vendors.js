@@ -118,6 +118,7 @@ window.StreetVendors = (function () {
   function isOtherEncounterActive() {
     if (window.FishingDisasters && typeof FishingDisasters.isActive === "function" && FishingDisasters.isActive()) return true;
     if (window.CharityEncounters && typeof CharityEncounters.isActive === "function" && CharityEncounters.isActive()) return true;
+    if (window.MercyFish && typeof MercyFish.isActive === "function" && MercyFish.isActive()) return true;
     return false;
   }
 

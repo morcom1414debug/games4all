@@ -896,8 +896,18 @@ window.Combat = (function () {
         window.CharityEncounters && typeof CharityEncounters.maybeTriggerAfterCatch === "function"
           ? CharityEncounters.maybeTriggerAfterCatch(raidHitWin || disasterHitWin)
           : false;
-      if (window.StreetVendors && typeof StreetVendors.maybeTriggerAfterCatch === "function") {
-        StreetVendors.maybeTriggerAfterCatch(raidHitWin || disasterHitWin || charityHitWin);
+      const vendorHitWin =
+        window.StreetVendors && typeof StreetVendors.maybeTriggerAfterCatch === "function"
+          ? StreetVendors.maybeTriggerAfterCatch(raidHitWin || disasterHitWin || charityHitWin)
+          : false;
+      if (window.MercyFish && typeof MercyFish.maybeTriggerAfterCatch === "function") {
+        MercyFish.maybeTriggerAfterCatch(raidHitWin || disasterHitWin || charityHitWin || vendorHitWin, {
+          fish,
+          weight,
+          lengthCm,
+          earnedCoins,
+          earnedTokens
+        });
       }
     }
   }

@@ -732,7 +732,12 @@ window.FishingDB = (function () {
     { id: "m_weight_5", title: "จับปลาน้ำหนักเกิน 7 กิโลกรัม", type: "weight_over", goalWeight: 7.0, goal: 1, rewardCoins: 150, rewardTokens: 1 },
     { id: "m_bread_3", title: "จับปลาด้วยเหยื่อขนมปัง 8 ตัว", type: "bait", targetId: "bread", goal: 8, rewardCoins: 85, rewardTokens: 0 },
     { id: "m_total_10", title: "จับปลาให้ครบ 25 ตัว", type: "total", goal: 25, rewardCoins: 200, rewardTokens: 1 },
-    { id: "m_rare_1", title: "จับปลาหายากหรือระดับตำนานครบ 3 ตัว", type: "rarity_min", minTier: 3, goal: 3, rewardCoins: 260, rewardTokens: 2 }
+    { id: "m_rare_1", title: "จับปลาหายากหรือระดับตำนานครบ 3 ตัว", type: "rarity_min", minTier: 3, goal: 3, rewardCoins: 260, rewardTokens: 2 },
+    { id: "m_mercy_50", title: "ใจบุญปล่อยปลาวอนขอครบ 50 ตัว", type: "mercy_release", goal: 50, rewardCoins: 1500, rewardTokens: 3 },
+    { id: "m_mercy_100", title: "ใจบุญปล่อยปลาวอนขอครบ 100 ตัว", type: "mercy_release", goal: 100, rewardCoins: 3500, rewardTokens: 6 },
+    { id: "m_mercy_300", title: "ใจบุญปล่อยปลาวอนขอครบ 300 ตัว", type: "mercy_release", goal: 300, rewardCoins: 10000, rewardTokens: 15 },
+    { id: "m_mercy_500", title: "ใจบุญปล่อยปลาวอนขอครบ 500 ตัว", type: "mercy_release", goal: 500, rewardCoins: 20000, rewardTokens: 25 },
+    { id: "m_mercy_1000", title: "ใจบุญปล่อยปลาวอนขอครบ 1,000 ตัว", type: "mercy_release", goal: 1000, rewardCoins: 50000, rewardTokens: 50 }
   ];
 
   // คลังภารกิจประจำวัน 60 ภารกิจ (ง่าย 20 / กลาง 20 / ยาก 20) ไม่ซ้ำกับ 6 ภารกิจหลัก
