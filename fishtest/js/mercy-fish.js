@@ -659,6 +659,7 @@ window.MercyFish = (function () {
     if (window.FishingDisasters && typeof FishingDisasters.isActive === "function" && FishingDisasters.isActive()) return true;
     if (window.CharityEncounters && typeof CharityEncounters.isActive === "function" && CharityEncounters.isActive()) return true;
     if (window.StreetVendors && typeof StreetVendors.isActive === "function" && StreetVendors.isActive()) return true;
+    if (window.CatTantrum && typeof CatTantrum.isActive === "function" && CatTantrum.isActive()) return true;
     return false;
   }
 

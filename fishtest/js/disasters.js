@@ -677,6 +677,9 @@ window.FishingDisasters = (function () {
     if (window.MercyFish && typeof MercyFish.isActive === "function" && MercyFish.isActive()) {
       return false;
     }
+    if (window.CatTantrum && typeof CatTantrum.isActive === "function" && CatTantrum.isActive()) {
+      return false;
+    }
     const p = GameState.profile;
     const r = GameState.round;
     if (!p || !r || r.duel || BLOCKED_SPOTS.has(p.spotId)) return false;

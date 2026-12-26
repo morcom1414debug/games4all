@@ -783,8 +783,12 @@ window.CharityEncounters = (function () {
 
     timers.push(setTimeout(() => {
       if (!active) return;
-      announce(txt(meta.introTh, meta.introEn), true);
-      if (askVoiceUrl) playHtmlAudio(askVoiceUrl, 0.96);
+      const soundOn = !!(GameState.profile && GameState.profile.settings && GameState.profile.settings.soundEnabled);
+      if (soundOn && askVoiceUrl) {
+        playHtmlAudio(askVoiceUrl, 0.96);
+      } else {
+        announce(txt(meta.introTh, meta.introEn), true);
+      }
     }, INTRO_ANNOUNCE_MS));
 
     // Phase 2: Reveal Choice Modal (Give / Refuse — NO close button!)
@@ -862,15 +866,25 @@ window.CharityEncounters = (function () {
             `มอบ ${res.spentTextTh} แล้ว! • ความคืบหน้าฉายา: ${res.count}/30`,
             `Gave ${res.spentTextEn}! • Title progress: ${res.count}/30`
           );
-          announce(`${replyText} (${res.count}/30)`, false);
-          playVoiceThenPunchline(giveVoiceUrl, giveSfxUrl, () => finishAndReturn(res.newlyUnlocked));
+          const soundOnGive = !!(GameState.profile && GameState.profile.settings && GameState.profile.settings.soundEnabled);
+          const statMsg = `${res.spentTextTh ? txt(`มอบ ${res.spentTextTh} แล้ว`, `Gave ${res.spentTextEn}`) : ""} (${res.count}/30)`;
+          if (!soundOnGive || !giveVoiceUrl) {
+            announce(`${replyText} ${statMsg}`, false);
+            playVoiceThenPunchline(giveVoiceUrl, giveSfxUrl, () => finishAndReturn(res.newlyUnlocked));
+          } else {
+            playVoiceThenPunchline(giveVoiceUrl, giveSfxUrl, () => {
+              announce(statMsg, false);
+              finishAndReturn(res.newlyUnlocked);
+            });
+          }
         } else {
           currentMood = "refuse";
           if (reduceMotion && ctx) drawNpcScene(ctx, canvas.width, canvas.height, kind, 1, currentMood, true);
           const replyText = txt(meta.refuseTh, meta.refuseEn);
           askP.textContent = replyText;
           statusP.textContent = txt(`ปฏิเสธแล้ว • ความคืบหน้าฉายา: ${meta.count}/30`, `Declined • Title progress: ${meta.count}/30`);
-          announce(replyText, false);
+          const soundOn = !!(GameState.profile && GameState.profile.settings && GameState.profile.settings.soundEnabled);
+          if (!soundOn || !refuseVoiceUrl) announce(replyText, false);
           playVoiceThenPunchline(refuseVoiceUrl, refuseSfxUrl, () => finishAndReturn([]));
         }
       };
@@ -888,11 +902,14 @@ window.CharityEncounters = (function () {
         else refuseBtn.focus();
       } catch (e) {}
 
-      // Announce question cleanly once modal opens
-      announce(
-        `${txt(meta.askTh, meta.askEn)} ${req.canGive ? "" : txt(`(${req.lackReasonTh})`, `(${req.lackReasonEn})`)} ${progressText}`,
-        false
-      );
+      // Do not double-announce spoken NPC ask when voice MP3 is enabled; focused button speaks action & requirement
+      const soundOnModal = !!(GameState.profile && GameState.profile.settings && GameState.profile.settings.soundEnabled);
+      if (!soundOnModal || !askVoiceUrl) {
+        announce(
+          `${txt(meta.askTh, meta.askEn)} ${req.canGive ? "" : txt(`(${req.lackReasonTh})`, `(${req.lackReasonEn})`)} ${progressText}`,
+          false
+        );
+      }
     }, introMs));
 
     return true;
@@ -907,6 +924,9 @@ window.CharityEncounters = (function () {
       return false;
     }
     if (window.MercyFish && typeof MercyFish.isActive === "function" && MercyFish.isActive()) {
+      return false;
+    }
+    if (window.CatTantrum && typeof CatTantrum.isActive === "function" && CatTantrum.isActive()) {
       return false;
     }
     const p = GameState.profile;

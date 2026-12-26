@@ -132,7 +132,7 @@ window.UI = (function () {
         if (m && m[1]) return m[1];
       }
     } catch (e) {}
-    return "20261226f";
+    return "20261226k";
   }
 
   const APP_VERSION = detectAppVersionFromScript();
@@ -3070,7 +3070,7 @@ window.UI = (function () {
       const r = GameState.round;
       if (r.travelTimer > 0) return;
       if (r.phase !== "idle") {
-        ScreenReader.announceAlert("กรุณาเก็บสายเบ็ดหรือจับปลาให้เสร็จก่อนกลับหน้าแรก");
+        ScreenReader.announceAlert("กรุณาเก็บสายเบ็ดหรือจับปลาให้เสร็จก่อนกลับหมู่บ้าน");
         return;
       }
       if (r.duel) {
@@ -3081,7 +3081,7 @@ window.UI = (function () {
           AudioEngine.setBgmForContext();
           AudioEngine.updateEnvironmentByTime();
           render();
-          ScreenReader.announceStatus("ออกจากการดวลและกลับหน้าแรกแล้ว");
+          ScreenReader.announceStatus("ออกจากการดวลและกลับหมู่บ้านแล้ว");
         });
         return;
       }
@@ -3291,7 +3291,9 @@ window.UI = (function () {
     updateModeUI();
     if (announce) {
       ScreenReader.announceStatus(
-        "สลับเข้าสู่ Focus Mode เพื่อตกปลาต่อได้แล้ว กด Space เหวี่ยงหรือเกี่ยวปลา ลูกศรหมุนและปรับแรงดึง R เก็บสาย S ฟังสถานะ กด Escape เพื่อสลับกลับ Browse Mode"
+        MotionControls.isMobileDevice()
+          ? "พร้อมตกปลาแล้ว"
+          : "สลับเข้าสู่ Focus Mode เพื่อตกปลาต่อได้แล้ว กด Space เหวี่ยงหรือเกี่ยวปลา ลูกศรหมุนและปรับแรงดึง R เก็บสาย S ฟังสถานะ กด Escape เพื่อสลับกลับ Browse Mode"
       );
     }
   }
@@ -3305,7 +3307,9 @@ window.UI = (function () {
     if (announce) {
       document.getElementById("btn-back-prep").focus();
       ScreenReader.announceStatus(
-        "กลับมาเป็น Browse Mode แล้ว สามารถปัดหรือเลื่อนอ่านข้อมูลและทำภารกิจได้ตามปกติ กด Escape อีกครั้งเพื่อกลับเข้า Focus Mode"
+        MotionControls.isMobileDevice()
+          ? "เลื่อนอ่านเมนูและทำภารกิจได้ตามปกติ"
+          : "กลับมาเป็น Browse Mode แล้ว สามารถปัดหรือเลื่อนอ่านข้อมูลและทำภารกิจได้ตามปกติ กด Escape อีกครั้งเพื่อกลับเข้า Focus Mode"
       );
     }
   }

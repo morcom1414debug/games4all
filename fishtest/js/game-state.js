@@ -2193,6 +2193,32 @@ window.GameState = (function () {
     };
   }
 
+  function pamperCatTantrum(costCoins, hpGain) {
+    if (!(window.CatTantrum && typeof CatTantrum.hasAuthorizedAction === "function" && CatTantrum.hasAuthorizedAction())) {
+      return { ok: false, reason: "unauthorized" };
+    }
+    if (typeof guardEconomyIntegrity === "function") {
+      guardEconomyIntegrity();
+    }
+    const cost = Math.max(0, Math.floor(Number(costCoins) || 50));
+    const gain = Math.max(0, Math.min(50, Math.floor(Number(hpGain) || 10)));
+    const curCoins = Math.max(0, Math.floor(Number(profile.coins) || 0));
+    if (curCoins < cost) return { ok: false, reason: "insufficient_coins", coinsAfter: curCoins };
+
+    profile.coins = Math.max(0, curCoins - cost);
+    const rawHp = Number(profile.playerHp);
+    const curHp = Number.isFinite(rawHp) ? Math.max(0, Math.min(100, rawHp)) : 100;
+    const nextHp = Math.min(100, Math.round(curHp + gain));
+    profile.playerHp = nextHp;
+    save();
+    return {
+      ok: true,
+      cost,
+      coinsAfter: profile.coins,
+      hpAfter: nextHp
+    };
+  }
+
   return {
     get profile() {
       return profile;
@@ -2236,6 +2262,7 @@ window.GameState = (function () {
     fulfillCharityEncounter,
     getStreetVendorCatalog,
     purchaseStreetVendorItem,
-    releaseMercyFish
+    releaseMercyFish,
+    pamperCatTantrum
   };
 })();
