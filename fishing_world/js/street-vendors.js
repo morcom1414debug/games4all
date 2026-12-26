@@ -77,7 +77,17 @@ window.StreetVendors = (function () {
     }
   }
 
+  let activeWebAudioSrc = null;
+  let playSeqId = 0;
+
   function stopVoiceAndDuck() {
+    playSeqId += 1;
+    if (activeWebAudioSrc) {
+      try {
+        if (typeof activeWebAudioSrc.stop === "function") activeWebAudioSrc.stop();
+      } catch (e) {}
+      activeWebAudioSrc = null;
+    }
     if (activeHtmlAudio) {
       try {
         activeHtmlAudio.onended = null;
@@ -118,6 +128,8 @@ window.StreetVendors = (function () {
   function isOtherEncounterActive() {
     if (window.FishingDisasters && typeof FishingDisasters.isActive === "function" && FishingDisasters.isActive()) return true;
     if (window.CharityEncounters && typeof CharityEncounters.isActive === "function" && CharityEncounters.isActive()) return true;
+    if (window.MercyFish && typeof MercyFish.isActive === "function" && MercyFish.isActive()) return true;
+    if (window.CatTantrum && typeof CatTantrum.isActive === "function" && CatTantrum.isActive()) return true;
     return false;
   }
 
@@ -161,6 +173,46 @@ window.StreetVendors = (function () {
     }
     try {
       stopVoiceAndDuck();
+      const mySeq = playSeqId;
+      const gainVol = Math.max(0, Math.min(1.5, Number(vol) || 1.0));
+      const relPath = String(url || "").replace(/^audio\//, "").split("?")[0];
+      let fb = 0;
+      const doneWrap = () => {
+        if (fb) clearTimeout(fb);
+        if (activeHtmlAudio) activeHtmlAudio = null;
+        if (mySeq === playSeqId) {
+          activeWebAudioSrc = null;
+          if (window.AudioEngine && typeof AudioEngine.duckMusic === "function") {
+            try { AudioEngine.duckMusic(0); } catch (e) {}
+          }
+        }
+        finish();
+      };
+
+      // Primary path: Web Audio API (AudioEngine.play) — already unlocked on iPhone Safari!
+      if (relPath && window.AudioEngine && typeof AudioEngine.play === "function") {
+        fb = setTimeout(doneWrap, 5200);
+        const pr = AudioEngine.play(relPath, "alerts", { duck: true, volume: gainVol });
+        if (pr && typeof pr.then === "function") {
+          pr.then((res) => {
+            if (!res || !res.src) {
+              doneWrap();
+              return;
+            }
+            if (mySeq !== playSeqId) {
+              try { res.src.stop(); } catch (e) {}
+              return;
+            }
+            activeWebAudioSrc = res.src;
+            const durMs = Math.max(300, Math.min(5000, Math.ceil((Number(res.duration) || 2.5) * 1000) + 120));
+            if (fb) clearTimeout(fb);
+            fb = setTimeout(doneWrap, durMs);
+          }).catch(() => doneWrap());
+          return;
+        }
+      }
+
+      // Fallback: HTMLAudioElement
       if (window.AudioEngine && typeof AudioEngine.duckMusic === "function") {
         try { AudioEngine.duckMusic(0.5); } catch (e) {}
       }
@@ -168,15 +220,6 @@ window.StreetVendors = (function () {
       a.currentTime = 0;
       a.volume = Math.max(0, Math.min(1, Number(vol) || 0.95));
       activeHtmlAudio = a;
-      let fb = 0;
-      const doneWrap = () => {
-        if (fb) clearTimeout(fb);
-        if (activeHtmlAudio === a) activeHtmlAudio = null;
-        if (window.AudioEngine && typeof AudioEngine.duckMusic === "function") {
-          try { AudioEngine.duckMusic(0); } catch (e) {}
-        }
-        finish();
-      };
       a.onended = doneWrap;
       a.onerror = doneWrap;
       fb = setTimeout(doneWrap, 5200);
@@ -532,8 +575,12 @@ window.StreetVendors = (function () {
 
     timers.push(setTimeout(() => {
       if (!active) return;
-      announce(txt(meta.introTh, meta.introEn), true);
-      if (askVoiceUrl) playHtmlAudio(askVoiceUrl, 0.96);
+      const soundOn = !!(GameState.profile && GameState.profile.settings && GameState.profile.settings.soundEnabled);
+      if (soundOn && askVoiceUrl) {
+        playHtmlAudio(askVoiceUrl, 0.96);
+      } else {
+        announce(txt(meta.introTh, meta.introEn), true);
+      }
     }, INTRO_ANNOUNCE_MS));
 
     // Phase 2: Buy / Refuse modal (no close X button)
@@ -609,15 +656,24 @@ window.StreetVendors = (function () {
             `ชำระ ${res.price} Coins แล้ว! • พลังกาย +${res.gained}% (HP ${res.nextHp}%) • คงเหลือ ${res.coinsAfter.toLocaleString()} Coins`,
             `Paid ${res.price} Coins! • HP +${res.gained}% (${res.nextHp}%) • ${res.coinsAfter.toLocaleString()} Coins left`
           );
-          announce(`${replyText} HP +${res.gained}% (${res.nextHp}%)`, false);
-          playConsumeSfxThenVoice(res.isDrink, buyVoiceUrl, finishAndReturn);
+          const soundOnBuy = !!(GameState.profile && GameState.profile.settings && GameState.profile.settings.soundEnabled);
+          if (!soundOnBuy || !buyVoiceUrl) {
+            announce(`${replyText} HP +${res.gained}% (${res.nextHp}%)`, false);
+            playConsumeSfxThenVoice(res.isDrink, buyVoiceUrl, finishAndReturn);
+          } else {
+            playConsumeSfxThenVoice(res.isDrink, buyVoiceUrl, () => {
+              announce(`HP +${res.gained}% (${res.nextHp}%)`, false);
+              finishAndReturn();
+            });
+          }
         } else {
           currentMood = "refuse";
           if (reduceMotion && ctx) drawVendorScene(ctx, canvas.width, canvas.height, kind, 1, currentMood, true);
           const replyText = txt(meta.refuseTh, meta.refuseEn);
           askP.textContent = replyText;
           statusP.textContent = txt("ไม่ซื้อ • รถเข็นค่อยๆ เข็นผ่านไป", "Declined • The cart rolls on.");
-          announce(replyText, false);
+          const soundOnRef = !!(GameState.profile && GameState.profile.settings && GameState.profile.settings.soundEnabled);
+          if (!soundOnRef || !refuseVoiceUrl) announce(replyText, false);
           if (refuseVoiceUrl) {
             playHtmlAudio(refuseVoiceUrl, 0.96, () => {
               if (!active) return;
@@ -644,10 +700,14 @@ window.StreetVendors = (function () {
         else refuseBtn.focus();
       } catch (e) {}
 
-      announce(
-        `${txt(meta.askTh, meta.askEn)} ${canBuy ? "" : txt(`(${blockReasonTh})`, `(${blockReasonEn})`)} ${statusP.textContent}`,
-        false
-      );
+      // Do not double-announce spoken NPC callout when voice MP3 is enabled; focused button speaks price & HP
+      const soundOnModal = !!(GameState.profile && GameState.profile.settings && GameState.profile.settings.soundEnabled);
+      if (!soundOnModal || !askVoiceUrl) {
+        announce(
+          `${txt(meta.askTh, meta.askEn)} ${canBuy ? "" : txt(`(${blockReasonTh})`, `(${blockReasonEn})`)} ${statusP.textContent}`,
+          false
+        );
+      }
     }, introMs));
 
     return true;

@@ -554,7 +554,8 @@ window.Combat = (function () {
     }
 
     GameState.save();
-    const hint = !endHintShown ? " (กด Space ตกต่อ หรือ Esc ออก)" : "";
+    const isMobLose = window.MotionControls && typeof MotionControls.isMobileDevice === "function" && MotionControls.isMobileDevice();
+    const hint = !endHintShown && !isMobLose ? " (กด Space ตกต่อ หรือ Esc ออก)" : "";
     endHintShown = true;
     ScreenReader.announceResult(`${reason}${abyssMsgSuffix}${hint}`);
     const raidHitLose = maybeTriggerFishingRaid(2900);
@@ -819,7 +820,8 @@ window.Combat = (function () {
 
     const tokenText = earnedTokens > 0 ? ` +${earnedTokens} Tokens` : "";
     const evTag = eventBonusApplied ? " [โบนัสกิจกรรม]" : "";
-    const hint = !endHintShown ? " (กด Space ตกต่อ หรือ Esc ออก)" : "";
+    const isMobLose = window.MotionControls && typeof MotionControls.isMobileDevice === "function" && MotionControls.isMobileDevice();
+    const hint = !endHintShown && !isMobLose ? " (กด Space ตกต่อ หรือ Esc ออก)" : "";
     endHintShown = true;
     const duelTotalText = r.duel ? (Number(r.duel.myScore) || 0).toFixed(2) : Number(weight).toFixed(2);
     let catchMsg;
@@ -896,8 +898,22 @@ window.Combat = (function () {
         window.CharityEncounters && typeof CharityEncounters.maybeTriggerAfterCatch === "function"
           ? CharityEncounters.maybeTriggerAfterCatch(raidHitWin || disasterHitWin)
           : false;
-      if (window.StreetVendors && typeof StreetVendors.maybeTriggerAfterCatch === "function") {
-        StreetVendors.maybeTriggerAfterCatch(raidHitWin || disasterHitWin || charityHitWin);
+      const vendorHitWin =
+        window.StreetVendors && typeof StreetVendors.maybeTriggerAfterCatch === "function"
+          ? StreetVendors.maybeTriggerAfterCatch(raidHitWin || disasterHitWin || charityHitWin)
+          : false;
+      const mercyHitWin =
+        window.MercyFish && typeof MercyFish.maybeTriggerAfterCatch === "function"
+          ? MercyFish.maybeTriggerAfterCatch(raidHitWin || disasterHitWin || charityHitWin || vendorHitWin, {
+              fish,
+              weight,
+              lengthCm,
+              earnedCoins,
+              earnedTokens
+            })
+          : false;
+      if (window.CatTantrum && typeof CatTantrum.maybeTriggerAfterCatch === "function") {
+        CatTantrum.maybeTriggerAfterCatch(raidHitWin || disasterHitWin || charityHitWin || vendorHitWin || mercyHitWin);
       }
     }
   }

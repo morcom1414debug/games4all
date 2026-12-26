@@ -79,7 +79,17 @@ window.CharityEncounters = (function () {
     }
   }
 
+  let activeWebAudioSrc = null;
+  let playSeqId = 0;
+
   function stopVoiceAndDuck() {
+    playSeqId += 1;
+    if (activeWebAudioSrc) {
+      try {
+        if (typeof activeWebAudioSrc.stop === "function") activeWebAudioSrc.stop();
+      } catch (e) {}
+      activeWebAudioSrc = null;
+    }
     if (activeHtmlAudio) {
       try {
         activeHtmlAudio.onended = null;
@@ -186,6 +196,46 @@ window.CharityEncounters = (function () {
     }
     try {
       stopVoiceAndDuck();
+      const mySeq = playSeqId;
+      const gainVol = Math.max(0, Math.min(1.5, Number(vol) || 1.0));
+      const relPath = String(url || "").replace(/^audio\//, "").split("?")[0];
+      let fallbackTimer = 0;
+      const doneWrap = () => {
+        if (fallbackTimer) clearTimeout(fallbackTimer);
+        if (activeHtmlAudio) activeHtmlAudio = null;
+        if (mySeq === playSeqId) {
+          activeWebAudioSrc = null;
+          if (window.AudioEngine && typeof AudioEngine.duckMusic === "function") {
+            try { AudioEngine.duckMusic(0); } catch (e) {}
+          }
+        }
+        finish();
+      };
+
+      // Primary path: Web Audio API (AudioEngine.play) — already unlocked on iPhone Safari!
+      if (relPath && window.AudioEngine && typeof AudioEngine.play === "function") {
+        fallbackTimer = setTimeout(doneWrap, 5200);
+        const pr = AudioEngine.play(relPath, "alerts", { duck: true, volume: gainVol });
+        if (pr && typeof pr.then === "function") {
+          pr.then((res) => {
+            if (!res || !res.src) {
+              doneWrap();
+              return;
+            }
+            if (mySeq !== playSeqId) {
+              try { res.src.stop(); } catch (e) {}
+              return;
+            }
+            activeWebAudioSrc = res.src;
+            const durMs = Math.max(300, Math.min(5000, Math.ceil((Number(res.duration) || 2.5) * 1000) + 120));
+            if (fallbackTimer) clearTimeout(fallbackTimer);
+            fallbackTimer = setTimeout(doneWrap, durMs);
+          }).catch(() => doneWrap());
+          return;
+        }
+      }
+
+      // Fallback: HTMLAudioElement
       if (window.AudioEngine && typeof AudioEngine.duckMusic === "function") {
         try { AudioEngine.duckMusic(0.55); } catch (e) {}
       }
@@ -193,18 +243,8 @@ window.CharityEncounters = (function () {
       a.currentTime = 0;
       a.volume = Math.max(0, Math.min(1, Number(vol) || 0.95));
       activeHtmlAudio = a;
-      let fallbackTimer = 0;
-      const doneWrap = () => {
-        if (fallbackTimer) clearTimeout(fallbackTimer);
-        if (activeHtmlAudio === a) activeHtmlAudio = null;
-        if (window.AudioEngine && typeof AudioEngine.duckMusic === "function") {
-          try { AudioEngine.duckMusic(0); } catch (e) {}
-        }
-        finish();
-      };
       a.onended = doneWrap;
       a.onerror = doneWrap;
-      // Safety fallback so sequence never hangs
       fallbackTimer = setTimeout(doneWrap, 5200);
       const p = a.play();
       if (p && typeof p.catch === "function") {
@@ -743,8 +783,12 @@ window.CharityEncounters = (function () {
 
     timers.push(setTimeout(() => {
       if (!active) return;
-      announce(txt(meta.introTh, meta.introEn), true);
-      if (askVoiceUrl) playHtmlAudio(askVoiceUrl, 0.96);
+      const soundOn = !!(GameState.profile && GameState.profile.settings && GameState.profile.settings.soundEnabled);
+      if (soundOn && askVoiceUrl) {
+        playHtmlAudio(askVoiceUrl, 0.96);
+      } else {
+        announce(txt(meta.introTh, meta.introEn), true);
+      }
     }, INTRO_ANNOUNCE_MS));
 
     // Phase 2: Reveal Choice Modal (Give / Refuse — NO close button!)
@@ -822,15 +866,25 @@ window.CharityEncounters = (function () {
             `มอบ ${res.spentTextTh} แล้ว! • ความคืบหน้าฉายา: ${res.count}/30`,
             `Gave ${res.spentTextEn}! • Title progress: ${res.count}/30`
           );
-          announce(`${replyText} (${res.count}/30)`, false);
-          playVoiceThenPunchline(giveVoiceUrl, giveSfxUrl, () => finishAndReturn(res.newlyUnlocked));
+          const soundOnGive = !!(GameState.profile && GameState.profile.settings && GameState.profile.settings.soundEnabled);
+          const statMsg = `${res.spentTextTh ? txt(`มอบ ${res.spentTextTh} แล้ว`, `Gave ${res.spentTextEn}`) : ""} (${res.count}/30)`;
+          if (!soundOnGive || !giveVoiceUrl) {
+            announce(`${replyText} ${statMsg}`, false);
+            playVoiceThenPunchline(giveVoiceUrl, giveSfxUrl, () => finishAndReturn(res.newlyUnlocked));
+          } else {
+            playVoiceThenPunchline(giveVoiceUrl, giveSfxUrl, () => {
+              announce(statMsg, false);
+              finishAndReturn(res.newlyUnlocked);
+            });
+          }
         } else {
           currentMood = "refuse";
           if (reduceMotion && ctx) drawNpcScene(ctx, canvas.width, canvas.height, kind, 1, currentMood, true);
           const replyText = txt(meta.refuseTh, meta.refuseEn);
           askP.textContent = replyText;
           statusP.textContent = txt(`ปฏิเสธแล้ว • ความคืบหน้าฉายา: ${meta.count}/30`, `Declined • Title progress: ${meta.count}/30`);
-          announce(replyText, false);
+          const soundOn = !!(GameState.profile && GameState.profile.settings && GameState.profile.settings.soundEnabled);
+          if (!soundOn || !refuseVoiceUrl) announce(replyText, false);
           playVoiceThenPunchline(refuseVoiceUrl, refuseSfxUrl, () => finishAndReturn([]));
         }
       };
@@ -848,11 +902,14 @@ window.CharityEncounters = (function () {
         else refuseBtn.focus();
       } catch (e) {}
 
-      // Announce question cleanly once modal opens
-      announce(
-        `${txt(meta.askTh, meta.askEn)} ${req.canGive ? "" : txt(`(${req.lackReasonTh})`, `(${req.lackReasonEn})`)} ${progressText}`,
-        false
-      );
+      // Do not double-announce spoken NPC ask when voice MP3 is enabled; focused button speaks action & requirement
+      const soundOnModal = !!(GameState.profile && GameState.profile.settings && GameState.profile.settings.soundEnabled);
+      if (!soundOnModal || !askVoiceUrl) {
+        announce(
+          `${txt(meta.askTh, meta.askEn)} ${req.canGive ? "" : txt(`(${req.lackReasonTh})`, `(${req.lackReasonEn})`)} ${progressText}`,
+          false
+        );
+      }
     }, introMs));
 
     return true;
@@ -864,6 +921,12 @@ window.CharityEncounters = (function () {
       return false;
     }
     if (window.StreetVendors && typeof StreetVendors.isActive === "function" && StreetVendors.isActive()) {
+      return false;
+    }
+    if (window.MercyFish && typeof MercyFish.isActive === "function" && MercyFish.isActive()) {
+      return false;
+    }
+    if (window.CatTantrum && typeof CatTantrum.isActive === "function" && CatTantrum.isActive()) {
       return false;
     }
     const p = GameState.profile;
