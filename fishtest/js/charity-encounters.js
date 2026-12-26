@@ -79,7 +79,17 @@ window.CharityEncounters = (function () {
     }
   }
 
+  let activeWebAudioSrc = null;
+  let playSeqId = 0;
+
   function stopVoiceAndDuck() {
+    playSeqId += 1;
+    if (activeWebAudioSrc) {
+      try {
+        if (typeof activeWebAudioSrc.stop === "function") activeWebAudioSrc.stop();
+      } catch (e) {}
+      activeWebAudioSrc = null;
+    }
     if (activeHtmlAudio) {
       try {
         activeHtmlAudio.onended = null;
@@ -186,6 +196,46 @@ window.CharityEncounters = (function () {
     }
     try {
       stopVoiceAndDuck();
+      const mySeq = playSeqId;
+      const gainVol = Math.max(0, Math.min(1.5, Number(vol) || 1.0));
+      const relPath = String(url || "").replace(/^audio\//, "").split("?")[0];
+      let fallbackTimer = 0;
+      const doneWrap = () => {
+        if (fallbackTimer) clearTimeout(fallbackTimer);
+        if (activeHtmlAudio) activeHtmlAudio = null;
+        if (mySeq === playSeqId) {
+          activeWebAudioSrc = null;
+          if (window.AudioEngine && typeof AudioEngine.duckMusic === "function") {
+            try { AudioEngine.duckMusic(0); } catch (e) {}
+          }
+        }
+        finish();
+      };
+
+      // Primary path: Web Audio API (AudioEngine.play) — already unlocked on iPhone Safari!
+      if (relPath && window.AudioEngine && typeof AudioEngine.play === "function") {
+        fallbackTimer = setTimeout(doneWrap, 5200);
+        const pr = AudioEngine.play(relPath, "alerts", { duck: true, volume: gainVol });
+        if (pr && typeof pr.then === "function") {
+          pr.then((res) => {
+            if (!res || !res.src) {
+              doneWrap();
+              return;
+            }
+            if (mySeq !== playSeqId) {
+              try { res.src.stop(); } catch (e) {}
+              return;
+            }
+            activeWebAudioSrc = res.src;
+            const durMs = Math.max(300, Math.min(5000, Math.ceil((Number(res.duration) || 2.5) * 1000) + 120));
+            if (fallbackTimer) clearTimeout(fallbackTimer);
+            fallbackTimer = setTimeout(doneWrap, durMs);
+          }).catch(() => doneWrap());
+          return;
+        }
+      }
+
+      // Fallback: HTMLAudioElement
       if (window.AudioEngine && typeof AudioEngine.duckMusic === "function") {
         try { AudioEngine.duckMusic(0.55); } catch (e) {}
       }
@@ -193,18 +243,8 @@ window.CharityEncounters = (function () {
       a.currentTime = 0;
       a.volume = Math.max(0, Math.min(1, Number(vol) || 0.95));
       activeHtmlAudio = a;
-      let fallbackTimer = 0;
-      const doneWrap = () => {
-        if (fallbackTimer) clearTimeout(fallbackTimer);
-        if (activeHtmlAudio === a) activeHtmlAudio = null;
-        if (window.AudioEngine && typeof AudioEngine.duckMusic === "function") {
-          try { AudioEngine.duckMusic(0); } catch (e) {}
-        }
-        finish();
-      };
       a.onended = doneWrap;
       a.onerror = doneWrap;
-      // Safety fallback so sequence never hangs
       fallbackTimer = setTimeout(doneWrap, 5200);
       const p = a.play();
       if (p && typeof p.catch === "function") {

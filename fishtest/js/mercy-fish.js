@@ -1,7 +1,7 @@
 /**
  * mercy-fish.js
  * 🐟🙏 ปลาวอนขอชีวิต (Mercy Fish / Pleading Big Fish)
- * - เกิดเฉพาะด่านปกติ 1-8 หลังจับปลาชนะปกติที่มีน้ำหนัก >= 5.0 กก.
+ * - เกิดเฉพาะด่านปกติ 1-8 หลังจับปลาชนะปกติที่มีน้ำหนัก >= 3.0 กก.
  * - ไม่เกิดในท้าดวล, ด่านบอส 9-11, ปลาก่อกวน, ตกขยะ และไม่ซ้อนกับตัวป่วน / ภัยพิบัติ / คนผ่านทาง / รถเข็น
  * - ใช้ภาพปลาตัวเดิมจาก FishArt.drawFish() ต่อเนื่องทันที พร้อมอนิเมชันอ้าปากคุยตามจังหวะ System TTS (rate: 1.3)
  * - ตัวเลือก:
@@ -10,7 +10,7 @@
  * - สุ่มบทพูด 10 ชุด (30 ประโยค TH/EN) ด้วยระบบ Shuffle Bag ไม่ซ้ำชุด
  */
 window.MercyFish = (function () {
-  const MIN_WEIGHT_KG = 5.0;
+  const MIN_WEIGHT_KG = 3.0;
   const COOLDOWN_ROUNDS = 2;
   const CHANCE_PER_ROUND = 0.30;
   const PITY_MIN = 4;
@@ -22,80 +22,80 @@ window.MercyFish = (function () {
 
   const DIALOGUES = [
     {
-      pleaTh: "วอนท่านผู้ใจบุญ ปล่อยฉันเถอะนะ ลูกเมียรออยู่ที่บ้าน!",
-      pleaEn: "Please kind angler, let me go! My family is waiting at home!",
+      pleaTh: "โอ๊ะ... วอนท่านผู้ใจบุญ ปล่อยฉันเถอะนะ ลูกเมียรออยู่ที่บ้าน!",
+      pleaEn: "Oh!... Please kind angler, let me go! My family is waiting at home!",
       releaseTh: "สาธุ! ขอให้รวยๆ ตกได้แต่ตัวเบ้งๆ นะจ๊ะ!",
       releaseEn: "Bless you! May you catch legends and get super rich!",
       keepTh: "ใจร้าย! เดี๋ยวไปบอกพ่อปลาทูมาล้างแค้น!",
       keepEn: "So mean! I am telling my giant cousin on you!"
     },
     {
-      pleaTh: "อย่ากินฉันเลย เนื้อฉันเหนียว เคี้ยวไปก็ติดฟันเปล่าๆ!",
-      pleaEn: "Do not eat me! I am super chewy and will ruin your teeth!",
+      pleaTh: "อุ้ย... อย่ากินฉันเลย เนื้อฉันเหนียว เคี้ยวไปก็ติดฟันเปล่าๆ!",
+      pleaEn: "Oops!... Do not eat me! I am super chewy and will ruin your teeth!",
       releaseTh: "ฉลาดมาก! ฟันอยู่ครบแล้วนะ ขอบใจจ้า!",
       releaseEn: "Smart move! Your teeth are safe, thank you!",
       keepTh: "โอ๊ย เดี๋ยวหมอฟันได้รวยแน่ๆ คอยดู!",
       keepEn: "Fine! Your dentist is going to love this bill!"
     },
     {
-      pleaTh: "วันนี้วันพระ ปล่อยฉันหน่อย เดี๋ยวจะแผ่เมตตาให้!",
-      pleaEn: "Be merciful today! Release me and I will send good karma!",
+      pleaTh: "อ๊ะ... วันนี้วันพระ ปล่อยฉันหน่อย เดี๋ยวจะแผ่เมตตาให้!",
+      pleaEn: "Ah!... Be merciful today! Release me and I will send good karma!",
       releaseTh: "อนุโมทนาจ้า ขอให้เหยื่อไม่ขาด สายไม่พัน!",
       releaseEn: "Thank you kind soul! May your line never snap!",
       keepTh: "เอาล่ะ นับแต้มบาปเพิ่มหนึ่งแต้มแล้วนะ!",
       keepEn: "Alright, adding one bad karma point right now!"
     },
     {
-      pleaTh: "เดี๋ยวๆ! ฉันเพิ่งผ่อนบ้านใต้น้ำยังไม่หมดเลย ปล่อยฉันก่อน!",
-      pleaEn: "Wait! I have not paid off my underwater mortgage yet!",
+      pleaTh: "เดี๋ยวก่อน... ฉันเพิ่งผ่อนบ้านใต้น้ำยังไม่หมดเลย ปล่อยฉันก่อน!",
+      pleaEn: "Wait!... I have not paid off my underwater mortgage yet!",
       releaseTh: "รอดล้มละลายแล้ว! ขอบคุณมากผู้มีพระคุณ!",
       releaseEn: "Mortgage saved! Thank you, hero of the pond!",
       keepTh: "โห ใจดำกว่าธนาคารอีกนะเนี่ย!",
       keepEn: "Ouch! You are tougher than my bank!"
     },
     {
-      pleaTh: "ฉันเป็นปลาสายออกกำลังกาย ไม่มีไขมัน ไม่อร่อยหรอก!",
-      pleaEn: "I am a gym fish! All muscle, zero flavor, trust me!",
+      pleaTh: "เฮ้ย... ฉันเป็นปลาสายออกกำลังกาย ไม่มีไขมัน ไม่อร่อยหรอก!",
+      pleaEn: "Hey!... I am a gym fish! All muscle, zero flavor, trust me!",
       releaseTh: "เยี่ยม! เดี๋ยวไปว่ายน้ำอวดกล้ามต่อละนะ!",
       releaseEn: "Awesome! Time to hit the river gym again!",
       keepTh: "ไม่เชื่อกันเลย เดี๋ยวรู้เลยว่าเหนียวแค่ไหน!",
       keepEn: "Do not say I did not warn you about the chew!"
     },
     {
-      pleaTh: "ท่านครับ ฉันยังไม่ได้อัปเดตสเตตัสเลย ปล่อยไปเช็กอินก่อน!",
-      pleaEn: "Hey angler, let me go! I forgot to update my pond status!",
+      pleaTh: "อย่านะ... ท่านครับ ฉันยังไม่ได้อัปเดตสเตตัสเลย ปล่อยไปเช็กอินก่อน!",
+      pleaEn: "Hold on!... Let me go! I forgot to update my pond status!",
       releaseTh: "ขอบใจจ้า เดี๋ยวแท็กให้ว่าท่านหล่อใจดี!",
       releaseEn: "Thanks! I will tag you as the nicest angler ever!",
       keepTh: "งอนแล้ว ไม่กดไลก์ให้ด้วย!",
       keepEn: "Hmph! Unfollowing your fishing channel right now!"
     },
     {
-      pleaTh: "ถ้าปล่อยฉันตอนนี้ พรุ่งนี้อาจมีปลาทองมาให้โชคนะ!",
-      pleaEn: "Release me now and maybe a golden fish brings you luck!",
+      pleaTh: "โธ่... ถ้าปล่อยฉันตอนนี้ พรุ่งนี้อาจมีปลาทองมาให้โชคนะ!",
+      pleaEn: "Aww!... Release me now and maybe a golden fish brings you luck!",
       releaseTh: "เฮงๆ ปังๆ นะจ๊ะ บุญรักษา!",
       releaseEn: "Good fortune ahead! Safe casting, friend!",
       keepTh: "พลาดแล้ว! อดเจอเลขเด็ดงวดนี้แน่!",
       keepEn: "Big mistake! There goes your lucky streak!"
     },
     {
-      pleaTh: "ฉันยังไม่ได้กินข้าวเย็นเลย หิวจะแย่ ปล่อยไปกินก่อนนะ!",
-      pleaEn: "I have not even eaten dinner yet! Let me go grab a snack!",
+      pleaTh: "แง... ฉันยังไม่ได้กินข้าวเย็นเลย หิวจะแย่ ปล่อยไปกินก่อนนะ!",
+      pleaEn: "Whoa!... I have not even eaten dinner yet! Let me go grab a snack!",
       releaseTh: "ไปกินให้อิ่มก่อน เดี๋ยวไว้เจอกันใหม่นะ!",
       releaseEn: "Off to dinner! Maybe we meet again next week!",
       keepTh: "ใจร้ายจัง ให้ฉันเข้าข้องตอนท้องว่างเนี่ยนะ!",
       keepEn: "Sending me to the basket on an empty stomach? Rude!"
     },
     {
-      pleaTh: "โอ๊ย อย่าจับแน่น เดี๋ยวเกล็ดฉันเสียทรงหมด!",
-      pleaEn: "Easy on the grip! You are messing up my fabulous scales!",
+      pleaTh: "ว้าย... อย่าจับแน่น เดี๋ยวเกล็ดฉันเสียทรงหมด!",
+      pleaEn: "Eek!... Easy on the grip! You are messing up my fabulous scales!",
       releaseTh: "เย้ สวยเหมือนเดิมแล้ว ขอบคุณมากจ้า!",
       releaseEn: "Yay, scales still fabulous! Thank you so much!",
       keepTh: "เกล็ดพังหมดแล้ว จำไว้เลยนะ!",
       keepEn: "My makeover is totally ruined! You will pay!"
     },
     {
-      pleaTh: "น้องเหมียวที่ยืนข้างๆ ดูอิ่มแล้วนะ ปล่อยฉันไปเถอะ!",
-      pleaEn: "Your cat already looks full! Please let me swim free!",
+      pleaTh: "จ๊าก... น้องเหมียวที่ยืนข้างๆ ดูอิ่มแล้วนะ ปล่อยฉันไปเถอะ!",
+      pleaEn: "Yikes!... Your cat already looks full! Please let me swim free!",
       releaseTh: "ขอบคุณแทนเจ้าเหมียวด้วยนะ ไปก่อนล่ะ!",
       releaseEn: "Tell your cute kitty I said thanks! Splash!",
       keepTh: "ฮึ่ย ฝากไว้ก่อนเถอะทั้งคนทั้งแมว!",
