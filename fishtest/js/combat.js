@@ -912,8 +912,12 @@ window.Combat = (function () {
               earnedTokens
             })
           : false;
-      if (window.CatTantrum && typeof CatTantrum.maybeTriggerAfterCatch === "function") {
-        CatTantrum.maybeTriggerAfterCatch(raidHitWin || disasterHitWin || charityHitWin || vendorHitWin || mercyHitWin);
+      const catTantrumHitWin =
+        window.CatTantrum && typeof CatTantrum.maybeTriggerAfterCatch === "function"
+          ? CatTantrum.maybeTriggerAfterCatch(raidHitWin || disasterHitWin || charityHitWin || vendorHitWin || mercyHitWin)
+          : false;
+      if (window.CatGift && typeof CatGift.maybeTriggerAfterCatch === "function") {
+        CatGift.maybeTriggerAfterCatch(raidHitWin || disasterHitWin || charityHitWin || vendorHitWin || mercyHitWin || catTantrumHitWin);
       }
     }
   }

@@ -102,6 +102,52 @@ window.CatData = (function () {
     ["เมฆา", "Mekha"], ["สายลม", "Sai Lom"], ["แสงจันทร์", "Saeng Chan"], ["ประกายดาว", "Prakai Dao"], ["ฟ้าใส", "Fa Sai"]
   ];
 
+  // คลังชื่อน้องแมวชุดที่ 2 (90 ชื่อ ไม่ซ้ำชุดที่ 1 — สำหรับคู่หูตัวที่ 2)
+  const CAT_NAMES_SET_2 = [
+    ["ขนมผิง", "Khanom Phing"], ["ขนมครก", "Khanom Khrok"], ["ข้าวตัง", "Khao Tang"], ["ข้าวเม่า", "Khao Mao"], ["ข้าวเหนียว", "Khao Niao"],
+    ["ข้าวฟ่าง", "Khao Fang"], ["ข้าวหอม", "Khao Hom"], ["งาดำ", "Nga Dam"], ["งาขาว", "Nga Khao"], ["ถั่วเขียว", "Thua Khiao"],
+    ["ถั่วแดง", "Thua Daeng"], ["เผือกหอม", "Phueak Hom"], ["มันม่วง", "Man Muang"], ["ฟักทอง", "Fak Thong"], ["ลูกชุบ", "Luk Chup"],
+    ["ทองเอก", "Thong Ek"], ["ทองม้วน", "Thong Muan"], ["สังขยา", "Sangkhaya"], ["ลอดช่อง", "Lot Chong"], ["สลิ่ม", "Salim"],
+    ["เต้าฮวย", "Tao Huai"], ["น้ำเต้าหู้", "Nam Tao Hu"], ["ชาเขียว", "Cha Khiao"], ["ชามะนาว", "Cha Manao"], ["น้ำแดง", "Nam Daeng"],
+    ["น้ำส้ม", "Nam Som"], ["ยูซุ", "Yuzu"], ["สตรอว์เบอร์รี", "Strawberry"], ["บลูเบอร์รี", "Blueberry"], ["เชอร์รี", "Cherry"],
+    ["พีช", "Peach"], ["กีวี", "Kiwi"], ["มังคุด", "Mangkhut"], ["ลิ้นจี่", "Linchi"], ["ลำไย", "Lamyai"],
+    ["ทุเรียน", "Thurian"], ["ขนุน", "Khanun"], ["มะม่วง", "Mamuang"], ["มะพร้าว", "Maphrao"], ["แตงโม", "Taengmo"],
+    ["แตงไทย", "Taeng Thai"], ["แคนตาลูป", "Cantaloupe"], ["อะโวคาโด", "Avocado"], ["เลมอน", "Lemon"], ["มิ้นต์", "Mint"],
+    ["ซินนามอน", "Cinnamon"], ["อัลมอนด์", "Almond"], ["พิสตาชิโอ", "Pistachio"], ["วอลนัท", "Walnut"], ["ฮาเซลนัท", "Hazelnut"],
+    ["นูเทลล่า", "Nutella"], ["ทีรามิสุ", "Tiramisu"], ["ชูครีม", "Choux Cream"], ["ครัวซองต์", "Croissant"], ["บริยอช", "Brioche"],
+    ["เบเกิล", "Bagel"], ["เพรทเซล", "Pretzel"], ["มัฟฟิน", "Muffin"], ["สโคน", "Scone"], ["บิสกิต", "Biscuit"],
+    ["เวเฟอร์", "Wafer"], ["แครกเกอร์", "Cracker"], ["มาร์ชเมลโลว์", "Marshmallow"], ["ครีมพัฟ", "Cream Puff"], ["เอแคลร์", "Eclair"],
+    ["เครป", "Crepe"], ["โตเกียว", "Tokyo"], ["ไทก้า", "Taiga"], ["ยูริ", "Yuri"], ["โซระ", "Sora"],
+    ["ฮานะ", "Hana"], ["ยูกิ", "Yuki"], ["มิโซะ", "Miso"], ["ราเมน", "Ramen"], ["อุด้ง", "Udon"],
+    ["โซบะ", "Soba"], ["เทมปุระ", "Tempura"], ["ทาโกะ", "Tako"], ["ซูชิ", "Sushi"], ["ออนเซ็น", "Onsen"],
+    ["พาสต้า", "Pasta"], ["ริซอตโต้", "Risotto"], ["เจลาโต้", "Gelato"], ["โฟลต", "Float"], ["มูส", "Mousse"],
+    ["ซูเฟล่", "Souffle"], ["พราลีน", "Praline"], ["ฟองดู", "Fondue"], ["เมอแรงค์", "Meringue"], ["แคนดี้", "Candy"]
+  ];
+
+  // คลังชื่อน้องแมวชุดที่ 3 (90 ชื่อ ไม่ซ้ำชุดที่ 1 และ 2 — สำหรับคู่หูตัวที่ 3)
+  const CAT_NAMES_SET_3 = [
+    ["ก้อนเมฆ", "Kon Mek"], ["สายรุ้ง", "Sai Rung"], ["ดวงดาว", "Duang Dao"], ["พระจันทร์", "Phra Chan"], ["ตะวัน", "Tawan"],
+    ["รุ่งอรุณ", "Rung Arun"], ["น้ำค้าง", "Nam Khang"], ["ละอองฝน", "La Ong Fon"], ["คลื่นใส", "Khluen Sai"], ["ฟองคลื่น", "Fong Khluen"],
+    ["หาดทราย", "Hat Sai"], ["ไข่น้อย", "Khai Noi"], ["เปลือกหอย", "Plueak Hoi"], ["ปะการัง", "Pakarang"], ["ปลาดาว", "Pladao"],
+    ["โลมา", "Loma"], ["แมวน้ำ", "Maeo Nam"], ["นากน้อย", "Nak Noi"], ["เพนกวิน", "Penguin"], ["แพนด้า", "Panda"],
+    ["โคอาล่า", "Koala"], ["กระต่าย", "Kratai"], ["กระรอก", "Krarok"], ["แฮมสเตอร์", "Hamster"], ["เม่นจิ๋ว", "Men Jiw"],
+    ["ลูกเป็ด", "Luk Pet"], ["ลูกเจี๊ยบ", "Luk Chiap"], ["นกฮูก", "Nok Huk"], ["หิ่งห้อย", "Hing Hoi"], ["ผีเสื้อ", "Phisuea"],
+    ["ใบบัว", "Bai Bua"], ["กอบัว", "Ko Bua"], ["ยอดหญ้า", "Yot Ya"], ["ต้นไผ่", "Ton Phai"], ["ก้านพลู", "Kan Phlu"],
+    ["ตะไคร้", "Takhrai"], ["ใบเตย", "Bai Toei"], ["กะเพรา", "Kaphrao"], ["โหระพา", "Horapha"], ["ผักชี", "Phakchi"],
+    ["ซากุระ", "Sakura"], ["ทิวลิป", "Tulip"], ["ลาเวนเดอร์", "Lavender"], ["ทานตะวัน", "Than Tawan"], ["บานชื่น", "Ban Chuen"],
+    ["จำปี", "Champi"], ["จำปา", "Champa"], ["ราตรี", "Ratri"], ["พิกุล", "Phikun"], ["กระดังงา", "Kradangnga"],
+    ["บุษบา", "Busaba"], ["มินนี่", "Minnie"], ["วินนี่", "Winnie"], ["ซันนี่", "Sunny"], ["บันนี่", "Bunny"],
+    ["ฮันนี่", "Honey"], ["เพนนี", "Penny"], ["มอลลี่", "Molly"], ["ดอลลี่", "Dolly"], ["โอลี่", "Ollie"],
+    ["ชาร์ลี", "Charlie"], ["ลัคกี้", "Lucky"], ["แฮปปี้", "Happy"], ["ร็อกกี้", "Rocky"], ["ไมโล", "Milo"],
+    ["ลีโอ", "Leo"], ["โคโค่", "Koko"], ["โบโบ้", "Bobo"], ["ปิ๊ปโป้", "Pippo"], ["มิมิ", "Mimi"],
+    ["กิกิ", "Kiki"], ["ลูลู่", "Lulu"], ["นานะ", "Nana"], ["เนเน่", "Nene"], ["พีพี", "Peepee"],
+    ["ทอฟฟี่", "Toffee"], ["บับเบิ้ล", "Bubble"], ["ปุ๊กปุ๋ย", "Puk Pui"], ["จิ๊บจิ๊บ", "Jib Jib"], ["จุ๊บแจง", "Chup Chaeng"],
+    ["หนุงหนิง", "Nung Ning"], ["จุ๊กจิ๊ก", "Juk Jik"], ["งุ้งงิ้ง", "Ngung Nging"], ["ตุ๊กติ๊ก", "Tuk Tik"], ["ฟรุ้งฟริ้ง", "Frung Fring"],
+    ["ออมสิน", "Om Sin"], ["กำไร", "Kamrai"], ["บุญมี", "Bun Mee"], ["ร่มเย็น", "Rom Yen"], ["พูนทรัพย์", "Phun Sap"]
+  ];
+
+  const ALL_NAME_SETS = [CAT_NAMES, CAT_NAMES_SET_2, CAT_NAMES_SET_3];
+
   function createInitialPool() {
     const pool = [];
     const shuffledNames = CAT_NAMES.slice().sort(() => Math.random() - 0.5);
@@ -666,11 +712,48 @@ window.CatData = (function () {
     ctx.restore();
   }
 
+  function pickDistinctPartnerCat(existingCats) {
+    const owned = Array.isArray(existingCats) ? existingCats.filter(Boolean) : [];
+    const usedBreeds = new Set(owned.map((c) => c.breedId));
+    const usedColors = new Set(owned.map((c) => c.colorId));
+    const usedNamesTh = new Set(owned.map((c) => c.nameTh));
+    const usedNamesEn = new Set(owned.map((c) => c.nameEn));
+
+    // Pick a main breed not already owned
+    const availBreeds = BREEDS.filter((b) => !usedBreeds.has(b.id));
+    const breedPool = availBreeds.length ? availBreeds : BREEDS;
+    const breed = breedPool[Math.floor(Math.random() * breedPool.length)];
+
+    // Pick a color/coat not already owned
+    const availCols = breed.colors.filter((c) => !usedColors.has(c.id));
+    const colPool = availCols.length ? availCols : breed.colors;
+    const col = colPool[Math.floor(Math.random() * colPool.length)];
+
+    // Use matching name set (index 0 => Set 1, index 1 => Set 2, index 2 => Set 3)
+    const setIdx = Math.min(ALL_NAME_SETS.length - 1, owned.length);
+    const nameSet = ALL_NAME_SETS[setIdx];
+    const availNames = nameSet.filter((pair) => !usedNamesTh.has(pair[0]) && !usedNamesEn.has(pair[1]));
+    const namePool = availNames.length ? availNames : nameSet;
+    const namePair = namePool[Math.floor(Math.random() * namePool.length)];
+
+    return {
+      id: `${breed.id}_${col.id}_${owned.length + 1}_${Date.now().toString(36)}`,
+      breedId: breed.id,
+      colorId: col.id,
+      nameTh: namePair[0],
+      nameEn: namePair[1]
+    };
+  }
+
   return {
     BREEDS,
     CAT_NAMES,
+    CAT_NAMES_SET_2,
+    CAT_NAMES_SET_3,
+    ALL_NAME_SETS,
     createInitialPool,
     createReplacementCat,
+    pickDistinctPartnerCat,
     getBreed,
     getColor,
     drawCarriedFish,

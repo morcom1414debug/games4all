@@ -132,7 +132,7 @@ window.UI = (function () {
         if (m && m[1]) return m[1];
       }
     } catch (e) {}
-    return "20261226k";
+    return "20261227d";
   }
 
   const APP_VERSION = detectAppVersionFromScript();
@@ -3376,21 +3376,21 @@ window.UI = (function () {
       if (eclipseQuotaFull) {
         missing.push(
           isEn
-            ? `${maxEclipseFish}/${maxEclipseFish} regular fish quota reached today (resets 06:00)`
-            : `วันนี้จับปลาทั่วไปครบ ${maxEclipseFish}/${maxEclipseFish} ตัวแล้ว (รีเซ็ต 06:00 น.)`
+            ? `${maxEclipseFish}/${maxEclipseFish} regular fish quota reached today (resets 06:00 • Switch partner at Pink Cat House)`
+            : `วันนี้จับปลาทั่วไปครบ ${maxEclipseFish}/${maxEclipseFish} ตัวแล้ว (รีเซ็ต 06:00 น. • สลับคู่หูได้ที่สวนแมวบ้านสีชมพู)`
         );
       } else if (clearedToday) {
         missing.push(
           isEn
-            ? `Boss already caught today (${maxEclipseBoss}/day, resets 06:00)`
-            : `วันนี้ปราบบอสครบแล้ว (จำกัดวันละ ${maxEclipseBoss} ตัว รีเซ็ต 06:00 น.)`
+            ? `Boss already caught today (${maxEclipseBoss}/day, resets 06:00 • Switch partner at Pink Cat House)`
+            : `วันนี้ปราบบอสครบแล้ว (จำกัดวันละ ${maxEclipseBoss} ตัว รีเซ็ต 06:00 น. • สลับคู่หูได้ที่สวนแมวบ้านสีชมพู)`
         );
       }
       if (lockedToday) {
         missing.push(
           isEn
-            ? `Locked until 06:00 tomorrow (${maxEclipseFails} failures today)`
-            : `ติดล็อกถึงพรุ่งนี้ 06:00 น. (พลาดครบ ${maxEclipseFails} ครั้งแล้ววันนี้)`
+            ? `Locked until 06:00 tomorrow (${maxEclipseFails} failures today • Switch partner at Pink Cat House)`
+            : `ติดล็อกถึงพรุ่งนี้ 06:00 น. (พลาดครบ ${maxEclipseFails} ครั้งแล้ววันนี้ • สลับคู่หูได้ที่สวนแมวบ้านสีชมพู)`
         );
       }
       const hasAllPrereqs = reedsUnlocked && hasMainBoss9Or10 && hasCat && hasRod8 && hasLine8 && hasFloat8;
@@ -3462,11 +3462,11 @@ window.UI = (function () {
     if (clearedToday) {
       missing.push(
         isEn
-          ? "Daily boss limit reached (3/day, resets 06:00)"
-          : "วันนี้ปราบบอสครบโควตาแล้ว (3 ตัว/วัน รีเซ็ต 06:00 น.)"
+          ? "Daily boss limit reached (3/day, resets 06:00 • Switch partner at Pink Cat House)"
+          : "วันนี้ปราบบอสครบโควตาแล้ว (3 ตัว/วัน รีเซ็ต 06:00 น. • สลับคู่หูได้ที่สวนแมวบ้านสีชมพู)"
       );
     }
-    if (lockedToday) missing.push(isEn ? "Locked until 06:00 tomorrow (3 failures today)" : "ติดล็อกถึงพรุ่งนี้ 06:00 น. (พลาดครบ 3 ครั้งแล้ววันนี้)");
+    if (lockedToday) missing.push(isEn ? "Locked until 06:00 tomorrow (3 failures today • Switch partner at Pink Cat House)" : "ติดล็อกถึงพรุ่งนี้ 06:00 น. (พลาดครบ 3 ครั้งแล้ววันนี้ • สลับคู่หูได้ที่สวนแมวบ้านสีชมพู)");
     const canEnterByNormal = damUnlocked && missing.length === 0;
     const canEnterByChart = !canEnterByNormal && hasChart && chartGearOk && !chartUsedToday && !clearedToday && !lockedToday;
     let missingText = missing.join(isEn ? ", " : " • ");
@@ -3510,11 +3510,14 @@ window.UI = (function () {
         const opt = document.createElement("option");
         opt.value = sp.id;
         opt.disabled = !gate.canEnter && !isHere;
+        const activeCat = GameState.profile.catPet && GameState.profile.catPet.petCat;
+        const activeCatName = activeCat ? (window.I18N && I18N.getLang() === "en" ? activeCat.nameEn || activeCat.nameTh : activeCat.nameTh || activeCat.nameEn) : "";
+        const partnerTag = activeCatName ? (window.I18N && I18N.getLang() === "en" ? ` [Partner: ${activeCatName}]` : ` [คู่หู: ${activeCatName}]`) : "";
         opt.textContent = gate.canEnter
           ? gate.canEnterByChart
-            ? `[แผนที่ร่องน้ำลับ] ${sp.name} (${sp.desc} - ปลาเด่น: ${sp.featuredFish})`
-            : `${sp.name} (${sp.desc} - ปลาเด่น: ${sp.featuredFish})`
-          : `[ล็อค] ${sp.name} — ${gate.missingText}`;
+            ? `[แผนที่ร่องน้ำลับ] ${sp.name} (${sp.desc} - ปลาเด่น: ${sp.featuredFish})${partnerTag}`
+            : `${sp.name} (${sp.desc} - ปลาเด่น: ${sp.featuredFish})${partnerTag}`
+          : `[ล็อค] ${sp.name}${partnerTag} — ${gate.missingText}`;
         spotSelect.appendChild(opt);
         return;
       }
@@ -5554,12 +5557,16 @@ window.UI = (function () {
       catBtn.style.width = "100%";
       catBtn.style.marginBottom = "0.75rem";
       const cp = window.CatGarden && typeof CatGarden.ensureCatPetState === "function" ? CatGarden.ensureCatPetState() : null;
+      const ownedCatCnt = cp && Array.isArray(cp.ownedCats) ? cp.ownedCats.length : (cp && cp.petCat ? 1 : 0);
+      const maxCatsUi = (window.GameState && GameState.MAX_OWNED_CATS) || 3;
       catBtn.textContent =
-        cp && !cp.petCat
+        cp && ownedCatCnt < maxCatsUi
           ? isEnLang
-            ? `🐱 Pink House Cat Garden (Partner Quest ${cp.streakDays}/7 days)`
-            : `🐱 สวนแมวบ้านสีชมพู (ภารกิจคู่หู ${cp.streakDays}/7 วัน)`
-          : "🐱 สวนแมวบ้านสีชมพู";
+            ? `🐱 Pink House Cat Garden (Partners ${ownedCatCnt}/${maxCatsUi} • Next Quest ${cp.streakDays}/7 days)`
+            : `🐱 สวนแมวบ้านสีชมพู (คู่หู ${ownedCatCnt}/${maxCatsUi} • ตัวถัดไป ${cp.streakDays}/7 วัน)`
+          : isEnLang
+          ? `🐱 Pink House Cat Garden (Partners ${ownedCatCnt}/${maxCatsUi})`
+          : `🐱 สวนแมวบ้านสีชมพู (คู่หู ${ownedCatCnt}/${maxCatsUi})`;
       catBtn.addEventListener("click", () => {
         if (window.CatGarden && typeof CatGarden.warmSpeech === "function") {
           CatGarden.warmSpeech();
