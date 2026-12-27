@@ -1331,6 +1331,53 @@ window.GameState = (function () {
           };
           adminGranted = true;
         }
+        // One-time +1 fixed partner cat grant for admin "long1414" ONLY (tests switching & quest for #3)
+        if (!Array.isArray(profile.catPet.ownedCats)) profile.catPet.ownedCats = [];
+        if (profile.catPet.petCat && profile.catPet.petCat.id && !profile.catPet.ownedCats.some((c) => c && c.id === profile.catPet.petCat.id)) {
+          profile.catPet.ownedCats.unshift(profile.catPet.petCat);
+        }
+        if (!profile.adminCatGrant20261227_long1414) {
+          const extraLong1414 = {
+            id: "admin_long1414_cat2_20261227",
+            breedId: "khaomanee",
+            colorId: "snow_odd",
+            nameTh: "ยูซุ",
+            nameEn: "Yuzu"
+          };
+          if (!profile.catPet.ownedCats.some((c) => c && c.id === extraLong1414.id) && profile.catPet.ownedCats.length < MAX_OWNED_CATS) {
+            profile.catPet.ownedCats.push(extraLong1414);
+          }
+          profile.adminCatGrant20261227_long1414 = true;
+          adminGranted = true;
+        }
+      }
+      // One-time full 3 fixed partner cats grant for admin "ล้ง" ONLY (tests full 3-cat quota & swapping)
+      if (curAdminUser === "ล้ง") {
+        if (!profile.catPet || typeof profile.catPet !== "object") {
+          profile.catPet = { streakDays: 0, todayKey: "", todayFedCount: 0, lastCompletedDayKey: "", pool: null, petCat: null, ownedCats: [], catBossQuotas: {} };
+        }
+        if (!Array.isArray(profile.catPet.ownedCats)) profile.catPet.ownedCats = [];
+        if (!profile.catPet.catBossQuotas || typeof profile.catPet.catBossQuotas !== "object") profile.catPet.catBossQuotas = {};
+        if (profile.catPet.petCat && profile.catPet.petCat.id && !profile.catPet.ownedCats.some((c) => c && c.id === profile.catPet.petCat.id)) {
+          profile.catPet.ownedCats.unshift(profile.catPet.petCat);
+        }
+        if (!profile.adminCatGrant20261227_long_th) {
+          const fixedLongThCats = [
+            { id: "admin_longth_cat1_20261227", breedId: "persian", colorId: "fluffy_white", nameTh: "ถุงทอง", nameEn: "Thung Thong" },
+            { id: "admin_longth_cat2_20261227", breedId: "suphalak", colorId: "copper", nameTh: "มัฟฟิน", nameEn: "Muffin" },
+            { id: "admin_longth_cat3_20261227", breedId: "shorthair", colorId: "orange_tabby", nameTh: "สายรุ้ง", nameEn: "Sai Rung" }
+          ];
+          for (const fc of fixedLongThCats) {
+            if (profile.catPet.ownedCats.length >= MAX_OWNED_CATS) break;
+            if (profile.catPet.ownedCats.some((c) => c && (c.id === fc.id || c.breedId === fc.breedId))) continue;
+            profile.catPet.ownedCats.push(fc);
+          }
+          if (!profile.catPet.petCat && profile.catPet.ownedCats.length > 0) {
+            profile.catPet.petCat = profile.catPet.ownedCats[0];
+          }
+          profile.adminCatGrant20261227_long_th = true;
+          adminGranted = true;
+        }
       }
       if (adminGranted && window.CloudAuth && typeof CloudAuth.saveProfile === "function") {
         CloudAuth.saveProfile(profile);
