@@ -5,7 +5,7 @@
  * - เกิดเฉพาะด่านปกติ 1-8 หลังจบรอบตกปลา และไม่ซ้อนกับตัวป่วน / ภัยพิบัติ / คนจร / รถเข็น / ปลาวอนขอ
  * - ความถี่: คูลดาวน์ 6 รอบ • โอกาส 14% • การันตี (Pity) 10-14 รอบ
  * - สุ่มบทพูด 10 ชุด (30 ไทย + 30 อังกฤษ = 60 ประโยค) ด้วย Shuffle Bag ไม่ซ้ำชุด
- * - เสียง System TTS เสียงสูงน่ารัก: pitch = 1.8 (+80%), rate = 1.3
+ * - เสียง System TTS เสียงสูงน่ารัก: pitch = 1.3 (+30%), rate = 1.2
  * - ใช้ภาพน้องแมวตัวจริงจาก CatData.drawCat()
  * - ตัวเลือก:
  *   - เอาใจน้องแมว: -50 Coins, +10% HP (เสียง cat_happy + applause + TTS เสียงสูง)
@@ -18,8 +18,8 @@ window.CatTantrum = (function () {
   const CHANCE_PER_ROUND = 0.14;
   const PITY_MIN = 10;
   const PITY_MAX = 14;
-  const TTS_PITCH = 1.8;
-  const TTS_RATE = 1.3;
+  const TTS_PITCH = 1.3;
+  const TTS_RATE = 1.2;
   const END_SCENE_MS = 3800;
   const END_REDUCED_MS = 2500;
   const BLOCKED_SPOTS = new Set(["duel_arena", "emerald_abyss", "tempest_maelstrom", "eclipse_trench"]);
@@ -286,6 +286,7 @@ window.CatTantrum = (function () {
     if (window.CharityEncounters && typeof CharityEncounters.isActive === "function" && CharityEncounters.isActive()) return true;
     if (window.StreetVendors && typeof StreetVendors.isActive === "function" && StreetVendors.isActive()) return true;
     if (window.MercyFish && typeof MercyFish.isActive === "function" && MercyFish.isActive()) return true;
+    if (window.CatGift && typeof CatGift.isActive === "function" && CatGift.isActive()) return true;
     return false;
   }
 
@@ -387,7 +388,7 @@ window.CatTantrum = (function () {
     ov.className = "modal-overlay";
     ov.setAttribute("role", "dialog");
     ov.setAttribute("aria-modal", "true");
-    ov.setAttribute("aria-label", txt(`${catName}แอบงอน`, `${catName} is sulking`));
+    ov.setAttribute("aria-label", txt(`${catName} แอบงอน`, `${catName} is sulking`));
     ov.style.zIndex = "10036";
 
     const box = document.createElement("div");
@@ -398,7 +399,7 @@ window.CatTantrum = (function () {
     const h2 = document.createElement("h2");
     h2.setAttribute("aria-hidden", "true");
     h2.style.marginTop = "0";
-    h2.textContent = txt(`😼 ${catName}แอบงอน!`, `😼 ${catName} wants attention!`);
+    h2.textContent = txt(`😼 ${catName} แอบงอน!`, `😼 ${catName} wants attention!`);
     box.appendChild(h2);
 
     const canvas = document.createElement("canvas");
@@ -429,8 +430,8 @@ window.CatTantrum = (function () {
     yesBtn.className = "btn btn-primary";
     yesBtn.disabled = !canAfford;
     yesBtn.textContent = canAfford
-      ? txt(`🥰 เอาใจ${catName} (-${PAMPER_COST} Coins, +${PAMPER_HP}% HP)`, `🥰 Pamper ${catName} (-${PAMPER_COST} Coins, +${PAMPER_HP}% HP)`)
-      : txt(`🥰 เอาใจ${catName} (Coins ไม่พอ ${PAMPER_COST})`, `🥰 Pamper ${catName} (Need ${PAMPER_COST} Coins)`);
+      ? txt(`🥰 เอาใจน้องแมว (-${PAMPER_COST} Coins, +${PAMPER_HP}% HP)`, `🥰 Pamper Kitty (-${PAMPER_COST} Coins, +${PAMPER_HP}% HP)`)
+      : txt(`🥰 เอาใจน้องแมว (Coins ไม่พอ ${PAMPER_COST})`, `🥰 Pamper Kitty (Need ${PAMPER_COST} Coins)`);
 
     const noBtn = document.createElement("button");
     noBtn.type = "button";
@@ -527,8 +528,8 @@ window.CatTantrum = (function () {
         resultNote.hidden = false;
         resultNote.textContent = res.ok
           ? txt(
-              `เอาใจ${catName}เรียบร้อย! -${PAMPER_COST} Coins • HP เพิ่มเป็น ${res.hpAfter}% (เหลือ ${res.coinsAfter.toLocaleString()} Coins)`,
-              `Pampered ${catName}! -${PAMPER_COST} Coins • HP now ${res.hpAfter}% (${res.coinsAfter.toLocaleString()} Coins left)`
+              `เอาใจน้องแมวเรียบร้อย! -${PAMPER_COST} Coins • HP เพิ่มเป็น ${res.hpAfter}% (เหลือ ${res.coinsAfter.toLocaleString()} Coins)`,
+              `Pampered your kitty! -${PAMPER_COST} Coins • HP now ${res.hpAfter}% (${res.coinsAfter.toLocaleString()} Coins left)`
             )
           : txt("Coins ไม่พอสำหรับการเอาใจ", "Not enough Coins to pamper");
         const soundOn = !!(GameState.profile && GameState.profile.settings && GameState.profile.settings.soundEnabled);
@@ -555,7 +556,7 @@ window.CatTantrum = (function () {
         speechEl.textContent = `“${reply}”`;
         resultNote.hidden = false;
         resultNote.textContent = txt(
-          `${catName}งอนตุ๊บป่อง! ไม่เสีย Coins และไม่เสีย HP`,
+          `${catName} งอนตุ๊บป่อง! ไม่เสีย Coins และไม่เสีย HP`,
           `${catName} is sulking! No Coins or HP lost.`
         );
         const soundOn = !!(GameState.profile && GameState.profile.settings && GameState.profile.settings.soundEnabled);

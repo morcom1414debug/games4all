@@ -506,13 +506,33 @@ window.GameState = (function () {
     const finalCollarId =
       validCollarId ||
       (!collarUnequipped && petObj && next.ownedCatCollars.length > 0 ? next.ownedCatCollars[0] : null);
+    // Multi-cat ownership (max 3): auto-migrate existing petCat into ownedCats[0] safely
+    const rawOwnedCats = Array.isArray(cp.ownedCats) ? cp.ownedCats.filter((c) => c && typeof c === "object" && c.id) : [];
+    const dedupOwnedCats = [];
+    const seenCatIds = new Set();
+    for (const c of rawOwnedCats) {
+      if (seenCatIds.has(c.id)) continue;
+      seenCatIds.add(c.id);
+      dedupOwnedCats.push(c);
+      if (dedupOwnedCats.length >= 3) break;
+    }
+    if (petObj && petObj.id && !seenCatIds.has(petObj.id)) {
+      dedupOwnedCats.unshift(petObj);
+      if (dedupOwnedCats.length > 3) dedupOwnedCats.length = 3;
+    }
+    const safeQuotas = cp.catBossQuotas && typeof cp.catBossQuotas === "object" && !Array.isArray(cp.catBossQuotas)
+      ? cp.catBossQuotas
+      : {};
+
     next.catPet = {
       streakDays: Math.max(0, Number(cp.streakDays) || 0),
       todayKey: String(cp.todayKey || ""),
       todayFedCount: Math.max(0, Number(cp.todayFedCount) || 0),
       lastCompletedDayKey: String(cp.lastCompletedDayKey || ""),
       pool: Array.isArray(cp.pool) ? cp.pool : null,
-      petCat: petObj,
+      petCat: petObj || (dedupOwnedCats[0] || null),
+      ownedCats: dedupOwnedCats,
+      catBossQuotas: safeQuotas,
       collarId: finalCollarId,
       collarUnequipped
     };
@@ -1242,6 +1262,7 @@ window.GameState = (function () {
     if (profile.avatar && typeof profile.avatar === "object") {
       profile.avatar.charmId = profile.equippedCharmId || "";
     }
+    syncActiveCatQuotaToStore();
     syncUnlockedTitles();
     saveLocalOnly();
     if (window.CloudAuth && CloudAuth.getCurrentUsername()) {
@@ -1308,6 +1329,53 @@ window.GameState = (function () {
             nameEn: "Lucky",
             personality: "friendly"
           };
+          adminGranted = true;
+        }
+        // One-time +1 fixed partner cat grant for admin "long1414" ONLY (tests switching & quest for #3)
+        if (!Array.isArray(profile.catPet.ownedCats)) profile.catPet.ownedCats = [];
+        if (profile.catPet.petCat && profile.catPet.petCat.id && !profile.catPet.ownedCats.some((c) => c && c.id === profile.catPet.petCat.id)) {
+          profile.catPet.ownedCats.unshift(profile.catPet.petCat);
+        }
+        if (!profile.adminCatGrant20261227_long1414) {
+          const extraLong1414 = {
+            id: "admin_long1414_cat2_20261227",
+            breedId: "khaomanee",
+            colorId: "snow_odd",
+            nameTh: "ยูซุ",
+            nameEn: "Yuzu"
+          };
+          if (!profile.catPet.ownedCats.some((c) => c && c.id === extraLong1414.id) && profile.catPet.ownedCats.length < MAX_OWNED_CATS) {
+            profile.catPet.ownedCats.push(extraLong1414);
+          }
+          profile.adminCatGrant20261227_long1414 = true;
+          adminGranted = true;
+        }
+      }
+      // One-time full 3 fixed partner cats grant for admin "ล้ง" ONLY (tests full 3-cat quota & swapping)
+      if (curAdminUser === "ล้ง") {
+        if (!profile.catPet || typeof profile.catPet !== "object") {
+          profile.catPet = { streakDays: 0, todayKey: "", todayFedCount: 0, lastCompletedDayKey: "", pool: null, petCat: null, ownedCats: [], catBossQuotas: {} };
+        }
+        if (!Array.isArray(profile.catPet.ownedCats)) profile.catPet.ownedCats = [];
+        if (!profile.catPet.catBossQuotas || typeof profile.catPet.catBossQuotas !== "object") profile.catPet.catBossQuotas = {};
+        if (profile.catPet.petCat && profile.catPet.petCat.id && !profile.catPet.ownedCats.some((c) => c && c.id === profile.catPet.petCat.id)) {
+          profile.catPet.ownedCats.unshift(profile.catPet.petCat);
+        }
+        if (!profile.adminCatGrant20261227_long_th) {
+          const fixedLongThCats = [
+            { id: "admin_longth_cat1_20261227", breedId: "persian", colorId: "fluffy_white", nameTh: "ถุงทอง", nameEn: "Thung Thong" },
+            { id: "admin_longth_cat2_20261227", breedId: "suphalak", colorId: "copper", nameTh: "มัฟฟิน", nameEn: "Muffin" },
+            { id: "admin_longth_cat3_20261227", breedId: "shorthair", colorId: "orange_tabby", nameTh: "สายรุ้ง", nameEn: "Sai Rung" }
+          ];
+          for (const fc of fixedLongThCats) {
+            if (profile.catPet.ownedCats.length >= MAX_OWNED_CATS) break;
+            if (profile.catPet.ownedCats.some((c) => c && (c.id === fc.id || c.breedId === fc.breedId))) continue;
+            profile.catPet.ownedCats.push(fc);
+          }
+          if (!profile.catPet.petCat && profile.catPet.ownedCats.length > 0) {
+            profile.catPet.petCat = profile.catPet.ownedCats[0];
+          }
+          profile.adminCatGrant20261227_long_th = true;
           adminGranted = true;
         }
       }
@@ -2219,6 +2287,105 @@ window.GameState = (function () {
     };
   }
 
+  function grantCatGift(gift) {
+    if (!(window.CatGift && typeof CatGift.hasAuthorizedGift === "function" && CatGift.hasAuthorizedGift())) {
+      return { ok: false, reason: "unauthorized" };
+    }
+    if (!gift || typeof gift !== "object") return { ok: false, reason: "invalid_gift" };
+    if (typeof guardEconomyIntegrity === "function") {
+      guardEconomyIntegrity();
+    }
+    if (gift.kind === "token") {
+      profile.tokens = Math.max(0, Math.floor(Number(profile.tokens) || 0)) + 1;
+    } else if (gift.kind === "bait" && gift.baitId && gift.baitId !== "golden_bait" && gift.baitId !== "eclipse_bait") {
+      const qty = Math.max(1, Math.min(4, Math.floor(Number(gift.baitQty) || 2)));
+      if (!profile.baits || typeof profile.baits !== "object") profile.baits = {};
+      profile.baits[gift.baitId] = Math.max(0, Math.floor(Number(profile.baits[gift.baitId]) || 0)) + qty;
+    } else {
+      const coins = Math.max(80, Math.min(250, Math.floor(Number(gift.coins) || 100)));
+      profile.coins = Math.max(0, Math.floor(Number(profile.coins) || 0)) + coins;
+    }
+    save();
+    return { ok: true };
+  }
+
+  const MAX_OWNED_CATS = 3;
+  const BOSS_QUOTA_FIELDS = [
+    "abyssLockDayKey", "abyssClearedDayKey", "abyssClearCount", "abyssClearCountDayKey", "abyssFails", "abyssFailsDayKey",
+    "maelstromLockDayKey", "maelstromClearedDayKey", "maelstromClearCount", "maelstromClearCountDayKey", "maelstromFails", "maelstromFailsDayKey",
+    "eclipseLockDayKey", "eclipseClearedDayKey", "eclipseBossClearCount", "eclipseBossClearCountDayKey", "eclipseFishCount", "eclipseFishCountDayKey", "eclipseFails", "eclipseFailsDayKey"
+  ];
+
+  function snapshotBossQuota(p) {
+    const snap = {};
+    for (const k of BOSS_QUOTA_FIELDS) {
+      snap[k] = p && p[k] !== undefined ? p[k] : (k.endsWith("DayKey") ? "" : 0);
+    }
+    return snap;
+  }
+
+  function applyBossQuota(p, snap) {
+    const src = snap && typeof snap === "object" ? snap : {};
+    for (const k of BOSS_QUOTA_FIELDS) {
+      if (k.endsWith("DayKey")) {
+        p[k] = String(src[k] || "");
+      } else {
+        p[k] = Math.max(0, Math.floor(Number(src[k]) || 0));
+      }
+    }
+  }
+
+  function syncActiveCatQuotaToStore() {
+    const cp = profile && profile.catPet;
+    if (!cp || !cp.petCat || !cp.petCat.id) return;
+    if (!cp.catBossQuotas || typeof cp.catBossQuotas !== "object") cp.catBossQuotas = {};
+    cp.catBossQuotas[cp.petCat.id] = snapshotBossQuota(profile);
+  }
+
+  function getCatBossQuotaStatus(catId, dayKey) {
+    const dk = dayKey || getDayKey0600();
+    const cp = profile && profile.catPet;
+    const isActive = !!(cp && cp.petCat && cp.petCat.id === catId);
+    const snap = isActive
+      ? snapshotBossQuota(profile)
+      : (cp && cp.catBossQuotas && cp.catBossQuotas[catId]) || {};
+    const abyssFails = snap.abyssFailsDayKey === dk ? Math.max(0, Number(snap.abyssFails) || 0) : 0;
+    const abyssClears = snap.abyssClearCountDayKey === dk ? Math.max(0, Number(snap.abyssClearCount) || 0) : 0;
+    const abyssLocked = snap.abyssLockDayKey === dk;
+    const maelstromFails = snap.maelstromFailsDayKey === dk ? Math.max(0, Number(snap.maelstromFails) || 0) : 0;
+    const maelstromClears = snap.maelstromClearCountDayKey === dk ? Math.max(0, Number(snap.maelstromClearCount) || 0) : 0;
+    const maelstromLocked = snap.maelstromLockDayKey === dk;
+    const eclipseFails = snap.eclipseFailsDayKey === dk ? Math.max(0, Number(snap.eclipseFails) || 0) : 0;
+    const eclipseBosses = snap.eclipseBossClearCountDayKey === dk ? Math.max(0, Number(snap.eclipseBossClearCount) || 0) : 0;
+    const eclipseFish = snap.eclipseFishCountDayKey === dk ? Math.max(0, Number(snap.eclipseFishCount) || 0) : 0;
+    const eclipseLocked = snap.eclipseLockDayKey === dk;
+    return {
+      abyssFails, abyssClears, abyssLocked,
+      maelstromFails, maelstromClears, maelstromLocked,
+      eclipseFails, eclipseBosses, eclipseFish, eclipseLocked
+    };
+  }
+
+  function switchPartnerCat(targetCatId) {
+    const cp = profile && profile.catPet;
+    if (!cp || !Array.isArray(cp.ownedCats)) return { ok: false, reason: "no_cats" };
+    const nextCat = cp.ownedCats.find((c) => c && c.id === targetCatId);
+    if (!nextCat) return { ok: false, reason: "not_found" };
+    if (cp.petCat && cp.petCat.id === nextCat.id) return { ok: true, alreadyActive: true, cat: nextCat };
+
+    if (!cp.catBossQuotas || typeof cp.catBossQuotas !== "object") cp.catBossQuotas = {};
+    // Save outgoing cat's daily Stage 9-11 quota & fail counters under its own ID
+    if (cp.petCat && cp.petCat.id) {
+      cp.catBossQuotas[cp.petCat.id] = snapshotBossQuota(profile);
+    }
+    // Switch active partner (collarId stays untouched => auto-transfers existing collar!)
+    cp.petCat = nextCat;
+    // Restore incoming cat's own daily Stage 9-11 quota & fail counters
+    applyBossQuota(profile, cp.catBossQuotas[nextCat.id] || {});
+    save();
+    return { ok: true, cat: nextCat };
+  }
+
   return {
     get profile() {
       return profile;
@@ -2263,6 +2430,11 @@ window.GameState = (function () {
     getStreetVendorCatalog,
     purchaseStreetVendorItem,
     releaseMercyFish,
-    pamperCatTantrum
+    pamperCatTantrum,
+    grantCatGift,
+    MAX_OWNED_CATS,
+    syncActiveCatQuotaToStore,
+    getCatBossQuotaStatus,
+    switchPartnerCat
   };
 })();

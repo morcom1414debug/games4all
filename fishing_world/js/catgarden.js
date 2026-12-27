@@ -74,6 +74,7 @@ window.CatGarden = (function () {
 
   function ensureCatPetState() {
     const p = GameState.profile;
+    const maxCats = (window.GameState && GameState.MAX_OWNED_CATS) || 3;
     if (!p.catPet || typeof p.catPet !== "object") {
       p.catPet = {
         streakDays: 0,
@@ -81,8 +82,18 @@ window.CatGarden = (function () {
         todayFedCount: 0,
         lastCompletedDayKey: "",
         pool: null,
-        petCat: null
+        petCat: null,
+        ownedCats: [],
+        catBossQuotas: {}
       };
+    }
+    if (!Array.isArray(p.catPet.ownedCats)) p.catPet.ownedCats = [];
+    if (p.catPet.petCat && p.catPet.petCat.id && !p.catPet.ownedCats.some((c) => c && c.id === p.catPet.petCat.id)) {
+      p.catPet.ownedCats.unshift(p.catPet.petCat);
+      if (p.catPet.ownedCats.length > maxCats) p.catPet.ownedCats.length = maxCats;
+    }
+    if (!p.catPet.catBossQuotas || typeof p.catPet.catBossQuotas !== "object") {
+      p.catPet.catBossQuotas = {};
     }
     if (!Array.isArray(p.catPet.pool) || p.catPet.pool.length < 30) {
       if (window.CatData && typeof CatData.createInitialPool === "function") {
@@ -94,8 +105,8 @@ window.CatGarden = (function () {
     const todayKey = getCatDayKey();
     const yestKey = getYesterdayKey();
     if (p.catPet.todayKey !== todayKey) {
-      // ถ้าเมื่อวานไม่ได้ทำครบ 5 ตัว และยังไม่ได้รับสัตว์เลี้ยง ให้รีเซ็ต streak
-      if (!p.catPet.petCat && p.catPet.lastCompletedDayKey && p.catPet.lastCompletedDayKey !== yestKey && p.catPet.lastCompletedDayKey !== todayKey) {
+      // ถ้าเมื่อวานไม่ได้ทำครบ 5 ตัว และยังรับน้องไม่ครบ 3 ตัว ให้รีเซ็ต streak ของตัวถัดไป
+      if (p.catPet.ownedCats.length < maxCats && p.catPet.lastCompletedDayKey && p.catPet.lastCompletedDayKey !== yestKey && p.catPet.lastCompletedDayKey !== todayKey) {
         p.catPet.streakDays = 0;
       }
       p.catPet.todayKey = todayKey;
@@ -285,24 +296,186 @@ window.CatGarden = (function () {
     }
   }
 
+  function getCatVoiceIndex(cat) {
+    const key = String((cat && (cat.id || cat.breedId)) || "cat");
+    let hash = 0;
+    for (let i = 0; i < key.length; i++) hash = (hash * 31 + key.charCodeAt(i)) % 997;
+    return 1 + (hash % 6);
+  }
+
+  function renderOwnedCatsPanel() {
+    if (!uiRefs || !uiRefs.partnersWrap) return;
+    const wrap = uiRefs.partnersWrap;
+    const cp = ensureCatPetState();
+    const maxCats = (window.GameState && GameState.MAX_OWNED_CATS) || 3;
+    const owned = Array.isArray(cp.ownedCats) ? cp.ownedCats : [];
+    wrap.innerHTML = "";
+    if (!owned.length) {
+      wrap.hidden = true;
+      return;
+    }
+    wrap.hidden = false;
+
+    const title = document.createElement("h3");
+    title.style.margin = "0 0 0.5rem";
+    title.style.fontSize = "1rem";
+    title.textContent = txt(
+      `🐾 คู่หูของคุณ (${owned.length}/${maxCats} ตัว)`,
+      `🐾 Your Partners (${owned.length}/${maxCats})`
+    );
+    wrap.appendChild(title);
+
+    const hint = document.createElement("p");
+    hint.style.margin = "0 0 0.65rem";
+    hint.style.fontSize = "0.86rem";
+    hint.style.opacity = "0.85";
+    hint.textContent = txt(
+      "สลับคู่หูได้ที่นี่ • ปลอกคอชิ้นเดิมจะสวมให้อัตโนมัติ • แต่ละตัวมีโควตาด่านบอส 9-11 แยกกัน",
+      "Switch your active partner here • Your equipped collar transfers automatically • Each cat has its own Stage 9-11 daily quota."
+    );
+    wrap.appendChild(hint);
+
+    const list = document.createElement("div");
+    list.style.display = "grid";
+    list.style.gap = "0.6rem";
+
+    owned.forEach((cat) => {
+      if (!cat) return;
+      const isAct = !!(cp.petCat && cp.petCat.id === cat.id);
+      const breed = window.CatData && typeof CatData.getBreed === "function" ? CatData.getBreed(cat.breedId) : null;
+      const col = window.CatData && typeof CatData.getColor === "function" ? CatData.getColor(cat.breedId, cat.colorId) : null;
+      const catName = isEn() ? (cat.nameEn || cat.nameTh || "Kitty") : (cat.nameTh || cat.nameEn || "น้องแมว");
+      const breedLabel = breed ? (isEn() ? breed.nameEn : breed.nameTh) : "";
+      const colLabel = col ? (isEn() ? col.nameEn : col.nameTh) : "";
+      const qs = window.GameState && typeof GameState.getCatBossQuotaStatus === "function"
+        ? GameState.getCatBossQuotaStatus(cat.id)
+        : null;
+
+      const card = document.createElement("div");
+      card.style.display = "flex";
+      card.style.alignItems = "center";
+      card.style.gap = "0.65rem";
+      card.style.padding = "0.55rem 0.7rem";
+      card.style.borderRadius = "12px";
+      card.style.border = isAct ? "2px solid #ec4899" : "1px solid rgba(148,163,184,0.35)";
+      card.style.background = isAct ? "rgba(253,242,248,0.9)" : "rgba(255,255,255,0.85)";
+      card.style.textAlign = "left";
+
+      const pCanvas = document.createElement("canvas");
+      pCanvas.width = 64;
+      pCanvas.height = 64;
+      pCanvas.setAttribute("aria-hidden", "true");
+      pCanvas.style.width = "56px";
+      pCanvas.style.height = "56px";
+      pCanvas.style.flexShrink = "0";
+      pCanvas.style.borderRadius = "10px";
+      pCanvas.style.background = "#fef9c3";
+      const pctx = pCanvas.getContext("2d");
+      if (pctx && window.CatData && typeof CatData.drawCat === "function") {
+        CatData.drawCat(pctx, 32, 54, cat, { scale: 0.78, mood: isAct ? "happy" : "normal", time: 0 });
+      }
+      card.appendChild(pCanvas);
+
+      const info = document.createElement("div");
+      info.style.flex = "1";
+      info.style.minWidth = "0";
+
+      const nameEl = document.createElement("div");
+      nameEl.style.fontWeight = "700";
+      nameEl.style.fontSize = "0.96rem";
+      nameEl.style.color = "#1e293b";
+      nameEl.textContent = `${catName} (${breedLabel}${colLabel ? ` • ${colLabel}` : ""})`;
+      info.appendChild(nameEl);
+
+      if (qs) {
+        const qLine = document.createElement("div");
+        qLine.style.fontSize = "0.78rem";
+        qLine.style.color = "#475569";
+        qLine.textContent = isEn()
+          ? `S9: ${qs.abyssLocked ? "Locked" : `${qs.abyssClears}/3 (F:${qs.abyssFails}/3)`} • S10: ${qs.maelstromLocked ? "Locked" : `${qs.maelstromClears}/3 (F:${qs.maelstromFails}/3)`} • S11: ${qs.eclipseLocked ? "Locked" : `B:${qs.eclipseBosses}/1 Fish:${qs.eclipseFish}/30 (F:${qs.eclipseFails}/3)`}`
+          : `ด่าน 9: ${qs.abyssLocked ? "ล็อก" : `${qs.abyssClears}/3 (พลาด ${qs.abyssFails}/3)`} • ด่าน 10: ${qs.maelstromLocked ? "ล็อก" : `${qs.maelstromClears}/3 (พลาด ${qs.maelstromFails}/3)`} • ด่าน 11: ${qs.eclipseLocked ? "ล็อก" : `บอส ${qs.eclipseBosses}/1 ปลา ${qs.eclipseFish}/30 (พลาด ${qs.eclipseFails}/3)`}`;
+        info.appendChild(qLine);
+      }
+
+      card.appendChild(info);
+
+      if (isAct) {
+        const badge = document.createElement("span");
+        badge.style.fontSize = "0.8rem";
+        badge.style.fontWeight = "700";
+        badge.style.color = "#be185d";
+        badge.style.whiteSpace = "nowrap";
+        badge.textContent = txt("✅ คู่หูตอนนี้", "✅ Active");
+        card.appendChild(badge);
+      } else {
+        const swBtn = document.createElement("button");
+        swBtn.type = "button";
+        swBtn.className = "btn btn-secondary";
+        swBtn.style.fontSize = "0.82rem";
+        swBtn.style.padding = "0.35rem 0.65rem";
+        swBtn.style.whiteSpace = "nowrap";
+        swBtn.textContent = txt("สลับมาเป็นคู่หู", "Set as Partner");
+        swBtn.addEventListener("click", () => {
+          if (!window.GameState || typeof GameState.switchPartnerCat !== "function") return;
+          const res = GameState.switchPartnerCat(cat.id);
+          if (!res || !res.ok || res.alreadyActive) return;
+          if (window.AudioEngine && GameState.profile.settings.soundEnabled) {
+            const vIdx = getCatVoiceIndex(cat);
+            AudioEngine.play(`special/cat_meow_${vIdx}.mp3`, "alerts", { duck: true, volume: 1.25 });
+            setTimeout(() => {
+              if (window.AudioEngine) AudioEngine.play("special/cat_happy.mp3", "alerts", { volume: 1.05 });
+            }, 340);
+            setTimeout(() => {
+              if (window.AudioEngine) AudioEngine.play("mystery/boing.mp3", "alerts", { volume: 0.9 });
+            }, 720);
+          }
+          const msg = txt(
+            `สลับคู่หูเป็น ${catName} เรียบร้อย! ปลอกคอเดิมสวมให้อัตโนมัติ`,
+            `Switched partner to ${catName}! Your equipped collar transferred automatically.`
+          );
+          if (window.ScreenReader && typeof ScreenReader.announceResult === "function") {
+            ScreenReader.announceResult(msg);
+          }
+          if (typeof onStateChangedCb === "function") onStateChangedCb();
+          updateControlsUI();
+        });
+        card.appendChild(swBtn);
+      }
+
+      list.appendChild(card);
+    });
+
+    wrap.appendChild(list);
+  }
+
   function updateControlsUI() {
     if (!uiRefs) return;
     const cp = ensureCatPetState();
+    const maxCats = (window.GameState && GameState.MAX_OWNED_CATS) || 3;
+    const ownedCount = Array.isArray(cp.ownedCats) ? cp.ownedCats.length : 0;
     const meatCount = getTotalFishMeat();
     const { statusEl, startBtn, playControls } = uiRefs;
 
     syncStageLayout();
 
     if (statusEl) {
-      const questText = cp.petCat
-        ? txt(
-            `🐾 คู่หู: ${cp.petCat.nameTh} (${CatData.getBreed(cp.petCat.breedId).nameTh}) • วัตถุดิบปลา: ${meatCount} ชิ้น`,
-            `🐾 Partner: ${cp.petCat.nameEn} (${CatData.getBreed(cp.petCat.breedId).nameEn}) • Fish Meat: ${meatCount}`
-          )
-        : txt(
-            `วัตถุดิบปลา: ${meatCount} ชิ้น • ภารกิจ 7 วัน: ${cp.streakDays}/${STREAK_TARGET_DAYS} วัน (วันนี้ ${Math.min(DAILY_TARGET_CATS, cp.todayFedCount)}/${DAILY_TARGET_CATS} ตัว)`,
-            `Fish Meat: ${meatCount} • 7-Day Quest: ${cp.streakDays}/${STREAK_TARGET_DAYS} days (Today ${Math.min(DAILY_TARGET_CATS, cp.todayFedCount)}/${DAILY_TARGET_CATS})`
-          );
+      let questText = "";
+      if (cp.petCat && ownedCount >= maxCats) {
+        questText = txt(
+          `🐾 คู่หู: ${cp.petCat.nameTh} (${CatData.getBreed(cp.petCat.breedId).nameTh}) • ครบ ${ownedCount}/${maxCats} ตัวแล้ว • วัตถุดิบปลา: ${meatCount} ชิ้น`,
+          `🐾 Partner: ${cp.petCat.nameEn} (${CatData.getBreed(cp.petCat.breedId).nameEn}) • ${ownedCount}/${maxCats} Adopted • Fish Meat: ${meatCount}`
+        );
+      } else if (cp.petCat) {
+        questText = txt(
+          `🐾 คู่หู: ${cp.petCat.nameTh} (${ownedCount}/${maxCats} ตัว) • ภารกิจตัวที่ ${ownedCount + 1}: ${cp.streakDays}/${STREAK_TARGET_DAYS} วัน (วันนี้ ${Math.min(DAILY_TARGET_CATS, cp.todayFedCount)}/${DAILY_TARGET_CATS}) • วัตถุดิบปลา: ${meatCount} ชิ้น`,
+          `🐾 Partner: ${cp.petCat.nameEn} (${ownedCount}/${maxCats}) • Quest for #${ownedCount + 1}: ${cp.streakDays}/${STREAK_TARGET_DAYS} days (Today ${Math.min(DAILY_TARGET_CATS, cp.todayFedCount)}/${DAILY_TARGET_CATS}) • Fish Meat: ${meatCount}`
+        );
+      } else {
+        questText = txt(
+          `วัตถุดิบปลา: ${meatCount} ชิ้น • ภารกิจ 7 วัน: ${cp.streakDays}/${STREAK_TARGET_DAYS} วัน (วันนี้ ${Math.min(DAILY_TARGET_CATS, cp.todayFedCount)}/${DAILY_TARGET_CATS} ตัว)`,
+          `Fish Meat: ${meatCount} • 7-Day Quest: ${cp.streakDays}/${STREAK_TARGET_DAYS} days (Today ${Math.min(DAILY_TARGET_CATS, cp.todayFedCount)}/${DAILY_TARGET_CATS})`
+        );
+      }
       statusEl.textContent = questText;
     }
 
@@ -313,6 +486,7 @@ window.CatGarden = (function () {
     if (playControls) {
       playControls.hidden = !playing || preparing;
     }
+    renderOwnedCatsPanel();
   }
 
   function spawnNextCat() {
@@ -517,17 +691,40 @@ window.CatGarden = (function () {
       const todayKey = getCatDayKey();
       cp.todayFedCount += 1;
       let unlockedPet = null;
-      if (!cp.petCat && cp.todayFedCount >= DAILY_TARGET_CATS && cp.lastCompletedDayKey !== todayKey) {
+      const maxCats = (window.GameState && GameState.MAX_OWNED_CATS) || 3;
+      if (cp.ownedCats.length < maxCats && cp.todayFedCount >= DAILY_TARGET_CATS && cp.lastCompletedDayKey !== todayKey) {
         cp.lastCompletedDayKey = todayKey;
         cp.streakDays += 1;
         if (cp.streakDays >= STREAK_TARGET_DAYS) {
-          const idx = Math.floor(Math.random() * cp.pool.length);
-          unlockedPet = cp.pool[idx];
-          cp.petCat = unlockedPet;
+          // Snapshot outgoing partner cat's daily Stage 9-11 quota before switching to the new cat!
+          const prevActiveCat = cp.petCat;
+          if (prevActiveCat && window.GameState && typeof GameState.syncActiveCatQuotaToStore === "function") {
+            GameState.syncActiveCatQuotaToStore();
+          }
+          if (cp.ownedCats.length === 0) {
+            const idx = Math.floor(Math.random() * cp.pool.length);
+            unlockedPet = cp.pool[idx];
+            cp.pool[idx] = CatData.createReplacementCat(cp.pool);
+          } else if (window.CatData && typeof CatData.pickDistinctPartnerCat === "function") {
+            unlockedPet = CatData.pickDistinctPartnerCat(cp.ownedCats);
+          } else {
+            const idx = Math.floor(Math.random() * cp.pool.length);
+            unlockedPet = cp.pool[idx];
+            cp.pool[idx] = CatData.createReplacementCat(cp.pool);
+          }
+          cp.ownedCats.push(unlockedPet);
           if (!cp.collarId && !cp.collarUnequipped && Array.isArray(p.ownedCatCollars) && p.ownedCatCollars.length > 0) {
             cp.collarId = p.ownedCatCollars[0];
           }
-          cp.pool[idx] = CatData.createReplacementCat(cp.pool);
+          cp.catBossQuotas[unlockedPet.id] = {};
+          if (prevActiveCat && window.GameState && typeof GameState.switchPartnerCat === "function") {
+            cp.petCat = prevActiveCat;
+            GameState.switchPartnerCat(unlockedPet.id);
+          } else {
+            cp.petCat = unlockedPet;
+          }
+          // Reset streak so player can work toward the next cat (#2 or #3)
+          cp.streakDays = 0;
         }
       }
       GameState.save();
@@ -1417,7 +1614,13 @@ window.CatGarden = (function () {
     });
     bodyEl.appendChild(startBtn);
 
-    uiRefs = { statusEl, canvas, canvasWrap, stageAnchor, fsExitBtn, startBtn, playControls, feedBtn };
+    const partnersWrap = document.createElement("div");
+    partnersWrap.id = "cat-partners-panel";
+    partnersWrap.style.marginTop = "0.9rem";
+    partnersWrap.hidden = true;
+    bodyEl.appendChild(partnersWrap);
+
+    uiRefs = { statusEl, canvas, canvasWrap, stageAnchor, fsExitBtn, startBtn, playControls, feedBtn, partnersWrap };
     updateControlsUI();
 
     setTimeout(() => {

@@ -130,6 +130,7 @@ window.StreetVendors = (function () {
     if (window.CharityEncounters && typeof CharityEncounters.isActive === "function" && CharityEncounters.isActive()) return true;
     if (window.MercyFish && typeof MercyFish.isActive === "function" && MercyFish.isActive()) return true;
     if (window.CatTantrum && typeof CatTantrum.isActive === "function" && CatTantrum.isActive()) return true;
+    if (window.CatGift && typeof CatGift.isActive === "function" && CatGift.isActive()) return true;
     return false;
   }
 
