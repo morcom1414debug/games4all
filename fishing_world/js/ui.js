@@ -132,7 +132,7 @@ window.UI = (function () {
         if (m && m[1]) return m[1];
       }
     } catch (e) {}
-    return "20261228m";
+    return "20261228p";
   }
 
   const APP_VERSION = detectAppVersionFromScript();
@@ -3350,10 +3350,17 @@ window.UI = (function () {
         (p.dex && p.dex.storm_leviathan && Number(p.dex.storm_leviathan.count) >= 1)
       );
       const hasCat = !!(p.catPet && p.catPet.petCat);
-      const hasRod8 = p.equippedRodId === "rod_8" || (isBypass && p.equippedRodId === "rod_admin_cosmos");
-      const hasLine8 = p.equippedLineId === "line_8" || (isBypass && p.equippedLineId === "line_admin_cosmos");
+      const hasRod8 =
+        p.equippedRodId === "rod_8" ||
+        p.equippedRodId === "rod_9" ||
+        (isBypass && p.equippedRodId === "rod_admin_cosmos");
+      const hasLine8 =
+        p.equippedLineId === "line_8" ||
+        p.equippedLineId === "line_9" ||
+        (isBypass && p.equippedLineId === "line_admin_cosmos");
       const hasFloat8 =
         p.equippedFloatId === "float_8" ||
+        p.equippedFloatId === "float_9" ||
         p.equippedFloatId === "float_token_gold" ||
         (isBypass && p.equippedFloatId === "float_admin_cosmos");
       const dayKey = getAbyssDayKey0600();
@@ -3428,16 +3435,19 @@ window.UI = (function () {
       p.equippedRodId === "rod_6" ||
       p.equippedRodId === "rod_7" ||
       p.equippedRodId === "rod_8" ||
+      p.equippedRodId === "rod_9" ||
       (isBypass && p.equippedRodId === "rod_admin_cosmos");
     const hasLine6 =
       p.equippedLineId === "line_6" ||
       p.equippedLineId === "line_7" ||
       p.equippedLineId === "line_8" ||
+      p.equippedLineId === "line_9" ||
       (isBypass && p.equippedLineId === "line_admin_cosmos");
     const hasFloatTop =
       p.equippedFloatId === "float_6" ||
       p.equippedFloatId === "float_7" ||
       p.equippedFloatId === "float_8" ||
+      p.equippedFloatId === "float_9" ||
       p.equippedFloatId === "float_token_gold" ||
       (isBypass && p.equippedFloatId === "float_admin_cosmos");
     const dayKey = getAbyssDayKey0600();

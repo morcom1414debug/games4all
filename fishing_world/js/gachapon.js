@@ -10,7 +10,7 @@
  * - กันโกงผ่าน hasAuthorizedSpin() + GameState.spinGachapon()
  */
 window.Gachapon = (function () {
-  const AUDIO_VER = "20261228m";
+  const AUDIO_VER = "20261228p";
   const COST_COINS = 50;
   const CHANCE_ON_VISIT = 0.30;
   const PITY_MIN = 4;
