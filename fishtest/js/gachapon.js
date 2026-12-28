@@ -10,7 +10,7 @@
  * - กันโกงผ่าน hasAuthorizedSpin() + GameState.spinGachapon()
  */
 window.Gachapon = (function () {
-  const AUDIO_VER = "20261228d";
+  const AUDIO_VER = "20261228f";
   const COST_COINS = 50;
   const CHANCE_ON_VISIT = 0.30;
   const PITY_MIN = 4;
@@ -614,14 +614,28 @@ window.Gachapon = (function () {
       if (typeof onContinue === "function") onContinue();
     };
 
-    const startShakeAndReveal = () => {
-      if (hasSpunThisVisit || !active) return;
+    let isCranking = false;
+    let crankLoopAudio = null;
+    let crankAutoStopTimer = 0;
+
+    const stopCrankLoop = () => {
+      if (crankAutoStopTimer) { clearTimeout(crankAutoStopTimer); crankAutoStopTimer = 0; }
+      if (crankLoopAudio) {
+        try { crankLoopAudio.pause(); crankLoopAudio.currentTime = 0; } catch (e) {}
+        crankLoopAudio = null;
+      }
+    };
+
+    const finishCrankAndReveal = () => {
+      if (!isCranking || hasSpunThisVisit || !active) return;
+      isCranking = false;
       hasSpunThisVisit = true;
+      stopCrankLoop();
       cleanupListeners();
       state.phase = "shaking";
       if (reduceMotion && ctx) drawScene(ctx, canvas.width, canvas.height, state, 0, true);
       btnRow.style.display = "none";
-      speech.textContent = txt("กำลังหมุนตู้... แกร๊ก แกร๊ก แกร๊ก!", "Cranking the machine... clack clack clack!");
+      speech.textContent = txt("ไข่กำลังกลิ้งลงมาแล้ว... ลุ้นกัน!", "A capsule is dropping down... fingers crossed!");
       announce(speech.textContent, false);
 
       // Authorize & execute atomic spin in GameState
@@ -636,50 +650,71 @@ window.Gachapon = (function () {
         return;
       }
 
-      playSfx("sfx_gacha_crank", 0.9, () => {
+      playSfx("sfx_capsule_drop", 0.92, () => {
         if (!active) return;
-        playSfx("sfx_capsule_drop", 0.9, () => {
+        playSfx("sfx_capsule_open", 0.92, () => {
           if (!active) return;
-          playSfx("sfx_capsule_open", 0.9, () => {
+          state.phase = "opened";
+          state.tier = res.tier;
+          if (reduceMotion && ctx) drawScene(ctx, canvas.width, canvas.height, state, 0, true);
+
+          const line = adaptPersona(pickResultLine(res.tier));
+          const prizeText =
+            res.tier === "salt"
+              ? txt("🧂 เกลือ / ไข่เปล่า (0 Coins)", "🧂 Empty Egg (0 Coins)")
+              : res.tokensWon > 0
+              ? txt(`🎉 ${res.tier.toUpperCase()}! ได้รับ ${res.coinsWon.toLocaleString()} Coins + ${res.tokensWon} Rare Tokens!`, `🎉 ${res.tier.toUpperCase()}! Won ${res.coinsWon.toLocaleString()} Coins + ${res.tokensWon} Rare Tokens!`)
+              : txt(`🪙 ${res.tier.toUpperCase()}! ได้รับ ${res.coinsWon.toLocaleString()} Coins!`, `🪙 ${res.tier.toUpperCase()}! Won ${res.coinsWon.toLocaleString()} Coins!`);
+
+          speech.textContent = line;
+          info.textContent = `${prizeText} • ${txt("คงเหลือ", "Balance")}: ${res.coinsAfter.toLocaleString()} Coins`;
+
+          const sting = res.tier === "x100" ? "sfx_gacha_jackpot" : res.tier === "salt" ? "sfx_gacha_fail" : "sfx_gacha_win";
+          playSfx(sting, 0.9, () => {
             if (!active) return;
-            state.phase = "opened";
-            state.tier = res.tier;
-            if (reduceMotion && ctx) drawScene(ctx, canvas.width, canvas.height, state, 0, true);
-
-            const line = adaptPersona(pickResultLine(res.tier));
-            const prizeText =
-              res.tier === "salt"
-                ? txt("🧂 เกลือ / ไข่เปล่า (0 Coins)", "🧂 Empty Egg (0 Coins)")
-                : res.tokensWon > 0
-                ? txt(`🎉 ${res.tier.toUpperCase()}! ได้รับ ${res.coinsWon.toLocaleString()} Coins + ${res.tokensWon} Rare Tokens!`, `🎉 ${res.tier.toUpperCase()}! Won ${res.coinsWon.toLocaleString()} Coins + ${res.tokensWon} Rare Tokens!`)
-                : txt(`🪙 ${res.tier.toUpperCase()}! ได้รับ ${res.coinsWon.toLocaleString()} Coins!`, `🪙 ${res.tier.toUpperCase()}! Won ${res.coinsWon.toLocaleString()} Coins!`);
-
-            speech.textContent = line;
-            info.textContent = `${prizeText} • ${txt("คงเหลือ", "Balance")}: ${res.coinsAfter.toLocaleString()} Coins`;
-
-            const sting = res.tier === "x100" ? "sfx_gacha_jackpot" : res.tier === "salt" ? "sfx_gacha_fail" : "sfx_gacha_win";
-            playSfx(sting, 0.9, () => {
+            announce(`${prizeText} ${line}`, true);
+            speakUncle(line, () => {
               if (!active) return;
-              announce(`${prizeText} ${line}`, true);
-              speakUncle(line, () => {
+              const endSting = res.tier === "x100" ? "sfx_gacha_jackpot" : res.tier === "salt" ? "sfx_gacha_fail" : "sfx_gacha_win";
+              const autoDelayMs = res.tier === "x100" ? 2000 : 1000;
+              playSfx(endSting, res.tier === "x100" ? 0.85 : 0.65, () => {
                 if (!active) return;
-                playSfx(res.tier === "salt" ? "sfx_gacha_fail" : "sfx_gacha_win", 0.6);
-                // Show continue button so player can admire prize & proceed smoothly
-                btnRow.innerHTML = "";
-                btnRow.style.display = "flex";
-                const contBtn = document.createElement("button");
-                contBtn.type = "button";
-                contBtn.className = "btn btn-primary";
-                contBtn.style.minWidth = "150px";
-                contBtn.textContent = txt("ไปต่อเลย!", "Continue");
-                contBtn.addEventListener("click", proceed);
-                btnRow.appendChild(contBtn);
-                try { contBtn.focus(); } catch (e) {}
+                timers.push(setTimeout(proceed, autoDelayMs));
               });
             });
           });
         });
       });
+    };
+
+    const toggleCrank = (shakeBtn) => {
+      if (hasSpunThisVisit || !active) return;
+      if (!isCranking) {
+        // Start continuous cranking loop (like shaking Siam Si!)
+        isCranking = true;
+        state.phase = "shaking";
+        if (reduceMotion && ctx) drawScene(ctx, canvas.width, canvas.height, state, 0, true);
+        if (shakeBtn) shakeBtn.textContent = txt("✋ กด Space / หยุดหมุนเพื่อปล่อยไข่!", "✋ Press Space / Stop to Drop Egg!");
+        speech.textContent = txt("กำลังหมุนตู้... แกร๊ก แกร๊ก แกร๊ก! กดอีกครั้งเพื่อหยุดปล่อยไข่!", "Cranking... clack clack clack! Press again to stop & drop!");
+        announce(speech.textContent, false);
+
+        const soundOn = !!(window.GameState && GameState.profile && GameState.profile.settings && GameState.profile.settings.soundEnabled);
+        if (soundOn) {
+          try {
+            crankLoopAudio = new Audio(`audio/gachapon/sfx_gacha_crank.mp3?v=${AUDIO_VER}`);
+            crankLoopAudio.loop = true;
+            crankLoopAudio.volume = 0.88;
+            const p = crankLoopAudio.play();
+            if (p && typeof p.catch === "function") p.catch(() => {});
+          } catch (e) {}
+        }
+        // Safety auto-stop after 8 seconds so player never gets stuck looping forever
+        crankAutoStopTimer = setTimeout(finishCrankAndReveal, 8000);
+        timers.push(crankAutoStopTimer);
+      } else {
+        // Second press / stop shaking -> drop capsule & reveal!
+        finishCrankAndReveal();
+      }
     };
 
     spinBtn.addEventListener("click", () => {
@@ -692,19 +727,21 @@ window.Gachapon = (function () {
       const shakeBtn = document.createElement("button");
       shakeBtn.type = "button";
       shakeBtn.className = "btn btn-primary btn-large";
-      shakeBtn.textContent = txt("🤝 กด Space / เขย่าเพื่อหมุนไข่!", "🤝 Press Space / Shake to Crank!");
-      shakeBtn.addEventListener("click", startShakeAndReveal);
+      shakeBtn.textContent = txt("🤝 กด Space / เขย่าเพื่อเริ่มหมุนไข่!", "🤝 Press Space / Shake to Start Cranking!");
+      shakeBtn.addEventListener("click", () => toggleCrank(shakeBtn));
       btnRow.appendChild(shakeBtn);
       try { shakeBtn.focus(); } catch (e) {}
 
-      speech.textContent = txt("เหรียญลงแล้ว! กด Space หรือเขย่ามือถือเพื่อหมุนไข่ได้เลย!", "Coin inserted! Press Space or shake to turn the crank!");
+      speech.textContent = txt("เหรียญลงแล้ว! กด Space หรือเขย่าเพื่อเริ่มหมุน แล้วกดอีกครั้งเพื่อหยุดปล่อยไข่!", "Coin inserted! Press Space or shake to start, then press again to stop & drop!");
       announce(speech.textContent, false);
       playSfx("sfx_coin_drop", 0.92);
 
+      let lastShakeAt = 0;
+      let shakeStopTimer = 0;
       keyHandler = (ev) => {
         if (ev.code === "Space" || ev.key === " ") {
           ev.preventDefault();
-          startShakeAndReveal();
+          toggleCrank(shakeBtn);
         }
       };
       document.addEventListener("keydown", keyHandler);
@@ -713,7 +750,16 @@ window.Gachapon = (function () {
         const acc = ev.accelerationIncludingGravity;
         if (!acc) return;
         const mag = Math.abs(acc.x || 0) + Math.abs(acc.y || 0) + Math.abs(acc.z || 0);
-        if (mag > 26) startShakeAndReveal();
+        if (mag > 26) {
+          lastShakeAt = Date.now();
+          if (!isCranking) toggleCrank(shakeBtn);
+          if (shakeStopTimer) clearTimeout(shakeStopTimer);
+          // When user stops shaking phone for 1.1s, drop capsule automatically!
+          shakeStopTimer = setTimeout(() => {
+            if (isCranking && Date.now() - lastShakeAt >= 1000) finishCrankAndReveal();
+          }, 1150);
+          timers.push(shakeStopTimer);
+        }
       };
       window.addEventListener("devicemotion", motionHandler);
     });

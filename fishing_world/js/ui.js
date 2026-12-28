@@ -132,7 +132,7 @@ window.UI = (function () {
         if (m && m[1]) return m[1];
       }
     } catch (e) {}
-    return "20261227e";
+    return "20261228f";
   }
 
   const APP_VERSION = detectAppVersionFromScript();
@@ -183,6 +183,7 @@ window.UI = (function () {
     if (window.FishingDisasters && typeof FishingDisasters.isActive === "function" && FishingDisasters.isActive()) return false;
     if (window.CharityEncounters && typeof CharityEncounters.isActive === "function" && CharityEncounters.isActive()) return false;
     if (window.StreetVendors && typeof StreetVendors.isActive === "function" && StreetVendors.isActive()) return false;
+    if (window.Gachapon && typeof Gachapon.isActive === "function" && Gachapon.isActive()) return false;
     if (awaitingDailyGate) return false;
     const backdrop = document.getElementById("modal-backdrop");
     if (backdrop && !backdrop.hidden) return false;
@@ -4056,17 +4057,30 @@ window.UI = (function () {
   }
 
   function openShopWithTravel(origin = "lobby") {
+    if (window.Gachapon && typeof Gachapon.unlockSpeech === "function") {
+      Gachapon.unlockSpeech();
+    }
     const r = GameState.round;
     if (r.travelTimer > 0) return;
     AudioEngine.init();
     AudioEngine.preloadCore();
 
+    let activeWelcomeVoice = null;
+    const stopWelcomeVoice = () => {
+      if (activeWelcomeVoice && typeof activeWelcomeVoice.stop === "function") {
+        try { activeWelcomeVoice.stop(); } catch (e) {}
+      }
+      activeWelcomeVoice = null;
+      if (window.AudioEngine && typeof AudioEngine.duckMusic === "function") {
+        try { AudioEngine.duckMusic(0); } catch (e) {}
+      }
+    };
     const playShopWelcome = () => {
       const lang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en" ? "en" : "th";
       const candidates = [1, 2, 3].filter((n) => n !== (window._lastShopVoiceIdx || 0));
       const pick = candidates[Math.floor(Math.random() * candidates.length)];
       window._lastShopVoiceIdx = pick;
-      AudioEngine.play(`system/welcome_shop_${lang}_${pick}.mp3`, "alerts", { duck: true, volume: 0.95 });
+      activeWelcomeVoice = AudioEngine.play(`system/welcome_shop_${lang}_${pick}.mp3`, "alerts", { duck: true, volume: 0.95 });
     };
 
     const reduceMotion = !!(GameState.profile.settings && GameState.profile.settings.reduceMotion);
@@ -4242,7 +4256,17 @@ window.UI = (function () {
         if (canvas.isConnected) playShopWelcome();
       }, 1200);
       arriveTimer = setTimeout(() => {
-        if (canvas.isConnected) openShop();
+        if (canvas.isConnected) {
+          if (window.Gachapon && typeof Gachapon.maybeIntercept === "function") {
+            const hit = Gachapon.maybeIntercept(() => openShop());
+            if (hit) {
+              if (voiceTimer) clearTimeout(voiceTimer);
+              stopWelcomeVoice();
+            }
+          } else {
+            openShop();
+          }
+        }
       }, durationMs);
       rafId = requestAnimationFrame(drawFrame);
     });
@@ -8145,17 +8169,30 @@ window.UI = (function () {
   }
 
   function openRestWithTravel(origin = "lobby") {
+    if (window.Gachapon && typeof Gachapon.unlockSpeech === "function") {
+      Gachapon.unlockSpeech();
+    }
     const r = GameState.round;
     if (r.travelTimer > 0) return;
     AudioEngine.init();
     AudioEngine.preloadCore();
 
+    let activeWelcomeVoice = null;
+    const stopWelcomeVoice = () => {
+      if (activeWelcomeVoice && typeof activeWelcomeVoice.stop === "function") {
+        try { activeWelcomeVoice.stop(); } catch (e) {}
+      }
+      activeWelcomeVoice = null;
+      if (window.AudioEngine && typeof AudioEngine.duckMusic === "function") {
+        try { AudioEngine.duckMusic(0); } catch (e) {}
+      }
+    };
     const playRestWelcome = () => {
       const lang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en" ? "en" : "th";
       const candidates = [1, 2, 3].filter((n) => n !== (window._lastRestVoiceIdx || 0));
       const pick = candidates[Math.floor(Math.random() * candidates.length)];
       window._lastRestVoiceIdx = pick;
-      AudioEngine.play(`system/welcome_rest_${lang}_${pick}.mp3`, "alerts", { duck: true, volume: 0.95 });
+      activeWelcomeVoice = AudioEngine.play(`system/welcome_rest_${lang}_${pick}.mp3`, "alerts", { duck: true, volume: 0.95 });
     };
 
     const reduceMotion = !!(GameState.profile.settings && GameState.profile.settings.reduceMotion);
@@ -8350,7 +8387,17 @@ window.UI = (function () {
         if (canvas.isConnected) playRestWelcome();
       }, 1200);
       arriveTimer = setTimeout(() => {
-        if (canvas.isConnected) openRestAndFood();
+        if (canvas.isConnected) {
+          if (window.Gachapon && typeof Gachapon.maybeIntercept === "function") {
+            const hit = Gachapon.maybeIntercept(() => openRestAndFood());
+            if (hit) {
+              if (voiceTimer) clearTimeout(voiceTimer);
+              stopWelcomeVoice();
+            }
+          } else {
+            openRestAndFood();
+          }
+        }
       }, durationMs);
       rafId = requestAnimationFrame(drawFrame);
     });
