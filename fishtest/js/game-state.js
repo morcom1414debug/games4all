@@ -2386,6 +2386,77 @@ window.GameState = (function () {
     return { ok: true, cat: nextCat };
   }
 
+  const GACHA_COST_COINS = 50;
+
+  function spinGachapon() {
+    if (!(window.Gachapon && typeof Gachapon.hasAuthorizedSpin === "function" && Gachapon.hasAuthorizedSpin())) {
+      return { ok: false, reason: "unauthorized" };
+    }
+    if (typeof guardEconomyIntegrity === "function") {
+      guardEconomyIntegrity();
+    }
+    const curCoins = Math.max(0, Math.floor(Number(profile.coins) || 0));
+    if (curCoins < GACHA_COST_COINS) {
+      return { ok: false, reason: "insufficient_coins" };
+    }
+
+    // Deduct coin cost atomically
+    profile.coins = curCoins - GACHA_COST_COINS;
+
+    // Balanced prize table (EV = 44.5 Coins + 0.10 Token per 50-Coin spin)
+    // salt: 64.8% | x1 (50): 29.0% | x5 (250+1T): 4.0% | x10 (500+2T): 2.0% | x100 (5000+10T): 0.2%
+    const roll = Math.random() * 100;
+    let tier = "salt";
+    let coinsWon = 0;
+    let tokensWon = 0;
+    let mult = 0;
+
+    if (roll < 0.2) {
+      tier = "x100";
+      mult = 100;
+      coinsWon = GACHA_COST_COINS * 100;
+      tokensWon = 10;
+    } else if (roll < 2.2) {
+      tier = "x10";
+      mult = 10;
+      coinsWon = GACHA_COST_COINS * 10;
+      tokensWon = 2;
+    } else if (roll < 6.2) {
+      tier = "x5";
+      mult = 5;
+      coinsWon = GACHA_COST_COINS * 5;
+      tokensWon = 1;
+    } else if (roll < 35.2) {
+      tier = "x1";
+      mult = 1;
+      coinsWon = GACHA_COST_COINS;
+      tokensWon = 0;
+    }
+
+    profile.coins = Math.max(0, profile.coins + coinsWon);
+    if (tokensWon > 0) {
+      profile.tokens = Math.max(0, Math.floor(Number(profile.tokens) || 0) + tokensWon);
+    }
+    if (!profile.gachaStats || typeof profile.gachaStats !== "object") {
+      profile.gachaStats = { spins: 0, jackpots: 0 };
+    }
+    profile.gachaStats.spins = (Number(profile.gachaStats.spins) || 0) + 1;
+    if (tier === "x100") {
+      profile.gachaStats.jackpots = (Number(profile.gachaStats.jackpots) || 0) + 1;
+    }
+    save();
+    return {
+      ok: true,
+      cost: GACHA_COST_COINS,
+      tier,
+      mult,
+      coinsWon,
+      tokensWon,
+      coinsAfter: profile.coins,
+      tokensAfter: Math.floor(Number(profile.tokens) || 0)
+    };
+  }
+
   return {
     get profile() {
       return profile;
@@ -2435,6 +2506,8 @@ window.GameState = (function () {
     MAX_OWNED_CATS,
     syncActiveCatQuotaToStore,
     getCatBossQuotaStatus,
-    switchPartnerCat
+    switchPartnerCat,
+    spinGachapon,
+    GACHA_COST_COINS
   };
 })();

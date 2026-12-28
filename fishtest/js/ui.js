@@ -132,7 +132,7 @@ window.UI = (function () {
         if (m && m[1]) return m[1];
       }
     } catch (e) {}
-    return "20261227e";
+    return "20261228d";
   }
 
   const APP_VERSION = detectAppVersionFromScript();
@@ -183,6 +183,7 @@ window.UI = (function () {
     if (window.FishingDisasters && typeof FishingDisasters.isActive === "function" && FishingDisasters.isActive()) return false;
     if (window.CharityEncounters && typeof CharityEncounters.isActive === "function" && CharityEncounters.isActive()) return false;
     if (window.StreetVendors && typeof StreetVendors.isActive === "function" && StreetVendors.isActive()) return false;
+    if (window.Gachapon && typeof Gachapon.isActive === "function" && Gachapon.isActive()) return false;
     if (awaitingDailyGate) return false;
     const backdrop = document.getElementById("modal-backdrop");
     if (backdrop && !backdrop.hidden) return false;
@@ -4056,6 +4057,9 @@ window.UI = (function () {
   }
 
   function openShopWithTravel(origin = "lobby") {
+    if (window.Gachapon && typeof Gachapon.unlockSpeech === "function") {
+      Gachapon.unlockSpeech();
+    }
     const r = GameState.round;
     if (r.travelTimer > 0) return;
     AudioEngine.init();
@@ -4242,7 +4246,13 @@ window.UI = (function () {
         if (canvas.isConnected) playShopWelcome();
       }, 1200);
       arriveTimer = setTimeout(() => {
-        if (canvas.isConnected) openShop();
+        if (canvas.isConnected) {
+          if (window.Gachapon && typeof Gachapon.maybeIntercept === "function") {
+            Gachapon.maybeIntercept(() => openShop());
+          } else {
+            openShop();
+          }
+        }
       }, durationMs);
       rafId = requestAnimationFrame(drawFrame);
     });
@@ -8145,6 +8155,9 @@ window.UI = (function () {
   }
 
   function openRestWithTravel(origin = "lobby") {
+    if (window.Gachapon && typeof Gachapon.unlockSpeech === "function") {
+      Gachapon.unlockSpeech();
+    }
     const r = GameState.round;
     if (r.travelTimer > 0) return;
     AudioEngine.init();
@@ -8350,7 +8363,13 @@ window.UI = (function () {
         if (canvas.isConnected) playRestWelcome();
       }, 1200);
       arriveTimer = setTimeout(() => {
-        if (canvas.isConnected) openRestAndFood();
+        if (canvas.isConnected) {
+          if (window.Gachapon && typeof Gachapon.maybeIntercept === "function") {
+            Gachapon.maybeIntercept(() => openRestAndFood());
+          } else {
+            openRestAndFood();
+          }
+        }
       }, durationMs);
       rafId = requestAnimationFrame(drawFrame);
     });
