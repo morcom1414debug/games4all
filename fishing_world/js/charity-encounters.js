@@ -9,7 +9,7 @@
  * - ครบ 30 ครั้งต่อประเภท ปลดล็อกฉายาใหม่ผ่าน GameState.fulfillCharityEncounter()
  */
 window.CharityEncounters = (function () {
-  const AUDIO_VER = "20261228i";
+  const AUDIO_VER = "20261228m";
   const COOLDOWN_ROUNDS = 4;
   const CHANCE_PER_ROUND = 0.16;
   const PITY_MIN = 7;

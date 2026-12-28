@@ -2461,6 +2461,45 @@ window.GameState = (function () {
     };
   }
 
+  function resolveHomePhoneCall(choice) {
+    if (!(window.PhoneCall && typeof PhoneCall.hasAuthorizedAction === "function" && PhoneCall.hasAuthorizedAction())) {
+      return { ok: false, reason: "unauthorized" };
+    }
+    if (choice !== "one_more" && choice !== "go_home") {
+      return { ok: false, reason: "invalid_choice" };
+    }
+    const rawHp = Number(profile.playerHp);
+    const curHp = Number.isFinite(rawHp) ? Math.max(0, Math.min(100, Math.round(rawHp))) : 100;
+    let nextHp = curHp;
+    let hpDelta = 0;
+    if (choice === "one_more") {
+      // Scolded softly: -5% HP (floor at 5 so call never knocks player out)
+      nextHp = Math.max(5, curHp - 5);
+      hpDelta = nextHp - curHp;
+      profile.phoneBoostPending = true;
+    } else {
+      // Warm encouragement: +10% HP (cap at 100)
+      nextHp = Math.min(100, curHp + 10);
+      hpDelta = nextHp - curHp;
+    }
+    profile.playerHp = nextHp;
+    if (!profile.phoneCallStats || typeof profile.phoneCallStats !== "object") {
+      profile.phoneCallStats = { total: 0, oneMore: 0, goHome: 0 };
+    }
+    profile.phoneCallStats.total = (Number(profile.phoneCallStats.total) || 0) + 1;
+    if (choice === "one_more") profile.phoneCallStats.oneMore = (Number(profile.phoneCallStats.oneMore) || 0) + 1;
+    else profile.phoneCallStats.goHome = (Number(profile.phoneCallStats.goHome) || 0) + 1;
+    save();
+    return {
+      ok: true,
+      choice,
+      prevHp: curHp,
+      nextHp,
+      hpDelta,
+      boostGranted: choice === "one_more"
+    };
+  }
+
   return {
     get profile() {
       return profile;
@@ -2512,6 +2551,7 @@ window.GameState = (function () {
     getCatBossQuotaStatus,
     switchPartnerCat,
     spinGachapon,
-    GACHA_COST_COINS
+    GACHA_COST_COINS,
+    resolveHomePhoneCall
   };
 })();

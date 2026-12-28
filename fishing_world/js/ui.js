@@ -132,7 +132,7 @@ window.UI = (function () {
         if (m && m[1]) return m[1];
       }
     } catch (e) {}
-    return "20261228i";
+    return "20261228m";
   }
 
   const APP_VERSION = detectAppVersionFromScript();
@@ -184,6 +184,7 @@ window.UI = (function () {
     if (window.CharityEncounters && typeof CharityEncounters.isActive === "function" && CharityEncounters.isActive()) return false;
     if (window.StreetVendors && typeof StreetVendors.isActive === "function" && StreetVendors.isActive()) return false;
     if (window.Gachapon && typeof Gachapon.isActive === "function" && Gachapon.isActive()) return false;
+    if (window.PhoneCall && typeof PhoneCall.isActive === "function" && PhoneCall.isActive()) return false;
     if (awaitingDailyGate) return false;
     const backdrop = document.getElementById("modal-backdrop");
     if (backdrop && !backdrop.hidden) return false;
@@ -4060,6 +4061,9 @@ window.UI = (function () {
     if (window.Gachapon && typeof Gachapon.unlockSpeech === "function") {
       Gachapon.unlockSpeech();
     }
+    if (window.PhoneCall && typeof PhoneCall.unlockSpeech === "function") {
+      PhoneCall.unlockSpeech();
+    }
     const r = GameState.round;
     if (r.travelTimer > 0) return;
     AudioEngine.init();
@@ -4257,14 +4261,13 @@ window.UI = (function () {
       }, 1200);
       arriveTimer = setTimeout(() => {
         if (canvas.isConnected) {
-          if (window.Gachapon && typeof Gachapon.maybeIntercept === "function") {
-            const hit = Gachapon.maybeIntercept(() => openShop());
-            if (hit) {
-              if (voiceTimer) clearTimeout(voiceTimer);
-              stopWelcomeVoice();
-            }
-          } else {
-            openShop();
+          const tryPhoneFirst = Math.random() < 0.5;
+          const hit = tryPhoneFirst
+            ? (window.PhoneCall && typeof PhoneCall.maybeIntercept === "function" ? PhoneCall.maybeIntercept(() => openShop()) : (openShop(), false))
+            : (window.Gachapon && typeof Gachapon.maybeIntercept === "function" ? Gachapon.maybeIntercept(() => openShop()) : (openShop(), false));
+          if (hit) {
+            if (voiceTimer) clearTimeout(voiceTimer);
+            stopWelcomeVoice();
           }
         }
       }, durationMs);
@@ -8172,6 +8175,9 @@ window.UI = (function () {
     if (window.Gachapon && typeof Gachapon.unlockSpeech === "function") {
       Gachapon.unlockSpeech();
     }
+    if (window.PhoneCall && typeof PhoneCall.unlockSpeech === "function") {
+      PhoneCall.unlockSpeech();
+    }
     const r = GameState.round;
     if (r.travelTimer > 0) return;
     AudioEngine.init();
@@ -8388,14 +8394,13 @@ window.UI = (function () {
       }, 1200);
       arriveTimer = setTimeout(() => {
         if (canvas.isConnected) {
-          if (window.Gachapon && typeof Gachapon.maybeIntercept === "function") {
-            const hit = Gachapon.maybeIntercept(() => openRestAndFood());
-            if (hit) {
-              if (voiceTimer) clearTimeout(voiceTimer);
-              stopWelcomeVoice();
-            }
-          } else {
-            openRestAndFood();
+          const tryPhoneFirst = Math.random() < 0.5;
+          const hit = tryPhoneFirst
+            ? (window.PhoneCall && typeof PhoneCall.maybeIntercept === "function" ? PhoneCall.maybeIntercept(() => openRestAndFood()) : (openRestAndFood(), false))
+            : (window.Gachapon && typeof Gachapon.maybeIntercept === "function" ? Gachapon.maybeIntercept(() => openRestAndFood()) : (openRestAndFood(), false));
+          if (hit) {
+            if (voiceTimer) clearTimeout(voiceTimer);
+            stopWelcomeVoice();
           }
         }
       }, durationMs);
