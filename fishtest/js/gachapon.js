@@ -4,13 +4,13 @@
  * - สอดแทรกตอนผู้เล่นเดินไปร้านค้าหรือจุดพักผ่อน (โอกาส 30% • การันตีทุก 4-5 ครั้งที่แวะ)
  * - หยอด 50 Coins / ครั้ง (หมุนได้ 1 ครั้งต่อการแวะ)
  * - กด Space / เขย่ามือถือ / กดปุ่ม เพื่อหมุนตู้ แล้วไข่หล่นและเปิดอัตโนมัติ
- * - ตารางรางวัลสมดุล: เกลือ 64.8% | x1 (50) 29% | x5 (250+1T) 4% | x10 (500+2T) 2% | x100 (5000+10T) 0.2%
+ * - ตารางรางวัลสมดุล: เกลือ 35% | x1 (50) 60.6% | x5 (250+1T) 3.2% | x10 (500+2T) 1.1% | x100 (5000+10T) 0.1% (Pity เกลือไม่เกิน 2 ครั้งติด)
  * - System TTS เสียงคุณลุงร้านชำ: pitch = 0.85, rate = 1.12
  * - บทพูด Shuffle Bag ไม่ซ้ำชุด 10 แบบต่อจังหวะ (TH + EN ครบ)
  * - กันโกงผ่าน hasAuthorizedSpin() + GameState.spinGachapon()
  */
 window.Gachapon = (function () {
-  const AUDIO_VER = "20261228f";
+  const AUDIO_VER = "20261228j";
   const COST_COINS = 50;
   const CHANCE_ON_VISIT = 0.30;
   const PITY_MIN = 4;
@@ -307,11 +307,23 @@ window.Gachapon = (function () {
     const soundOn = !!(window.GameState && GameState.profile && GameState.profile.settings && GameState.profile.settings.soundEnabled);
     if (!soundOn) { finish(); return; }
     try {
+      if (window.AudioEngine && typeof AudioEngine.duckMusic === "function") {
+        try { AudioEngine.duckMusic(0.55); } catch (e) {}
+      }
       const a = new Audio(`audio/gachapon/${name}.mp3?v=${AUDIO_VER}`);
       a.volume = Math.max(0, Math.min(1, Number(vol) || 0.85));
       activeAudio = a;
-      let fb = setTimeout(() => { if (activeAudio === a) activeAudio = null; finish(); }, 2500);
-      const wrap = () => { clearTimeout(fb); if (activeAudio === a) activeAudio = null; finish(); };
+      let fb = setTimeout(() => {
+        if (activeAudio === a) activeAudio = null;
+        if (window.AudioEngine && typeof AudioEngine.duckMusic === "function") { try { AudioEngine.duckMusic(0); } catch (e) {} }
+        finish();
+      }, 2500);
+      const wrap = () => {
+        clearTimeout(fb);
+        if (activeAudio === a) activeAudio = null;
+        if (window.AudioEngine && typeof AudioEngine.duckMusic === "function") { try { AudioEngine.duckMusic(0); } catch (e) {} }
+        finish();
+      };
       a.onended = wrap;
       a.onerror = wrap;
       const p = a.play();
@@ -517,6 +529,7 @@ window.Gachapon = (function () {
     ov.className = "modal-overlay";
     ov.setAttribute("role", "dialog");
     ov.setAttribute("aria-modal", "true");
+    ov.setAttribute("aria-live", "off");
     ov.setAttribute("aria-label", adaptPersona(txt("ตู้หมุนไข่นำโชคของคุณลุง", "Uncle's Lucky Gachapon")));
     ov.style.zIndex = "10036";
     ov.style.background = "rgba(10, 15, 28, 0.88)";
@@ -602,10 +615,15 @@ window.Gachapon = (function () {
       rafId = requestAnimationFrame(step);
     }
 
-    playSfx("sfx_dingdong", 0.85, () => {
+    playSfx("sfx_dingdong", 1.0, () => {
       if (!active) return;
-      announce(askLine, true);
-      speakUncle(askLine);
+      const soundOn = !!(window.GameState && GameState.profile && GameState.profile.settings && GameState.profile.settings.soundEnabled);
+      if (soundOn && window.speechSynthesis && typeof SpeechSynthesisUtterance === "function") {
+        // Play System TTS ONLY when sound is ON so Screen Reader never talks over Uncle/Auntie
+        speakUncle(askLine);
+      } else {
+        announce(askLine, true);
+      }
     });
 
     const proceed = () => {
@@ -672,16 +690,27 @@ window.Gachapon = (function () {
           const sting = res.tier === "x100" ? "sfx_gacha_jackpot" : res.tier === "salt" ? "sfx_gacha_fail" : "sfx_gacha_win";
           playSfx(sting, 0.9, () => {
             if (!active) return;
-            announce(`${prizeText} ${line}`, true);
-            speakUncle(line, () => {
+            const soundOn = !!(window.GameState && GameState.profile && GameState.profile.settings && GameState.profile.settings.soundEnabled);
+            const afterSpeak = () => {
               if (!active) return;
               const endSting = res.tier === "x100" ? "sfx_gacha_jackpot" : res.tier === "salt" ? "sfx_gacha_fail" : "sfx_gacha_win";
               const autoDelayMs = res.tier === "x100" ? 2000 : 1000;
+              // Announce concise numeric summary cleanly AFTER TTS finishes (no overlap!)
+              announce(`${prizeText} ${txt("คงเหลือ", "Balance")} ${res.coinsAfter.toLocaleString()} Coins`, false);
               playSfx(endSting, res.tier === "x100" ? 0.85 : 0.65, () => {
                 if (!active) return;
-                timers.push(setTimeout(proceed, autoDelayMs));
+                playSfx("sfx_dingdong", 1.0, () => {
+                  if (!active) return;
+                  timers.push(setTimeout(proceed, autoDelayMs));
+                });
               });
-            });
+            };
+            if (soundOn && window.speechSynthesis && typeof SpeechSynthesisUtterance === "function") {
+              speakUncle(line, afterSpeak);
+            } else {
+              announce(`${prizeText} ${line}`, true);
+              timers.push(setTimeout(afterSpeak, 900));
+            }
           });
         });
       });
@@ -771,14 +800,24 @@ window.Gachapon = (function () {
       btnRow.style.display = "none";
       const refLine = adaptPersona(isEn() ? drawFromBag(refuseBag, REFUSE_LINES_EN) : drawFromBag(refuseBag, REFUSE_LINES_TH));
       speech.textContent = refLine;
-      announce(refLine, false);
-      speakUncle(refLine, () => {
+      const soundOn = !!(window.GameState && GameState.profile && GameState.profile.settings && GameState.profile.settings.soundEnabled);
+      const afterRefuse = () => {
         if (!active) return;
         playSfx("sfx_gacha_fail", 0.55, () => {
           if (!active) return;
-          timers.push(setTimeout(proceed, 250));
+          playSfx("sfx_dingdong", 1.0, () => {
+            if (!active) return;
+            timers.push(setTimeout(proceed, 200));
+          });
         });
-      });
+      };
+      if (soundOn && window.speechSynthesis && typeof SpeechSynthesisUtterance === "function") {
+        // Play System TTS ONLY when sound is ON so Screen Reader never overlaps
+        speakUncle(refLine, afterRefuse);
+      } else {
+        announce(refLine, false);
+        timers.push(setTimeout(afterRefuse, 500));
+      }
     });
 
     try {

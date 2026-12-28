@@ -2403,30 +2403,36 @@ window.GameState = (function () {
     // Deduct coin cost atomically
     profile.coins = curCoins - GACHA_COST_COINS;
 
-    // Balanced prize table (EV = 44.5 Coins + 0.10 Token per 50-Coin spin)
-    // salt: 64.8% | x1 (50): 29.0% | x5 (250+1T): 4.0% | x10 (500+2T): 2.0% | x100 (5000+10T): 0.2%
+    if (!profile.gachaStats || typeof profile.gachaStats !== "object") {
+      profile.gachaStats = { spins: 0, jackpots: 0, saltStreak: 0 };
+    }
+    const curSaltStreak = Math.max(0, Math.floor(Number(profile.gachaStats.saltStreak) || 0));
+
+    // Player-friendly balanced prize table (EV = 48.8 Coins + 0.064 Token per 50-Coin spin)
+    // salt: 35.0% | x1 (50): 60.6% | x5 (250+1T): 3.2% | x10 (500+2T): 1.1% | x100 (5000+10T): 0.1%
+    // Pity: after 2 consecutive salts, the 3rd spin guarantees at least x1!
     const roll = Math.random() * 100;
     let tier = "salt";
     let coinsWon = 0;
     let tokensWon = 0;
     let mult = 0;
 
-    if (roll < 0.2) {
+    if (roll < 0.1) {
       tier = "x100";
       mult = 100;
       coinsWon = GACHA_COST_COINS * 100;
       tokensWon = 10;
-    } else if (roll < 2.2) {
+    } else if (roll < 1.2) {
       tier = "x10";
       mult = 10;
       coinsWon = GACHA_COST_COINS * 10;
       tokensWon = 2;
-    } else if (roll < 6.2) {
+    } else if (roll < 4.4) {
       tier = "x5";
       mult = 5;
       coinsWon = GACHA_COST_COINS * 5;
       tokensWon = 1;
-    } else if (roll < 35.2) {
+    } else if (roll < 65.0 || curSaltStreak >= 2) {
       tier = "x1";
       mult = 1;
       coinsWon = GACHA_COST_COINS;
@@ -2437,10 +2443,8 @@ window.GameState = (function () {
     if (tokensWon > 0) {
       profile.tokens = Math.max(0, Math.floor(Number(profile.tokens) || 0) + tokensWon);
     }
-    if (!profile.gachaStats || typeof profile.gachaStats !== "object") {
-      profile.gachaStats = { spins: 0, jackpots: 0 };
-    }
     profile.gachaStats.spins = (Number(profile.gachaStats.spins) || 0) + 1;
+    profile.gachaStats.saltStreak = tier === "salt" ? curSaltStreak + 1 : 0;
     if (tier === "x100") {
       profile.gachaStats.jackpots = (Number(profile.gachaStats.jackpots) || 0) + 1;
     }
@@ -2454,6 +2458,45 @@ window.GameState = (function () {
       tokensWon,
       coinsAfter: profile.coins,
       tokensAfter: Math.floor(Number(profile.tokens) || 0)
+    };
+  }
+
+  function resolveHomePhoneCall(choice) {
+    if (!(window.PhoneCall && typeof PhoneCall.hasAuthorizedAction === "function" && PhoneCall.hasAuthorizedAction())) {
+      return { ok: false, reason: "unauthorized" };
+    }
+    if (choice !== "one_more" && choice !== "go_home") {
+      return { ok: false, reason: "invalid_choice" };
+    }
+    const rawHp = Number(profile.playerHp);
+    const curHp = Number.isFinite(rawHp) ? Math.max(0, Math.min(100, Math.round(rawHp))) : 100;
+    let nextHp = curHp;
+    let hpDelta = 0;
+    if (choice === "one_more") {
+      // Scolded softly: -5% HP (floor at 5 so call never knocks player out)
+      nextHp = Math.max(5, curHp - 5);
+      hpDelta = nextHp - curHp;
+      profile.phoneBoostPending = true;
+    } else {
+      // Warm encouragement: +10% HP (cap at 100)
+      nextHp = Math.min(100, curHp + 10);
+      hpDelta = nextHp - curHp;
+    }
+    profile.playerHp = nextHp;
+    if (!profile.phoneCallStats || typeof profile.phoneCallStats !== "object") {
+      profile.phoneCallStats = { total: 0, oneMore: 0, goHome: 0 };
+    }
+    profile.phoneCallStats.total = (Number(profile.phoneCallStats.total) || 0) + 1;
+    if (choice === "one_more") profile.phoneCallStats.oneMore = (Number(profile.phoneCallStats.oneMore) || 0) + 1;
+    else profile.phoneCallStats.goHome = (Number(profile.phoneCallStats.goHome) || 0) + 1;
+    save();
+    return {
+      ok: true,
+      choice,
+      prevHp: curHp,
+      nextHp,
+      hpDelta,
+      boostGranted: choice === "one_more"
     };
   }
 
@@ -2508,6 +2551,7 @@ window.GameState = (function () {
     getCatBossQuotaStatus,
     switchPartnerCat,
     spinGachapon,
-    GACHA_COST_COINS
+    GACHA_COST_COINS,
+    resolveHomePhoneCall
   };
 })();
