@@ -14,7 +14,7 @@
  * - กันโกงผ่าน hasAuthorizedAction() + GameState.resolveHomePhoneCall()
  */
 window.PhoneCall = (function () {
-  const AUDIO_VER = "20261228m";
+  const AUDIO_VER = "20261228p";
   const CHANCE_ON_TRIP = 0.28;
   const PITY_MIN = 4;
   const PITY_MAX = 6;

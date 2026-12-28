@@ -752,7 +752,8 @@ window.FishArt = (function () {
     rod_5: { blank: "#eab308", grip: "#451a03", accent: "#fef08a", bamboo: false, glow: true },
     rod_6: { blank: "#312e81", grip: "#020617", accent: "#facc15", bamboo: false, glow: true },
     rod_7: { blank: "#059669", grip: "#022c22", accent: "#6ee7b7", trim: "#facc15", bamboo: false, glow: true, auraColor: "rgba(16, 185, 129, 0.78)", tier: 7 },
-    rod_8: { blank: "#1d4ed8", grip: "#090d16", accent: "#38bdf8", trim: "#fde047", bamboo: false, glow: true, auraColor: "rgba(56, 189, 248, 0.9)", tier: 8 }
+    rod_8: { blank: "#1d4ed8", grip: "#090d16", accent: "#38bdf8", trim: "#fde047", bamboo: false, glow: true, auraColor: "rgba(56, 189, 248, 0.9)", tier: 8 },
+    rod_9: { blank: "#dc2626", grip: "#09090b", accent: "#f97316", trim: "#facc15", bamboo: false, glow: true, auraColor: "rgba(239, 68, 68, 0.95)", tier: 9 }
   };
 
   const LINE_STYLES = {
@@ -770,7 +771,8 @@ window.FishArt = (function () {
     line_5: { color: "#fbbf24", spool: "#b45309", width: 2.6 },
     line_6: { color: "#facc15", spool: "#1e293b", width: 3.0 },
     line_7: { color: "#34d399", spool: "#064e3b", width: 3.3, glowColor: "rgba(52, 211, 153, 0.65)", trim: "#facc15" },
-    line_8: { color: "#38bdf8", spool: "#1e3a8a", width: 3.6, glowColor: "rgba(56, 189, 248, 0.8)", trim: "#fde047" }
+    line_8: { color: "#38bdf8", spool: "#1e3a8a", width: 3.6, glowColor: "rgba(56, 189, 248, 0.8)", trim: "#fde047" },
+    line_9: { color: "#f97316", spool: "#450a0a", width: 4.0, glowColor: "rgba(239, 68, 68, 0.9)", trim: "#facc15" }
   };
 
   const FLOAT_STYLES = {
@@ -781,6 +783,7 @@ window.FishArt = (function () {
     float_6: { top: "#cbd5e1", bottom: "#0284c7", shape: "titanium", glowColor: "rgba(14, 165, 233, 0.5)" },
     float_7: { top: "#34d399", bottom: "#064e3b", shape: "emerald_crystal", glowColor: "rgba(16, 185, 129, 0.72)", trim: "#fde047" },
     float_8: { top: "#38bdf8", bottom: "#1e1b4b", shape: "storm_core", glowColor: "rgba(56, 189, 248, 0.85)", trim: "#fde047" },
+    float_9: { top: "#ef4444", bottom: "#09090b", shape: "solar_crown", glowColor: "rgba(249, 115, 22, 0.95)", trim: "#facc15" },
     float_token_gold: { top: "#facc15", bottom: "#b45309", shape: "gold", glowColor: "rgba(250, 204, 21, 0.65)" }
   };
 
@@ -808,11 +811,12 @@ window.FishArt = (function () {
         st.shape === "gold" ||
         st.shape === "glow" ||
         st.shape === "emerald_crystal" ||
-        st.shape === "storm_core")
+        st.shape === "storm_core" ||
+        st.shape === "solar_crown")
     ) {
       ctx.fillStyle = st.glowColor;
       ctx.beginPath();
-      ctx.arc(0, -1, st.shape === "storm_core" ? 15 : 13, 0, Math.PI * 2);
+      ctx.arc(0, -1, st.shape === "solar_crown" ? 17 : st.shape === "storm_core" ? 15 : 13, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -848,6 +852,36 @@ window.FishArt = (function () {
       ctx.fillStyle = "#fde047";
       ctx.beginPath();
       ctx.arc(0, -18, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (st.shape === "solar_crown") {
+      // ทุ่นดาราเพลิงบรรพกาล (Lv.9) — มงกุฎสุริยันแดง-ทองเรืองแสง!
+      ctx.fillStyle = st.bottom;
+      ctx.beginPath();
+      ctx.arc(0, 0, 7.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = st.top;
+      ctx.beginPath();
+      ctx.arc(0, -1.5, 5.6, 0, Math.PI * 2);
+      ctx.fill();
+      // Crossed twin golden eclipse rings
+      ctx.strokeStyle = st.trim || "#facc15";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 12.0, 3.8, -0.35, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 11.2, 3.4, 0.35, 0, Math.PI * 2);
+      ctx.stroke();
+      // Crown spire & blazing sun-star tip
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(0, -7);
+      ctx.lineTo(0, -19);
+      ctx.stroke();
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.arc(0, -20, 3.0, 0, Math.PI * 2);
       ctx.fill();
     } else if (st.shape === "storm_core") {
       // ทุ่นวายุสลาตัน (Lv.8)
@@ -932,7 +966,7 @@ window.FishArt = (function () {
       ctx.save();
       if (st.auraColor) {
         ctx.shadowColor = st.auraColor;
-        ctx.shadowBlur = st.tier >= 8 ? 14 : 10;
+        ctx.shadowBlur = st.tier >= 9 ? 18 : st.tier >= 8 ? 14 : 10;
       }
       ctx.strokeStyle = st.blank;
       ctx.lineWidth = st.tier >= 7 ? 5 : 4.5;

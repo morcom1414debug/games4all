@@ -1286,7 +1286,7 @@ window.GameMain = (function () {
       ctx.save();
       if (rodStyle.auraColor) {
         ctx.shadowColor = rodStyle.auraColor;
-        ctx.shadowBlur = rodStyle.tier >= 8 ? 16 : 11;
+        ctx.shadowBlur = rodStyle.tier >= 9 ? 20 : rodStyle.tier >= 8 ? 16 : 11;
       }
       ctx.strokeStyle = rodStyle.blank;
       ctx.lineWidth = rodStyle.tier >= 7 ? 7.5 : 7;
