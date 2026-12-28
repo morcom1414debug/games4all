@@ -9,7 +9,7 @@
  * - เสียงกระดิ่งรถเข็นเฉพาะคัน + เสียงแม่ค้า (TH 1 + EN 1) แบบ Lazy Load
  */
 window.StreetVendors = (function () {
-  const AUDIO_VER = "20261228j";
+  const AUDIO_VER = "20261228m";
   const COOLDOWN_ROUNDS = 5;
   const CHANCE_PER_ROUND = 0.14;
   const PITY_MIN = 8;

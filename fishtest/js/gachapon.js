@@ -10,7 +10,7 @@
  * - กันโกงผ่าน hasAuthorizedSpin() + GameState.spinGachapon()
  */
 window.Gachapon = (function () {
-  const AUDIO_VER = "20261228j";
+  const AUDIO_VER = "20261228m";
   const COST_COINS = 50;
   const CHANCE_ON_VISIT = 0.30;
   const PITY_MIN = 4;
@@ -275,7 +275,10 @@ window.Gachapon = (function () {
 
   function stopVoiceAndAudio() {
     if (activeAudio) {
-      try { activeAudio.onended = null; activeAudio.onerror = null; activeAudio.pause(); } catch (e) {}
+      try {
+        if (activeAudio.src && typeof activeAudio.src.stop === "function") activeAudio.src.stop();
+        else if (typeof activeAudio.pause === "function") { activeAudio.onended = null; activeAudio.onerror = null; activeAudio.pause(); }
+      } catch (e) {}
       activeAudio = null;
     }
     try {
@@ -283,6 +286,9 @@ window.Gachapon = (function () {
         window.speechSynthesis.cancel();
       }
     } catch (e) {}
+    if (window.AudioEngine && typeof AudioEngine.duckMusic === "function") {
+      try { AudioEngine.duckMusic(0); } catch (e) {}
+    }
   }
 
   function cleanupListeners() {
@@ -306,24 +312,35 @@ window.Gachapon = (function () {
     const finish = () => { if (!called) { called = true; if (typeof onDone === "function") onDone(); } };
     const soundOn = !!(window.GameState && GameState.profile && GameState.profile.settings && GameState.profile.settings.soundEnabled);
     if (!soundOn) { finish(); return; }
+
+    // Preferred: game's unlocked Web Audio API AudioEngine (100% reliable on iPhone Safari!)
+    if (window.AudioEngine && typeof AudioEngine.play === "function") {
+      try {
+        const rel = `gachapon/${name}.mp3`;
+        const p = AudioEngine.play(rel, "alerts", { volume: Math.max(0, Math.min(1.3, Number(vol) || 0.9)), duck: true });
+        if (p && typeof p.then === "function") {
+          let fb = setTimeout(finish, 2600);
+          p.then((handle) => {
+            if (!active) { clearTimeout(fb); finish(); return; }
+            if (!handle || !handle.src) { clearTimeout(fb); finish(); return; }
+            activeAudio = handle;
+            const durMs = Math.max(120, Math.ceil((Number(handle.duration) || 1.0) * 1000) + 40);
+            clearTimeout(fb);
+            fb = setTimeout(() => { if (activeAudio === handle) activeAudio = null; finish(); }, durMs);
+            timers.push(fb);
+          }).catch(() => { clearTimeout(fb); finish(); });
+          return;
+        }
+      } catch (e) {}
+    }
+
+    // Fallback: HTMLAudioElement
     try {
-      if (window.AudioEngine && typeof AudioEngine.duckMusic === "function") {
-        try { AudioEngine.duckMusic(0.55); } catch (e) {}
-      }
       const a = new Audio(`audio/gachapon/${name}.mp3?v=${AUDIO_VER}`);
       a.volume = Math.max(0, Math.min(1, Number(vol) || 0.85));
       activeAudio = a;
-      let fb = setTimeout(() => {
-        if (activeAudio === a) activeAudio = null;
-        if (window.AudioEngine && typeof AudioEngine.duckMusic === "function") { try { AudioEngine.duckMusic(0); } catch (e) {} }
-        finish();
-      }, 2500);
-      const wrap = () => {
-        clearTimeout(fb);
-        if (activeAudio === a) activeAudio = null;
-        if (window.AudioEngine && typeof AudioEngine.duckMusic === "function") { try { AudioEngine.duckMusic(0); } catch (e) {} }
-        finish();
-      };
+      let fb = setTimeout(() => { if (activeAudio === a) activeAudio = null; finish(); }, 2500);
+      const wrap = () => { clearTimeout(fb); if (activeAudio === a) activeAudio = null; finish(); };
       a.onended = wrap;
       a.onerror = wrap;
       const p = a.play();
@@ -639,7 +656,10 @@ window.Gachapon = (function () {
     const stopCrankLoop = () => {
       if (crankAutoStopTimer) { clearTimeout(crankAutoStopTimer); crankAutoStopTimer = 0; }
       if (crankLoopAudio) {
-        try { crankLoopAudio.pause(); crankLoopAudio.currentTime = 0; } catch (e) {}
+        try {
+          if (crankLoopAudio.src && typeof crankLoopAudio.src.stop === "function") crankLoopAudio.src.stop();
+          else if (typeof crankLoopAudio.pause === "function") { crankLoopAudio.pause(); crankLoopAudio.currentTime = 0; }
+        } catch (e) {}
         crankLoopAudio = null;
       }
     };
@@ -729,13 +749,30 @@ window.Gachapon = (function () {
 
         const soundOn = !!(window.GameState && GameState.profile && GameState.profile.settings && GameState.profile.settings.soundEnabled);
         if (soundOn) {
-          try {
-            crankLoopAudio = new Audio(`audio/gachapon/sfx_gacha_crank.mp3?v=${AUDIO_VER}`);
-            crankLoopAudio.loop = true;
-            crankLoopAudio.volume = 0.88;
-            const p = crankLoopAudio.play();
-            if (p && typeof p.catch === "function") p.catch(() => {});
-          } catch (e) {}
+          if (window.AudioEngine && typeof AudioEngine.play === "function") {
+            try {
+              const lp = AudioEngine.play("gachapon/sfx_gacha_crank.mp3", "alerts", { volume: 0.92, loop: true, duck: true });
+              if (lp && typeof lp.then === "function") {
+                lp.then((handle) => {
+                  if (!isCranking || !active) {
+                    if (handle && handle.src && typeof handle.src.stop === "function") {
+                      try { handle.src.stop(); } catch (e) {}
+                    }
+                    return;
+                  }
+                  crankLoopAudio = handle;
+                }).catch(() => {});
+              }
+            } catch (e) {}
+          } else {
+            try {
+              crankLoopAudio = new Audio(`audio/gachapon/sfx_gacha_crank.mp3?v=${AUDIO_VER}`);
+              crankLoopAudio.loop = true;
+              crankLoopAudio.volume = 0.88;
+              const p = crankLoopAudio.play();
+              if (p && typeof p.catch === "function") p.catch(() => {});
+            } catch (e) {}
+          }
         }
         // Safety auto-stop after 8 seconds so player never gets stuck looping forever
         crankAutoStopTimer = setTimeout(finishCrankAndReveal, 8000);

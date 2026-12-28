@@ -14,7 +14,7 @@
  * - กันโกงผ่าน hasAuthorizedAction() + GameState.resolveHomePhoneCall()
  */
 window.PhoneCall = (function () {
-  const AUDIO_VER = "20261228j";
+  const AUDIO_VER = "20261228m";
   const CHANCE_ON_TRIP = 0.28;
   const PITY_MIN = 4;
   const PITY_MAX = 6;
@@ -99,8 +99,8 @@ window.PhoneCall = (function () {
       id: "sister",
       nameTh: "น้องสาวโทรเข้า!",
       nameEn: "Little Sister is calling!",
-      pitch: 1.25,
-      rate: 1.20,
+      pitch: 1.22,
+      rate: 1.16,
       prop: "🧋",
       accent: "#ec4899",
       linesTh: [
@@ -146,22 +146,47 @@ window.PhoneCall = (function () {
   let rafId = 0;
   let overlayEl = null;
   let activeAudio = null;
-  let ttsUnlocked = false;
-
   function isEn() { return !!(window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en"); }
   function txt(th, en) { return isEn() ? en : th; }
   function rollPity() { return PITY_MIN + Math.floor(Math.random() * (PITY_MAX - PITY_MIN + 1)); }
+
+  let ttsUnlocked = false;
+  const cachedVoiceByPrefix = {};
+
+  function resolveLockedVoice(prefix) {
+    if (cachedVoiceByPrefix[prefix]) return cachedVoiceByPrefix[prefix];
+    try {
+      const voices = window.speechSynthesis && window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+      if (!voices || !voices.length) return null;
+      const match = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(prefix)) || null;
+      if (match) cachedVoiceByPrefix[prefix] = match;
+      return match;
+    } catch (e) {
+      return null;
+    }
+  }
 
   function unlockSpeech() {
     if (ttsUnlocked) return;
     try {
       if (typeof window !== "undefined" && window.speechSynthesis && typeof SpeechSynthesisUtterance !== "undefined") {
+        // Pre-warm voice list so line 1 and line 2 use the exact same voice & pitch/rate
+        resolveLockedVoice(isEn() ? "en" : "th");
         const u = new SpeechSynthesisUtterance("");
         u.volume = 0;
         u.lang = isEn() ? "en-US" : "th-TH";
         window.speechSynthesis.speak(u);
         ttsUnlocked = true;
       }
+    } catch (e) {}
+  }
+
+  function clearLiveRegions() {
+    try {
+      const a = document.getElementById("alert-live");
+      if (a) a.textContent = "";
+      const r = document.getElementById("result-live");
+      if (r) r.textContent = "";
     } catch (e) {}
   }
 
@@ -202,7 +227,10 @@ window.PhoneCall = (function () {
 
   function stopMedia() {
     if (activeAudio) {
-      try { activeAudio.onended = null; activeAudio.onerror = null; activeAudio.pause(); } catch (e) {}
+      try {
+        if (activeAudio.src && typeof activeAudio.src.stop === "function") activeAudio.src.stop();
+        else if (typeof activeAudio.pause === "function") { activeAudio.onended = null; activeAudio.onerror = null; activeAudio.pause(); }
+      } catch (e) {}
       activeAudio = null;
     }
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
@@ -225,20 +253,35 @@ window.PhoneCall = (function () {
     const finish = () => { if (!called) { called = true; if (typeof onDone === "function") onDone(); } };
     const soundOn = !!(window.GameState && GameState.profile && GameState.profile.settings && GameState.profile.settings.soundEnabled);
     if (!soundOn) { finish(); return; }
+
+    // Preferred: game's unlocked Web Audio API AudioEngine (100% reliable on iPhone Safari!)
+    if (window.AudioEngine && typeof AudioEngine.play === "function") {
+      try {
+        const rel = `phone/${name}.mp3`;
+        const p = AudioEngine.play(rel, "alerts", { volume: Math.max(0, Math.min(1.3, Number(vol) || 0.92)), duck: true });
+        if (p && typeof p.then === "function") {
+          let fb = setTimeout(finish, 3600);
+          p.then((handle) => {
+            if (!active) { clearTimeout(fb); finish(); return; }
+            if (!handle || !handle.src) { clearTimeout(fb); finish(); return; }
+            activeAudio = handle;
+            const durMs = Math.max(120, Math.ceil((Number(handle.duration) || 1.2) * 1000) + 40);
+            clearTimeout(fb);
+            fb = setTimeout(() => { if (activeAudio === handle) activeAudio = null; finish(); }, durMs);
+            timers.push(fb);
+          }).catch(() => { clearTimeout(fb); finish(); });
+          return;
+        }
+      } catch (e) {}
+    }
+
+    // Fallback: HTMLAudioElement
     try {
-      if (window.AudioEngine && typeof AudioEngine.duckMusic === "function") {
-        try { AudioEngine.duckMusic(0.55); } catch (e) {}
-      }
       const a = new Audio(`audio/phone/${name}.mp3?v=${AUDIO_VER}`);
       a.volume = Math.max(0, Math.min(1, Number(vol) || 0.9));
       activeAudio = a;
       const fb = setTimeout(() => { if (activeAudio === a) activeAudio = null; finish(); }, 4000);
-      const wrap = () => {
-        clearTimeout(fb);
-        if (activeAudio === a) activeAudio = null;
-        if (window.AudioEngine && typeof AudioEngine.duckMusic === "function") { try { AudioEngine.duckMusic(0); } catch (e) {} }
-        finish();
-      };
+      const wrap = () => { clearTimeout(fb); if (activeAudio === a) activeAudio = null; finish(); };
       a.onended = wrap;
       a.onerror = wrap;
       const p = a.play();
@@ -260,9 +303,8 @@ window.PhoneCall = (function () {
       u.lang = isEn() ? "en-US" : "th-TH";
       u.pitch = caller.pitch;
       u.rate = caller.rate;
-      const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
       const prefix = isEn() ? "en" : "th";
-      const match = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(prefix));
+      const match = resolveLockedVoice(prefix);
       if (match) u.voice = match;
       const fb = setTimeout(finish, 5500);
       u.onend = () => { clearTimeout(fb); finish(); };
@@ -575,6 +617,19 @@ window.PhoneCall = (function () {
       btnRow.appendChild(goHomeBtn);
       try { goHomeBtn.focus(); } catch (e) {}
     };
+
+    // Single ultra-short SR caller cue right in the middle of the 2.8s ringtone, then clear live region
+    timers.push(setTimeout(() => {
+      if (!active || phase !== "ringing") return;
+      const shortCue =
+        caller.id === "mom"
+          ? txt("สายจากแม่", "Call from Mom")
+          : caller.id === "grandma"
+          ? txt("สายจากอาม่า", "Call from Grandma")
+          : txt("สายจากน้องสาว", "Call from Little Sister");
+      announce(shortCue, true);
+      timers.push(setTimeout(clearLiveRegions, 1300));
+    }, 1100));
 
     // Ringing -> auto-answer -> caller speaks!
     playSfx("sfx_ringtone", 0.95, () => {
