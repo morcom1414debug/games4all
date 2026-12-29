@@ -132,7 +132,7 @@ window.UI = (function () {
         if (m && m[1]) return m[1];
       }
     } catch (e) {}
-    return "20261228p";
+    return "20261229e";
   }
 
   const APP_VERSION = detectAppVersionFromScript();
@@ -3001,6 +3001,9 @@ window.UI = (function () {
       AudioEngine.preloadCore();
       if (window.MercyFish && typeof MercyFish.warmSpeech === "function") {
         MercyFish.warmSpeech();
+      }
+      if (window.AiGuard && typeof AiGuard.init === "function") {
+        AiGuard.init();
       }
 
       let useMotion = MotionControls.isMobileDevice() && GameState.profile.settings.motionEnabled;
@@ -9527,6 +9530,7 @@ window.UI = (function () {
       if (isAdminUser) {
         tabs.push(
           { id: "broadcast", label: "📢 ประกาศ" },
+          { id: "ai_suspects", label: "🤖 สงสัย AI / บอท" },
           { id: "banned", label: "🚫 บัญชีที่ถูกแบน" },
           { id: "status", label: "📊 สถานะระบบ" }
         );
@@ -9960,6 +9964,159 @@ window.UI = (function () {
           bCard.appendChild(delBBtn);
           body.appendChild(bCard);
         });
+        return;
+      }
+
+      if (activeTab === "ai_suspects" && isAdminUser) {
+        const topBar = document.createElement("div");
+        topBar.style.display = "flex";
+        topBar.style.justifyContent = "space-between";
+        topBar.style.alignItems = "center";
+        topBar.style.marginBottom = "0.6rem";
+        const note = document.createElement("small");
+        note.style.opacity = "0.85";
+        note.textContent = "เฉพาะแอดมิน (long1414 / ล้ง) • ไม่แบนอัตโนมัติ ผู้เล่นไม่รู้ตัว";
+        const refBtn = document.createElement("button");
+        refBtn.type = "button";
+        refBtn.className = "btn btn-secondary btn-sm";
+        refBtn.textContent = "รีเฟรช";
+        refBtn.addEventListener("click", () => {
+          AudioEngine.play("system/select.mp3", "ui", { volume: 0.6 });
+          openFriends("ai_suspects", searchQuery);
+        });
+        topBar.appendChild(note);
+        topBar.appendChild(refBtn);
+        body.appendChild(topBar);
+
+        const listWrap = document.createElement("div");
+        listWrap.innerHTML = `<p>กำลังโหลดรายชื่อสงสัยใช้ AI / บอท...</p>`;
+        body.appendChild(listWrap);
+
+        CloudAuth.adminListAiSuspects()
+          .then((suspects) => {
+            if (!listWrap.isConnected) return;
+            listWrap.innerHTML = "";
+            if (!suspects.length) {
+              const empty = document.createElement("div");
+              empty.className = "modal-card";
+              empty.innerHTML = `<div class="modal-card-info"><h3>ไม่มีรายชื่อน่าสงสัย</h3><p>ขณะนี้ไม่พบผู้เล่นที่มีจังหวะผิดปกติ</p></div>`;
+              listWrap.appendChild(empty);
+              return;
+            }
+            suspects.forEach((u) => {
+              const score = Math.max(0, Math.min(100, Number(u.riskScore) || 0));
+              const level = score >= 50 ? "สูง" : "เฝ้าระวัง";
+              const reasons = Array.isArray(u.recentReasons) && u.recentReasons.length
+                ? u.recentReasons.slice(0, 3).map((r) => escapeHtml(r.labelTh || r.labelEn || r.code)).join(" • ")
+                : "พบสัญญาณจังหวะผิดปกติ";
+              const updatedStr = u.updatedAt ? new Date(u.updatedAt).toLocaleString("th-TH") : "-";
+              const warnedTag = u.warnedAt ? ` • เตือนแล้ว (${new Date(u.warnedAt).toLocaleTimeString("th-TH")})` : "";
+
+              const card = document.createElement("div");
+              card.className = "modal-card";
+              card.style.flexDirection = "column";
+              card.style.alignItems = "stretch";
+              card.style.gap = "0.5rem";
+
+              const info = document.createElement("div");
+              info.className = "modal-card-info";
+              info.innerHTML = `<h3>${escapeHtml(u.username || u.userKey)} — ความเสี่ยง${level} (${score}/100)</h3>
+                <p>${reasons}</p>
+                <p style="font-size:0.84rem;opacity:0.8;">อัปเดตล่าสุด: ${escapeHtml(updatedStr)}${escapeHtml(warnedTag)}</p>`;
+              card.appendChild(info);
+
+              const detailBox = document.createElement("div");
+              detailBox.hidden = true;
+              detailBox.style.fontSize = "0.85rem";
+              detailBox.style.padding = "0.5rem 0.7rem";
+              detailBox.style.borderRadius = "8px";
+              detailBox.style.background = "rgba(15,23,42,0.06)";
+              detailBox.innerHTML = `จับปลาวันนี้: <strong>${Number(u.catchCountToday) || 0}</strong> ตัว •
+                ห่างเฉลี่ย/รอบ: <strong>${Number(u.avgCastGapSec) || 0}s</strong> (แกว่ง <strong>${Number(u.castGapStdSec) || 0}s</strong>) •
+                กด Modal เร็ว: <strong>${Number(u.modalFastTotal) || 0}</strong> ครั้ง •
+                เล่นต่อเนื่อง: <strong>${Number(u.sessionHours) || 0}</strong> ชม.`;
+              card.appendChild(detailBox);
+
+              const btnRow = document.createElement("div");
+              btnRow.style.display = "flex";
+              btnRow.style.flexWrap = "wrap";
+              btnRow.style.gap = "0.45rem";
+
+              const detailBtn = document.createElement("button");
+              detailBtn.type = "button";
+              detailBtn.className = "btn btn-secondary btn-sm";
+              detailBtn.textContent = "📋 ดูรายละเอียด";
+              detailBtn.addEventListener("click", () => {
+                detailBox.hidden = !detailBox.hidden;
+                AudioEngine.play("system/select.mp3", "ui", { volume: 0.55 });
+              });
+
+              const clearBtn = document.createElement("button");
+              clearBtn.type = "button";
+              clearBtn.className = "btn btn-secondary btn-sm";
+              clearBtn.textContent = "✅ ล้างธง (คนจริง)";
+              clearBtn.addEventListener("click", async () => {
+                clearBtn.disabled = true;
+                try {
+                  await CloudAuth.adminClearAiSuspect(u.userKey);
+                  AudioEngine.play("system/success.mp3", "ui");
+                  ScreenReader.announceResult(`ล้างธงของ ${u.username || u.userKey} เรียบร้อยแล้ว`);
+                  openFriends("ai_suspects", searchQuery);
+                } catch (err) {
+                  ScreenReader.announceAlert((err && err.message) || "ล้างธงไม่สำเร็จ");
+                  clearBtn.disabled = false;
+                }
+              });
+
+              const warnBtn = document.createElement("button");
+              warnBtn.type = "button";
+              warnBtn.className = "btn btn-secondary btn-sm";
+              warnBtn.textContent = "⚠️ ส่งคำเตือน";
+              warnBtn.addEventListener("click", async () => {
+                warnBtn.disabled = true;
+                try {
+                  await CloudAuth.adminWarnAiSuspect(u.userKey);
+                  AudioEngine.play("system/success.mp3", "ui");
+                  ScreenReader.announceResult(`ส่งคำเตือนถึง ${u.username || u.userKey} แล้ว`);
+                  openFriends("ai_suspects", searchQuery);
+                } catch (err) {
+                  ScreenReader.announceAlert((err && err.message) || "ส่งคำเตือนไม่สำเร็จ");
+                  warnBtn.disabled = false;
+                }
+              });
+
+              const banBtn = document.createElement("button");
+              banBtn.type = "button";
+              banBtn.className = "btn btn-primary btn-sm";
+              banBtn.textContent = "🚫 แบนบัญชี";
+              banBtn.addEventListener("click", async () => {
+                if (!window.confirm(`ยืนยันแบนบัญชี "${u.username || u.userKey}" ?`)) return;
+                banBtn.disabled = true;
+                try {
+                  await CloudAuth.adminDeleteUser(u.userKey);
+                  await CloudAuth.adminClearAiSuspect(u.userKey);
+                  AudioEngine.play("system/success.mp3", "ui");
+                  ScreenReader.announceResult(`แบนบัญชี ${u.username || u.userKey} และย้ายไปรายการถูกแบนแล้ว`);
+                  openFriends("banned", searchQuery);
+                } catch (err) {
+                  ScreenReader.announceAlert((err && err.message) || "แบนบัญชีไม่สำเร็จ");
+                  banBtn.disabled = false;
+                }
+              });
+
+              btnRow.appendChild(detailBtn);
+              btnRow.appendChild(clearBtn);
+              btnRow.appendChild(warnBtn);
+              btnRow.appendChild(banBtn);
+              card.appendChild(btnRow);
+              listWrap.appendChild(card);
+            });
+          })
+          .catch(() => {
+            if (listWrap.isConnected) {
+              listWrap.innerHTML = `<p>ไม่สามารถโหลดรายชื่อสงสัย AI / บอทได้</p>`;
+            }
+          });
         return;
       }
 

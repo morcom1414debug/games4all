@@ -2296,13 +2296,14 @@ window.GameState = (function () {
       guardEconomyIntegrity();
     }
     if (gift.kind === "token") {
-      profile.tokens = Math.max(0, Math.floor(Number(profile.tokens) || 0)) + 1;
+      const tokens = Math.max(3, Math.min(6, Math.floor(Number(gift.tokens) || 3)));
+      profile.tokens = Math.max(0, Math.floor(Number(profile.tokens) || 0)) + tokens;
     } else if (gift.kind === "bait" && gift.baitId && gift.baitId !== "golden_bait" && gift.baitId !== "eclipse_bait") {
-      const qty = Math.max(1, Math.min(4, Math.floor(Number(gift.baitQty) || 2)));
+      const qty = Math.max(10, Math.min(20, Math.floor(Number(gift.baitQty) || 10)));
       if (!profile.baits || typeof profile.baits !== "object") profile.baits = {};
       profile.baits[gift.baitId] = Math.max(0, Math.floor(Number(profile.baits[gift.baitId]) || 0)) + qty;
     } else {
-      const coins = Math.max(80, Math.min(250, Math.floor(Number(gift.coins) || 100)));
+      const coins = Math.max(800, Math.min(2500, Math.floor(Number(gift.coins) || 800)));
       profile.coins = Math.max(0, Math.floor(Number(profile.coins) || 0)) + coins;
     }
     save();
@@ -2404,35 +2405,55 @@ window.GameState = (function () {
     profile.coins = curCoins - GACHA_COST_COINS;
 
     if (!profile.gachaStats || typeof profile.gachaStats !== "object") {
-      profile.gachaStats = { spins: 0, jackpots: 0, saltStreak: 0 };
+      profile.gachaStats = { spins: 0, jackpots: 0, saltStreak: 0, dryBigStreak: 0 };
     }
     const curSaltStreak = Math.max(0, Math.floor(Number(profile.gachaStats.saltStreak) || 0));
+    const curDryBigStreak = Math.max(0, Math.floor(Number(profile.gachaStats.dryBigStreak) || 0));
 
-    // Player-friendly balanced prize table (EV = 48.8 Coins + 0.064 Token per 50-Coin spin)
-    // salt: 35.0% | x1 (50): 60.6% | x5 (250+1T): 3.2% | x10 (500+2T): 1.1% | x100 (5000+10T): 0.1%
-    // Pity: after 2 consecutive salts, the 3rd spin guarantees at least x1!
+    // Exciting high-reward prize table:
+    // salt: 18% | x1 (50): 32% | x5 (500+2T): 30% | x10 (1,500+5T): 15% | x100 (20,000+20T): 5%
+    // Pity 1: after 2 consecutive salts, guarantees at least x1
+    // Pity 2: after 4 consecutive non-special spins (salt/x1), 5th spin guarantees x5 or higher!
     const roll = Math.random() * 100;
     let tier = "salt";
     let coinsWon = 0;
     let tokensWon = 0;
     let mult = 0;
 
-    if (roll < 0.1) {
+    if (curDryBigStreak >= 4) {
+      const pRoll = Math.random() * 100;
+      if (pRoll < 10) {
+        tier = "x100";
+        mult = 100;
+        coinsWon = 20000;
+        tokensWon = 20;
+      } else if (pRoll < 40) {
+        tier = "x10";
+        mult = 10;
+        coinsWon = 1500;
+        tokensWon = 5;
+      } else {
+        tier = "x5";
+        mult = 5;
+        coinsWon = 500;
+        tokensWon = 2;
+      }
+    } else if (roll < 5.0) {
       tier = "x100";
       mult = 100;
-      coinsWon = GACHA_COST_COINS * 100;
-      tokensWon = 10;
-    } else if (roll < 1.2) {
+      coinsWon = 20000;
+      tokensWon = 20;
+    } else if (roll < 20.0) {
       tier = "x10";
       mult = 10;
-      coinsWon = GACHA_COST_COINS * 10;
-      tokensWon = 2;
-    } else if (roll < 4.4) {
+      coinsWon = 1500;
+      tokensWon = 5;
+    } else if (roll < 50.0) {
       tier = "x5";
       mult = 5;
-      coinsWon = GACHA_COST_COINS * 5;
-      tokensWon = 1;
-    } else if (roll < 65.0 || curSaltStreak >= 2) {
+      coinsWon = 500;
+      tokensWon = 2;
+    } else if (roll < 82.0 || curSaltStreak >= 2) {
       tier = "x1";
       mult = 1;
       coinsWon = GACHA_COST_COINS;
@@ -2445,6 +2466,7 @@ window.GameState = (function () {
     }
     profile.gachaStats.spins = (Number(profile.gachaStats.spins) || 0) + 1;
     profile.gachaStats.saltStreak = tier === "salt" ? curSaltStreak + 1 : 0;
+    profile.gachaStats.dryBigStreak = (tier === "x5" || tier === "x10" || tier === "x100") ? 0 : curDryBigStreak + 1;
     if (tier === "x100") {
       profile.gachaStats.jackpots = (Number(profile.gachaStats.jackpots) || 0) + 1;
     }

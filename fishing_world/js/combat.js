@@ -889,6 +889,9 @@ window.Combat = (function () {
         }
       }, 2600);
     } else if (!isNuisance) {
+      if (window.AiGuard && typeof AiGuard.recordCatch === "function") {
+        AiGuard.recordCatch();
+      }
       const raidHitWin = maybeTriggerFishingRaid(2900);
       const disasterHitWin =
         window.FishingDisasters && typeof FishingDisasters.maybeTriggerAfterCatch === "function"

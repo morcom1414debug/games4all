@@ -161,10 +161,10 @@ window.FishingDisasters = (function () {
     let baitLostQty = 0;
 
     if (kind === "flood") {
-      coinLoss = Math.min(5000, Math.floor(curCoins * 0.05));
+      coinLoss = Math.min(1000, Math.floor(curCoins * 0.05));
       p.coins = Math.max(0, curCoins - coinLoss);
     } else if (kind === "gust") {
-      coinLoss = Math.min(1500, Math.floor(curCoins * 0.02));
+      coinLoss = Math.min(400, Math.floor(curCoins * 0.02));
       p.coins = Math.max(0, curCoins - coinLoss);
       hpLoss = 5;
       p.playerHp = Math.max(5, curHp - hpLoss);
@@ -180,13 +180,13 @@ window.FishingDisasters = (function () {
       }
     } else if (kind === "bird") {
       // Unlucky Bird Drop
-      coinLoss = Math.min(1000, Math.floor(curCoins * 0.01));
+      coinLoss = Math.min(200, Math.floor(curCoins * 0.01));
       p.coins = Math.max(0, curCoins - coinLoss);
       hpLoss = 5;
       p.playerHp = Math.max(5, curHp - hpLoss);
     } else {
       // quack stampede
-      coinLoss = Math.min(2500, Math.floor(curCoins * 0.03));
+      coinLoss = Math.min(600, Math.floor(curCoins * 0.03));
       p.coins = Math.max(0, curCoins - coinLoss);
       hpLoss = 8;
       p.playerHp = Math.max(5, curHp - hpLoss);
