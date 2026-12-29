@@ -132,7 +132,7 @@ window.UI = (function () {
         if (m && m[1]) return m[1];
       }
     } catch (e) {}
-    return "20261229e";
+    return "20261229g";
   }
 
   const APP_VERSION = detectAppVersionFromScript();
@@ -5651,8 +5651,8 @@ window.UI = (function () {
           : "🎁 ลานเขย่ากล่องเหมียวนำโชค (ทดสอบไม่จำกัด)"
         : mbQuota.wonToday
         ? isEnLang
-          ? "🎁 Lucky Meow Shake Booth (Won 999 Today!)"
-          : "🎁 ลานเขย่ากล่องเหมียวนำโชค (รับ 999 Coins แล้ววันนี้)"
+          ? "🎁 Lucky Meow Shake Booth (Won 4,999 Today!)"
+          : "🎁 ลานเขย่ากล่องเหมียวนำโชค (รับ 4,999 Coins แล้ววันนี้)"
         : isEnLang
         ? `🎁 Lucky Meow Shake Booth (${mbQuota.remaining}/8 left today)`
         : `🎁 ลานเขย่ากล่องเหมียวนำโชค (เหลือ ${mbQuota.remaining}/8 ครั้งวันนี้)`;
