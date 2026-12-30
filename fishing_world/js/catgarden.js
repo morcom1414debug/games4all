@@ -104,6 +104,11 @@ window.CatGarden = (function () {
     }
     const todayKey = getCatDayKey();
     const yestKey = getYesterdayKey();
+    // Defense-in-depth: if player already has 1+ cats and is still working on #2/#3,
+    // never let a stale streakDays >= STREAK_TARGET_DAYS trigger an instant 1-day adopt.
+    if (p.catPet.ownedCats.length >= 1 && p.catPet.ownedCats.length < maxCats && (Number(p.catPet.streakDays) || 0) >= STREAK_TARGET_DAYS) {
+      p.catPet.streakDays = 0;
+    }
     if (p.catPet.todayKey !== todayKey) {
       // ถ้าเมื่อวานไม่ได้ทำครบ 5 ตัว และยังรับน้องไม่ครบ 3 ตัว ให้รีเซ็ต streak ของตัวถัดไป
       if (p.catPet.ownedCats.length < maxCats && p.catPet.lastCompletedDayKey && p.catPet.lastCompletedDayKey !== yestKey && p.catPet.lastCompletedDayKey !== todayKey) {
@@ -725,9 +730,13 @@ window.CatGarden = (function () {
           }
           // Reset streak so player can work toward the next cat (#2 or #3)
           cp.streakDays = 0;
+          cp.lastCompletedDayKey = todayKey;
         }
       }
       GameState.save();
+      if (unlockedPet && window.CloudAuth && typeof CloudAuth.saveProfileNow === "function") {
+        CloudAuth.saveProfileNow(GameState.profile).catch(() => {});
+      }
       if (typeof onStateChangedCb === "function") onStateChangedCb();
       updateControlsUI();
 

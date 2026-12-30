@@ -1278,6 +1278,42 @@ window.GameState = (function () {
       if (!profile.ownedFloats.includes(profile.equippedFloatId)) profile.equippedFloatId = profile.ownedFloats[0] || "float_1";
       profile.rodLevel = FishingDB.getRod(profile.equippedRodId).level;
       profile.lineLevel = FishingDB.getLine(profile.equippedLineId).level;
+      // One-time fix (2026-12-30): reclaim buggy extra cats (#2/#3) granted before 7 days
+      // and reset stale streakDays >= 7 for normal (non-admin) players ONLY.
+      // Normal players with 1 cat and streakDays 0..6 (e.g. 1/7, 2/7) are completely untouched!
+      if (!profile.catFixReclaim20261230) {
+        let reclaimedChanged = false;
+        const cp = profile.catPet;
+        if (cp && typeof cp === "object") {
+          const owned = Array.isArray(cp.ownedCats) ? cp.ownedCats.filter((c) => c && c.id) : [];
+          if (owned.length > 1) {
+            const firstCat = owned[0];
+            const firstQuota = (cp.catBossQuotas && cp.catBossQuotas[firstCat.id]) || null;
+            cp.ownedCats = [firstCat];
+            cp.petCat = firstCat;
+            cp.catBossQuotas = {};
+            if (firstQuota && typeof firstQuota === "object") {
+              applyBossQuota(profile, firstQuota);
+              cp.catBossQuotas[firstCat.id] = snapshotBossQuota(profile);
+            }
+            cp.streakDays = 0;
+            cp.lastCompletedDayKey = "";
+            reclaimedChanged = true;
+          } else if (owned.length === 1 && (Number(cp.streakDays) || 0) >= 7) {
+            cp.streakDays = 0;
+            cp.lastCompletedDayKey = "";
+            reclaimedChanged = true;
+          }
+        }
+        profile.catFixReclaim20261230 = true;
+        if (reclaimedChanged && window.CloudAuth) {
+          if (typeof CloudAuth.saveProfileNow === "function") {
+            CloudAuth.saveProfileNow(profile).catch(() => {});
+          } else if (typeof CloudAuth.saveProfile === "function") {
+            CloudAuth.saveProfile(profile);
+          }
+        }
+      }
     } else {
       let adminGranted = false;
       if (!profile.dex || typeof profile.dex !== "object") profile.dex = {};
