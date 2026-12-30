@@ -1914,18 +1914,23 @@ async function reportAiSuspicion(snapshot) {
   if (!currentUser || !currentUser.key || isAdminAccount()) return;
   if (!snapshot || typeof snapshot !== "object") return;
   const riskScore = Math.max(0, Math.min(100, Math.floor(Number(snapshot.riskScore) || 0)));
-  if (riskScore < 20) return;
+  const catchCountToday = Math.max(0, Math.floor(Number(snapshot.catchCountToday) || 0));
+  if (riskScore < 10 && catchCountToday < 15) return;
   const myKey = currentUser.key;
   const payload = {
     userKey: myKey,
     username: String(currentUser.username || myKey),
+    dayKey: String(snapshot.dayKey || ""),
     riskScore,
     signalHits: snapshot.signalHits && typeof snapshot.signalHits === "object" ? snapshot.signalHits : {},
     recentReasons: Array.isArray(snapshot.recentReasons) ? snapshot.recentReasons.slice(0, 6) : [],
-    catchCountToday: Math.max(0, Math.floor(Number(snapshot.catchCountToday) || 0)),
+    catchCountToday,
+    activeMinutesToday: Math.max(0, Math.round(Number(snapshot.activeMinutesToday) || 0)),
     avgCastGapSec: Number(snapshot.avgCastGapSec) || 0,
     castGapStdSec: Number(snapshot.castGapStdSec) || 0,
     modalFastTotal: Math.max(0, Math.floor(Number(snapshot.modalFastTotal) || 0)),
+    centerClickHits: Math.max(0, Math.floor(Number(snapshot.centerClickHits) || 0)),
+    lowPointMoveHits: Math.max(0, Math.floor(Number(snapshot.lowPointMoveHits) || 0)),
     sessionHours: Number(snapshot.sessionHours) || 0,
     updatedAt: Date.now()
   };
@@ -1939,8 +1944,11 @@ async function adminListAiSuspects() {
   const val = snap.val() || {};
   return Object.keys(val)
     .map((k) => Object.assign({ userKey: k }, val[k] || {}))
-    .filter((u) => (Number(u.riskScore) || 0) >= 20)
-    .sort((a, b) => (Number(b.riskScore) || 0) - (Number(a.riskScore) || 0) || (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+    .sort((a, b) =>
+      (Number(b.riskScore) || 0) - (Number(a.riskScore) || 0) ||
+      (Number(b.catchCountToday) || 0) - (Number(a.catchCountToday) || 0) ||
+      (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0)
+    );
 }
 
 async function adminClearAiSuspect(targetKey) {

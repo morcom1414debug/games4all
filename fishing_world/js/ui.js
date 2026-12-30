@@ -132,7 +132,7 @@ window.UI = (function () {
         if (m && m[1]) return m[1];
       }
     } catch (e) {}
-    return "20261230a";
+    return "20261230b";
   }
 
   const APP_VERSION = detectAppVersionFromScript();
@@ -9993,24 +9993,35 @@ window.UI = (function () {
         body.appendChild(listWrap);
 
         CloudAuth.adminListAiSuspects()
-          .then((suspects) => {
+          .then((allRows) => {
             if (!listWrap.isConnected) return;
             listWrap.innerHTML = "";
-            if (!suspects.length) {
+            if (!allRows.length) {
               const empty = document.createElement("div");
               empty.className = "modal-card";
-              empty.innerHTML = `<div class="modal-card-info"><h3>ไม่มีรายชื่อน่าสงสัย</h3><p>ขณะนี้ไม่พบผู้เล่นที่มีจังหวะผิดปกติ</p></div>`;
+              empty.innerHTML = `<div class="modal-card-info"><h3>ยังไม่มีข้อมูลกิจกรรมวันนี้</h3><p>ระบบจะบันทึกเมื่อผู้เล่นมีสัญญาณเสี่ยง ≥ 10 หรือจับปลาวันนี้ ≥ 15 ตัว</p></div>`;
               listWrap.appendChild(empty);
               return;
             }
-            suspects.forEach((u) => {
+
+            const suspects = allRows.filter((u) => (Number(u.riskScore) || 0) >= 10);
+            const activeOnly = allRows
+              .filter((u) => (Number(u.riskScore) || 0) < 10)
+              .sort((a, b) =>
+                (Number(b.catchCountToday) || 0) - (Number(a.catchCountToday) || 0) ||
+                (Number(b.activeMinutesToday) || 0) - (Number(a.activeMinutesToday) || 0)
+              )
+              .slice(0, 15);
+
+            const renderAiCard = (u, isSuspect) => {
               const score = Math.max(0, Math.min(100, Number(u.riskScore) || 0));
-              const level = score >= 50 ? "สูง" : "เฝ้าระวัง";
+              const level = score >= 50 ? "สูง" : score >= 25 ? "เฝ้าระวัง" : score >= 10 ? "สังเกตการณ์" : "ปกติ";
               const reasons = Array.isArray(u.recentReasons) && u.recentReasons.length
                 ? u.recentReasons.slice(0, 3).map((r) => escapeHtml(r.labelTh || r.labelEn || r.code)).join(" • ")
-                : "พบสัญญาณจังหวะผิดปกติ";
+                : (isSuspect ? "พบสัญญาณจังหวะผิดปกติ" : `จับปลาวันนี้ ${Number(u.catchCountToday) || 0} ตัว • เล่นสะสม ${Number(u.activeMinutesToday) || 0} นาที`);
               const updatedStr = u.updatedAt ? new Date(u.updatedAt).toLocaleString("th-TH") : "-";
               const warnedTag = u.warnedAt ? ` • เตือนแล้ว (${new Date(u.warnedAt).toLocaleTimeString("th-TH")})` : "";
+              const dayTag = u.dayKey ? ` • วัน: ${u.dayKey}` : "";
 
               const card = document.createElement("div");
               card.className = "modal-card";
@@ -10020,19 +10031,25 @@ window.UI = (function () {
 
               const info = document.createElement("div");
               info.className = "modal-card-info";
-              info.innerHTML = `<h3>${escapeHtml(u.username || u.userKey)} — ความเสี่ยง${level} (${score}/100)</h3>
+              const heading = isSuspect
+                ? `${escapeHtml(u.username || u.userKey)} — ความเสี่ยง${level} (${score}/100)`
+                : `${escapeHtml(u.username || u.userKey)} — ${level} (${score}/100)`;
+              info.innerHTML = `<h3>${heading}</h3>
                 <p>${reasons}</p>
-                <p style="font-size:0.84rem;opacity:0.8;">อัปเดตล่าสุด: ${escapeHtml(updatedStr)}${escapeHtml(warnedTag)}</p>`;
+                <p style="font-size:0.84rem;opacity:0.8;">อัปเดตล่าสุด: ${escapeHtml(updatedStr)}${escapeHtml(dayTag)}${escapeHtml(warnedTag)}</p>`;
               card.appendChild(info);
 
               const detailBox = document.createElement("div");
-              detailBox.hidden = true;
+              detailBox.hidden = isSuspect;
               detailBox.style.fontSize = "0.85rem";
               detailBox.style.padding = "0.5rem 0.7rem";
               detailBox.style.borderRadius = "8px";
               detailBox.style.background = "rgba(15,23,42,0.06)";
               detailBox.innerHTML = `จับปลาวันนี้: <strong>${Number(u.catchCountToday) || 0}</strong> ตัว •
-                ห่างเฉลี่ย/รอบ: <strong>${Number(u.avgCastGapSec) || 0}s</strong> (แกว่ง <strong>${Number(u.castGapStdSec) || 0}s</strong>) •
+                เล่นสะสม: <strong>${Number(u.activeMinutesToday) || 0}</strong> นาที •
+                ห่างเฉลี่ย/รอบ: <strong>${Number(u.avgCastGapSec) || 0}s</strong> (แกว่ง <strong>${Number(u.castGapStdSec) || 0}s</strong>)<br>
+                คลิกกลางปุ่มเป๊ะ: <strong>${Number(u.centerClickHits) || 0}</strong> •
+                เมาส์จุดน้อย: <strong>${Number(u.lowPointMoveHits) || 0}</strong> •
                 กด Modal เร็ว: <strong>${Number(u.modalFastTotal) || 0}</strong> ครั้ง •
                 เล่นต่อเนื่อง: <strong>${Number(u.sessionHours) || 0}</strong> ชม.`;
               card.appendChild(detailBox);
@@ -10109,13 +10126,39 @@ window.UI = (function () {
               btnRow.appendChild(warnBtn);
               btnRow.appendChild(banBtn);
               card.appendChild(btnRow);
-              listWrap.appendChild(card);
-            });
-          })
-          .catch(() => {
-            if (listWrap.isConnected) {
-              listWrap.innerHTML = `<p>ไม่สามารถโหลดรายชื่อสงสัย AI / บอทได้</p>`;
+              return card;
+            };
+
+            const sHeader = document.createElement("h3");
+            sHeader.style.margin = "0.25rem 0 0.45rem";
+            sHeader.textContent = `🚨 รายชื่อน่าสงสัย (${suspects.length})`;
+            listWrap.appendChild(sHeader);
+
+            if (!suspects.length) {
+              const emptyS = document.createElement("div");
+              emptyS.className = "modal-card";
+              emptyS.innerHTML = `<div class="modal-card-info"><p>ขณะนี้ยังไม่มีผู้เล่นที่มีคะแนนความเสี่ยง ≥ 10</p></div>`;
+              listWrap.appendChild(emptyS);
+            } else {
+              suspects.forEach((u) => listWrap.appendChild(renderAiCard(u, true)));
             }
+
+            if (activeOnly.length) {
+              const aHeader = document.createElement("h3");
+              aHeader.style.margin = "0.9rem 0 0.45rem";
+              aHeader.textContent = `📊 ผู้เล่นที่เล่นหนักสุดวันนี้ (Top Active Today — ${activeOnly.length})`;
+              listWrap.appendChild(aHeader);
+              activeOnly.forEach((u) => listWrap.appendChild(renderAiCard(u, false)));
+            }
+          })
+          .catch((err) => {
+            if (!listWrap.isConnected) return;
+            const code = (err && (err.code || err.message)) || "unknown_error";
+            const isPerm = /PERMISSION_DENIED|permission/i.test(String(code));
+            const hint = isPerm
+              ? `<br><small style="opacity:0.9;">⚠️ Firebase Realtime Database Rules ยังไม่อนุญาตให้อ่าน/เขียน path <code>adminAlerts/aiSuspicion</code> กรุณาเพิ่มสิทธิ์ใน Firebase Rules</small>`
+              : "";
+            listWrap.innerHTML = `<p>ไม่สามารถโหลดรายชื่อสงสัย AI / บอทได้ (${escapeHtml(String(code))})${hint}</p>`;
           });
         return;
       }
