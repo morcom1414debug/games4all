@@ -187,6 +187,7 @@ window.UI = (function () {
     if (window.PhoneCall && typeof PhoneCall.isActive === "function" && PhoneCall.isActive()) return false;
     if (window.AuntieGossip && typeof AuntieGossip.isActive === "function" && AuntieGossip.isActive()) return false;
     if (window.MistveilMerchant && typeof MistveilMerchant.isActive === "function" && MistveilMerchant.isActive()) return false;
+    if (window.BikerCoinFlip && typeof BikerCoinFlip.isActive === "function" && BikerCoinFlip.isActive()) return false;
     if (awaitingDailyGate) return false;
     const backdrop = document.getElementById("modal-backdrop");
     if (backdrop && !backdrop.hidden) return false;
@@ -3010,6 +3011,9 @@ window.UI = (function () {
       if (window.MistveilMerchant && typeof MistveilMerchant.unlockSpeech === "function") {
         MistveilMerchant.unlockSpeech();
       }
+      if (window.BikerCoinFlip && typeof BikerCoinFlip.unlockSpeech === "function") {
+        BikerCoinFlip.unlockSpeech();
+      }
 
       let useMotion = MotionControls.isMobileDevice() && GameState.profile.settings.motionEnabled;
 
@@ -3040,13 +3044,25 @@ window.UI = (function () {
           ScreenReader.announceAlert(denyMsg);
         }
       };
-      if (
-        !GameState.round.duel &&
-        window.MistveilMerchant &&
-        typeof MistveilMerchant.maybeTriggerOnGoFishing === "function" &&
-        MistveilMerchant.maybeTriggerOnGoFishing(enterFishingAfterMistveil)
-      ) {
-        return;
+      window._travelEncounterSeenThisTrip = false;
+      if (!GameState.round.duel) {
+        const hitBikerGo =
+          Math.random() < 0.14 &&
+          window.BikerCoinFlip &&
+          typeof BikerCoinFlip.trigger === "function" &&
+          BikerCoinFlip.trigger(enterFishingAfterMistveil);
+        if (hitBikerGo) {
+          window._travelEncounterSeenThisTrip = true;
+          return;
+        }
+        if (
+          window.MistveilMerchant &&
+          typeof MistveilMerchant.maybeTriggerOnGoFishing === "function" &&
+          MistveilMerchant.maybeTriggerOnGoFishing(enterFishingAfterMistveil)
+        ) {
+          window._travelEncounterSeenThisTrip = true;
+          return;
+        }
       }
 
       AudioEngine.play("system/start.mp3", "ui");
@@ -3099,6 +3115,12 @@ window.UI = (function () {
     });
 
     document.getElementById("btn-back-prep").addEventListener("click", () => {
+      if (window.MistveilMerchant && typeof MistveilMerchant.unlockSpeech === "function") {
+        MistveilMerchant.unlockSpeech();
+      }
+      if (window.BikerCoinFlip && typeof BikerCoinFlip.unlockSpeech === "function") {
+        BikerCoinFlip.unlockSpeech();
+      }
       const r = GameState.round;
       if (r.travelTimer > 0) return;
       if (r.phase !== "idle") {
@@ -3131,14 +3153,28 @@ window.UI = (function () {
         refreshSpotSelector();
       }
       exitFocusMode(false);
-      if (
-        window.MistveilMerchant &&
-        typeof MistveilMerchant.maybeTriggerOnBackToVillage === "function" &&
-        MistveilMerchant.maybeTriggerOnBackToVillage(leavingSpotId, () => {
-          showScreen("lobby");
-        })
-      ) {
-        return;
+      const alreadySeenTrip = !!window._travelEncounterSeenThisTrip;
+      window._travelEncounterSeenThisTrip = false;
+      const isBossReturn =
+        leavingSpotId === "emerald_abyss" ||
+        leavingSpotId === "tempest_maelstrom" ||
+        leavingSpotId === "eclipse_trench";
+      if (!alreadySeenTrip && !isBossReturn) {
+        const hitBikerBack =
+          Math.random() < 0.14 &&
+          window.BikerCoinFlip &&
+          typeof BikerCoinFlip.trigger === "function" &&
+          BikerCoinFlip.trigger(() => showScreen("lobby"), leavingSpotId);
+        if (hitBikerBack) return;
+        if (
+          window.MistveilMerchant &&
+          typeof MistveilMerchant.maybeTriggerOnBackToVillage === "function" &&
+          MistveilMerchant.maybeTriggerOnBackToVillage(leavingSpotId, () => {
+            showScreen("lobby");
+          })
+        ) {
+          return;
+        }
       }
       const reduceMotion = !!(GameState.profile.settings && GameState.profile.settings.reduceMotion);
       if (reduceMotion) {

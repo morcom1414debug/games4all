@@ -901,6 +901,7 @@ window.AudioEngine = (function () {
     setBgmOverride,
     updateEnvironmentByTime,
     preloadCore,
+    getContext: () => ctx,
     isInitialized: () => initialized
   };
 })();

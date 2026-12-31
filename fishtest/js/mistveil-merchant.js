@@ -283,7 +283,13 @@ window.MistveilMerchant = (function () {
     try {
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
+      const targetPrefix = isEn() ? "en" : "th";
       u.lang = isEn() ? "en-US" : "th-TH";
+      try {
+        const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+        const match = voices.find((v) => v && v.lang && v.lang.toLowerCase().startsWith(targetPrefix));
+        if (match) u.voice = match;
+      } catch (e) {}
       u.pitch = Number((VOICE_PITCH_MIN + Math.random() * (VOICE_PITCH_MAX - VOICE_PITCH_MIN)).toFixed(2));
       u.rate = isEn() ? 0.96 : 0.94;
       u.volume = Math.max(0.5, Math.min(1, Number(GameState.profile.settings.masterVolume ?? 0.85)));

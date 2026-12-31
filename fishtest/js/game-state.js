@@ -159,6 +159,9 @@ window.GameState = (function () {
       missStreak: 0,
       bags: {}
     },
+    bikerFlip: {
+      bags: {}
+    },
     dex: {},
     missions: {},
     claimedMissions: {},
@@ -238,6 +241,10 @@ window.GameState = (function () {
     next.mistveil = {
       missStreak: Number.isFinite(rawMs) ? Math.max(0, Math.min(6, Math.floor(rawMs))) : 0,
       bags: rawMv.bags && typeof rawMv.bags === "object" ? rawMv.bags : {}
+    };
+    const rawBf = parsed.bikerFlip && typeof parsed.bikerFlip === "object" ? parsed.bikerFlip : {};
+    next.bikerFlip = {
+      bags: rawBf.bags && typeof rawBf.bags === "object" ? rawBf.bags : {}
     };
     if (!Array.isArray(next.ownedCatShirts)) {
       next.ownedCatShirts = [];
@@ -2783,6 +2790,24 @@ window.GameState = (function () {
       profile.hpShieldCount = cur - 1;
       save();
       return { protected: true, remaining: profile.hpShieldCount };
+    },
+    resolveBikerCoinFlip: function (choice) {
+      if (!(window.BikerCoinFlip && typeof BikerCoinFlip.hasAuthorizedAction === "function" && BikerCoinFlip.hasAuthorizedAction())) {
+        return { ok: false, reason: "unauthorized" };
+      }
+      if (choice !== "heads" && choice !== "tails") {
+        return { ok: false, reason: "invalid_choice" };
+      }
+      const landed = Math.random() < 0.5 ? "heads" : "tails";
+      const won = choice === landed;
+      const coinsDelta = won ? 500 : 0;
+      const tokensDelta = won ? 2 : 0;
+      if (won) {
+        profile.coins = Math.max(0, Math.floor(Number(profile.coins) || 0)) + coinsDelta;
+        profile.tokens = Math.max(0, Math.floor(Number(profile.tokens) || 0)) + tokensDelta;
+        save();
+      }
+      return { ok: true, choice, landed, won, coinsDelta, tokensDelta };
     }
   };
 })();
