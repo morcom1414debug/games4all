@@ -10,9 +10,9 @@
  */
 window.BikerCoinFlip = (function () {
   const BOSS_SPOTS = new Set(["emerald_abyss", "tempest_maelstrom", "eclipse_trench"]);
-  const INTRO_DURATION_MS = 2400;
-  const COIN_SPIN_MS = 950;
-  const EXIT_DURATION_MS = 1450;
+  const INTRO_DURATION_MS = 3250;
+  const COIN_SPIN_MS = 1250;
+  const EXIT_DURATION_MS = 2450;
   const TTS_RATE = 1.26;
   const TTS_PITCH = 1.04;
 
@@ -60,13 +60,30 @@ window.BikerCoinFlip = (function () {
     { th: "อย่าเพิ่งซึม! แพ้เหรียญวันนี้ ชนะบอสพรุ่งนี้ เชื่อพี่! แง๊นนน!", en: "Chin up! Lose a flip today, slay a boss tomorrow. Trust me! Vroom!" }
   ];
 
+  const HEADS_CALLS = [
+    { th: "ออกหัวอ่ะน้อง!", en: "It's Heads, kid!" },
+    { th: "ออกหัวเว๊ย!", en: "Heads, baby!" },
+    { th: "หัวมาเต็ม ๆ เลยจ้า!", en: "Straight-up Heads!" },
+    { th: "หงายมาเป็นหัวเลยน้อง!", en: "Flipped right onto Heads!" },
+    { th: "ป๊อก! ออกหัวซะงั้น!", en: "Boom! Landed on Heads!" },
+    { th: "หัวเน้น ๆ เห็นชัดเลย!", en: "Heads, loud and clear!" }
+  ];
+
+  const TAILS_CALLS = [
+    { th: "ออกก้อยเว๊ย!", en: "It's Tails, baby!" },
+    { th: "ออกก้อยอ่ะน้อง!", en: "Tails, kid!" },
+    { th: "ก้อยมาเต็ม ๆ เลยจ้า!", en: "Straight-up Tails!" },
+    { th: "หงายมาเป็นก้อยเลยน้อง!", en: "Flipped right onto Tails!" },
+    { th: "ป๊อก! ออกก้อยซะงั้น!", en: "Boom! Landed on Tails!" },
+    { th: "ก้อยเน้น ๆ เห็นชัดเลย!", en: "Tails, loud and clear!" }
+  ];
+
   let active = false;
   let actionAuthorized = false;
   let playSeqId = 0;
   let overlayEl = null;
   let rafId = 0;
   let timers = [];
-  let sfxCtx = null;
 
   function isEn() {
     return window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
@@ -90,209 +107,25 @@ window.BikerCoinFlip = (function () {
     return Number.isFinite(v) ? Math.max(0.2, Math.min(1, v)) : 0.85;
   }
 
-  function getSfxCtx() {
-    if (!soundEnabled()) return null;
-    try {
-      if (window.AudioEngine && typeof AudioEngine.init === "function") {
-        AudioEngine.init();
-      }
-      if (window.AudioEngine && typeof AudioEngine.getContext === "function") {
-        const shared = AudioEngine.getContext();
-        if (shared) {
-          if (shared.state === "suspended") shared.resume().catch(() => {});
-          return shared;
-        }
-      }
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return null;
-      if (!sfxCtx) sfxCtx = new AC();
-      if (sfxCtx.state === "suspended") sfxCtx.resume().catch(() => {});
-      return sfxCtx;
-    } catch (e) {
-      return null;
+  function playBikerSfx(relPath, volume = 0.92) {
+    if (!soundEnabled()) return;
+    if (window.AudioEngine && typeof AudioEngine.play === "function") {
+      try {
+        AudioEngine.play(relPath, "alerts", { volume, duck: true });
+      } catch (e) {}
     }
   }
 
-  // Synthesize realistic 4-stroke motorcycle arrival (rev-rev + Doppler + brake screech + short idle)
   function playMotoArrive() {
-    const ctx = getSfxCtx();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    const mv = masterVol() * 0.55;
-
-    try {
-      const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-      const master = ctx.createGain();
-      master.gain.setValueAtTime(0.01, now);
-      master.gain.exponentialRampToValueAtTime(mv, now + 0.55);
-      master.gain.exponentialRampToValueAtTime(mv * 0.72, now + 1.55);
-      master.gain.exponentialRampToValueAtTime(mv * 0.16, now + 2.35);
-      master.gain.linearRampToValueAtTime(0.0001, now + 2.55);
-
-      if (panner) {
-        panner.pan.setValueAtTime(-0.95, now);
-        panner.pan.linearRampToValueAtTime(0.08, now + 1.65);
-        panner.pan.linearRampToValueAtTime(0.0, now + 2.1);
-        master.connect(panner);
-        panner.connect(ctx.destination);
-      } else {
-        master.connect(ctx.destination);
-      }
-
-      // Main engine harmonic pair (sawtooth + sub square)
-      const osc1 = ctx.createOscillator();
-      const osc2 = ctx.createOscillator();
-      const lfo = ctx.createOscillator();
-      const lfoGain = ctx.createGain();
-      const filter = ctx.createBiquadFilter();
-
-      osc1.type = "sawtooth";
-      osc2.type = "triangle";
-      filter.type = "lowpass";
-      filter.frequency.setValueAtTime(420, now);
-      filter.frequency.exponentialRampToValueAtTime(1150, now + 0.8);
-      filter.frequency.exponentialRampToValueAtTime(680, now + 1.2);
-      filter.frequency.exponentialRampToValueAtTime(1350, now + 1.48);
-      filter.frequency.exponentialRampToValueAtTime(290, now + 2.25);
-
-      // Engine RPM curve: approach -> blip 1 -> blip 2 -> brake down to idle
-      osc1.frequency.setValueAtTime(72, now);
-      osc1.frequency.exponentialRampToValueAtTime(155, now + 0.78);
-      osc1.frequency.exponentialRampToValueAtTime(98, now + 1.05);
-      osc1.frequency.exponentialRampToValueAtTime(178, now + 1.28);
-      osc1.frequency.exponentialRampToValueAtTime(92, now + 1.52);
-      osc1.frequency.exponentialRampToValueAtTime(145, now + 1.7);
-      osc1.frequency.exponentialRampToValueAtTime(52, now + 2.15);
-      osc1.frequency.setValueAtTime(50, now + 2.5);
-
-      osc2.frequency.setValueAtTime(36, now);
-      osc2.frequency.exponentialRampToValueAtTime(77, now + 0.78);
-      osc2.frequency.exponentialRampToValueAtTime(49, now + 1.05);
-      osc2.frequency.exponentialRampToValueAtTime(89, now + 1.28);
-      osc2.frequency.exponentialRampToValueAtTime(46, now + 1.52);
-      osc2.frequency.exponentialRampToValueAtTime(72, now + 1.7);
-      osc2.frequency.exponentialRampToValueAtTime(26, now + 2.15);
-
-      // Chug-chug modulation (exhaust flutter)
-      lfo.type = "square";
-      lfo.frequency.setValueAtTime(16, now);
-      lfo.frequency.linearRampToValueAtTime(28, now + 0.9);
-      lfo.frequency.linearRampToValueAtTime(12, now + 2.2);
-      lfoGain.gain.setValueAtTime(0.3, now);
-      lfo.connect(lfoGain);
-      lfoGain.connect(master.gain);
-
-      osc1.connect(filter);
-      osc2.connect(filter);
-      filter.connect(master);
-
-      osc1.start(now);
-      osc2.start(now);
-      lfo.start(now);
-      osc1.stop(now + 2.6);
-      osc2.stop(now + 2.6);
-      lfo.stop(now + 2.6);
-
-      // Brake tire screech (~1.72s - 2.12s)
-      const bufSize = Math.floor(ctx.sampleRate * 0.42);
-      const noiseBuf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
-      const data = noiseBuf.getChannelData(0);
-      for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
-      const noise = ctx.createBufferSource();
-      noise.buffer = noiseBuf;
-      const bp = ctx.createBiquadFilter();
-      bp.type = "bandpass";
-      bp.frequency.setValueAtTime(2150, now + 1.72);
-      bp.frequency.linearRampToValueAtTime(1650, now + 2.12);
-      bp.Q.value = 11;
-      const ng = ctx.createGain();
-      ng.gain.setValueAtTime(0.0001, now + 1.72);
-      ng.gain.linearRampToValueAtTime(mv * 0.28, now + 1.78);
-      ng.gain.exponentialRampToValueAtTime(0.0001, now + 2.14);
-      noise.connect(bp);
-      bp.connect(ng);
-      ng.connect(ctx.destination);
-      noise.start(now + 1.72);
-      noise.stop(now + 2.15);
-    } catch (e) {}
+    playBikerSfx("biker/biker_arrive.mp3", 0.92);
   }
 
-  // Realistic high-rev launch zooming off center -> right
   function playMotoLeave() {
-    const ctx = getSfxCtx();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    const mv = masterVol() * 0.6;
-
-    try {
-      const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-      const master = ctx.createGain();
-      master.gain.setValueAtTime(0.02, now);
-      master.gain.exponentialRampToValueAtTime(mv, now + 0.18);
-      master.gain.exponentialRampToValueAtTime(mv * 0.85, now + 0.65);
-      master.gain.exponentialRampToValueAtTime(0.0001, now + 1.5);
-
-      if (panner) {
-        panner.pan.setValueAtTime(0.0, now);
-        panner.pan.linearRampToValueAtTime(0.95, now + 1.4);
-        master.connect(panner);
-        panner.connect(ctx.destination);
-      } else {
-        master.connect(ctx.destination);
-      }
-
-      const osc1 = ctx.createOscillator();
-      const osc2 = ctx.createOscillator();
-      const filter = ctx.createBiquadFilter();
-      osc1.type = "sawtooth";
-      osc2.type = "triangle";
-      filter.type = "lowpass";
-      filter.frequency.setValueAtTime(360, now);
-      filter.frequency.exponentialRampToValueAtTime(1950, now + 0.55);
-      filter.frequency.exponentialRampToValueAtTime(920, now + 1.45);
-
-      osc1.frequency.setValueAtTime(60, now);
-      osc1.frequency.exponentialRampToValueAtTime(220, now + 0.52);
-      osc1.frequency.exponentialRampToValueAtTime(145, now + 0.72);
-      osc1.frequency.exponentialRampToValueAtTime(255, now + 1.15);
-      osc1.frequency.exponentialRampToValueAtTime(125, now + 1.48);
-
-      osc2.frequency.setValueAtTime(30, now);
-      osc2.frequency.exponentialRampToValueAtTime(110, now + 0.52);
-      osc2.frequency.exponentialRampToValueAtTime(128, now + 1.15);
-      osc2.frequency.exponentialRampToValueAtTime(62, now + 1.48);
-
-      osc1.connect(filter);
-      osc2.connect(filter);
-      filter.connect(master);
-      osc1.start(now);
-      osc2.start(now);
-      osc1.stop(now + 1.55);
-      osc2.stop(now + 1.55);
-    } catch (e) {}
+    playBikerSfx("biker/biker_leave.mp3", 0.92);
   }
 
-  // Metallic coin ping + shimmer
   function playCoinFlipSfx() {
-    const ctx = getSfxCtx();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    const mv = masterVol() * 0.42;
-    try {
-      [2150, 3260, 4420].forEach((freq, i) => {
-        const osc = ctx.createOscillator();
-        const g = ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(freq, now + i * 0.04);
-        osc.frequency.exponentialRampToValueAtTime(freq * 1.06, now + 0.55);
-        g.gain.setValueAtTime(mv / (i + 1.2), now + i * 0.04);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
-        osc.connect(g);
-        g.connect(ctx.destination);
-        osc.start(now + i * 0.04);
-        osc.stop(now + 0.68);
-      });
-    } catch (e) {}
+    playBikerSfx("biker/biker_coin_flip.mp3", 0.92);
   }
 
   function ensureState() {
@@ -327,7 +160,9 @@ window.BikerCoinFlip = (function () {
   }
 
   function unlockSpeech() {
-    getSfxCtx();
+    if (window.AudioEngine && typeof AudioEngine.init === "function") {
+      try { AudioEngine.init(); } catch (e) {}
+    }
     try {
       if (typeof window !== "undefined" && window.speechSynthesis) {
         const u = new SpeechSynthesisUtterance("");
@@ -696,24 +531,27 @@ window.BikerCoinFlip = (function () {
         if (!active) return;
         state.phase = "result";
         state.landed = res.landed;
+        const callObj = res.landed === "heads"
+          ? drawFromBag("call_heads", HEADS_CALLS)
+          : drawFromBag("call_tails", TAILS_CALLS);
+        const landedPrefix = txt(callObj.th, callObj.en);
         const replyObj = res.won ? drawFromBag("win", WIN_LINES) : drawFromBag("lose", LOSE_LINES);
         const reply = txt(replyObj.th, replyObj.en);
+        const spokenLine = `${landedPrefix} ${reply}`;
         const landedLabel = res.landed === "heads" ? txt("หัว", "Heads") : txt("ก้อย", "Tails");
         const outcomeBanner = res.won
           ? txt(`ออก${landedLabel}! ชนะรับ +500 Coins & +2 Tokens!`, `It's ${landedLabel}! Won +500 Coins & +2 Tokens!`)
           : txt(`ออก${landedLabel}! แพ้แต่ไม่เสียอะไรเลย`, `It's ${landedLabel}! Lost nothing!`);
         prizeNote.textContent = outcomeBanner;
-        speech.textContent = `“${reply}”`;
+        speech.textContent = `“${spokenLine}”`;
 
-        if (window.AudioEngine && typeof AudioEngine.play === "function" && soundEnabled()) {
-          AudioEngine.play(res.won ? "phone/sfx_call_happy.mp3" : "mystery/boing.mp3", "alerts", { volume: 0.85, duck: true });
-        }
+        playBikerSfx(res.won ? "biker/biker_coin_win.mp3" : "mystery/boing.mp3", res.won ? 0.92 : 0.85);
 
         if (!soundEnabled()) {
-          announce(`${outcomeBanner} ${reply}`, true);
+          announce(`${outcomeBanner} ${spokenLine}`, true);
           timers.push(setTimeout(zoomOutAndFinish, 2200));
         } else {
-          speakBiker(reply, () => timers.push(setTimeout(zoomOutAndFinish, 320)));
+          speakBiker(spokenLine, () => timers.push(setTimeout(zoomOutAndFinish, 320)));
         }
       }, COIN_SPIN_MS));
     };
