@@ -31,6 +31,9 @@
     if (GameState.round.duel && delta < 0) {
       return prev;
     }
+    if (delta < 0 && (Number(p.hpShieldCount) || 0) > 0) {
+      return prev;
+    }
     const next = Math.max(0, Math.min(100, Math.round(prev + delta)));
     p.playerHp = next;
     GameState.save();
@@ -171,8 +174,36 @@
     const timeObj = FishingDB.TIMES_OF_DAY[r.timeIndex] || FishingDB.TIMES_OF_DAY[0];
     r.activeFish = FishAI.pickFishForSpot(p.spotId, p.selectedBaitId, timeObj.id, r.castLevel, { forCatch: true });
     const isBossSpot = p.spotId === "emerald_abyss" || p.spotId === "tempest_maelstrom";
-    if (isBossSpot) {
-      const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    if (p.selectedBaitId === "emerald_abyss_lure") {
+      if (p.spotId !== "emerald_abyss") {
+        ScreenReader.announceStatus(
+          isEn
+            ? "This lure only attracts Emerald Monarch (Stage 9). Other fish won't bite."
+            : "เหยื่อนี้ใช้ตกเฉพาะ พญามัจฉามรกต (ด่าน 9) ปลาตัวอื่นไม่กิน"
+        );
+      } else if (r.castLevel === 1) {
+        ScreenReader.announceStatus(
+          isEn
+            ? "Too shallow! Cast Medium or Far for the Emerald Monarch."
+            : "ระยะใกล้ตื้นเกินไป! พญามัจฉามรกตอยู่ระยะกลางหรือไกลเท่านั้น"
+        );
+      }
+    } else if (p.selectedBaitId === "thunder_dragon_lure") {
+      if (p.spotId !== "tempest_maelstrom") {
+        ScreenReader.announceStatus(
+          isEn
+            ? "This lure only attracts Sea Dragon Boss (Stage 10). Other fish won't bite."
+            : "เหยื่อนี้ใช้ตกเฉพาะ บอสมังกร (ด่าน 10) ปลาตัวอื่นไม่กิน"
+        );
+      } else if (r.castLevel === 1) {
+        ScreenReader.announceStatus(
+          isEn
+            ? "Too shallow! Cast Medium or Far for the Sea Dragon Boss."
+            : "ระยะใกล้ตื้นเกินไป! บอสมังกรอยู่ระยะกลางหรือไกลเท่านั้น"
+        );
+      }
+    } else if (isBossSpot) {
       if (p.selectedBaitId !== "golden_bait") {
         ScreenReader.announceStatus(
           isEn
@@ -187,7 +218,6 @@
         );
       }
     } else if (p.spotId === "eclipse_trench") {
-      const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
       if (r.castLevel < 3) {
         ScreenReader.announceStatus(
           isEn
@@ -235,6 +265,7 @@
     }
     if (r.phase === "cast_waiting") {
       // ดึงเบ็ดกลับ
+      r.wrongStageLureRefundId = "";
       r.phase = "idle";
       r.biteStage = 0;
       AudioEngine.play("fishing/line.mp3", "fishing");
@@ -292,8 +323,13 @@
 
     if (!ensureBaitOrFallback()) return;
 
+    r.wrongStageLureRefundId = "";
     if (!inDuel) {
-      p.baits[p.selectedBaitId] -= 1;
+      const isWrongEmerald = p.selectedBaitId === "emerald_abyss_lure" && p.spotId !== "emerald_abyss";
+      const isWrongThunder = p.selectedBaitId === "thunder_dragon_lure" && p.spotId !== "tempest_maelstrom";
+      if (!isWrongEmerald && !isWrongThunder) {
+        p.baits[p.selectedBaitId] -= 1;
+      }
       if (p.selectedBaitId === "golden_bait" && (Number(p.chartBonusGoldenRemaining) || 0) > 0) {
         p.chartBonusGoldenRemaining = Math.max(0, (Number(p.chartBonusGoldenRemaining) || 0) - 1);
       }
@@ -309,7 +345,7 @@
     // โอกาสเจอของลอยน้ำ/กล่องสมบัติ (~12% ปกติ, ~18% ช่วงลมแรง/ฝน/พายุ) — ไม่เกิดระหว่างดวล และไม่เกิดในด่านบอสที่ 9
     const wId = r.weatherId || "clear";
     const treasureChance = wId === "windy" || wId === "rain" || wId === "storm" ? 0.18 : 0.12;
-    if (!inDuel && p.spotId !== "emerald_abyss" && p.spotId !== "tempest_maelstrom" && p.spotId !== "eclipse_trench" && Math.random() < treasureChance) {
+    if (!inDuel && p.spotId !== "emerald_abyss" && p.spotId !== "tempest_maelstrom" && p.spotId !== "eclipse_trench" && p.selectedBaitId !== "emerald_abyss_lure" && p.selectedBaitId !== "thunder_dragon_lure" && Math.random() < treasureChance) {
       const picked = FishingDB.pickTreasure();
       const junkMult =
         window.GameState && typeof GameState.getAccessoryBuffs === "function"
@@ -341,9 +377,24 @@
         : "fishing/cast_medium.mp3";
 
     SpatialAudio.playEventAt(castFile, "fishing", 0, r.floatDistance);
-    ScreenReader.announceStatus(
-      `เหวี่ยงเบ็ด${CAST_LABELS[r.castLevel]} ที่ทิศทาง ${ScreenReader.describeRodAngle(r.rodAngle)} รอปลากินเหยื่อ`
-    );
+    const isEnCast = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    if (!inDuel && p.selectedBaitId === "emerald_abyss_lure" && p.spotId !== "emerald_abyss") {
+      ScreenReader.announceAlert(
+        isEnCast
+          ? "This lure only attracts Emerald Monarch (Stage 9). Other fish won't bite."
+          : "เหยื่อนี้ใช้ตกเฉพาะ พญามัจฉามรกต (ด่าน 9) ปลาตัวอื่นไม่กิน"
+      );
+    } else if (!inDuel && p.selectedBaitId === "thunder_dragon_lure" && p.spotId !== "tempest_maelstrom") {
+      ScreenReader.announceAlert(
+        isEnCast
+          ? "This lure only attracts Sea Dragon Boss (Stage 10). Other fish won't bite."
+          : "เหยื่อนี้ใช้ตกเฉพาะ บอสมังกร (ด่าน 10) ปลาตัวอื่นไม่กิน"
+      );
+    } else {
+      ScreenReader.announceStatus(
+        `เหวี่ยงเบ็ด${CAST_LABELS[r.castLevel]} ที่ทิศทาง ${ScreenReader.describeRodAngle(r.rodAngle)} รอปลากินเหยื่อ`
+      );
+    }
   }
 
   function hook() {
@@ -433,13 +484,29 @@
       const bait = FishingDB.getBait(p.selectedBaitId);
       const isAbyss = p.spotId === "emerald_abyss" || p.spotId === "tempest_maelstrom";
       const isEclipseBait = bait.id === "eclipse_bait";
+      const isEmeraldLure = bait.id === "emerald_abyss_lure";
+      const isThunderLure = bait.id === "thunder_dragon_lure";
+      const isEmeraldBoss = p.spotId === "emerald_abyss" && r.activeFish.id === "emerald_leviathan";
+      const isStormBoss = p.spotId === "tempest_maelstrom" && r.activeFish.id === "storm_leviathan";
       const isEclipseBoss = p.spotId === "eclipse_trench" && r.activeFish.id === "solaris_emperor";
-      const likesBait = isEclipseBait
+      const likesBait = isEmeraldLure
+        ? isEmeraldBoss && r.castLevel >= 2
+        : isThunderLure
+        ? isStormBoss && r.castLevel >= 2
+        : isEclipseBait
         ? isEclipseBoss && r.castLevel === 3
         : isAbyss || isEclipseBoss
         ? bait.id === "golden_bait"
         : bait.targets.includes(r.activeFish.id) || bait.id === "golden_bait";
-      const rawPassChance = isEclipseBait
+      const rawPassChance = isEmeraldLure
+        ? isEmeraldBoss && r.castLevel >= 2
+          ? r.castLevel === 3 ? 0.50 : 0.68
+          : 1.0
+        : isThunderLure
+        ? isStormBoss && r.castLevel >= 2
+          ? r.castLevel === 3 ? 0.54 : 0.72
+          : 1.0
+        : isEclipseBait
         ? isEclipseBoss && r.castLevel === 3
           ? 0.65
           : 1.0
@@ -476,7 +543,7 @@
         bossBiteMult > 1.0 && rawPassChance < 1.0
           ? Math.max(0.05, 1 - Math.min(0.95, (1 - rawPassChance) * bossBiteMult))
           : rawPassChance;
-      const allowSkip = isAbyss || isEclipseBait || (r.baitSkipCount || 0) < 2;
+      const allowSkip = isAbyss || isEclipseBait || isEmeraldLure || isThunderLure || (r.baitSkipCount || 0) < 2;
 
       if (allowSkip && Math.random() < passChance) {
         r.baitSkipCount = (r.baitSkipCount || 0) + 1;

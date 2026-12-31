@@ -478,6 +478,9 @@ window.Combat = (function () {
       if (typeof Fishing.applyFishingHpDrain === "function") Fishing.applyFishingHpDrain(6);
       else if (typeof Fishing.changePlayerHp === "function") Fishing.changePlayerHp(-6);
     }
+    if (!r.duel && window.GameState && typeof GameState.consumeHpShieldCharge === "function") {
+      GameState.consumeHpShieldCharge();
+    }
 
     let abyssMsgSuffix = "";
     const curSpot = GameState.profile.spotId;
@@ -615,6 +618,9 @@ window.Combat = (function () {
         }
         if (nuisanceHpLoss > 0 && window.Fishing && typeof Fishing.changePlayerHp === "function") {
           Fishing.changePlayerHp(-nuisanceHpLoss);
+        }
+        if (window.GameState && typeof GameState.consumeHpShieldCharge === "function") {
+          GameState.consumeHpShieldCharge();
         }
         r.lastNuisanceResult = {
           fish,
@@ -770,6 +776,9 @@ window.Combat = (function () {
           const fightDrain = Math.min(12, 4 + (fish.rarityTier || 1) * 2);
           if (typeof Fishing.applyFishingHpDrain === "function") Fishing.applyFishingHpDrain(fightDrain);
           else if (typeof Fishing.changePlayerHp === "function") Fishing.changePlayerHp(-fightDrain);
+        }
+        if (window.GameState && typeof GameState.consumeHpShieldCharge === "function") {
+          GameState.consumeHpShieldCharge();
         }
         GameState.save();
       }
@@ -974,6 +983,9 @@ window.Combat = (function () {
     if (!r.duel && window.Fishing) {
       if (typeof Fishing.applyFishingHpDrain === "function") Fishing.applyFishingHpDrain(3);
       else if (typeof Fishing.changePlayerHp === "function") Fishing.changePlayerHp(-3);
+    }
+    if (!r.duel && window.GameState && typeof GameState.consumeHpShieldCharge === "function") {
+      GameState.consumeHpShieldCharge();
     }
     GameState.save();
     setTimeout(() => ScreenReader.announceResult(msg), 180);

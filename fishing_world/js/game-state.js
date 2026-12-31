@@ -150,7 +150,17 @@ window.GameState = (function () {
       spinner_bait: 0,
       chum_bait: 0,
       golden_bait: 0,
-      eclipse_bait: 0
+      eclipse_bait: 0,
+      emerald_abyss_lure: 0,
+      thunder_dragon_lure: 0
+    },
+    hpShieldCount: 0,
+    mistveil: {
+      missStreak: 0,
+      bags: {}
+    },
+    bikerFlip: {
+      bags: {}
     },
     dex: {},
     missions: {},
@@ -224,6 +234,18 @@ window.GameState = (function () {
     next.fishMeat = Object.assign({}, base.fishMeat, parsed.fishMeat || {});
     next.settings = Object.assign({}, base.settings, parsed.settings || {});
     next.avatar = Object.assign({}, base.avatar, parsed.avatar || {});
+    const rawShieldLoad = Number(parsed.hpShieldCount);
+    next.hpShieldCount = Number.isFinite(rawShieldLoad) ? Math.max(0, Math.min(3, Math.floor(rawShieldLoad))) : 0;
+    const rawMv = parsed.mistveil && typeof parsed.mistveil === "object" ? parsed.mistveil : {};
+    const rawMs = Number(rawMv.missStreak);
+    next.mistveil = {
+      missStreak: Number.isFinite(rawMs) ? Math.max(0, Math.min(6, Math.floor(rawMs))) : 0,
+      bags: rawMv.bags && typeof rawMv.bags === "object" ? rawMv.bags : {}
+    };
+    const rawBf = parsed.bikerFlip && typeof parsed.bikerFlip === "object" ? parsed.bikerFlip : {};
+    next.bikerFlip = {
+      bags: rawBf.bags && typeof rawBf.bags === "object" ? rawBf.bags : {}
+    };
     if (!Array.isArray(next.ownedCatShirts)) {
       next.ownedCatShirts = [];
     } else {
@@ -604,6 +626,9 @@ window.GameState = (function () {
       equippedCharmId: profile.equippedCharmId || "",
       goldenBait: Math.max(0, Math.floor(Number(profile.baits && profile.baits.golden_bait) || 0)),
       eclipseBait: Math.max(0, Math.floor(Number(profile.baits && profile.baits.eclipse_bait) || 0)),
+      emeraldAbyssLure: Math.max(0, Math.floor(Number(profile.baits && profile.baits.emerald_abyss_lure) || 0)),
+      thunderDragonLure: Math.max(0, Math.floor(Number(profile.baits && profile.baits.thunder_dragon_lure) || 0)),
+      hpShieldCount: Math.max(0, Math.min(3, Math.floor(Number(profile.hpShieldCount) || 0))),
       secretSeaCharts: Math.max(0, Math.floor(Number(profile.secretSeaCharts) || 0)),
       emeraldLeviathanCount: Math.max(0, Math.floor(Number(profile.dex && profile.dex.emerald_leviathan && profile.dex.emerald_leviathan.count) || 0)),
       stormLeviathanCount: Math.max(0, Math.floor(Number(profile.dex && profile.dex.storm_leviathan && profile.dex.storm_leviathan.count) || 0)),
@@ -812,6 +837,50 @@ window.GameState = (function () {
       }
     } else {
       profile.baits.eclipse_bait = Math.floor(rawEclipseBait);
+    }
+
+    // Anti-cheat for Auntie Mistveil exclusive boss lures (emerald_abyss_lure & thunder_dragon_lure)
+    [
+      ["emerald_abyss_lure", "emeraldAbyssLure", 3999, 12],
+      ["thunder_dragon_lure", "thunderDragonLure", 4599, 15]
+    ].forEach(([lureKey, ecoKey, unitCoins, unitTokens]) => {
+      const rawQty = Number(profile.baits[lureKey]);
+      const prevQty = verifiedEconomy[ecoKey] || 0;
+      const diff = Number.isFinite(rawQty) ? Math.floor(rawQty) - prevQty : 0;
+      if (!Number.isFinite(rawQty) || rawQty < 0) {
+        profile.baits[lureKey] = prevQty;
+      } else if (diff > 0) {
+        const cappedOk = Math.floor(rawQty) <= 10 && diff <= 3;
+        const paidOk = spentCoins >= unitCoins * diff && spentTokens >= unitTokens * diff;
+        if (cappedOk && paidOk) {
+          profile.baits[lureKey] = Math.floor(rawQty);
+        } else {
+          profile.baits[lureKey] = prevQty;
+        }
+      } else {
+        profile.baits[lureKey] = Math.floor(rawQty);
+      }
+    });
+
+    // Anti-cheat for Auntie Mistveil HP-shield drinks (Carabao +2 / Krating +3)
+    const rawShield = Number(profile.hpShieldCount);
+    const prevShield = Math.max(0, Math.min(3, Math.floor(Number(verifiedEconomy.hpShieldCount) || 0)));
+    if (!Number.isFinite(rawShield) || rawShield < 0) {
+      profile.hpShieldCount = prevShield;
+    } else {
+      const nextShield = Math.floor(rawShield);
+      const shieldDiff = nextShield - prevShield;
+      if (shieldDiff > 0) {
+        const validCarabao = shieldDiff === 2 && nextShield <= 3 && spentCoins >= 1999 && spentTokens >= 2;
+        const validKrating = shieldDiff === 3 && nextShield <= 3 && spentCoins >= 2999 && spentTokens >= 2;
+        profile.hpShieldCount = validCarabao || validKrating ? nextShield : prevShield;
+      } else {
+        profile.hpShieldCount = Math.min(3, nextShield);
+      }
+    }
+    if (profile.mistveil && typeof profile.mistveil === "object") {
+      const ms = Number(profile.mistveil.missStreak);
+      profile.mistveil.missStreak = Number.isFinite(ms) ? Math.max(0, Math.min(6, Math.floor(ms))) : 0;
     }
 
     // Anti-cheat for Meow Fizz Boutique (Cat Shirts 11,999 / Bottoms 14,999 / Wristbands 19,999 / Cat Ears 24,999 / Fashion Shoes 24,999 + 99 Tokens)
@@ -2558,6 +2627,81 @@ window.GameState = (function () {
     };
   }
 
+  function resolveAuntieGossip(choice) {
+    if (!(window.AuntieGossip && typeof AuntieGossip.hasAuthorizedAction === "function" && AuntieGossip.hasAuthorizedAction())) {
+      return { ok: false, reason: "unauthorized" };
+    }
+    if (choice !== "c1" && choice !== "c2") {
+      return { ok: false, reason: "invalid_choice" };
+    }
+    const rawCoins = Number(profile.coins);
+    const curCoins = Number.isFinite(rawCoins) ? Math.max(0, Math.floor(rawCoins)) : 0;
+    const rawTokens = Number(profile.tokens);
+    const curTokens = Number.isFinite(rawTokens) ? Math.max(0, Math.floor(rawTokens)) : 0;
+    const rawHp = Number(profile.playerHp);
+    const curHp = Number.isFinite(rawHp) ? Math.max(0, Math.min(100, Math.round(rawHp))) : 100;
+
+    // Roll player-friendly outcome:
+    // delighted 50% | caring 25% | slip 20% | tease 5%
+    const roll = Math.random();
+    let outcome = "delighted";
+    let coinsDelta = 0;
+    let tokensDelta = 0;
+    let hpDelta = 0;
+
+    const randInt = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+
+    if (roll < 0.50) {
+      outcome = "delighted";
+      coinsDelta = randInt(600, 1200);
+      if (Math.random() < 0.45) tokensDelta = randInt(2, 4);
+    } else if (roll < 0.75) {
+      outcome = "caring";
+      if (curHp < 100) {
+        const heal = randInt(25, 40);
+        hpDelta = Math.min(100, curHp + heal) - curHp;
+        coinsDelta = randInt(300, 600);
+      } else {
+        coinsDelta = randInt(500, 900);
+      }
+    } else if (roll < 0.95) {
+      outcome = "slip";
+      coinsDelta = randInt(350, 700);
+    } else {
+      outcome = "tease";
+      // Tiny playful fee only (0-30 coins), never lowers HP
+      coinsDelta = -Math.min(curCoins, randInt(0, 30));
+    }
+
+    // Hard safety caps against tampering
+    coinsDelta = Math.max(-30, Math.min(1200, coinsDelta));
+    tokensDelta = Math.max(0, Math.min(4, tokensDelta));
+    hpDelta = Math.max(0, Math.min(40, hpDelta));
+
+    profile.coins = Math.max(0, curCoins + coinsDelta);
+    profile.tokens = Math.max(0, curTokens + tokensDelta);
+    profile.playerHp = Math.max(0, Math.min(100, curHp + hpDelta));
+
+    if (!profile.auntieGossipStats || typeof profile.auntieGossipStats !== "object") {
+      profile.auntieGossipStats = { total: 0, delighted: 0, caring: 0, slip: 0, tease: 0 };
+    }
+    profile.auntieGossipStats.total = (Number(profile.auntieGossipStats.total) || 0) + 1;
+    profile.auntieGossipStats[outcome] = (Number(profile.auntieGossipStats[outcome]) || 0) + 1;
+
+    save();
+    return {
+      ok: true,
+      choice,
+      outcome,
+      coinsDelta,
+      tokensDelta,
+      hpDelta,
+      coinsAfter: profile.coins,
+      tokensAfter: profile.tokens,
+      hpAfter: profile.playerHp
+    };
+  }
+
   return {
     get profile() {
       return profile;
@@ -2610,6 +2754,60 @@ window.GameState = (function () {
     switchPartnerCat,
     spinGachapon,
     GACHA_COST_COINS,
-    resolveHomePhoneCall
+    resolveHomePhoneCall,
+    resolveAuntieGossip,
+    purchaseMistveilItem: function (itemId, qty = 1) {
+      if (!(window.MistveilMerchant && typeof MistveilMerchant.hasAuthorizedAction === "function" && MistveilMerchant.hasAuthorizedAction())) {
+        return { ok: false, reason: "unauthorized" };
+      }
+      const item = typeof MistveilMerchant.getCatalogItem === "function" ? MistveilMerchant.getCatalogItem(itemId) : null;
+      if (!item) return { ok: false, reason: "item_not_found" };
+      const count = item.type === "instant_buff" ? 1 : Math.floor(Number(qty) || 0);
+      if (count < 1 || count > item.buyLimitPerVisit) return { ok: false, reason: "invalid_quantity" };
+      if (!profile.baits || typeof profile.baits !== "object") profile.baits = {};
+      if (item.type === "lure") {
+        const owned = Math.max(0, Math.floor(Number(profile.baits[item.id]) || 0));
+        if (owned + count > item.maxStack) return { ok: false, reason: "max_stack_reached" };
+      }
+      const totalCoins = item.coins * count;
+      const totalTokens = item.tokens * count;
+      const curCoins = Math.max(0, Math.floor(Number(profile.coins) || 0));
+      const curTokens = Math.max(0, Math.floor(Number(profile.tokens) || 0));
+      if (curCoins < totalCoins || curTokens < totalTokens) return { ok: false, reason: "insufficient_funds" };
+      profile.coins = curCoins - totalCoins;
+      profile.tokens = curTokens - totalTokens;
+      if (item.type === "lure") {
+        profile.baits[item.id] = Math.max(0, Math.floor(Number(profile.baits[item.id]) || 0)) + count;
+      } else if (item.type === "instant_buff" && item.consumeImmediately) {
+        profile.hpShieldCount = Math.max(0, Math.floor(Number(profile.hpShieldCount) || 0)) + (Number(item.shieldCharges) || 0);
+      }
+      save();
+      return { ok: true, item, quantity: count, totalCoins, totalTokens, hpShieldCount: profile.hpShieldCount };
+    },
+    consumeHpShieldCharge: function () {
+      const cur = Math.max(0, Math.floor(Number(profile.hpShieldCount) || 0));
+      if (cur <= 0) return { protected: false, remaining: 0 };
+      profile.hpShieldCount = cur - 1;
+      save();
+      return { protected: true, remaining: profile.hpShieldCount };
+    },
+    resolveBikerCoinFlip: function (choice) {
+      if (!(window.BikerCoinFlip && typeof BikerCoinFlip.hasAuthorizedAction === "function" && BikerCoinFlip.hasAuthorizedAction())) {
+        return { ok: false, reason: "unauthorized" };
+      }
+      if (choice !== "heads" && choice !== "tails") {
+        return { ok: false, reason: "invalid_choice" };
+      }
+      const landed = Math.random() < 0.5 ? "heads" : "tails";
+      const won = choice === landed;
+      const coinsDelta = won ? 500 : 0;
+      const tokensDelta = won ? 2 : 0;
+      if (won) {
+        profile.coins = Math.max(0, Math.floor(Number(profile.coins) || 0)) + coinsDelta;
+        profile.tokens = Math.max(0, Math.floor(Number(profile.tokens) || 0)) + tokensDelta;
+        save();
+      }
+      return { ok: true, choice, landed, won, coinsDelta, tokensDelta };
+    }
   };
 })();

@@ -42,7 +42,7 @@ window.FishAI = (function () {
             f.id !== "storm_leviathan" &&
             f.id !== "solaris_emperor"
         );
-    if (!duelFishIds && spotId !== "emerald_abyss" && spotId !== "tempest_maelstrom" && spotId !== "eclipse_trench" && baitId !== "golden_bait" && baitId !== "eclipse_bait") {
+    if (!duelFishIds && spotId !== "emerald_abyss" && spotId !== "tempest_maelstrom" && spotId !== "eclipse_trench" && baitId !== "golden_bait" && baitId !== "eclipse_bait" && baitId !== "emerald_abyss_lure" && baitId !== "thunder_dragon_lure") {
       const nuisancePool = pool.filter((f) => f.isNuisance && f.spots.includes(spotId));
       if (nuisancePool.length > 0) {
         if (options && options.forCatch) {

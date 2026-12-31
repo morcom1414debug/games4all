@@ -228,6 +228,32 @@ window.FishingDB = (function () {
       tokenPrice: 10,
       packSize: 1,
       targets: ["solaris_emperor"]
+    },
+    {
+      id: "emerald_abyss_lure",
+      name: "เหยื่อมรกตทมิฬ",
+      nameEn: "Emerald Abyss Lure",
+      suitable: "พญามัจฉามรกตเท่านั้น (ด่าน 9)",
+      attraction: 2.1,
+      price: 3999,
+      tokenPrice: 12,
+      packSize: 1,
+      maxStack: 10,
+      mistveilOnly: true,
+      targets: ["emerald_leviathan"]
+    },
+    {
+      id: "thunder_dragon_lure",
+      name: "เหยื่ออัสนีสมุทรพิชิตมังกร",
+      nameEn: "Thunder Dragon Lure",
+      suitable: "บอสมังกรเท่านั้น (ด่าน 10)",
+      attraction: 2.2,
+      price: 4599,
+      tokenPrice: 15,
+      packSize: 1,
+      maxStack: 10,
+      mistveilOnly: true,
+      targets: ["storm_leviathan"]
     }
   ];
 

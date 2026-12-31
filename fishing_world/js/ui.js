@@ -132,7 +132,7 @@ window.UI = (function () {
         if (m && m[1]) return m[1];
       }
     } catch (e) {}
-    return "20261230b";
+    return "20261231a";
   }
 
   const APP_VERSION = detectAppVersionFromScript();
@@ -185,6 +185,9 @@ window.UI = (function () {
     if (window.StreetVendors && typeof StreetVendors.isActive === "function" && StreetVendors.isActive()) return false;
     if (window.Gachapon && typeof Gachapon.isActive === "function" && Gachapon.isActive()) return false;
     if (window.PhoneCall && typeof PhoneCall.isActive === "function" && PhoneCall.isActive()) return false;
+    if (window.AuntieGossip && typeof AuntieGossip.isActive === "function" && AuntieGossip.isActive()) return false;
+    if (window.MistveilMerchant && typeof MistveilMerchant.isActive === "function" && MistveilMerchant.isActive()) return false;
+    if (window.BikerCoinFlip && typeof BikerCoinFlip.isActive === "function" && BikerCoinFlip.isActive()) return false;
     if (awaitingDailyGate) return false;
     const backdrop = document.getElementById("modal-backdrop");
     if (backdrop && !backdrop.hidden) return false;
@@ -3005,6 +3008,12 @@ window.UI = (function () {
       if (window.AiGuard && typeof AiGuard.init === "function") {
         AiGuard.init();
       }
+      if (window.MistveilMerchant && typeof MistveilMerchant.unlockSpeech === "function") {
+        MistveilMerchant.unlockSpeech();
+      }
+      if (window.BikerCoinFlip && typeof BikerCoinFlip.unlockSpeech === "function") {
+        BikerCoinFlip.unlockSpeech();
+      }
 
       let useMotion = MotionControls.isMobileDevice() && GameState.profile.settings.motionEnabled;
 
@@ -3021,9 +3030,43 @@ window.UI = (function () {
         MotionControls.stop();
       }
 
+      const targetSpot = FishingDB.getSpot(GameState.profile.spotId || "dock");
+      const enterFishingAfterMistveil = () => {
+        showScreen("fishing", false);
+        FishAI.populateSpot();
+        AudioEngine.setBgmForContext();
+        AudioEngine.updateEnvironmentByTime();
+        render();
+        enterFocusMode(true);
+        if (motionDenied) {
+          const denyMsg = "iOS ยังไม่ได้อนุญาต Motion กรุณารีเฟรชหน้าเว็บเพื่อขออนุญาตใหม่ หรือใช้ปุ่มบนหน้าจอแทน";
+          showScreenToast(denyMsg, "⚠️");
+          ScreenReader.announceAlert(denyMsg);
+        }
+      };
+      window._travelEncounterSeenThisTrip = false;
+      if (!GameState.round.duel) {
+        const hitBikerGo =
+          Math.random() < 0.14 &&
+          window.BikerCoinFlip &&
+          typeof BikerCoinFlip.trigger === "function" &&
+          BikerCoinFlip.trigger(enterFishingAfterMistveil);
+        if (hitBikerGo) {
+          window._travelEncounterSeenThisTrip = true;
+          return;
+        }
+        if (
+          window.MistveilMerchant &&
+          typeof MistveilMerchant.maybeTriggerOnGoFishing === "function" &&
+          MistveilMerchant.maybeTriggerOnGoFishing(enterFishingAfterMistveil)
+        ) {
+          window._travelEncounterSeenThisTrip = true;
+          return;
+        }
+      }
+
       AudioEngine.play("system/start.mp3", "ui");
       const reduceMotion = !!(GameState.profile.settings && GameState.profile.settings.reduceMotion);
-      const targetSpot = FishingDB.getSpot(GameState.profile.spotId || "dock");
       if (reduceMotion) {
         setTimeout(playRandomWelcomeVoice, 220);
         showScreen("fishing");
@@ -3072,6 +3115,12 @@ window.UI = (function () {
     });
 
     document.getElementById("btn-back-prep").addEventListener("click", () => {
+      if (window.MistveilMerchant && typeof MistveilMerchant.unlockSpeech === "function") {
+        MistveilMerchant.unlockSpeech();
+      }
+      if (window.BikerCoinFlip && typeof BikerCoinFlip.unlockSpeech === "function") {
+        BikerCoinFlip.unlockSpeech();
+      }
       const r = GameState.round;
       if (r.travelTimer > 0) return;
       if (r.phase !== "idle") {
@@ -3091,6 +3140,7 @@ window.UI = (function () {
         return;
       }
       const curP = GameState.profile;
+      const leavingSpotId = curP.spotId || "dock";
       if (
         (curP.spotId === "emerald_abyss" || curP.spotId === "tempest_maelstrom" || curP.spotId === "eclipse_trench") &&
         (curP.activeSecretChartSpotId === curP.spotId || !getAbyssGateState(curP.spotId).canEnterByNormal)
@@ -3103,6 +3153,29 @@ window.UI = (function () {
         refreshSpotSelector();
       }
       exitFocusMode(false);
+      const alreadySeenTrip = !!window._travelEncounterSeenThisTrip;
+      window._travelEncounterSeenThisTrip = false;
+      const isBossReturn =
+        leavingSpotId === "emerald_abyss" ||
+        leavingSpotId === "tempest_maelstrom" ||
+        leavingSpotId === "eclipse_trench";
+      if (!alreadySeenTrip && !isBossReturn) {
+        const hitBikerBack =
+          Math.random() < 0.14 &&
+          window.BikerCoinFlip &&
+          typeof BikerCoinFlip.trigger === "function" &&
+          BikerCoinFlip.trigger(() => showScreen("lobby"), leavingSpotId);
+        if (hitBikerBack) return;
+        if (
+          window.MistveilMerchant &&
+          typeof MistveilMerchant.maybeTriggerOnBackToVillage === "function" &&
+          MistveilMerchant.maybeTriggerOnBackToVillage(leavingSpotId, () => {
+            showScreen("lobby");
+          })
+        ) {
+          return;
+        }
+      }
       const reduceMotion = !!(GameState.profile.settings && GameState.profile.settings.reduceMotion);
       if (reduceMotion) {
         AudioEngine.play("system/back.mp3", "ui");
@@ -3644,6 +3717,9 @@ window.UI = (function () {
     const lobbyChips = [
       { icon: "📍", val: spot.name, title: "สถานที่ปัจจุบัน" },
       { icon: "❤️", val: `${hp}%`, title: "พลังกาย (HP)", cls: hp <= 25 ? "danger" : hp <= 50 ? "warn" : "" },
+      ...(Number(p.hpShieldCount) > 0
+        ? [{ icon: "🛡️", val: `x${Number(p.hpShieldCount)}`, title: isEnLang ? `HP Shield: ${Number(p.hpShieldCount)} pulls left` : `เกราะกัน HP ลดอีก ${Number(p.hpShieldCount)} ครั้ง` }]
+        : []),
       { icon: "🪙", val: p.coins.toLocaleString(), title: "Coins" },
       { icon: "💎", val: p.tokens.toLocaleString(), title: "Rare Tokens" },
       { icon: "🐟", val: `${p.caughtTotal}`, title: "ปลาที่จับได้" },
@@ -3809,6 +3885,9 @@ window.UI = (function () {
       { icon: timeIcons[timeObj.id] || "🕒", val: timeObj.name, title: "ช่วงเวลา" },
       { icon: weather.icon, val: weather.name, title: weather.desc, cls: weather.id === "storm" ? "danger" : weather.id === "rain" || weather.id === "windy" ? "warn" : "" },
       { icon: "❤️", val: `${hp}%`, title: "พลังกาย (HP)", cls: hp <= 25 ? "danger" : hp <= 50 ? "warn" : "" },
+      ...(Number(p.hpShieldCount) > 0
+        ? [{ icon: "🛡️", val: `x${Number(p.hpShieldCount)}`, title: isEnLang ? `HP Shield: ${Number(p.hpShieldCount)} pulls left` : `เกราะกัน HP ลดอีก ${Number(p.hpShieldCount)} ครั้ง` }]
+        : []),
       { icon: "🪙", val: p.coins.toLocaleString(), title: "Coins" },
       { icon: "🐟", val: `${p.caughtTotal}`, title: "จับได้" },
       { icon: "🧭", val: `${r.rodAngle}°`, title: "มุมคันเบ็ด" },
@@ -4077,6 +4156,9 @@ window.UI = (function () {
     if (window.PhoneCall && typeof PhoneCall.unlockSpeech === "function") {
       PhoneCall.unlockSpeech();
     }
+    if (window.AuntieGossip && typeof AuntieGossip.unlockSpeech === "function") {
+      AuntieGossip.unlockSpeech();
+    }
     const r = GameState.round;
     if (r.travelTimer > 0) return;
     AudioEngine.init();
@@ -4274,10 +4356,12 @@ window.UI = (function () {
       }, 1200);
       arriveTimer = setTimeout(() => {
         if (canvas.isConnected) {
-          const tryPhoneFirst = Math.random() < 0.5;
-          const hit = tryPhoneFirst
+          const rollPick = Math.random();
+          const hit = rollPick < 0.34
             ? (window.PhoneCall && typeof PhoneCall.maybeIntercept === "function" ? PhoneCall.maybeIntercept(() => openShop()) : (openShop(), false))
-            : (window.Gachapon && typeof Gachapon.maybeIntercept === "function" ? Gachapon.maybeIntercept(() => openShop()) : (openShop(), false));
+            : rollPick < 0.67
+              ? (window.Gachapon && typeof Gachapon.maybeIntercept === "function" ? Gachapon.maybeIntercept(() => openShop()) : (openShop(), false))
+              : (window.AuntieGossip && typeof AuntieGossip.maybeIntercept === "function" ? AuntieGossip.maybeIntercept(() => openShop()) : (openShop(), false));
           if (hit) {
             if (voiceTimer) clearTimeout(voiceTimer);
             stopWelcomeVoice();
@@ -4540,8 +4624,10 @@ window.UI = (function () {
       };
 
       if (activeTab === "baits") {
+        const isEnShop = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
         FishingDB.BAITS.forEach((b) => {
           const qty = p.baits[b.id] || 0;
+          if (b.mistveilOnly && qty <= 0) return;
           const isSelected = p.selectedBaitId === b.id;
           const card = document.createElement("div");
           card.className = "modal-card";
@@ -4551,8 +4637,9 @@ window.UI = (function () {
           const bInfo = document.createElement("div");
           bInfo.className = "modal-card-info";
           bInfo.setAttribute("aria-hidden", "true");
-          bInfo.innerHTML =
-            tokCost > 0
+          bInfo.innerHTML = b.mistveilOnly
+            ? `<h3>${b.name} (มีอยู่ ${qty})${isSelected ? " [กำลังใช้]" : ""}</h3><p>เหมาะกับ: ${b.suitable} | ${isEnShop ? "Auntie Mistveil Only" : "เฉพาะเจ๊ม่านหมอก"}</p>`
+            : tokCost > 0
               ? `<h3>${b.name} (มีอยู่ ${qty})${isSelected ? " [กำลังใช้]" : ""}</h3><p>เหมาะกับ: ${b.suitable} | ความน่าดึงดูด: ${b.attraction}x | ชุดละ ${b.packSize} ชิ้น (${bPrice} Coins + ${tokCost} Rare Tokens)</p>`
               : `<h3>${b.name} (มีอยู่ ${qty})${isSelected ? " [กำลังใช้]" : ""}</h3><p>เหมาะกับ: ${b.suitable} | ความน่าดึงดูด: ${b.attraction}x | ชุดละ ${b.packSize} ชิ้น (${bPrice} Coins${bPrice < b.price ? ` ปกติ ${b.price}` : ""})</p>`;
           card.appendChild(bInfo);
@@ -4573,34 +4660,36 @@ window.UI = (function () {
             });
             card.appendChild(useBtn);
           }
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "btn btn-secondary";
-          btn.textContent =
-            tokCost > 0
-              ? `แลก ${b.packSize} ชิ้น (${bPrice} Coins + ${tokCost} Tokens)`
-              : `ซื้อ ${b.packSize} ชิ้น (${bPrice} Coins)`;
-          btn.disabled = p.coins < bPrice || (tokCost > 0 && p.tokens < tokCost);
-          btn.setAttribute(
-            "aria-label",
-            tokCost > 0
-              ? `${b.name}, มีอยู่ ${qty} ชิ้น${isSelected ? ", กำลังใช้" : ""}, เหมาะกับ ${b.suitable}, ความน่าดึงดูด ${b.attraction}x, แลก ${b.packSize} ชิ้น ราคา ${bPrice} Coins และ ${tokCost} Rare Tokens`
-              : `${b.name}, มีอยู่ ${qty} ชิ้น${isSelected ? ", กำลังใช้" : ""}, เหมาะกับ ${b.suitable}, ความน่าดึงดูด ${b.attraction}x, ซื้อ ${b.packSize} ชิ้น ราคา ${bPrice} Coins`
-          );
-          btn.addEventListener("click", () => {
-            if (p.coins >= bPrice && (tokCost <= 0 || p.tokens >= tokCost)) {
-              p.coins -= bPrice;
-              if (tokCost > 0) p.tokens -= tokCost;
-              p.baits[b.id] = (p.baits[b.id] || 0) + b.packSize;
-              GameState.save();
-              refreshBaitSelector();
-              AudioEngine.play("equipment/buy.mp3", "ui");
-              ScreenReader.announceResult(`ซื้อ${b.name} ${b.packSize} ชิ้น สำเร็จ`);
-              render();
-              openShop("baits");
-            }
-          });
-          card.appendChild(btn);
+          if (!b.mistveilOnly) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "btn btn-secondary";
+            btn.textContent =
+              tokCost > 0
+                ? `แลก ${b.packSize} ชิ้น (${bPrice} Coins + ${tokCost} Tokens)`
+                : `ซื้อ ${b.packSize} ชิ้น (${bPrice} Coins)`;
+            btn.disabled = p.coins < bPrice || (tokCost > 0 && p.tokens < tokCost);
+            btn.setAttribute(
+              "aria-label",
+              tokCost > 0
+                ? `${b.name}, มีอยู่ ${qty} ชิ้น${isSelected ? ", กำลังใช้" : ""}, เหมาะกับ ${b.suitable}, ความน่าดึงดูด ${b.attraction}x, แลก ${b.packSize} ชิ้น ราคา ${bPrice} Coins และ ${tokCost} Rare Tokens`
+                : `${b.name}, มีอยู่ ${qty} ชิ้น${isSelected ? ", กำลังใช้" : ""}, เหมาะกับ ${b.suitable}, ความน่าดึงดูด ${b.attraction}x, ซื้อ ${b.packSize} ชิ้น ราคา ${bPrice} Coins`
+            );
+            btn.addEventListener("click", () => {
+              if (p.coins >= bPrice && (tokCost <= 0 || p.tokens >= tokCost)) {
+                p.coins -= bPrice;
+                if (tokCost > 0) p.tokens -= tokCost;
+                p.baits[b.id] = (p.baits[b.id] || 0) + b.packSize;
+                GameState.save();
+                refreshBaitSelector();
+                AudioEngine.play("equipment/buy.mp3", "ui");
+                ScreenReader.announceResult(`ซื้อ${b.name} ${b.packSize} ชิ้น สำเร็จ`);
+                render();
+                openShop("baits");
+              }
+            });
+            card.appendChild(btn);
+          }
           body.appendChild(card);
         });
       } else if (activeTab === "rods") {
@@ -8191,6 +8280,9 @@ window.UI = (function () {
     if (window.PhoneCall && typeof PhoneCall.unlockSpeech === "function") {
       PhoneCall.unlockSpeech();
     }
+    if (window.AuntieGossip && typeof AuntieGossip.unlockSpeech === "function") {
+      AuntieGossip.unlockSpeech();
+    }
     const r = GameState.round;
     if (r.travelTimer > 0) return;
     AudioEngine.init();
@@ -8407,10 +8499,12 @@ window.UI = (function () {
       }, 1200);
       arriveTimer = setTimeout(() => {
         if (canvas.isConnected) {
-          const tryPhoneFirst = Math.random() < 0.5;
-          const hit = tryPhoneFirst
+          const rollPick = Math.random();
+          const hit = rollPick < 0.34
             ? (window.PhoneCall && typeof PhoneCall.maybeIntercept === "function" ? PhoneCall.maybeIntercept(() => openRestAndFood()) : (openRestAndFood(), false))
-            : (window.Gachapon && typeof Gachapon.maybeIntercept === "function" ? Gachapon.maybeIntercept(() => openRestAndFood()) : (openRestAndFood(), false));
+            : rollPick < 0.67
+              ? (window.Gachapon && typeof Gachapon.maybeIntercept === "function" ? Gachapon.maybeIntercept(() => openRestAndFood()) : (openRestAndFood(), false))
+              : (window.AuntieGossip && typeof AuntieGossip.maybeIntercept === "function" ? AuntieGossip.maybeIntercept(() => openRestAndFood()) : (openRestAndFood(), false));
           if (hit) {
             if (voiceTimer) clearTimeout(voiceTimer);
             stopWelcomeVoice();

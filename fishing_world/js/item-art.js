@@ -104,6 +104,57 @@ window.ItemArt = (function () {
         ctx.arc(cx + dx, cy - 2 + idx * 3, 2, 0, Math.PI * 2);
         ctx.fill();
       });
+    } else if (id === "emerald_abyss_lure") {
+      // เหยื่อมรกตทมิฬ: เหยื่อผลึกมรกตเข้มแกมดำพร้อมออร่าหมอกเขียว
+      const mg = ctx.createRadialGradient(cx, cy, 3, cx, cy, 22);
+      mg.addColorStop(0, "rgba(16, 185, 129, 0.92)");
+      mg.addColorStop(0.55, "rgba(6, 78, 59, 0.65)");
+      mg.addColorStop(1, "rgba(6, 78, 59, 0)");
+      ctx.fillStyle = mg;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#064e3b";
+      ctx.beginPath();
+      ctx.ellipse(cx - 2, cy, 13, 6.5, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#10b981";
+      ctx.beginPath();
+      ctx.moveTo(cx + 10, cy - 1);
+      ctx.lineTo(cx + 18, cy - 7);
+      ctx.lineTo(cx + 16, cy);
+      ctx.lineTo(cx + 18, cy + 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#a7f3d0";
+      ctx.beginPath();
+      ctx.arc(cx - 8, cy - 1.5, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (id === "thunder_dragon_lure") {
+      // เหยื่ออัสนีสมุทรพิชิตมังกร: เหยื่อมังกรฟ้าครามขลิบทองพร้อมประกายสายฟ้า
+      const tg = ctx.createRadialGradient(cx, cy, 4, cx, cy, 23);
+      tg.addColorStop(0, "rgba(56, 189, 248, 0.95)");
+      tg.addColorStop(0.55, "rgba(37, 99, 235, 0.55)");
+      tg.addColorStop(1, "rgba(30, 58, 138, 0)");
+      ctx.fillStyle = tg;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 23, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#1d4ed8";
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(cx - 1, cy, 14, 6.5, -0.12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = "#e0f2fe";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(cx - 15, cy - 10);
+      ctx.lineTo(cx - 6, cy - 3);
+      ctx.lineTo(cx - 9, cy + 3);
+      ctx.lineTo(cx + 2, cy - 6);
+      ctx.stroke();
     } else if (id === "eclipse_bait") {
       // เหยื่อสุริยคราส: อัญมณีสุริยันดับขอบเพลิงทอง + ตะขอทองคำเรืองแสง
       const corona = ctx.createRadialGradient(cx, cy, 4, cx, cy, 22);

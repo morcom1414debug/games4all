@@ -867,6 +867,14 @@ window.Gachapon = (function () {
 
   function maybeIntercept(onContinue) {
     if (active) return false;
+    if (window.PhoneCall && typeof PhoneCall.isActive === "function" && PhoneCall.isActive()) {
+      if (typeof onContinue === "function") onContinue();
+      return false;
+    }
+    if (window.AuntieGossip && typeof AuntieGossip.isActive === "function" && AuntieGossip.isActive()) {
+      if (typeof onContinue === "function") onContinue();
+      return false;
+    }
     dryVisits += 1;
     const hitChance = Math.random() < CHANCE_ON_VISIT;
     const hitPity = dryVisits >= nextPity;
