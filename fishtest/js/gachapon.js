@@ -4,7 +4,7 @@
  * - สอดแทรกตอนผู้เล่นเดินไปร้านค้าหรือจุดพักผ่อน (โอกาส 30% • การันตีทุก 4-5 ครั้งที่แวะ)
  * - หยอด 50 Coins / ครั้ง (หมุนได้ 1 ครั้งต่อการแวะ)
  * - กด Space / เขย่ามือถือ / กดปุ่ม เพื่อหมุนตู้ แล้วไข่หล่นและเปิดอัตโนมัติ
- * - ตารางรางวัลสมดุล: เกลือ 35% | x1 (50) 60.6% | x5 (250+1T) 3.2% | x10 (500+2T) 1.1% | x100 (5000+10T) 0.1% (Pity เกลือไม่เกิน 2 ครั้งติด)
+ * - ตารางรางวัลใหม่: เกลือ 18% | x1 (50) 32% | x5 (500+2T) 30% | x10 (1,500+5T) 15% | x100 (20,000+20T) 5% (Pity เกลือ≤2ติด, ไม่แตกใหญ่4ติด→การันตีx5+)
  * - System TTS เสียงคุณลุงร้านชำ: pitch = 0.85, rate = 1.12
  * - บทพูด Shuffle Bag ไม่ซ้ำชุด 10 แบบต่อจังหวะ (TH + EN ครบ)
  * - กันโกงผ่าน hasAuthorizedSpin() + GameState.spinGachapon()
@@ -55,7 +55,7 @@ window.Gachapon = (function () {
   const ASK_LINES_TH = [
     "แวะมาทางนี้พอดีเลยหลาน มาหมุนไข่นำโชคกับลุงสักลูกไหม แค่ 50 Coins เอง!",
     "ตู้ไข่ในตำนานของลุงพร้อมแล้วนะหลาน มีไข่ทองคำ x100 ซ่อนอยู่ด้วย!",
-    "ก่อนเข้าร้าน มาเสี่ยงดวงสักทีไหม เผื่อวันนี้จะได้ 5,000 Coins กลับบ้าน!",
+    "ก่อนเข้าร้าน มาเสี่ยงดวงสักทีไหม เผื่อวันนี้จะได้ 20,000 Coins กลับบ้าน!",
     "โอ๊ะ นักตกปลามาแล้ว! หยอด 50 Coins หมุนไข่ลุ้นโชคกับลุงหน่อยไหม?",
     "วันนี้อากาศดีเหมาะกับการหมุนไข่สุดๆ เลยนะหลาน ลองสักลูกไหมล่ะ?",
     "ไข่ลูกนี้ลุงแอบเขย่าดูแล้ว เสียงดังกริ๊งๆ น่าลุ้นมากเลยนะหลาน!",
@@ -67,7 +67,7 @@ window.Gachapon = (function () {
   const ASK_LINES_EN = [
     "Perfect timing! Wanna try Uncle's lucky capsule machine? Just 50 Coins!",
     "My legendary gachapon is loaded, kid! There's a golden x100 egg inside!",
-    "Before you head in, spin a capsule! You might walk out with 5,000 Coins!",
+    "Before you head in, spin a capsule! You might walk out with 20,000 Coins!",
     "Hey angler! Care to drop 50 Coins and test your luck with Uncle?",
     "Fine day for a lucky capsule spin! Ready to give the crank a turn?",
     "I shook this machine myself and heard something shiny rattling inside!",
@@ -128,40 +128,40 @@ window.Gachapon = (function () {
       "คืนทุนเป๊ะ 50 Coins! ดวงกำลังอุ่นเครื่องแล้วนะเนี่ย!"
     ],
     x5: [
-      "ว้าว แตก x5 เลยหลาน! รับไป 250 Coins แถม 1 Rare Token สุดคุ้ม!",
-      "โอ้โห มือขึ้นแล้วนะเนี่ย! ได้ 250 Coins กับ 1 Rare Token!",
-      "สุดยอด! ไข่ดีดแตกกระจาย x5 เอาไปเลย 250 Coins + 1 Token!",
-      "เฮงสุดๆ หลานเอ๊ย! ลุงยังอิจฉาเลย 250 Coins แถม Token ด้วย!",
-      "จังหวะนี้แหละ! ฟาด x5 ไปเต็มๆ 250 Coins พร้อม 1 Rare Token!",
-      "กรี๊ดในใจแทนเลย! 250 Coins กับอีก 1 Token คุ้มยิ่งกว่าคุ้ม!",
-      "ดวงดีจนตู้สั่น! รับรางวัล x5 250 Coins + 1 Rare Token ไปเลย!",
-      "ไม่ธรรมดาแล้วหลาน! x5 แตกเต็มๆ 250 Coins + 1 Token!",
-      "เยี่ยมมาก! ลุงขอแสดงความยินดีด้วย x5 ได้ 250 Coins + 1 Token!",
-      "ไข่ใบนี้มีของดีจริง! รับไปเลย 250 Coins และ 1 Rare Token!"
+      "ว้าว แตก x5 เลยหลาน! รับไป 500 Coins แถม 2 Rare Tokens สุดคุ้ม!",
+      "โอ้โห มือขึ้นแล้วนะเนี่ย! ได้ 500 Coins กับ 2 Rare Tokens!",
+      "สุดยอด! ไข่ดีดแตกกระจาย x5 เอาไปเลย 500 Coins + 2 Tokens!",
+      "เฮงสุดๆ หลานเอ๊ย! ลุงยังอิจฉาเลย 500 Coins แถม 2 Tokens ด้วย!",
+      "จังหวะนี้แหละ! ฟาด x5 ไปเต็มๆ 500 Coins พร้อม 2 Rare Tokens!",
+      "กรี๊ดในใจแทนเลย! 500 Coins กับอีก 2 Tokens คุ้มยิ่งกว่าคุ้ม!",
+      "ดวงดีจนตู้สั่น! รับรางวัล x5 500 Coins + 2 Rare Tokens ไปเลย!",
+      "ไม่ธรรมดาแล้วหลาน! x5 แตกเต็มๆ 500 Coins + 2 Tokens!",
+      "เยี่ยมมาก! ลุงขอแสดงความยินดีด้วย x5 ได้ 500 Coins + 2 Tokens!",
+      "ไข่ใบนี้มีของดีจริง! รับไปเลย 500 Coins และ 2 Rare Tokens!"
     ],
     x10: [
-      "โอ้โห x10 แตกสนั่นซอย! 500 Coins แถม 2 Rare Tokens เลยหลาน!",
-      "ลุงตาโตแล้ว! 500 Coins กับ 2 Rare Tokens หล่นมากองตรงหน้า!",
-      "สุดปังอลังการ! x10 แตกยับ รับไปเลย 500 Coins + 2 Tokens!",
-      "นี่มันมือเทพหมุนไข่ชัดๆ! ได้ 500 Coins แถม 2 Rare Tokens!",
-      "ตู้แทบพัง! x10 จัดหนัก 500 Coins พร้อม 2 Rare Tokens จ้า!",
-      "เฮงปังไม่ไหว! 500 Coins กับ 2 Token คุ้มสิบเท่าเลยหลาน!",
-      "วันนี้ต้องเลี้ยงลูกชิ้นแล้วมั้ง! x10 ได้ 500 Coins + 2 Tokens!",
-      "ช็อกทั้งร้านชำ! x10 แตกไปแล้ว 500 Coins + 2 Rare Tokens!",
-      "ดวงมาแรงแซงทางโค้ง! รับไปเต็มๆ 500 Coins และ 2 Tokens!",
-      "ของจริงไม่ต้องพูดเยอะ! x10 จัดให้ 500 Coins + 2 Rare Tokens!"
+      "โอ้โห x10 แตกสนั่นซอย! 1,500 Coins แถม 5 Rare Tokens เลยหลาน!",
+      "ลุงตาโตแล้ว! 1,500 Coins กับ 5 Rare Tokens หล่นมากองตรงหน้า!",
+      "สุดปังอลังการ! x10 แตกยับ รับไปเลย 1,500 Coins + 5 Tokens!",
+      "นี่มันมือเทพหมุนไข่ชัดๆ! ได้ 1,500 Coins แถม 5 Rare Tokens!",
+      "ตู้แทบพัง! x10 จัดหนัก 1,500 Coins พร้อม 5 Rare Tokens จ้า!",
+      "เฮงปังไม่ไหว! 1,500 Coins กับ 5 Tokens คุ้มสิบเท่าเลยหลาน!",
+      "วันนี้ต้องเลี้ยงลูกชิ้นแล้วมั้ง! x10 ได้ 1,500 Coins + 5 Tokens!",
+      "ช็อกทั้งร้านชำ! x10 แตกไปแล้ว 1,500 Coins + 5 Rare Tokens!",
+      "ดวงมาแรงแซงทางโค้ง! รับไปเต็มๆ 1,500 Coins และ 5 Tokens!",
+      "ของจริงไม่ต้องพูดเยอะ! x10 จัดให้ 1,500 Coins + 5 Rare Tokens!"
     ],
     x100: [
-      "กรี๊ดดด ไข่ทองคำ x100 แตกแล้ว!! 5,000 Coins แถม 10 Rare Tokens!!",
-      "ตำนานแห่งร้านชำ!! แจ็คพอต x100 รับไปเลย 5,000 Coins + 10 Tokens!!",
-      "ลุงจะเปนลม!! ไข่ทองคำออกมาจริง 5,000 Coins และ 10 Rare Tokens!!",
-      "รวยเละแล้วหลานเอ๊ย!! แจ็คพอต x100 แตก 5,000 Coins + 10 Tokens!!",
-      "ปรบมือทั้งคุ้งน้ำ!! ไข่ทองในรอบ 500 ลูก 5,000 Coins + 10 Tokens!!",
-      "โอย ลุงดีใจจนมือสั่น!! เอาไปเลย 5,000 Coins กับ 10 Rare Tokens!!",
-      "มหาเทพแห่งตู้หมุนไข่!! x100 ฟาดเรียบ 5,000 Coins + 10 Tokens!!",
-      "บันทึกไว้ในประวัติศาสตร์!! แตก x100 รับ 5,000 Coins + 10 Tokens!!",
-      "สุดยอดเกินต้าน!! ไข่ทองคำ x100 5,000 Coins แถม 10 Rare Tokens!!",
-      "ฉลองทั้งซอยไปเลย!! แจ็คพอต x100 5,000 Coins + 10 Rare Tokens!!"
+      "กรี๊ดดด ไข่ทองคำ x100 แตกแล้ว!! 20,000 Coins แถม 20 Rare Tokens!!",
+      "ตำนานแห่งร้านชำ!! แจ็คพอต x100 รับไปเลย 20,000 Coins + 20 Tokens!!",
+      "ลุงจะเปนลม!! ไข่ทองคำออกมาจริง 20,000 Coins และ 20 Rare Tokens!!",
+      "รวยเละแล้วหลานเอ๊ย!! แจ็คพอต x100 แตก 20,000 Coins + 20 Tokens!!",
+      "ปรบมือทั้งคุ้งน้ำ!! ไข่ทองในรอบ 500 ลูก 20,000 Coins + 20 Tokens!!",
+      "โอย ลุงดีใจจนมือสั่น!! เอาไปเลย 20,000 Coins กับ 20 Rare Tokens!!",
+      "มหาเทพแห่งตู้หมุนไข่!! x100 ฟาดเรียบ 20,000 Coins + 20 Tokens!!",
+      "บันทึกไว้ในประวัติศาสตร์!! แตก x100 รับ 20,000 Coins + 20 Tokens!!",
+      "สุดยอดเกินต้าน!! ไข่ทองคำ x100 20,000 Coins แถม 20 Rare Tokens!!",
+      "ฉลองทั้งซอยไปเลย!! แจ็คพอต x100 20,000 Coins + 20 Rare Tokens!!"
     ]
   };
 
@@ -191,40 +191,40 @@ window.Gachapon = (function () {
       "50 Coins back! Your luck is just warming up, kid!"
     ],
     x5: [
-      "Whoa, x5 winner! Take 250 Coins plus 1 Rare Token!",
-      "Nice roll! You pulled 250 Coins and 1 Rare Token!",
-      "Boom! x5 jackpot mini-win: 250 Coins + 1 Token!",
-      "Lucky angler! Even Uncle's jealous—250 Coins and a Token!",
-      "Right on cue! x5 payout: 250 Coins plus 1 Rare Token!",
-      "Sweet haul! 250 Coins and a shiny Token all from 50 Coins!",
-      "The machine's shaking! Enjoy 250 Coins + 1 Rare Token!",
-      "Awesome pull! x5 hits for 250 Coins + 1 Token!",
-      "Congrats kid! x5 reward: 250 Coins and 1 Rare Token!",
-      "That egg had the goods! 250 Coins plus 1 Rare Token!"
+      "Whoa, x5 winner! Take 500 Coins plus 2 Rare Tokens!",
+      "Nice roll! You pulled 500 Coins and 2 Rare Tokens!",
+      "Boom! x5 jackpot mini-win: 500 Coins + 2 Tokens!",
+      "Lucky angler! Even Uncle's jealous—500 Coins and 2 Tokens!",
+      "Right on cue! x5 payout: 500 Coins plus 2 Rare Tokens!",
+      "Sweet haul! 500 Coins and 2 shiny Tokens all from 50 Coins!",
+      "The machine's shaking! Enjoy 500 Coins + 2 Rare Tokens!",
+      "Awesome pull! x5 hits for 500 Coins + 2 Tokens!",
+      "Congrats kid! x5 reward: 500 Coins and 2 Rare Tokens!",
+      "That egg had the goods! 500 Coins plus 2 Rare Tokens!"
     ],
     x10: [
-      "WHOA, x10 MASSIVE WIN! 500 Coins plus 2 Rare Tokens!",
-      "Uncle's jaw just dropped! 500 Coins and 2 Rare Tokens!",
-      "Unbelievable! x10 win: 500 Coins + 2 Rare Tokens!",
-      "Pure gachapon mastery! 500 Coins and 2 shiny Tokens!",
-      "Almost broke the chute! x10 payout: 500 Coins + 2 Tokens!",
-      "Huge luck! 500 Coins and 2 Rare Tokens from one tiny coin!",
-      "Snacks on you today! x10 wins 500 Coins + 2 Tokens!",
-      "Shocked the whole shop! x10 delivers 500 Coins + 2 Tokens!",
-      "Blazing luck! Take home 500 Coins and 2 Rare Tokens!",
-      "Legit legendary pull! x10 gives 500 Coins + 2 Tokens!"
+      "WHOA, x10 MASSIVE WIN! 1,500 Coins plus 5 Rare Tokens!",
+      "Uncle's jaw just dropped! 1,500 Coins and 5 Rare Tokens!",
+      "Unbelievable! x10 win: 1,500 Coins + 5 Rare Tokens!",
+      "Pure gachapon mastery! 1,500 Coins and 5 shiny Tokens!",
+      "Almost broke the chute! x10 payout: 1,500 Coins + 5 Tokens!",
+      "Huge luck! 1,500 Coins and 5 Rare Tokens from one tiny coin!",
+      "Snacks on you today! x10 wins 1,500 Coins + 5 Tokens!",
+      "Shocked the whole shop! x10 delivers 1,500 Coins + 5 Tokens!",
+      "Blazing luck! Take home 1,500 Coins and 5 Rare Tokens!",
+      "Legit legendary pull! x10 gives 1,500 Coins + 5 Tokens!"
     ],
     x100: [
-      "OH MY GOODNESS!! GOLDEN x100 JACKPOT!! 5,000 Coins + 10 Rare Tokens!!",
-      "CORNER SHOP LEGEND!! x100 hits 5,000 Coins + 10 Tokens!!",
-      "Uncle might faint!! The golden egg is REAL: 5,000 Coins + 10 Tokens!!",
-      "RICH ANGLER ALERT!! x100 pays 5,000 Coins + 10 Rare Tokens!!",
-      "1-IN-500 MIRACLE!! Enjoy 5,000 Coins and 10 Rare Tokens!!",
-      "My hands are shaking!! 5,000 Coins + 10 Rare Tokens are yours!!",
-      "GACHAPON GOD MODE!! x100 wipes the board: 5,000 Coins + 10 Tokens!!",
-      "History made today!! x100 jackpot: 5,000 Coins + 10 Tokens!!",
-      "PURE GOLD!! x100 blasts out 5,000 Coins + 10 Rare Tokens!!",
-      "Throw a party by the river!! x100: 5,000 Coins + 10 Tokens!!"
+      "OH MY GOODNESS!! GOLDEN x100 JACKPOT!! 20,000 Coins + 20 Rare Tokens!!",
+      "CORNER SHOP LEGEND!! x100 hits 20,000 Coins + 20 Tokens!!",
+      "Uncle might faint!! The golden egg is REAL: 20,000 Coins + 20 Tokens!!",
+      "RICH ANGLER ALERT!! x100 pays 20,000 Coins + 20 Rare Tokens!!",
+      "1-IN-500 MIRACLE!! Enjoy 20,000 Coins and 20 Rare Tokens!!",
+      "My hands are shaking!! 20,000 Coins + 20 Rare Tokens are yours!!",
+      "GACHAPON GOD MODE!! x100 wipes the board: 20,000 Coins + 20 Tokens!!",
+      "History made today!! x100 jackpot: 20,000 Coins + 20 Tokens!!",
+      "PURE GOLD!! x100 blasts out 20,000 Coins + 20 Rare Tokens!!",
+      "Throw a party by the river!! x100: 20,000 Coins + 20 Tokens!!"
     ]
   };
 
@@ -867,6 +867,14 @@ window.Gachapon = (function () {
 
   function maybeIntercept(onContinue) {
     if (active) return false;
+    if (window.PhoneCall && typeof PhoneCall.isActive === "function" && PhoneCall.isActive()) {
+      if (typeof onContinue === "function") onContinue();
+      return false;
+    }
+    if (window.AuntieGossip && typeof AuntieGossip.isActive === "function" && AuntieGossip.isActive()) {
+      if (typeof onContinue === "function") onContinue();
+      return false;
+    }
     dryVisits += 1;
     const hitChance = Math.random() < CHANCE_ON_VISIT;
     const hitPity = dryVisits >= nextPity;

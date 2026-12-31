@@ -666,6 +666,10 @@ window.PhoneCall = (function () {
       if (typeof onContinue === "function") onContinue();
       return false;
     }
+    if (window.AuntieGossip && typeof AuntieGossip.isActive === "function" && AuntieGossip.isActive()) {
+      if (typeof onContinue === "function") onContinue();
+      return false;
+    }
     dryTrips += 1;
     const hitChance = Math.random() < CHANCE_ON_TRIP;
     const hitPity = dryTrips >= nextPity;

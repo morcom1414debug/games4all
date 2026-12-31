@@ -6,9 +6,9 @@
  * - เกิดเฉพาะด่านปกติ 1-8 หลังจับปลาชนะปกติ (ไม่ซ้อนกับตัวป่วน / ภัยพิบัติ / คนจร / รถเข็น / ปลาวอนขอ / แมวงอน)
  * - ความถี่: คูลดาวน์ 12 รอบ • โอกาส 10% • การันตี (Pity) 18-22 รอบ
  * - ของขวัญ:
- *   - Coins (60%): 80-250 Coins
- *   - เหยื่อพื้นฐาน (30%): 2-4 ชิ้น (ไม่รวม golden_bait / eclipse_bait)
- *   - Rare Tokens (10%): 1 Token
+ *   - Coins (60%): 800-2,500 Coins
+ *   - เหยื่อพื้นฐาน (25%): 10-20 ชิ้น (ไม่รวม golden_bait / eclipse_bait)
+ *   - Rare Tokens (15%): 3-6 Tokens
  * - ปุ่มเดียว: "รับของขวัญจากน้องแมว"
  * - เสียง System TTS น่ารักชัด: pitch = 1.3 (+30%), rate = 1.2 (ไม่ชนกับ SC)
  */
@@ -166,15 +166,15 @@ window.CatGift = (function () {
   function pickGiftPayload() {
     const r = Math.random();
     if (r < 0.60) {
-      const coins = 80 + Math.floor(Math.random() * 171); // 80-250 Coins
+      const coins = 800 + Math.floor(Math.random() * 1701); // 800-2500 Coins
       return { kind: "coins", coins, tokens: 0, baitId: null, baitQty: 0, baitNameTh: "", baitNameEn: "" };
     }
-    if (r < 0.90) {
+    if (r < 0.85) {
       const allBaits = window.FishingDB && Array.isArray(FishingDB.BAITS) ? FishingDB.BAITS : [];
       const basics = allBaits.filter((b) => b && b.id && !BANNED_BAITS.has(b.id));
       const picked = basics.length ? basics[Math.floor(Math.random() * basics.length)] : null;
       if (picked) {
-        const qty = 2 + Math.floor(Math.random() * 3); // 2-4
+        const qty = 10 + Math.floor(Math.random() * 11); // 10-20
         return {
           kind: "bait",
           coins: 0,
@@ -185,10 +185,11 @@ window.CatGift = (function () {
           baitNameEn: picked.nameEn || picked.name || "bait"
         };
       }
-      const fallbackCoins = 100 + Math.floor(Math.random() * 121);
+      const fallbackCoins = 1000 + Math.floor(Math.random() * 1201);
       return { kind: "coins", coins: fallbackCoins, tokens: 0, baitId: null, baitQty: 0, baitNameTh: "", baitNameEn: "" };
     }
-    return { kind: "token", coins: 0, tokens: 1, baitId: null, baitQty: 0, baitNameTh: "", baitNameEn: "" };
+    const tokens = 3 + Math.floor(Math.random() * 4); // 3-6 Tokens
+    return { kind: "token", coins: 0, tokens, baitId: null, baitQty: 0, baitNameTh: "", baitNameEn: "" };
   }
 
   function clearTimers() {
@@ -384,13 +385,13 @@ window.CatGift = (function () {
 
     const giftLabelTh =
       gift.kind === "token"
-        ? "1 Rare Token"
+        ? `${gift.tokens} Rare Tokens`
         : gift.kind === "bait"
         ? `${gift.baitNameTh} ${gift.baitQty} ชิ้น`
         : `${gift.coins.toLocaleString()} Coins`;
     const giftLabelEn =
       gift.kind === "token"
-        ? "1 Rare Token"
+        ? `${gift.tokens} Rare Tokens`
         : gift.kind === "bait"
         ? `${gift.baitQty} ${gift.baitNameEn}`
         : `${gift.coins.toLocaleString()} Coins`;

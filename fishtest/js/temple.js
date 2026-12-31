@@ -2,7 +2,7 @@ window.Temple = (function () {
   const MAX_DAILY_ROUNDS = 5;
   const TOTAL_SWINGS = 15;
   const WIN_THRESHOLD = 14;
-  const WIN_BONUS_COINS = 999;
+  const WIN_BONUS_COINS = 4999;
 
   // คาบเวลาแกว่ง 1 รอบ (มิลลิวินาที): ช้า -> กลาง -> เร็วขึ้นเล็กน้อย (ไม่เร็วเกินไป)
   const SWING_PERIODS_MS = [

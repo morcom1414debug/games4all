@@ -1,7 +1,7 @@
 window.Shrine = (function () {
   const MAX_DAILY_SHAKES = 8;
   const MULTI_STICK_CHANCE = 0.35;
-  const GREAT_BONUS_COINS = 999;
+  const GREAT_BONUS_COINS = 4999;
 
   let active = false;
   let isShaking = false;

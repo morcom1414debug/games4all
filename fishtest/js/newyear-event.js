@@ -126,8 +126,8 @@ window.NewYearEvent = (function () {
         id: "shrine",
         cur: Math.min(TARGETS.shrine, Math.max(0, Number(ev.shrineGreat) || 0)),
         target: TARGETS.shrine,
-        nameTh: "เขย่าเซียมซีศาลเจ้าได้ระดับดีมาก (999 Coins) 1 ครั้ง",
-        nameEn: "Draw a Great Fortune (999 Coins) at Shrine"
+        nameTh: "เขย่าเซียมซีศาลเจ้าได้ระดับดีมาก (4,999 Coins) 1 ครั้ง",
+        nameEn: "Draw a Great Fortune (4,999 Coins) at Shrine"
       }
     ];
     list.forEach((m) => {

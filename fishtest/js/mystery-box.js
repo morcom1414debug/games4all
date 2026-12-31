@@ -2,11 +2,11 @@
  * mystery-box.js
  * 🎁 ลานเขย่ากล่องเหมียวนำโชค (Lucky Meow Shake Booth)
  * มินิเกมที่พิเศษ (เข้าผ่านเมนู "ที่พิเศษ" เท่านั้น ไม่แทรกระหว่างเปลี่ยนจุดตกปลา)
- * ดัดแปลงจาก act1 เกมที่ 1: สัตว์ป่วน 18 ชนิด + แจ็คพอตน้องแมว 6 สายพันธุ์จากเกมตกปลา (999 Coins)
+ * ดัดแปลงจาก act1 เกมที่ 1: สัตว์ป่วน 18 ชนิด + แจ็คพอตน้องแมว 6 สายพันธุ์จากเกมตกปลา (4,999 Coins)
  */
 window.MysteryBox = (function () {
   const MAX_DAILY_SHAKES = 8;
-  const JACKPOT_COINS = 999;
+  const JACKPOT_COINS = 4999;
   const COOLDOWN_SEC = 8;
   const WELCOME_LOCK_SEC = 4;
   const CAT_WIN_CHANCE = 1 / 7; // ~14.3% ต่อครั้ง (เหมือน act1)

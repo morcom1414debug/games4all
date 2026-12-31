@@ -132,7 +132,7 @@ window.UI = (function () {
         if (m && m[1]) return m[1];
       }
     } catch (e) {}
-    return "20261228p";
+    return "20261231a";
   }
 
   const APP_VERSION = detectAppVersionFromScript();
@@ -185,6 +185,7 @@ window.UI = (function () {
     if (window.StreetVendors && typeof StreetVendors.isActive === "function" && StreetVendors.isActive()) return false;
     if (window.Gachapon && typeof Gachapon.isActive === "function" && Gachapon.isActive()) return false;
     if (window.PhoneCall && typeof PhoneCall.isActive === "function" && PhoneCall.isActive()) return false;
+    if (window.AuntieGossip && typeof AuntieGossip.isActive === "function" && AuntieGossip.isActive()) return false;
     if (awaitingDailyGate) return false;
     const backdrop = document.getElementById("modal-backdrop");
     if (backdrop && !backdrop.hidden) return false;
@@ -3002,6 +3003,9 @@ window.UI = (function () {
       if (window.MercyFish && typeof MercyFish.warmSpeech === "function") {
         MercyFish.warmSpeech();
       }
+      if (window.AiGuard && typeof AiGuard.init === "function") {
+        AiGuard.init();
+      }
 
       let useMotion = MotionControls.isMobileDevice() && GameState.profile.settings.motionEnabled;
 
@@ -4074,6 +4078,9 @@ window.UI = (function () {
     if (window.PhoneCall && typeof PhoneCall.unlockSpeech === "function") {
       PhoneCall.unlockSpeech();
     }
+    if (window.AuntieGossip && typeof AuntieGossip.unlockSpeech === "function") {
+      AuntieGossip.unlockSpeech();
+    }
     const r = GameState.round;
     if (r.travelTimer > 0) return;
     AudioEngine.init();
@@ -4271,10 +4278,12 @@ window.UI = (function () {
       }, 1200);
       arriveTimer = setTimeout(() => {
         if (canvas.isConnected) {
-          const tryPhoneFirst = Math.random() < 0.5;
-          const hit = tryPhoneFirst
+          const rollPick = Math.random();
+          const hit = rollPick < 0.34
             ? (window.PhoneCall && typeof PhoneCall.maybeIntercept === "function" ? PhoneCall.maybeIntercept(() => openShop()) : (openShop(), false))
-            : (window.Gachapon && typeof Gachapon.maybeIntercept === "function" ? Gachapon.maybeIntercept(() => openShop()) : (openShop(), false));
+            : rollPick < 0.67
+              ? (window.Gachapon && typeof Gachapon.maybeIntercept === "function" ? Gachapon.maybeIntercept(() => openShop()) : (openShop(), false))
+              : (window.AuntieGossip && typeof AuntieGossip.maybeIntercept === "function" ? AuntieGossip.maybeIntercept(() => openShop()) : (openShop(), false));
           if (hit) {
             if (voiceTimer) clearTimeout(voiceTimer);
             stopWelcomeVoice();
@@ -5648,8 +5657,8 @@ window.UI = (function () {
           : "🎁 ลานเขย่ากล่องเหมียวนำโชค (ทดสอบไม่จำกัด)"
         : mbQuota.wonToday
         ? isEnLang
-          ? "🎁 Lucky Meow Shake Booth (Won 999 Today!)"
-          : "🎁 ลานเขย่ากล่องเหมียวนำโชค (รับ 999 Coins แล้ววันนี้)"
+          ? "🎁 Lucky Meow Shake Booth (Won 4,999 Today!)"
+          : "🎁 ลานเขย่ากล่องเหมียวนำโชค (รับ 4,999 Coins แล้ววันนี้)"
         : isEnLang
         ? `🎁 Lucky Meow Shake Booth (${mbQuota.remaining}/8 left today)`
         : `🎁 ลานเขย่ากล่องเหมียวนำโชค (เหลือ ${mbQuota.remaining}/8 ครั้งวันนี้)`;
@@ -8188,6 +8197,9 @@ window.UI = (function () {
     if (window.PhoneCall && typeof PhoneCall.unlockSpeech === "function") {
       PhoneCall.unlockSpeech();
     }
+    if (window.AuntieGossip && typeof AuntieGossip.unlockSpeech === "function") {
+      AuntieGossip.unlockSpeech();
+    }
     const r = GameState.round;
     if (r.travelTimer > 0) return;
     AudioEngine.init();
@@ -8404,10 +8416,12 @@ window.UI = (function () {
       }, 1200);
       arriveTimer = setTimeout(() => {
         if (canvas.isConnected) {
-          const tryPhoneFirst = Math.random() < 0.5;
-          const hit = tryPhoneFirst
+          const rollPick = Math.random();
+          const hit = rollPick < 0.34
             ? (window.PhoneCall && typeof PhoneCall.maybeIntercept === "function" ? PhoneCall.maybeIntercept(() => openRestAndFood()) : (openRestAndFood(), false))
-            : (window.Gachapon && typeof Gachapon.maybeIntercept === "function" ? Gachapon.maybeIntercept(() => openRestAndFood()) : (openRestAndFood(), false));
+            : rollPick < 0.67
+              ? (window.Gachapon && typeof Gachapon.maybeIntercept === "function" ? Gachapon.maybeIntercept(() => openRestAndFood()) : (openRestAndFood(), false))
+              : (window.AuntieGossip && typeof AuntieGossip.maybeIntercept === "function" ? AuntieGossip.maybeIntercept(() => openRestAndFood()) : (openRestAndFood(), false));
           if (hit) {
             if (voiceTimer) clearTimeout(voiceTimer);
             stopWelcomeVoice();
@@ -9527,6 +9541,7 @@ window.UI = (function () {
       if (isAdminUser) {
         tabs.push(
           { id: "broadcast", label: "📢 ประกาศ" },
+          { id: "ai_suspects", label: "🤖 สงสัย AI / บอท" },
           { id: "banned", label: "🚫 บัญชีที่ถูกแบน" },
           { id: "status", label: "📊 สถานะระบบ" }
         );
@@ -9960,6 +9975,202 @@ window.UI = (function () {
           bCard.appendChild(delBBtn);
           body.appendChild(bCard);
         });
+        return;
+      }
+
+      if (activeTab === "ai_suspects" && isAdminUser) {
+        const topBar = document.createElement("div");
+        topBar.style.display = "flex";
+        topBar.style.justifyContent = "space-between";
+        topBar.style.alignItems = "center";
+        topBar.style.marginBottom = "0.6rem";
+        const note = document.createElement("small");
+        note.style.opacity = "0.85";
+        note.textContent = "เฉพาะแอดมิน (long1414 / ล้ง) • ไม่แบนอัตโนมัติ ผู้เล่นไม่รู้ตัว";
+        const refBtn = document.createElement("button");
+        refBtn.type = "button";
+        refBtn.className = "btn btn-secondary btn-sm";
+        refBtn.textContent = "รีเฟรช";
+        refBtn.addEventListener("click", () => {
+          AudioEngine.play("system/select.mp3", "ui", { volume: 0.6 });
+          openFriends("ai_suspects", searchQuery);
+        });
+        topBar.appendChild(note);
+        topBar.appendChild(refBtn);
+        body.appendChild(topBar);
+
+        const listWrap = document.createElement("div");
+        listWrap.innerHTML = `<p>กำลังโหลดรายชื่อสงสัยใช้ AI / บอท...</p>`;
+        body.appendChild(listWrap);
+
+        CloudAuth.adminListAiSuspects()
+          .then((allRows) => {
+            if (!listWrap.isConnected) return;
+            listWrap.innerHTML = "";
+            if (!allRows.length) {
+              const empty = document.createElement("div");
+              empty.className = "modal-card";
+              empty.innerHTML = `<div class="modal-card-info"><h3>ยังไม่มีข้อมูลกิจกรรมวันนี้</h3><p>ระบบจะบันทึกเมื่อผู้เล่นมีสัญญาณเสี่ยง ≥ 10 หรือจับปลาวันนี้ ≥ 15 ตัว</p></div>`;
+              listWrap.appendChild(empty);
+              return;
+            }
+
+            const suspects = allRows.filter((u) => (Number(u.riskScore) || 0) >= 10);
+            const activeOnly = allRows
+              .filter((u) => (Number(u.riskScore) || 0) < 10)
+              .sort((a, b) =>
+                (Number(b.catchCountToday) || 0) - (Number(a.catchCountToday) || 0) ||
+                (Number(b.activeMinutesToday) || 0) - (Number(a.activeMinutesToday) || 0)
+              )
+              .slice(0, 15);
+
+            const renderAiCard = (u, isSuspect) => {
+              const score = Math.max(0, Math.min(100, Number(u.riskScore) || 0));
+              const level = score >= 50 ? "สูง" : score >= 25 ? "เฝ้าระวัง" : score >= 10 ? "สังเกตการณ์" : "ปกติ";
+              const reasons = Array.isArray(u.recentReasons) && u.recentReasons.length
+                ? u.recentReasons.slice(0, 3).map((r) => escapeHtml(r.labelTh || r.labelEn || r.code)).join(" • ")
+                : (isSuspect ? "พบสัญญาณจังหวะผิดปกติ" : `จับปลาวันนี้ ${Number(u.catchCountToday) || 0} ตัว • เล่นสะสม ${Number(u.activeMinutesToday) || 0} นาที`);
+              const updatedStr = u.updatedAt ? new Date(u.updatedAt).toLocaleString("th-TH") : "-";
+              const warnedTag = u.warnedAt ? ` • เตือนแล้ว (${new Date(u.warnedAt).toLocaleTimeString("th-TH")})` : "";
+              const dayTag = u.dayKey ? ` • วัน: ${u.dayKey}` : "";
+
+              const card = document.createElement("div");
+              card.className = "modal-card";
+              card.style.flexDirection = "column";
+              card.style.alignItems = "stretch";
+              card.style.gap = "0.5rem";
+
+              const info = document.createElement("div");
+              info.className = "modal-card-info";
+              const heading = isSuspect
+                ? `${escapeHtml(u.username || u.userKey)} — ความเสี่ยง${level} (${score}/100)`
+                : `${escapeHtml(u.username || u.userKey)} — ${level} (${score}/100)`;
+              info.innerHTML = `<h3>${heading}</h3>
+                <p>${reasons}</p>
+                <p style="font-size:0.84rem;opacity:0.8;">อัปเดตล่าสุด: ${escapeHtml(updatedStr)}${escapeHtml(dayTag)}${escapeHtml(warnedTag)}</p>`;
+              card.appendChild(info);
+
+              const detailBox = document.createElement("div");
+              detailBox.hidden = isSuspect;
+              detailBox.style.fontSize = "0.85rem";
+              detailBox.style.padding = "0.5rem 0.7rem";
+              detailBox.style.borderRadius = "8px";
+              detailBox.style.background = "rgba(15,23,42,0.06)";
+              detailBox.innerHTML = `จับปลาวันนี้: <strong>${Number(u.catchCountToday) || 0}</strong> ตัว •
+                เล่นสะสม: <strong>${Number(u.activeMinutesToday) || 0}</strong> นาที •
+                ห่างเฉลี่ย/รอบ: <strong>${Number(u.avgCastGapSec) || 0}s</strong> (แกว่ง <strong>${Number(u.castGapStdSec) || 0}s</strong>)<br>
+                คลิกกลางปุ่มเป๊ะ: <strong>${Number(u.centerClickHits) || 0}</strong> •
+                เมาส์จุดน้อย: <strong>${Number(u.lowPointMoveHits) || 0}</strong> •
+                กด Modal เร็ว: <strong>${Number(u.modalFastTotal) || 0}</strong> ครั้ง •
+                เล่นต่อเนื่อง: <strong>${Number(u.sessionHours) || 0}</strong> ชม.`;
+              card.appendChild(detailBox);
+
+              const btnRow = document.createElement("div");
+              btnRow.style.display = "flex";
+              btnRow.style.flexWrap = "wrap";
+              btnRow.style.gap = "0.45rem";
+
+              const detailBtn = document.createElement("button");
+              detailBtn.type = "button";
+              detailBtn.className = "btn btn-secondary btn-sm";
+              detailBtn.textContent = "📋 ดูรายละเอียด";
+              detailBtn.addEventListener("click", () => {
+                detailBox.hidden = !detailBox.hidden;
+                AudioEngine.play("system/select.mp3", "ui", { volume: 0.55 });
+              });
+
+              const clearBtn = document.createElement("button");
+              clearBtn.type = "button";
+              clearBtn.className = "btn btn-secondary btn-sm";
+              clearBtn.textContent = "✅ ล้างธง (คนจริง)";
+              clearBtn.addEventListener("click", async () => {
+                clearBtn.disabled = true;
+                try {
+                  await CloudAuth.adminClearAiSuspect(u.userKey);
+                  AudioEngine.play("system/success.mp3", "ui");
+                  ScreenReader.announceResult(`ล้างธงของ ${u.username || u.userKey} เรียบร้อยแล้ว`);
+                  openFriends("ai_suspects", searchQuery);
+                } catch (err) {
+                  ScreenReader.announceAlert((err && err.message) || "ล้างธงไม่สำเร็จ");
+                  clearBtn.disabled = false;
+                }
+              });
+
+              const warnBtn = document.createElement("button");
+              warnBtn.type = "button";
+              warnBtn.className = "btn btn-secondary btn-sm";
+              warnBtn.textContent = "⚠️ ส่งคำเตือน";
+              warnBtn.addEventListener("click", async () => {
+                warnBtn.disabled = true;
+                try {
+                  await CloudAuth.adminWarnAiSuspect(u.userKey);
+                  AudioEngine.play("system/success.mp3", "ui");
+                  ScreenReader.announceResult(`ส่งคำเตือนถึง ${u.username || u.userKey} แล้ว`);
+                  openFriends("ai_suspects", searchQuery);
+                } catch (err) {
+                  ScreenReader.announceAlert((err && err.message) || "ส่งคำเตือนไม่สำเร็จ");
+                  warnBtn.disabled = false;
+                }
+              });
+
+              const banBtn = document.createElement("button");
+              banBtn.type = "button";
+              banBtn.className = "btn btn-primary btn-sm";
+              banBtn.textContent = "🚫 แบนบัญชี";
+              banBtn.addEventListener("click", async () => {
+                if (!window.confirm(`ยืนยันแบนบัญชี "${u.username || u.userKey}" ?`)) return;
+                banBtn.disabled = true;
+                try {
+                  await CloudAuth.adminDeleteUser(u.userKey);
+                  await CloudAuth.adminClearAiSuspect(u.userKey);
+                  AudioEngine.play("system/success.mp3", "ui");
+                  ScreenReader.announceResult(`แบนบัญชี ${u.username || u.userKey} และย้ายไปรายการถูกแบนแล้ว`);
+                  openFriends("banned", searchQuery);
+                } catch (err) {
+                  ScreenReader.announceAlert((err && err.message) || "แบนบัญชีไม่สำเร็จ");
+                  banBtn.disabled = false;
+                }
+              });
+
+              btnRow.appendChild(detailBtn);
+              btnRow.appendChild(clearBtn);
+              btnRow.appendChild(warnBtn);
+              btnRow.appendChild(banBtn);
+              card.appendChild(btnRow);
+              return card;
+            };
+
+            const sHeader = document.createElement("h3");
+            sHeader.style.margin = "0.25rem 0 0.45rem";
+            sHeader.textContent = `🚨 รายชื่อน่าสงสัย (${suspects.length})`;
+            listWrap.appendChild(sHeader);
+
+            if (!suspects.length) {
+              const emptyS = document.createElement("div");
+              emptyS.className = "modal-card";
+              emptyS.innerHTML = `<div class="modal-card-info"><p>ขณะนี้ยังไม่มีผู้เล่นที่มีคะแนนความเสี่ยง ≥ 10</p></div>`;
+              listWrap.appendChild(emptyS);
+            } else {
+              suspects.forEach((u) => listWrap.appendChild(renderAiCard(u, true)));
+            }
+
+            if (activeOnly.length) {
+              const aHeader = document.createElement("h3");
+              aHeader.style.margin = "0.9rem 0 0.45rem";
+              aHeader.textContent = `📊 ผู้เล่นที่เล่นหนักสุดวันนี้ (Top Active Today — ${activeOnly.length})`;
+              listWrap.appendChild(aHeader);
+              activeOnly.forEach((u) => listWrap.appendChild(renderAiCard(u, false)));
+            }
+          })
+          .catch((err) => {
+            if (!listWrap.isConnected) return;
+            const code = (err && (err.code || err.message)) || "unknown_error";
+            const isPerm = /PERMISSION_DENIED|permission/i.test(String(code));
+            const hint = isPerm
+              ? `<br><small style="opacity:0.9;">⚠️ Firebase Realtime Database Rules ยังไม่อนุญาตให้อ่าน/เขียน path <code>adminAlerts/aiSuspicion</code> กรุณาเพิ่มสิทธิ์ใน Firebase Rules</small>`
+              : "";
+            listWrap.innerHTML = `<p>ไม่สามารถโหลดรายชื่อสงสัย AI / บอทได้ (${escapeHtml(String(code))})${hint}</p>`;
+          });
         return;
       }
 
