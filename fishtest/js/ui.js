@@ -3118,6 +3118,7 @@ window.UI = (function () {
         return;
       }
       const curP = GameState.profile;
+      const leavingSpotId = curP.spotId || "dock";
       if (
         (curP.spotId === "emerald_abyss" || curP.spotId === "tempest_maelstrom" || curP.spotId === "eclipse_trench") &&
         (curP.activeSecretChartSpotId === curP.spotId || !getAbyssGateState(curP.spotId).canEnterByNormal)
@@ -3130,6 +3131,15 @@ window.UI = (function () {
         refreshSpotSelector();
       }
       exitFocusMode(false);
+      if (
+        window.MistveilMerchant &&
+        typeof MistveilMerchant.maybeTriggerOnBackToVillage === "function" &&
+        MistveilMerchant.maybeTriggerOnBackToVillage(leavingSpotId, () => {
+          showScreen("lobby");
+        })
+      ) {
+        return;
+      }
       const reduceMotion = !!(GameState.profile.settings && GameState.profile.settings.reduceMotion);
       if (reduceMotion) {
         AudioEngine.play("system/back.mp3", "ui");

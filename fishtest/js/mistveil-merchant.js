@@ -9,8 +9,9 @@
  * - บทพูดชวนซื้อ 4x4=16 แบบ, ขอบใจเมื่อซื้อ 20 แบบ, ให้กำลังใจเมื่อไม่ซื้อ 10 แบบ (TH/EN, Shuffle Bag ไม่ซ้ำ)
  */
 window.MistveilMerchant = (function () {
-  const ENCOUNTER_CHANCE = 0.22;
+  const ENCOUNTER_CHANCE = 0.16;
   const PITY_AFTER_MISSES = 6;
+  const BOSS_SPOTS = new Set(["emerald_abyss", "tempest_maelstrom", "eclipse_trench"]);
   const INTRO_DURATION_MS = 2300;
   const VOICE_PITCH_MIN = 0.65;
   const VOICE_PITCH_MAX = 0.75;
@@ -187,6 +188,7 @@ window.MistveilMerchant = (function () {
   let overlayEl = null;
   let rafId = 0;
   let timers = [];
+  let seenOnCurrentTrip = false;
 
   function isEn() {
     return window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
@@ -714,8 +716,8 @@ window.MistveilMerchant = (function () {
     };
     rafId = requestAnimationFrame(tick);
 
-    // Announce banner via aria-live + subtle mysterious intro SFX
-    announce(txt(`${BANNER_TEXT.th} — ${ARIA_SHORT.th}`, `${BANNER_TEXT.en} — ${ARIA_SHORT.en}`), true);
+    // Announce concise banner via aria-live (polite when sound is on so it doesn't cut over TTS) + subtle intro SFX
+    announce(txt(BANNER_TEXT.th, BANNER_TEXT.en), !soundEnabled());
     playSfx("mystery/shake.mp3", 0.72, () => {
       timers.push(setTimeout(() => playSfx("gachapon/sfx_dingdong.mp3", 0.55), 140));
     });
@@ -751,17 +753,28 @@ window.MistveilMerchant = (function () {
       const reply = txt(replyObj.th, replyObj.en);
       speech.textContent = `“${reply}”`;
       if (item.type === "instant_buff") {
-        announce(
-          txt(`ซื้อและดื่ม${itemName}แล้ว กัน HP ลด ${item.shieldCharges} ครั้ง! ${reply}`, `Bought & drank ${itemName}! HP shielded for ${item.shieldCharges} pulls. ${reply}`),
-          true
+        const msg = txt(
+          `ซื้อและดื่ม${itemName}แล้ว กัน HP ลด ${item.shieldCharges} ครั้ง! ${reply}`,
+          `Bought & drank ${itemName}! HP shielded for ${item.shieldCharges} pulls. ${reply}`
         );
+        if (!soundEnabled()) {
+          announce(msg, true);
+          timers.push(setTimeout(finishAndClose, 2600));
+        } else {
+          speakMistveil(reply, () => timers.push(setTimeout(finishAndClose, 450)));
+        }
       } else {
-        announce(
-          txt(`ซื้อ${itemName} ${qty} ชิ้นแล้ว เข้ากระเป๋าเหยื่อเรียบร้อย! ${reply}`, `Bought ${qty} ${itemName}! Added to your baits. ${reply}`),
-          true
+        const msg = txt(
+          `ซื้อ${itemName} ${qty} ชิ้นแล้ว เข้ากระเป๋าเหยื่อเรียบร้อย! ${reply}`,
+          `Bought ${qty} ${itemName}! Added to your baits. ${reply}`
         );
+        if (!soundEnabled()) {
+          announce(msg, true);
+          timers.push(setTimeout(finishAndClose, 2600));
+        } else {
+          speakMistveil(reply, () => timers.push(setTimeout(finishAndClose, 450)));
+        }
       }
-      speakMistveil(reply, () => timers.push(setTimeout(finishAndClose, 450)));
     };
 
     const handleDecline = () => {
@@ -774,8 +787,12 @@ window.MistveilMerchant = (function () {
       const replyObj = drawLineFromBag("onDecline", DECLINE_LINES);
       const reply = txt(replyObj.th, replyObj.en);
       speech.textContent = `“${reply}”`;
-      announce(reply, false);
-      speakMistveil(reply, () => timers.push(setTimeout(finishAndClose, 400)));
+      if (!soundEnabled()) {
+        announce(reply, false);
+        timers.push(setTimeout(finishAndClose, 2200));
+      } else {
+        speakMistveil(reply, () => timers.push(setTimeout(finishAndClose, 400)));
+      }
     };
 
     const maxBuyable = getMaxBuyable(item);
@@ -848,6 +865,39 @@ window.MistveilMerchant = (function () {
   function maybeTriggerOnGoFishing(onContinue) {
     if (active) return false;
     if (window.GameState && GameState.round && GameState.round.duel) return false;
+    seenOnCurrentTrip = false;
+    const st = ensureState();
+    const hitPity = st.missStreak >= PITY_AFTER_MISSES;
+    const appeared = hitPity || Math.random() < ENCOUNTER_CHANCE;
+
+    if (!appeared) {
+      st.missStreak += 1;
+      if (window.GameState && typeof GameState.save === "function") GameState.save();
+      return false;
+    }
+
+    const item = pickSmartOffer();
+    if (!item) return false;
+
+    st.missStreak = 0;
+    seenOnCurrentTrip = true;
+    if (window.GameState && typeof GameState.save === "function") GameState.save();
+    openEncounter(item, onContinue);
+    return true;
+  }
+
+  /**
+   * Called from "กลับหมู่บ้าน" (btn-back-prep).
+   * Strictly BLOCKED when leaving boss stages 9, 10, 11 or duels, and skipped if already met on the way in.
+   */
+  function maybeTriggerOnBackToVillage(originSpotId, onContinue) {
+    const wasSeenGoing = seenOnCurrentTrip;
+    seenOnCurrentTrip = false;
+    if (active || wasSeenGoing) return false;
+    if (window.GameState && GameState.round && GameState.round.duel) return false;
+    const spot = String(originSpotId || (window.GameState && GameState.profile && GameState.profile.spotId) || "");
+    if (!spot || BOSS_SPOTS.has(spot)) return false;
+
     const st = ensureState();
     const hitPity = st.missStreak >= PITY_AFTER_MISSES;
     const appeared = hitPity || Math.random() < ENCOUNTER_CHANCE;
@@ -874,6 +924,7 @@ window.MistveilMerchant = (function () {
     getCatalog,
     getCatalogItem,
     getBannerText: () => txt(BANNER_TEXT.th, BANNER_TEXT.en),
-    maybeTriggerOnGoFishing
+    maybeTriggerOnGoFishing,
+    maybeTriggerOnBackToVillage
   };
 })();
