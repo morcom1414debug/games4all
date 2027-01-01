@@ -4815,6 +4815,16 @@ window.UI = (function () {
         pBtn.textContent = hasPistol
           ? (isEnPierTok ? "Owned & Equipped" : "มีแล้ว (สวมใส่อัตโนมัติ)")
           : (isEnPierTok ? "Buy (99,999 Coins + 99 Tokens)" : "ซื้อ (99,999 Coins + 99 Tokens)");
+        pBtn.setAttribute(
+          "aria-label",
+          hasPistol
+            ? (isEnPierTok
+                ? "Phantom Pier Pistol owned and auto-equipped (for Stage 10.5)"
+                : "ปืนพกพยัคฆ์พิฆาตผี มีแล้วและสวมใส่อัตโนมัติ (ใช้ฝ่าซอมบี้ด่าน 10.5)")
+            : (isEnPierTok
+                ? "Buy Phantom Pier Pistol (auto-equipped for Stage 10.5 Crimson Moon Ghost Pier, max 1 per player) for 99,999 Coins and 99 Rare Tokens"
+                : "ซื้อ ปืนพกพยัคฆ์พิฆาตผี (อาวุธฝ่าซอมบี้ด่าน 10.5 ท่าเรือร้างจันทราโลหิต, สวมใส่อัตโนมัติ, ซื้อได้ 1 กระบอกต่อคน) ราคา 99,999 Coins และ 99 Rare Tokens")
+        );
         pBtn.disabled = hasPistol || p.coins < 99999 || p.tokens < 99;
         pBtn.addEventListener("click", () => {
           const res = GameState.purchasePierPistol ? GameState.purchasePierPistol() : { ok: false };
@@ -5325,6 +5335,28 @@ window.UI = (function () {
               : ps.canEnter
               ? (isEnP ? "Enter Pier (8 Zombie Waves)" : "บุกท่าเรือ (ซอมบี้ 8 ระลอก)")
               : (isEnP ? "Locked" : "ยังไม่ครบเงื่อนไข");
+            pBtn.setAttribute(
+              "aria-label",
+              isHere
+                ? (isEnP
+                    ? "Crimson Moon Ghost Pier (Stage 10.5) — You are already here"
+                    : "ท่าเรือร้างจันทราโลหิต (ด่าน 10.5) — อยู่จุดนี้แล้ว")
+                : ps.canEnter
+                ? (isEnP
+                    ? `Enter Crimson Moon Ghost Pier (Stage 10.5), 8 zombie waves to Moonshadow Giant Ray, attempts left ${ps.attemptsLeft} of 3, warning: 3 line breaks lose 60% coins and 30% tokens`
+                    : `บุกท่าเรือร้างจันทราโลหิต (ด่าน 10.5) ฝ่าซอมบี้ 8 ระลอกพบบอสพญากระเบนเงาจันทรา, เหลือสิทธิ์ ${ps.attemptsLeft} จาก 3 ครั้งวันนี้, เตือนสายขาดครบ 3 ครั้งเสีย 60% Coins และ 30% Tokens`)
+                : ps.clearedToday
+                ? (isEnP
+                    ? "Crimson Moon Ghost Pier (Stage 10.5) — Boss cleared today, returns tomorrow at 06:00"
+                    : "ท่าเรือร้างจันทราโลหิต (ด่าน 10.5) — ปราบบอสสำเร็จแล้ววันนี้ กลับมาใหม่พรุ่งนี้ 06:00 น.")
+                : ps.lockedToday
+                ? (isEnP
+                    ? "Crimson Moon Ghost Pier (Stage 10.5) — Locked today after 3 line breaks, returns tomorrow at 06:00"
+                    : "ท่าเรือร้างจันทราโลหิต (ด่าน 10.5) — ถูกล็อกวันนี้เพราะสายเบ็ดขาดครบ 3 ครั้ง กลับมาใหม่พรุ่งนี้ 06:00 น.")
+                : (isEnP
+                    ? `Crimson Moon Ghost Pier (Stage 10.5) — Locked, missing: ${pMiss.join(", ")}`
+                    : `ท่าเรือร้างจันทราโลหิต (ด่าน 10.5) — ยังไม่ครบเงื่อนไข ขาด: ${pMiss.join(", ")}`)
+            );
             pBtn.addEventListener("click", () => {
               if (window.CrimsonMoonPier && typeof CrimsonMoonPier.openEntry === "function") {
                 closeModal(false);
