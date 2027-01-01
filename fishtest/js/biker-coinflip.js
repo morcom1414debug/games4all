@@ -9,9 +9,9 @@
  * - บทพูด TH/EN ครบ: ชวนท้า 10 แบบ, ชนะ 10 แบบ, แพ้/ขิง 10 แบบ (Shuffle Bag ไม่ซ้ำ)
  */
 window.BikerCoinFlip = (function () {
-  const BOSS_SPOTS = new Set(["emerald_abyss", "tempest_maelstrom", "eclipse_trench"]);
+  const BOSS_SPOTS = new Set(["emerald_abyss", "tempest_maelstrom", "crimson_moon_pier", "eclipse_trench"]);
   const INTRO_DURATION_MS = 3250;
-  const COIN_SPIN_MS = 1250;
+  const COIN_SPIN_MS = 1700;
   const EXIT_DURATION_MS = 2450;
   const TTS_RATE = 1.26;
   const TTS_PITCH = 1.04;
@@ -117,15 +117,15 @@ window.BikerCoinFlip = (function () {
   }
 
   function playMotoArrive() {
-    playBikerSfx("biker/biker_arrive.mp3", 0.92);
+    playBikerSfx("biker/biker_arrive.mp3", 1.0);
   }
 
   function playMotoLeave() {
-    playBikerSfx("biker/biker_leave.mp3", 0.92);
+    playBikerSfx("biker/biker_leave.mp3", 1.0);
   }
 
   function playCoinFlipSfx() {
-    playBikerSfx("biker/biker_coin_flip.mp3", 0.92);
+    playBikerSfx("biker/biker_coin_flip.mp3", 1.0);
   }
 
   function ensureState() {
@@ -545,13 +545,17 @@ window.BikerCoinFlip = (function () {
         prizeNote.textContent = outcomeBanner;
         speech.textContent = `“${spokenLine}”`;
 
-        playBikerSfx(res.won ? "biker/biker_coin_win.mp3" : "mystery/boing.mp3", res.won ? 0.92 : 0.85);
+        playBikerSfx(res.won ? "biker/biker_coin_win.mp3" : "mystery/boing.mp3", res.won ? 0.95 : 0.9);
 
         if (!soundEnabled()) {
           announce(`${outcomeBanner} ${spokenLine}`, true);
           timers.push(setTimeout(zoomOutAndFinish, 2200));
         } else {
-          speakBiker(spokenLine, () => timers.push(setTimeout(zoomOutAndFinish, 320)));
+          // Small beat so players hear the win/lose SFX clearly before Rider #99 speaks
+          timers.push(setTimeout(() => {
+            if (!active) return;
+            speakBiker(spokenLine, () => timers.push(setTimeout(zoomOutAndFinish, 320)));
+          }, 420));
         }
       }, COIN_SPIN_MS));
     };

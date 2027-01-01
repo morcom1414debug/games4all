@@ -188,6 +188,7 @@ window.UI = (function () {
     if (window.AuntieGossip && typeof AuntieGossip.isActive === "function" && AuntieGossip.isActive()) return false;
     if (window.MistveilMerchant && typeof MistveilMerchant.isActive === "function" && MistveilMerchant.isActive()) return false;
     if (window.BikerCoinFlip && typeof BikerCoinFlip.isActive === "function" && BikerCoinFlip.isActive()) return false;
+    if (window.CrimsonMoonPier && typeof CrimsonMoonPier.isActive === "function" && CrimsonMoonPier.isActive()) return false;
     if (awaitingDailyGate) return false;
     const backdrop = document.getElementById("modal-backdrop");
     if (backdrop && !backdrop.hidden) return false;
@@ -3158,6 +3159,7 @@ window.UI = (function () {
       const isBossReturn =
         leavingSpotId === "emerald_abyss" ||
         leavingSpotId === "tempest_maelstrom" ||
+        leavingSpotId === "crimson_moon_pier" ||
         leavingSpotId === "eclipse_trench";
       if (!alreadySeenTrip && !isBossReturn) {
         const hitBikerBack =
@@ -4680,6 +4682,7 @@ window.UI = (function () {
                 p.coins -= bPrice;
                 if (tokCost > 0) p.tokens -= tokCost;
                 p.baits[b.id] = (p.baits[b.id] || 0) + b.packSize;
+                if (window.AiGuard && typeof AiGuard.recordShopBuy === "function") AiGuard.recordShopBuy();
                 GameState.save();
                 refreshBaitSelector();
                 AudioEngine.play("equipment/buy.mp3", "ui");
@@ -4780,6 +4783,7 @@ window.UI = (function () {
             if (p.coins < sPrice) return;
             p.coins -= sPrice;
             p.supplies[sup.id] = (p.supplies[sup.id] || 0) + 1;
+            if (window.AiGuard && typeof AiGuard.recordShopBuy === "function") AiGuard.recordShopBuy();
             GameState.save();
             AudioEngine.play("equipment/buy.mp3", "ui");
             ScreenReader.announceResult(`ซื้อ${sup.name} 1 ชิ้น สำเร็จ`);
@@ -4790,6 +4794,44 @@ window.UI = (function () {
           body.appendChild(card);
         });
       } else if (activeTab === "tokens") {
+        // ปืนพกพยัคฆ์พิฆาตผี (อาวุธประจำด่าน 10.5 — ซื้อได้ 1 กระบอกต่อคน)
+        const isEnPierTok = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+        const hasPistol = !!p.ownedPierPistol;
+        const pCard = document.createElement("div");
+        pCard.className = "modal-card";
+        if (window.ItemArt && typeof ItemArt.createPierPistolCanvas === "function") {
+          pCard.appendChild(ItemArt.createPierPistolCanvas(64, 52));
+        }
+        const pInfo = document.createElement("div");
+        pInfo.className = "modal-card-info";
+        pInfo.setAttribute("aria-hidden", "true");
+        pInfo.innerHTML = isEnPierTok
+          ? `<h3>Phantom Pier Pistol ${hasPistol ? "[Equipped]" : ""}</h3><p>Auto-equipped for Crimson Moon Ghost Pier (Stage 10.5) | Max 1 per player | 99,999 Coins + 99 Rare Tokens</p>`
+          : `<h3>ปืนพกพยัคฆ์พิฆาตผี ${hasPistol ? "[สวมใส่แล้ว]" : ""}</h3><p>ใช้สำหรับฝ่าซอมบี้ด่าน 10.5 (ท่าเรือร้างจันทราโลหิต) อัตโนมัติ | ซื้อได้ 1 กระบอก/คน | 99,999 Coins + 99 Rare Tokens</p>`;
+        pCard.appendChild(pInfo);
+        const pBtn = document.createElement("button");
+        pBtn.type = "button";
+        pBtn.className = hasPistol ? "btn btn-secondary" : "btn btn-primary";
+        pBtn.textContent = hasPistol
+          ? (isEnPierTok ? "Owned & Equipped" : "มีแล้ว (สวมใส่อัตโนมัติ)")
+          : (isEnPierTok ? "Buy (99,999 Coins + 99 Tokens)" : "ซื้อ (99,999 Coins + 99 Tokens)");
+        pBtn.disabled = hasPistol || p.coins < 99999 || p.tokens < 99;
+        pBtn.addEventListener("click", () => {
+          const res = GameState.purchasePierPistol ? GameState.purchasePierPistol() : { ok: false };
+          if (res && res.ok) {
+            AudioEngine.play("equipment/buy.mp3", "ui");
+            ScreenReader.announceResult(
+              isEnPierTok
+                ? "Purchased & auto-equipped Phantom Pier Pistol!"
+                : "ซื้อและสวมใส่ปืนพกพยัคฆ์พิฆาตผีอัตโนมัติสำเร็จ!"
+            );
+            render();
+            openShop("tokens");
+          }
+        });
+        pCard.appendChild(pBtn);
+        body.appendChild(pCard);
+
         // แลกเหยื่อทองคำด้วย Rare Tokens
         const golden = FishingDB.getBait("golden_bait");
         const gQty = p.baits.golden_bait || 0;
@@ -5250,6 +5292,64 @@ window.UI = (function () {
       FishingDB.SPOTS.forEach((sp) => {
         const isHere = sp.id === currentId;
         if (sp.secret) {
+          if (sp.id === "crimson_moon_pier") {
+            const isEnP = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+            const ps = GameState.getPierStatus ? GameState.getPierStatus() : { canEnter: false, attemptsLeft: 0 };
+            const pCard = document.createElement("div");
+            pCard.className = "modal-card";
+            const pMiss = [];
+            if (!ps.hasCat) pMiss.push(isEnP ? "Partner Cat" : "แมวคู่หู");
+            if (!ps.hasBoss) pMiss.push(isEnP ? "Boss 9/10/11" : "บอส 9/10/11");
+            if (!ps.hasPistol) pMiss.push(isEnP ? "Phantom Pier Pistol" : "ปืนพกพยัคฆ์พิฆาตผี");
+            if (!ps.hasLure) pMiss.push(isEnP ? "Crimson Moon Lure" : "เหยื่อจันทราทมิฬ");
+            pCard.innerHTML = `<div class="modal-card-info" aria-hidden="true">
+              <h3>${isEnP ? "🌕 Crimson Moon Ghost Pier (Stage 10.5)" : sp.name}</h3>
+              <p>${
+                ps.canEnter
+                  ? (isEnP
+                    ? `Boss: Moonshadow Giant Ray | Zombie Attempts Left: ${ps.attemptsLeft}/3 | 3 line breaks: -60% Coins & -30% Tokens`
+                    : `บอส: พญากระเบนเงาจันทรา | สิทธิ์ลุยซอมบี้วันนี้: ${ps.attemptsLeft}/3 | สายขาด 3 ครั้ง: -60% Coins & -30% Tokens`)
+                  : ps.clearedToday
+                  ? (isEnP ? "Cleared today — returns tomorrow at 06:00" : "ปราบบอสสำเร็จแล้ววันนี้ — กลับมาใหม่พรุ่งนี้ 06:00 น.")
+                  : ps.lockedToday
+                  ? (isEnP ? "Locked today (3 line breaks) — 06:00" : "ถูกล็อกวันนี้ (สายขาดครบ 3 ครั้ง) — 06:00 น.")
+                  : (isEnP ? `Missing: ${pMiss.join(", ")}` : `ขาดเงื่อนไข: ${pMiss.join(", ")}`)
+              }</p>
+            </div>`;
+            const pBtn = document.createElement("button");
+            pBtn.type = "button";
+            pBtn.className = ps.canEnter && !isHere ? "btn btn-primary" : "btn btn-secondary";
+            pBtn.disabled = isHere;
+            pBtn.textContent = isHere
+              ? (isEnP ? "Already Here" : "อยู่จุดนี้แล้ว")
+              : ps.canEnter
+              ? (isEnP ? "Enter Pier (8 Zombie Waves)" : "บุกท่าเรือ (ซอมบี้ 8 ระลอก)")
+              : (isEnP ? "Locked" : "ยังไม่ครบเงื่อนไข");
+            pBtn.addEventListener("click", () => {
+              if (window.CrimsonMoonPier && typeof CrimsonMoonPier.openEntry === "function") {
+                closeModal(false);
+                CrimsonMoonPier.openEntry(
+                  () => {
+                    refreshBaitSelector();
+                    refreshSpotSelector();
+                    showScreen("fishing", false);
+                    FishAI.populateSpot();
+                    AudioEngine.setBgmForContext();
+                    AudioEngine.updateEnvironmentByTime();
+                    render();
+                    enterFocusMode(true);
+                  },
+                  () => {
+                    showScreen("lobby");
+                    render();
+                  }
+                );
+              }
+            });
+            pCard.appendChild(pBtn);
+            body.appendChild(pCard);
+            return;
+          }
           const gate = getAbyssGateState(sp.id);
           const isEclipse = sp.id === "eclipse_trench";
           if (isEclipse) {
@@ -11274,8 +11374,8 @@ window.UI = (function () {
         label: isEnLb ? "Boss Slayers" : "ปราบบอส",
         metricLabel: (u) =>
           isEnLb
-            ? `Bosses: ${u.bossCount || 0} (9: ${u.boss9Count || 0} | 10: ${u.boss10Count || 0} | 11: ${u.boss11Count || 0})`
-            : `ปราบบอส ${u.bossCount || 0} ตัว (มรกต: ${u.boss9Count || 0} | วารี: ${u.boss10Count || 0} | สุริยัน: ${u.boss11Count || 0})`
+            ? `Bosses: ${u.bossCount || 0} (9: ${u.boss9Count || 0} | 10: ${u.boss10Count || 0} | 10.5: ${u.boss105Count || 0} | 11: ${u.boss11Count || 0})`
+            : `ปราบบอส ${u.bossCount || 0} ตัว (มรกต: ${u.boss9Count || 0} | วารี: ${u.boss10Count || 0} | กระเบน: ${u.boss105Count || 0} | สุริยัน: ${u.boss11Count || 0})`
       }
     ];
     const activeCat = categories.find((c) => c.id === category) || categories[0];

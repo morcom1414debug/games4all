@@ -523,6 +523,87 @@ window.GameMain = (function () {
         ctx.stroke();
         ctx.restore();
       }
+    } else if (spotId === "crimson_moon_pier") {
+      // ท่าเรือร้างจันทราโลหิต: ท้องฟ้าแดงโลหิต + ดวงจันทร์แดงยักษ์ + เสาไม้ท่าเรือผุพัง + โคมวิญญาณ + หมอกหลอน
+      const skyG = ctx.createLinearGradient(0, 0, 0, horY);
+      skyG.addColorStop(0, "#090d16");
+      skyG.addColorStop(0.5, "#4c0519");
+      skyG.addColorStop(1, "#1e1b4b");
+      ctx.fillStyle = skyG;
+      ctx.fillRect(0, 0, w, horY);
+
+      // ดวงจันทร์สีเลือดขนาดยักษ์ตรงกลาง
+      const mx = w * 0.5 + pMid * 0.3;
+      const my = horY * 0.44;
+      const moonHalo = ctx.createRadialGradient(mx, my, 12, mx, my, 118);
+      moonHalo.addColorStop(0, "rgba(251, 113, 133, 0.92)");
+      moonHalo.addColorStop(0.45, "rgba(190, 18, 60, 0.42)");
+      moonHalo.addColorStop(1, "rgba(15, 23, 42, 0)");
+      ctx.fillStyle = moonHalo;
+      ctx.beginPath();
+      ctx.arc(mx, my, 118, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fda4af";
+      ctx.beginPath();
+      ctx.arc(mx, my, 42, 0, Math.PI * 2);
+      ctx.fill();
+
+      // แสงสายฟ้าสีแดงแวบเบาๆ เป็นจังหวะ
+      if (!reduceMotion && Math.sin(wavePhase * 0.95) > 0.96) {
+        ctx.fillStyle = "rgba(254, 205, 211, 0.22)";
+        ctx.fillRect(0, 0, w, horY);
+      }
+
+      // เงาภูเขา/ซากโกดังท่าร้างฝั่งไกล
+      ctx.fillStyle = "#0b0f1c";
+      ctx.beginPath();
+      ctx.moveTo(0, horY);
+      ctx.lineTo(w * 0.12, horY - 34);
+      ctx.lineTo(w * 0.24, horY - 34);
+      ctx.lineTo(w * 0.28, horY - 12);
+      ctx.lineTo(w * 0.72, horY - 10);
+      ctx.lineTo(w * 0.76, horY - 40);
+      ctx.lineTo(w * 0.88, horY - 28);
+      ctx.lineTo(w, horY - 46);
+      ctx.lineTo(w, horY);
+      ctx.closePath();
+      ctx.fill();
+
+      // เสาไม้ท่าเรือผุพัง + โคมวิญญาณสีแดง-ทอง
+      [0.14, 0.30, 0.70, 0.86].forEach((xr, idx) => {
+        const px = w * xr + pMid * 0.55;
+        const ph = 46 + (idx % 2) * 18;
+        ctx.fillStyle = "#1c1917";
+        ctx.fillRect(px - 6, horY - ph, 12, ph + 8);
+        // โคมวิญญาณเรืองแสง
+        if (idx === 1 || idx === 2) {
+          const ly = horY - ph + 10 + (reduceMotion ? 0 : Math.sin(wavePhase * 2.2 + idx) * 2);
+          const lg = ctx.createRadialGradient(px, ly, 2, px, ly, 20);
+          lg.addColorStop(0, "rgba(253, 224, 71, 0.92)");
+          lg.addColorStop(0.5, "rgba(244, 63, 94, 0.45)");
+          lg.addColorStop(1, "rgba(15, 23, 42, 0)");
+          ctx.fillStyle = lg;
+          ctx.beginPath();
+          ctx.arc(px, ly, 20, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#fef08a";
+          ctx.beginPath();
+          ctx.arc(px, ly, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+
+      // หมอกหลอนลอยเรี่ยขอบน้ำ
+      for (let i = 0; i < 3; i++) {
+        const fx = ((wavePhase * (16 + i * 5) + i * 210) % (w + 220)) - 110;
+        const mg = ctx.createRadialGradient(fx, horY + 4, 10, fx, horY + 4, 110);
+        mg.addColorStop(0, "rgba(226, 232, 240, 0.16)");
+        mg.addColorStop(1, "rgba(15, 23, 42, 0)");
+        ctx.fillStyle = mg;
+        ctx.beginPath();
+        ctx.ellipse(fx, horY + 4, 110, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else if (spotId === "dam") {
       // สันเขื่อนหินขนาดใหญ่
       const damX = pMid * 0.6;

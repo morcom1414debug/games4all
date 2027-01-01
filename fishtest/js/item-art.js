@@ -155,6 +155,27 @@ window.ItemArt = (function () {
       ctx.lineTo(cx - 9, cy + 3);
       ctx.lineTo(cx + 2, cy - 6);
       ctx.stroke();
+    } else if (id === "crimson_moon_lure") {
+      // เหยื่อจันทราทมิฬ: เสี้ยวจันทร์แดงเรืองแสงขอบเงิน–ทอง
+      const cg = ctx.createRadialGradient(cx, cy, 3, cx, cy, 24);
+      cg.addColorStop(0, "rgba(244, 63, 94, 0.95)");
+      cg.addColorStop(0.55, "rgba(136, 19, 55, 0.65)");
+      cg.addColorStop(1, "rgba(76, 5, 25, 0)");
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#e11d48";
+      ctx.beginPath();
+      ctx.arc(cx, cy, 12, 0.4, Math.PI * 1.75);
+      ctx.arc(cx + 4, cy - 2, 9.5, Math.PI * 1.75, 0.4, true);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(cx + 1, cy + 12, 4.2, 0, Math.PI);
+      ctx.stroke();
     } else if (id === "eclipse_bait") {
       // เหยื่อสุริยคราส: อัญมณีสุริยันดับขอบเพลิงทอง + ตะขอทองคำเรืองแสง
       const corona = ctx.createRadialGradient(cx, cy, 4, cx, cy, 22);
@@ -2450,8 +2471,97 @@ window.ItemArt = (function () {
     return canvas;
   }
 
+  function createPierPistolCanvas(width = 64, height = 52) {
+    const c = document.createElement("canvas");
+    c.width = width;
+    c.height = height;
+    c.style.width = `${width}px`;
+    c.style.height = `${height}px`;
+    c.style.borderRadius = "8px";
+    c.setAttribute("aria-hidden", "true");
+    const ctx = c.getContext("2d");
+    if (!ctx) return c;
+
+    // ฉากหลังจันทราโลหิตเข้ากับด่าน 10.5
+    const bg = ctx.createRadialGradient(width * 0.52, height * 0.48, 3, width * 0.52, height * 0.48, width * 0.58);
+    bg.addColorStop(0, "rgba(190, 18, 60, 0.35)");
+    bg.addColorStop(0.6, "rgba(30, 27, 75, 0.85)");
+    bg.addColorStop(1, "rgba(9, 13, 22, 0.96)");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.save();
+    ctx.translate(width * 0.5, height * 0.52);
+    const s = Math.min(width / 64, height / 52);
+    ctx.scale(s, s);
+
+    // ด้ามจับเอียง (ทรงและโทนสีเดียวกับ zombie_pier_180.html)
+    ctx.fillStyle = "#18181b";
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-16, 1);
+    ctx.lineTo(-22, 18);
+    ctx.lineTo(-10, 19);
+    ctx.lineTo(-4, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // โกร่งไก + ไกปืน
+    ctx.strokeStyle = "#27272a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-4, 1);
+    ctx.lineTo(-2, 8);
+    ctx.lineTo(5, 8);
+    ctx.lineTo(6, 1);
+    ctx.stroke();
+    ctx.fillStyle = "#09090b";
+    ctx.fillRect(0, 1, 2, 5);
+
+    // โครงล่างปืนสีเทาเข้ม
+    ctx.fillStyle = "#18181b";
+    ctx.fillRect(-16, -2, 34, 5);
+
+    // สไลด์ด้านบนสีเหล็กขัดเงา (#3f3f46 -> #71717a -> #27272a)
+    const slideGrad = ctx.createLinearGradient(-19, -12, 20, -1);
+    slideGrad.addColorStop(0, "#27272a");
+    slideGrad.addColorStop(0.45, "#71717a");
+    slideGrad.addColorStop(1, "#3f3f46");
+    ctx.fillStyle = slideGrad;
+    ctx.beginPath();
+    ctx.roundRect(-19, -11, 39, 10, 2);
+    ctx.fill();
+
+    // ร่องกันลื่นด้านท้ายสไลด์
+    ctx.fillStyle = "#18181b";
+    for (let i = 0; i < 4; i++) {
+      ctx.fillRect(-16 + i * 3, -9.5, 1.4, 7);
+    }
+
+    // ปากลำกล้องสีดำสนิท
+    ctx.fillStyle = "#09090b";
+    ctx.fillRect(20, -9, 3.5, 5.5);
+
+    // ศูนย์เล็งและแถบสถานะกระสุนเรืองแสงสีเขียว (#22c55e) ตรงกับเกมซอมบี้
+    ctx.fillStyle = "#09090b";
+    ctx.fillRect(1, -6.5, 10, 2.2);
+    ctx.fillStyle = "#22c55e";
+    ctx.shadowColor = "#22c55e";
+    ctx.shadowBlur = 5;
+    ctx.fillRect(1, -6.5, 9, 2.2);
+    ctx.fillRect(-17.5, -13.2, 3, 2.2);
+    ctx.fillRect(16, -13.2, 2.5, 2.2);
+    ctx.shadowBlur = 0;
+
+    ctx.restore();
+    return c;
+  }
+
   return {
     createItemCanvas,
+    createPierPistolCanvas,
     createAvatarCanvas,
     createProfileSceneCanvas,
     drawAvatarArm,

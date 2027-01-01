@@ -45,6 +45,16 @@ window.AiGuard = (function () {
   let lastCastAt = 0;
   let castIntervals = [];
   let untrustedTimestamps = [];
+  let lastBiteAt = 0;
+  let hookReactions = [];
+  let escapeCountToday = 0;
+  let hiddenActionCount = 0;
+  let activeHourMask = 0;
+  let automationFlags = [];
+  let lastShopBuyAt = 0;
+  let shopBuyStreak = 0;
+  let shopBuyFastCount = 0;
+  let shopBuyTotalToday = 0;
 
   const signalHits = {
     roboticCastTiming: 0,
@@ -57,7 +67,11 @@ window.AiGuard = (function () {
     longSession: 0,
     marathonPlay: 0,
     highCatchPace: 0,
-    untrustedSpam: 0
+    untrustedSpam: 0,
+    automationEnv: 0,
+    hiddenAction: 0,
+    roboticHookTiming: 0,
+    roboticShopBuy: 0
   };
   let recentReasons = [];
 
@@ -77,6 +91,11 @@ window.AiGuard = (function () {
       if (d.dayKey === today) {
         dayKey = today;
         catchCountToday = Math.max(0, Math.floor(Number(d.catchCountToday) || 0));
+        escapeCountToday = Math.max(0, Math.floor(Number(d.escapeCountToday) || 0));
+        hiddenActionCount = Math.max(0, Math.floor(Number(d.hiddenActionCount) || 0));
+        shopBuyTotalToday = Math.max(0, Math.floor(Number(d.shopBuyTotalToday) || 0));
+        shopBuyFastCount = Math.max(0, Math.floor(Number(d.shopBuyFastCount) || 0));
+        activeHourMask = Math.max(0, Math.floor(Number(d.activeHourMask) || 0)) & 0xffffff;
         activeMinutesToday = Math.max(0, Number(d.activeMinutesToday) || 0);
         modalFastTotal = Math.max(0, Math.floor(Number(d.modalFastTotal) || 0));
         centerClickHits = Math.max(0, Math.floor(Number(d.centerClickHits) || 0));
@@ -103,6 +122,9 @@ window.AiGuard = (function () {
       if (dayKey !== today) {
         dayKey = today;
         catchCountToday = 0;
+        escapeCountToday = 0;
+        hiddenActionCount = 0;
+        activeHourMask = 0;
         activeMinutesToday = 0;
         modalFastTotal = 0;
         centerClickHits = 0;
@@ -115,6 +137,11 @@ window.AiGuard = (function () {
         JSON.stringify({
           dayKey,
           catchCountToday,
+          escapeCountToday,
+          hiddenActionCount,
+          shopBuyTotalToday,
+          shopBuyFastCount,
+          activeHourMask,
           activeMinutesToday: Number(activeMinutesToday.toFixed(1)),
           modalFastTotal,
           centerClickHits,
@@ -147,6 +174,23 @@ window.AiGuard = (function () {
   }
 
   function addReason(code, labelTh, labelEn) {
+    const today = getTodayKey();
+    if (dayKey !== today) {
+      dayKey = today;
+      catchCountToday = 0;
+      escapeCountToday = 0;
+      hiddenActionCount = 0;
+      shopBuyTotalToday = 0;
+      shopBuyFastCount = 0;
+      shopBuyStreak = 0;
+      activeHourMask = 0;
+      activeMinutesToday = 0;
+      modalFastTotal = 0;
+      centerClickHits = 0;
+      lowPointMoveHits = 0;
+      Object.keys(signalHits).forEach((k) => { signalHits[k] = 0; });
+      recentReasons = [];
+    }
     signalHits[code] = (signalHits[code] || 0) + 1;
     recentReasons.unshift({ code, labelTh, labelEn, at: Date.now() });
     if (recentReasons.length > 8) recentReasons.length = 8;
@@ -159,12 +203,26 @@ window.AiGuard = (function () {
     if (dayKey !== today) {
       dayKey = today;
       catchCountToday = 0;
+      escapeCountToday = 0;
+      hiddenActionCount = 0;
+      shopBuyTotalToday = 0;
+      shopBuyFastCount = 0;
+      shopBuyStreak = 0;
+      activeHourMask = 0;
       activeMinutesToday = 0;
       modalFastTotal = 0;
       centerClickHits = 0;
       lowPointMoveHits = 0;
       Object.keys(signalHits).forEach((k) => { signalHits[k] = 0; });
       recentReasons = [];
+    }
+    activeHourMask |= (1 << new Date(now).getHours());
+    if (typeof document !== "undefined" && document.hidden === true) {
+      hiddenActionCount += 1;
+      if (hiddenActionCount >= 3 && signalHits.hiddenAction < 3) {
+        addReason("hiddenAction", `สั่งงานตอนซ่อนแท็บ ${hiddenActionCount} ครั้ง`, `Background hidden-tab actions (${hiddenActionCount})`);
+        maybeReport(false);
+      }
     }
     const delta = now - lastActionAt;
     if (delta > BREAK_RESET_MS) {
@@ -198,6 +256,10 @@ window.AiGuard = (function () {
     let score = 0;
     if (signalHits.samePixelClick > 0) score += 30;
     if (signalHits.untrustedSpam > 0) score += 30;
+    if (signalHits.automationEnv > 0) score += 35;
+    if (signalHits.hiddenAction > 0) score += 30;
+    if (signalHits.roboticHookTiming > 0) score += 25;
+    if (signalHits.roboticShopBuy > 0) score += 25;
     if (signalHits.roboticCastTiming > 0) score += 25;
     if (signalHits.modalFastClick > 0) score += 25;
     if (signalHits.noMouseMoveJump > 0) score += 25;
@@ -211,14 +273,36 @@ window.AiGuard = (function () {
     return Math.min(100, score);
   }
 
+  function countMaskBits(mask) {
+    let m = mask & 0xffffff;
+    let c = 0;
+    while (m) {
+      c += m & 1;
+      m >>= 1;
+    }
+    return c;
+  }
+
   function getSnapshot() {
     const stats = calcStdDev(castIntervals);
+    const hookStats = calcStdDev(hookReactions);
+    const totalOutcomes = catchCountToday + escapeCountToday;
     return {
       dayKey: getTodayKey(),
       riskScore: computeRiskScore(),
       signalHits: Object.assign({}, signalHits),
       recentReasons: recentReasons.slice(0, 6),
       catchCountToday,
+      escapeCountToday,
+      winRatePct: totalOutcomes > 0 ? Math.round((catchCountToday / totalOutcomes) * 100) : 0,
+      hiddenActionCount,
+      activeHoursCount: countMaskBits(activeHourMask),
+      activeHourMask,
+      automationFlags: automationFlags.slice(0, 6),
+      hookReactionStdMs: hookReactions.length ? Math.round(hookStats.std) : 0,
+      shopBuyTotalToday,
+      shopBuyFastCount,
+      shopBuyStreak,
       activeMinutesToday: Math.round(activeMinutesToday),
       avgCastGapSec: castIntervals.length ? Number((stats.mean / 1000).toFixed(2)) : 0,
       castGapStdSec: castIntervals.length ? Number((stats.std / 1000).toFixed(2)) : 0,
@@ -228,6 +312,104 @@ window.AiGuard = (function () {
       sessionHours: Number(((Date.now() - activeStreakStartAt) / 3600000).toFixed(2)),
       updatedAt: Date.now()
     };
+  }
+
+  function detectAutomationEnv() {
+    const flags = [];
+    try {
+      if (typeof navigator !== "undefined") {
+        if (navigator.webdriver === true) flags.push("webdriver");
+        const ua = String(navigator.userAgent || "");
+        if (/HeadlessChrome|PhantomJS|Playwright|Puppeteer/i.test(ua)) flags.push("headless_ua");
+      }
+      if (typeof window !== "undefined") {
+        if (window.__playwright__binding__ || window.__pwInitScripts) flags.push("playwright");
+        if (window._phantom || window.callPhantom) flags.push("phantom");
+        if (window.__nightmare) flags.push("nightmare");
+        const wKeys = Object.keys(window);
+        if (wKeys.some((k) => /^cdc_/.test(k))) flags.push("chromedriver");
+      }
+      if (typeof document !== "undefined") {
+        const dKeys = Object.keys(document);
+        if (dKeys.some((k) => /^\$cdc_|^\$wdc_/.test(k))) flags.push("doc_cdc");
+      }
+    } catch (e) {}
+    automationFlags = flags;
+    if (flags.length > 0 && signalHits.automationEnv < 1) {
+      addReason(
+        "automationEnv",
+        `ตรวจพบสภาพแวดล้อมอัตโนมัติ (${flags.join(", ")})`,
+        `Automation env detected (${flags.join(", ")})`
+      );
+      maybeReport(true);
+    }
+  }
+
+  function recordBite() {
+    lastBiteAt = Date.now();
+  }
+
+  function recordHook() {
+    if (!lastBiteAt) return;
+    const rt = Date.now() - lastBiteAt;
+    lastBiteAt = 0;
+    if (rt >= 50 && rt <= 5000) {
+      hookReactions.push(rt);
+      if (hookReactions.length > 16) hookReactions.shift();
+      if (hookReactions.length >= 8) {
+        const hs = calcStdDev(hookReactions);
+        if (hs.std < 85 && signalHits.roboticHookTiming < 3) {
+          addReason(
+            "roboticHookTiming",
+            `จังหวะเกี่ยวปลาแม่นสม่ำเสมอผิดมนุษย์ (σ=${Math.round(hs.std)}ms)`,
+            `Robotic hook timing (σ=${Math.round(hs.std)}ms)`
+          );
+          maybeReport(false);
+        }
+      }
+    }
+  }
+
+  function recordEscape() {
+    touchActivity();
+    escapeCountToday += 1;
+    saveState();
+  }
+
+  function recordShopBuy() {
+    touchActivity();
+    const now = Date.now();
+    const gap = lastShopBuyAt > 0 ? now - lastShopBuyAt : 999999;
+    lastShopBuyAt = now;
+    shopBuyTotalToday += 1;
+    if (gap <= 8000) {
+      shopBuyStreak += 1;
+    } else {
+      shopBuyStreak = 1;
+    }
+    if (gap < 180) {
+      shopBuyFastCount += 1;
+    }
+    const triggerBulk = shopBuyTotalToday >= 300;
+    const triggerFast = shopBuyFastCount >= 40;
+    const triggerStreak = shopBuyStreak >= 120;
+    if ((triggerBulk || triggerFast || triggerStreak) && signalHits.roboticShopBuy < 3) {
+      const thReason = triggerFast
+        ? `กดซื้อของเร็วผิดมนุษย์ (${shopBuyFastCount} ครั้ง <180ms)`
+        : triggerBulk
+          ? `กดซื้อเหยื่อ/เสบียงต่อเนื่องสูง (${shopBuyTotalToday} ครั้งวันนี้)`
+          : `กดซื้อต่อเนื่องไม่หยุด (${shopBuyStreak} ครั้งติด)`;
+      const enReason = triggerFast
+        ? `Inhuman fast shop buys (${shopBuyFastCount} clicks <180ms)`
+        : triggerBulk
+          ? `Massive shop buy count (${shopBuyTotalToday} today)`
+          : `Non-stop shop buy streak (${shopBuyStreak} in a row)`;
+      addReason("roboticShopBuy", thReason, enReason);
+      maybeReport(false);
+    }
+    if (shopBuyTotalToday % 25 === 0) {
+      saveState();
+    }
   }
 
   function maybeReport(force) {
@@ -311,6 +493,12 @@ window.AiGuard = (function () {
     if (dayKey !== today) {
       dayKey = today;
       catchCountToday = 0;
+      escapeCountToday = 0;
+      hiddenActionCount = 0;
+      shopBuyTotalToday = 0;
+      shopBuyFastCount = 0;
+      shopBuyStreak = 0;
+      activeHourMask = 0;
       activeMinutesToday = 0;
     }
     catchCountToday += 1;
@@ -331,6 +519,7 @@ window.AiGuard = (function () {
     if (initialized || typeof document === "undefined") return;
     initialized = true;
     loadState();
+    detectAutomationEnv();
     isTouchDevice =
       typeof window !== "undefined" &&
       ("ontouchstart" in window || (navigator && navigator.maxTouchPoints > 0));
@@ -519,6 +708,11 @@ window.AiGuard = (function () {
     lowPointMoveStreak = 0;
     lowPointMoveHits = 0;
     untrustedTimestamps = [];
+    lastBiteAt = 0;
+    hookReactions = [];
+    escapeCountToday = 0;
+    hiddenActionCount = 0;
+    activeHourMask = 0;
     catchCountToday = 0;
     activeMinutesToday = 0;
     lastReportedScore = -1;
@@ -530,6 +724,10 @@ window.AiGuard = (function () {
     init,
     recordCatch,
     recordCast,
+    recordBite,
+    recordHook,
+    recordEscape,
+    recordShopBuy,
     getSnapshot,
     getLastError: () => lastReportError,
     resetLocal

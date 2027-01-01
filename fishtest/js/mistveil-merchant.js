@@ -11,7 +11,7 @@
 window.MistveilMerchant = (function () {
   const ENCOUNTER_CHANCE = 0.16;
   const PITY_AFTER_MISSES = 6;
-  const BOSS_SPOTS = new Set(["emerald_abyss", "tempest_maelstrom", "eclipse_trench"]);
+  const BOSS_SPOTS = new Set(["emerald_abyss", "tempest_maelstrom", "crimson_moon_pier", "eclipse_trench"]);
   const INTRO_DURATION_MS = 2300;
   const VOICE_PITCH_MIN = 0.65;
   const VOICE_PITCH_MAX = 0.75;
@@ -85,6 +85,37 @@ window.MistveilMerchant = (function () {
         {
           th: "เสียงฟ้าคำรามในหมอกบอกเจ๊ว่า… ดวงเธอวันนี้เหมาะแก่การล้มมังกร",
           en: "The thunder in the mist whispers... today is your day to slay a dragon."
+        }
+      ]
+    },
+    {
+      id: "crimson_moon_lure",
+      type: "lure",
+      name: { th: "เหยื่อจันทราทมิฬ", en: "Crimson Moon Lure" },
+      coins: 5499,
+      tokens: 18,
+      buyLimitPerVisit: 3,
+      maxStack: 10,
+      targetSpotId: "crimson_moon_pier",
+      targetBossId: "moonshadow_ray",
+      targetStage: 10.5,
+      targetBossName: { th: "พญากระเบนเงาจันทรา", en: "Moonshadow Giant Ray" },
+      pitches: [
+        {
+          th: "กลิ่นเลือดจันทร์แบบนี้… มีแต่พญากระเบนเงาจันทราที่กล้างับ!",
+          en: "Scent of the blood moon... only the Moonshadow Giant Ray dares strike this!"
+        },
+        {
+          th: "ของแพงที่สุดในห่อของเจ๊ เอาไว้ล้มปีกยักษ์ที่ท่าเรือร้างจันทราโลหิตเท่านั้นนะลูก",
+          en: "My rarest treasure—made solely to summon the giant wings at Crimson Moon Pier."
+        },
+        {
+          th: "ถ้าจะฝ่าดงซอมบี้ไปให้ถึงรังกระเบน อย่าลืมพกเหยื่อจันทราทมิฬติดตัวไปเด็ดขาด!",
+          en: "If you're fighting through zombies to the pier, never leave without this lure!"
+        },
+        {
+          th: "แสงจันทร์แดงคืนนี้แรงนัก… เหยื่อเม็ดนี้คือตั๋วเรียกพญากระเบนขึ้นมาจากเงามืด",
+          en: "The crimson moon burns bright tonight... this lure wakes the shadow ray below."
         }
       ]
     },
@@ -426,6 +457,26 @@ window.MistveilMerchant = (function () {
       ctx.lineTo(-10, -4);
       ctx.lineTo(-14, 4);
       ctx.lineTo(2, -8);
+      ctx.stroke();
+    } else if (item.id === "crimson_moon_lure") {
+      const g = ctx.createRadialGradient(0, 0, 3, 0, 0, 38);
+      g.addColorStop(0, "rgba(244, 63, 94, 0.92)");
+      g.addColorStop(0.55, "rgba(136, 19, 55, 0.5)");
+      g.addColorStop(1, "rgba(76, 5, 25, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, 38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#e11d48";
+      ctx.beginPath();
+      ctx.arc(0, 0, 18, 0.4, Math.PI * 1.75);
+      ctx.arc(6, -3, 14, Math.PI * 1.75, 0.4, true);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(2, 16, 6, 0, Math.PI);
       ctx.stroke();
     } else {
       const isBig = item.id === "krating_maha_dang_daeng";

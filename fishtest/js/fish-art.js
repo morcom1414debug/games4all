@@ -23,6 +23,7 @@ window.FishArt = (function () {
     emerald_leviathan: { body: "#065f46", belly: "#6ee7b7", fin: "#047857", stripe: "#fde047", shape: "giant" },
     thunder_shark: { body: "#0c4a6e", belly: "#e0f2fe", fin: "#0284c7", stripe: "#facc15", shape: "predator" },
     storm_leviathan: { body: "#1e3a8a", belly: "#93c5fd", fin: "#0369a1", stripe: "#fde047", shape: "dragon" },
+    moonshadow_ray: { body: "#1e1b4b", belly: "#e2e8f0", fin: "#be123c", stripe: "#fb7185", shape: "ray" },
     solaris_emperor: { body: "#29120b", belly: "#fbbf24", fin: "#b91c1c", stripe: "#fef08a", shape: "dragon" }
   };
 
@@ -267,11 +268,137 @@ window.FishArt = (function () {
     ctx.restore();
   }
 
+  /**
+   * ปลากระเบนยักษ์จันทรา (Moonshadow Giant Ray — Boss 10.5)
+   * ใช้ร่วมกันทุกจุด: ในน้ำ, ระหว่างสู้, ตอนตกได้, สมุดภาพ (ปลดล็อก & เงา)
+   */
+  function drawGiantRay(ctx, id, sil, tailWag, phase) {
+    const flap = Math.sin(phase * 1.15) * 2.2;
+    const bodyCol = sil ? "#182534" : "#1e1b4b";
+    const wingEdge = sil ? "#111b26" : "#be123c";
+    const glowRose = sil ? "#111b26" : "#fb7185";
+    const bellyCol = sil ? "#182534" : "#cbd5e1";
+
+    ctx.save();
+
+    // ออร่าจันทราโลหิตด้านหลัง
+    if (!sil) {
+      const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 34);
+      aura.addColorStop(0, "rgba(251, 113, 133, 0.38)");
+      aura.addColorStop(0.55, "rgba(190, 18, 60, 0.18)");
+      aura.addColorStop(1, "rgba(30, 27, 75, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, 34, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // หางแส้ยาวปลายเงี่ยงจันทรา
+    ctx.strokeStyle = wingEdge;
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-10, 0);
+    ctx.quadraticCurveTo(-24, tailWag * 0.75, -38, -tailWag * 0.45);
+    ctx.stroke();
+
+    if (!sil) {
+      // เงี่ยงเรืองแสงที่โคนหาง
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath();
+      ctx.moveTo(-17, -1.2);
+      ctx.lineTo(-23, -4.8);
+      ctx.lineTo(-20, 0.4);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // ลำตัวและปีกกว้างทรงพญากระเบน (หันหน้าไปทาง +x)
+    ctx.fillStyle = bodyCol;
+    ctx.strokeStyle = glowRose;
+    ctx.lineWidth = sil ? 0.8 : 1.5;
+    ctx.beginPath();
+    ctx.moveTo(19, 0);
+    ctx.quadraticCurveTo(10, -10 - flap * 0.4, -3, -24 - flap);
+    ctx.quadraticCurveTo(-11, -13 - flap * 0.3, -12, -3);
+    ctx.lineTo(-12, 3);
+    ctx.quadraticCurveTo(-11, 13 + flap * 0.3, -3, 24 + flap);
+    ctx.quadraticCurveTo(10, 10 + flap * 0.4, 19, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // เกลียว/ขอบปีกสีแดงโลหิต
+    if (!sil) {
+      const grad = ctx.createLinearGradient(-12, -22, 16, 22);
+      grad.addColorStop(0, "rgba(190, 18, 60, 0.52)");
+      grad.addColorStop(0.5, "rgba(30, 27, 75, 0.12)");
+      grad.addColorStop(1, "rgba(251, 113, 133, 0.45)");
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // เส้นท้อง/ลวดลายเงาเงินตรงกลาง
+      ctx.fillStyle = bellyCol;
+      ctx.globalAlpha = 0.24;
+      ctx.beginPath();
+      ctx.ellipse(2, 0, 10, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // ตราวงเดือนเสี้ยวทองกลางหลัง
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.6, 0.35 * Math.PI, 1.65 * Math.PI, false);
+      ctx.arc(1.7, 0, 3.6, 1.55 * Math.PI, 0.45 * Math.PI, true);
+      ctx.closePath();
+      ctx.fill();
+
+      // ลวดลายเส้นพลังงานบนปีกทั้งสองข้าง
+      ctx.strokeStyle = "rgba(253, 224, 71, 0.55)";
+      ctx.lineWidth = 1.05;
+      for (const sgn of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(4, sgn * 6);
+        ctx.quadraticCurveTo(0, sgn * 13, -4, sgn * (19 + flap * 0.6));
+        ctx.stroke();
+      }
+    }
+
+    // เขาหนวดคู่หน้าแบบปลากระเบนแมนต้า (Cephalic lobes)
+    ctx.fillStyle = wingEdge;
+    for (const sgn of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(15, sgn * 3.2);
+      ctx.quadraticCurveTo(23, sgn * 6.5, 25, sgn * 2.8);
+      ctx.quadraticCurveTo(20, sgn * 2.2, 16, sgn * 1.4);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // ดวงตาจันทราโลหิตเรืองแสง
+    if (!sil) {
+      for (const sgn of [-1, 1]) {
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.ellipse(11.5, sgn * 4.2, 2.2, 1.35, sgn * 0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#881337";
+        ctx.beginPath();
+        ctx.arc(12.2, sgn * 4.2, 0.85, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.restore();
+  }
+
   function drawFish(ctx, fishOrId, x, y, scale = 1, options = {}) {
     const id = typeof fishOrId === "string" ? fishOrId : (fishOrId && fishOrId.id) || "tilapia";
     const bossBoost =
       id === "solaris_emperor"
         ? 1.22
+        : id === "moonshadow_ray"
+        ? 1.28
         : id === "storm_leviathan"
         ? 1.12
         : id === "emerald_leviathan"
@@ -298,6 +425,12 @@ window.FishArt = (function () {
 
     if (pal.shape === "dragon") {
       drawEasternDragon(ctx, id, sil, tailWag, options.tailPhase || 0);
+      ctx.restore();
+      return;
+    }
+
+    if (pal.shape === "ray") {
+      drawGiantRay(ctx, id, sil, tailWag, options.tailPhase || 0);
       ctx.restore();
       return;
     }

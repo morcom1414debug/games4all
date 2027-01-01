@@ -11,7 +11,7 @@ window.FishAI = (function () {
     const lv = Math.max(1, Math.min(3, Number(castLevel || GameState.round.castLevel) || 1));
     const bait = FishingDB.getBait(baitId);
     const flt = FishingDB.getFloat(GameState.profile.equippedFloatId);
-    const duelMainBossBan = new Set(["emerald_leviathan", "storm_leviathan", "solaris_emperor"]);
+    const duelMainBossBan = new Set(["emerald_leviathan", "storm_leviathan", "moonshadow_ray", "solaris_emperor"]);
     const duelFishIds =
       spotId === "duel_arena" &&
       GameState.round.duel &&
@@ -25,6 +25,8 @@ window.FishAI = (function () {
       ? FishingDB.FISH.filter((f) => f.id === "abyss_gargoyle" || f.id === "emerald_leviathan")
       : spotId === "tempest_maelstrom"
       ? FishingDB.FISH.filter((f) => f.id === "thunder_shark" || f.id === "storm_leviathan")
+      : spotId === "crimson_moon_pier"
+      ? FishingDB.FISH.filter((f) => f.id === "moonshadow_ray")
       : spotId === "eclipse_trench"
       ? FishingDB.FISH.filter(
           (f) =>
@@ -32,6 +34,7 @@ window.FishAI = (function () {
             f.id !== "abyss_gargoyle" &&
             f.id !== "emerald_leviathan" &&
             f.id !== "thunder_shark" &&
+            f.id !== "moonshadow_ray" &&
             (lv < 3 ? f.id !== "solaris_emperor" && f.rarityTier <= 3 : f.rarityTier >= 3 || f.id === "solaris_emperor")
         )
       : FishingDB.FISH.filter(
@@ -40,9 +43,10 @@ window.FishAI = (function () {
             f.id !== "emerald_leviathan" &&
             f.id !== "thunder_shark" &&
             f.id !== "storm_leviathan" &&
+            f.id !== "moonshadow_ray" &&
             f.id !== "solaris_emperor"
         );
-    if (!duelFishIds && spotId !== "emerald_abyss" && spotId !== "tempest_maelstrom" && spotId !== "eclipse_trench" && baitId !== "golden_bait" && baitId !== "eclipse_bait" && baitId !== "emerald_abyss_lure" && baitId !== "thunder_dragon_lure") {
+    if (!duelFishIds && spotId !== "emerald_abyss" && spotId !== "tempest_maelstrom" && spotId !== "crimson_moon_pier" && spotId !== "eclipse_trench" && baitId !== "golden_bait" && baitId !== "eclipse_bait" && baitId !== "emerald_abyss_lure" && baitId !== "thunder_dragon_lure" && baitId !== "crimson_moon_lure") {
       const nuisancePool = pool.filter((f) => f.isNuisance && f.spots.includes(spotId));
       if (nuisancePool.length > 0) {
         if (options && options.forCatch) {

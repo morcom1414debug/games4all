@@ -295,12 +295,14 @@ function extractBossCounts(prof) {
   const dex = (prof && prof.dex) || {};
   const b9 = sanitizeNumber(dex.emerald_leviathan && dex.emerald_leviathan.count, 0);
   const b10 = sanitizeNumber(dex.storm_leviathan && dex.storm_leviathan.count, 0);
+  const b105 = sanitizeNumber(dex.moonshadow_ray && dex.moonshadow_ray.count, 0);
   const b11 = sanitizeNumber(dex.solaris_emperor && dex.solaris_emperor.count, 0);
   return {
     boss9Count: b9,
     boss10Count: b10,
+    boss105Count: b105,
     boss11Count: b11,
-    bossCount: b9 + b10 + b11
+    bossCount: b9 + b10 + b105 + b11
   };
 }
 
@@ -333,6 +335,7 @@ async function syncLeaderboardEntry(key, username, profile) {
       bossCount: bossStats.bossCount,
       boss9Count: bossStats.boss9Count,
       boss10Count: bossStats.boss10Count,
+      boss105Count: bossStats.boss105Count,
       boss11Count: bossStats.boss11Count,
       petCatNameTh: petNames.petCatNameTh,
       petCatNameEn: petNames.petCatNameEn,

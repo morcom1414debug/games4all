@@ -152,8 +152,16 @@ window.GameState = (function () {
       golden_bait: 0,
       eclipse_bait: 0,
       emerald_abyss_lure: 0,
-      thunder_dragon_lure: 0
+      thunder_dragon_lure: 0,
+      crimson_moon_lure: 0
     },
+    ownedPierPistol: false,
+    pierZombieAttemptsDayKey: "",
+    pierZombieAttempts: 0,
+    pierClearedDayKey: "",
+    pierFailsDayKey: "",
+    pierFails: 0,
+    pierLockDayKey: "",
     hpShieldCount: 0,
     mistveil: {
       missStreak: 0,
@@ -162,6 +170,8 @@ window.GameState = (function () {
     bikerFlip: {
       bags: {}
     },
+    dailyCatchDayKey: "",
+    dailyCatchCount: 0,
     dex: {},
     missions: {},
     claimedMissions: {},
@@ -246,6 +256,9 @@ window.GameState = (function () {
     next.bikerFlip = {
       bags: rawBf.bags && typeof rawBf.bags === "object" ? rawBf.bags : {}
     };
+    next.dailyCatchDayKey = typeof parsed.dailyCatchDayKey === "string" ? parsed.dailyCatchDayKey : "";
+    const rawDailyCatch = Number(parsed.dailyCatchCount);
+    next.dailyCatchCount = Number.isFinite(rawDailyCatch) ? Math.max(0, Math.min(600, Math.floor(rawDailyCatch))) : 0;
     if (!Array.isArray(next.ownedCatShirts)) {
       next.ownedCatShirts = [];
     } else {
@@ -628,7 +641,12 @@ window.GameState = (function () {
       eclipseBait: Math.max(0, Math.floor(Number(profile.baits && profile.baits.eclipse_bait) || 0)),
       emeraldAbyssLure: Math.max(0, Math.floor(Number(profile.baits && profile.baits.emerald_abyss_lure) || 0)),
       thunderDragonLure: Math.max(0, Math.floor(Number(profile.baits && profile.baits.thunder_dragon_lure) || 0)),
+      crimsonMoonLure: Math.max(0, Math.floor(Number(profile.baits && profile.baits.crimson_moon_lure) || 0)),
+      ownedPierPistol: !!profile.ownedPierPistol,
+      moonshadowRayCount: Math.max(0, Math.floor(Number(profile.dex && profile.dex.moonshadow_ray && profile.dex.moonshadow_ray.count) || 0)),
       hpShieldCount: Math.max(0, Math.min(3, Math.floor(Number(profile.hpShieldCount) || 0))),
+      dailyCatchDayKey: typeof profile.dailyCatchDayKey === "string" ? profile.dailyCatchDayKey : "",
+      dailyCatchCount: Math.max(0, Math.min(600, Math.floor(Number(profile.dailyCatchCount) || 0))),
       secretSeaCharts: Math.max(0, Math.floor(Number(profile.secretSeaCharts) || 0)),
       emeraldLeviathanCount: Math.max(0, Math.floor(Number(profile.dex && profile.dex.emerald_leviathan && profile.dex.emerald_leviathan.count) || 0)),
       stormLeviathanCount: Math.max(0, Math.floor(Number(profile.dex && profile.dex.storm_leviathan && profile.dex.storm_leviathan.count) || 0)),
@@ -842,7 +860,8 @@ window.GameState = (function () {
     // Anti-cheat for Auntie Mistveil exclusive boss lures (emerald_abyss_lure & thunder_dragon_lure)
     [
       ["emerald_abyss_lure", "emeraldAbyssLure", 3999, 12],
-      ["thunder_dragon_lure", "thunderDragonLure", 4599, 15]
+      ["thunder_dragon_lure", "thunderDragonLure", 4599, 15],
+      ["crimson_moon_lure", "crimsonMoonLure", 5499, 18]
     ].forEach(([lureKey, ecoKey, unitCoins, unitTokens]) => {
       const rawQty = Number(profile.baits[lureKey]);
       const prevQty = verifiedEconomy[ecoKey] || 0;
@@ -881,6 +900,34 @@ window.GameState = (function () {
     if (profile.mistveil && typeof profile.mistveil === "object") {
       const ms = Number(profile.mistveil.missStreak);
       profile.mistveil.missStreak = Number.isFinite(ms) ? Math.max(0, Math.min(6, Math.floor(ms))) : 0;
+    }
+
+    // Anti-cheat for Phantom Pier Pistol (99,999 Coins + 99 Tokens, max 1)
+    if (profile.ownedPierPistol && !verifiedEconomy.ownedPierPistol) {
+      if (spentCoins >= 99999 && spentTokens >= 99) {
+        profile.ownedPierPistol = true;
+      } else {
+        profile.ownedPierPistol = false;
+      }
+    }
+
+    // Anti-cheat for Daily Catch Cap (600/day, reset at 06:00 AM) — cannot lower count on same dayKey
+    const todayKeyCap = getDayKey0600();
+    const prevKeyCap = verifiedEconomy.dailyCatchDayKey || "";
+    const prevCountCap = Math.max(0, Math.min(600, Math.floor(Number(verifiedEconomy.dailyCatchCount) || 0)));
+    if (profile.dailyCatchDayKey !== todayKeyCap) {
+      if (prevKeyCap === todayKeyCap) {
+        // Attempted to spoof dayKey back/forward to reset today's cap!
+        profile.dailyCatchDayKey = todayKeyCap;
+        profile.dailyCatchCount = prevCountCap;
+      } else {
+        profile.dailyCatchDayKey = todayKeyCap;
+        profile.dailyCatchCount = 0;
+      }
+    } else {
+      const rawCurCap = Number(profile.dailyCatchCount);
+      const curCap = Number.isFinite(rawCurCap) ? Math.max(0, Math.min(600, Math.floor(rawCurCap))) : prevCountCap;
+      profile.dailyCatchCount = prevKeyCap === todayKeyCap ? Math.max(prevCountCap, curCap) : curCap;
     }
 
     // Anti-cheat for Meow Fizz Boutique (Cat Shirts 11,999 / Bottoms 14,999 / Wristbands 19,999 / Cat Ears 24,999 / Fashion Shoes 24,999 + 99 Tokens)
@@ -2419,6 +2466,7 @@ window.GameState = (function () {
   const BOSS_QUOTA_FIELDS = [
     "abyssLockDayKey", "abyssClearedDayKey", "abyssClearCount", "abyssClearCountDayKey", "abyssFails", "abyssFailsDayKey",
     "maelstromLockDayKey", "maelstromClearedDayKey", "maelstromClearCount", "maelstromClearCountDayKey", "maelstromFails", "maelstromFailsDayKey",
+    "pierZombieAttemptsDayKey", "pierZombieAttempts", "pierClearedDayKey", "pierLockDayKey", "pierFails", "pierFailsDayKey",
     "eclipseLockDayKey", "eclipseClearedDayKey", "eclipseBossClearCount", "eclipseBossClearCountDayKey", "eclipseFishCount", "eclipseFishCountDayKey", "eclipseFails", "eclipseFailsDayKey"
   ];
 
@@ -2465,9 +2513,14 @@ window.GameState = (function () {
     const eclipseBosses = snap.eclipseBossClearCountDayKey === dk ? Math.max(0, Number(snap.eclipseBossClearCount) || 0) : 0;
     const eclipseFish = snap.eclipseFishCountDayKey === dk ? Math.max(0, Number(snap.eclipseFishCount) || 0) : 0;
     const eclipseLocked = snap.eclipseLockDayKey === dk;
+    const pierAttempts = snap.pierZombieAttemptsDayKey === dk ? Math.max(0, Number(snap.pierZombieAttempts) || 0) : 0;
+    const pierCleared = snap.pierClearedDayKey === dk;
+    const pierFails = snap.pierFailsDayKey === dk ? Math.max(0, Number(snap.pierFails) || 0) : 0;
+    const pierLocked = snap.pierLockDayKey === dk;
     return {
       abyssFails, abyssClears, abyssLocked,
       maelstromFails, maelstromClears, maelstromLocked,
+      pierAttempts, pierCleared, pierFails, pierLocked,
       eclipseFails, eclipseBosses, eclipseFish, eclipseLocked
     };
   }
@@ -2808,6 +2861,80 @@ window.GameState = (function () {
         save();
       }
       return { ok: true, choice, landed, won, coinsDelta, tokensDelta };
+    },
+    DAILY_CATCH_LIMIT: 600,
+    getDailyCatchStatus: function () {
+      const today = getDayKey0600();
+      if (profile.dailyCatchDayKey !== today) {
+        return { dayKey: today, count: 0, limit: 600, remaining: 600, reached: false };
+      }
+      const count = Math.max(0, Math.min(600, Math.floor(Number(profile.dailyCatchCount) || 0)));
+      return {
+        dayKey: today,
+        count,
+        limit: 600,
+        remaining: Math.max(0, 600 - count),
+        reached: count >= 600
+      };
+    },
+    recordDailyCatch: function () {
+      if (isBypassAccount()) return;
+      const today = getDayKey0600();
+      if (profile.dailyCatchDayKey !== today) {
+        profile.dailyCatchDayKey = today;
+        profile.dailyCatchCount = 0;
+      }
+      profile.dailyCatchCount = Math.min(600, (Math.floor(Number(profile.dailyCatchCount) || 0)) + 1);
+    },
+    purchasePierPistol: function () {
+      if (profile.ownedPierPistol) return { ok: false, reason: "already_owned" };
+      const curCoins = Math.max(0, Math.floor(Number(profile.coins) || 0));
+      const curTokens = Math.max(0, Math.floor(Number(profile.tokens) || 0));
+      if (curCoins < 99999 || curTokens < 99) return { ok: false, reason: "insufficient_funds" };
+      profile.coins = curCoins - 99999;
+      profile.tokens = curTokens - 99;
+      profile.ownedPierPistol = true;
+      save();
+      return { ok: true };
+    },
+    getPierStatus: function () {
+      const today = getDayKey0600();
+      const dex = profile.dex || {};
+      const hasCat = !!(profile.catPet && profile.catPet.petCat);
+      const hasBoss =
+        ((dex.emerald_leviathan && dex.emerald_leviathan.count) || 0) >= 1 ||
+        ((dex.storm_leviathan && dex.storm_leviathan.count) || 0) >= 1 ||
+        ((dex.solaris_emperor && dex.solaris_emperor.count) || 0) >= 1;
+      const hasPistol = !!profile.ownedPierPistol;
+      const hasLure = ((profile.baits && profile.baits.crimson_moon_lure) || 0) >= 1;
+      const attempts = profile.pierZombieAttemptsDayKey === today ? Math.max(0, Math.floor(Number(profile.pierZombieAttempts) || 0)) : 0;
+      const clearedToday = profile.pierClearedDayKey === today;
+      const lockedToday = profile.pierLockDayKey === today;
+      const fails = profile.pierFailsDayKey === today ? Math.max(0, Math.floor(Number(profile.pierFails) || 0)) : 0;
+      return {
+        today,
+        hasCat,
+        hasBoss,
+        hasPistol,
+        hasLure,
+        attempts,
+        maxAttempts: 3,
+        attemptsLeft: Math.max(0, 3 - attempts),
+        clearedToday,
+        lockedToday,
+        fails,
+        canEnter: hasCat && hasBoss && hasPistol && hasLure && !clearedToday && !lockedToday && attempts < 3
+      };
+    },
+    consumePierZombieAttempt: function () {
+      const today = getDayKey0600();
+      if (profile.pierZombieAttemptsDayKey !== today) {
+        profile.pierZombieAttemptsDayKey = today;
+        profile.pierZombieAttempts = 0;
+      }
+      profile.pierZombieAttempts = Math.min(3, (Math.floor(Number(profile.pierZombieAttempts) || 0)) + 1);
+      save();
+      return profile.pierZombieAttempts;
     }
   };
 })();
