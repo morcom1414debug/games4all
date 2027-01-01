@@ -2477,8 +2477,9 @@ window.UI = (function () {
               if (GameState.round.duel) return;
               const isAbyssBoss = catchData.spotId === "emerald_abyss";
               const isMaelstromBoss = catchData.spotId === "tempest_maelstrom";
+              const isPierBoss = catchData.spotId === "crimson_moon_pier";
               const isEclipseBoss = catchData.spotId === "eclipse_trench";
-              const isSecretBoss = isAbyssBoss || isMaelstromBoss || isEclipseBoss;
+              const isSecretBoss = isAbyssBoss || isMaelstromBoss || isPierBoss || isEclipseBoss;
               const mySpotId = GameState.profile.spotId || "dock";
               if (!isSecretBoss) {
                 if (currentScreen !== "fishing" || mySpotId === "duel_arena" || (catchData.spotId || "dock") !== mySpotId) return;
@@ -2487,6 +2488,8 @@ window.UI = (function () {
               const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
               const soundPath = isEclipseBoss
                 ? "social/eclipse_boss_broadcast.mp3"
+                : isPierBoss
+                ? "social/pier_boss_broadcast.mp3"
                 : isMaelstromBoss
                 ? "social/maelstrom_boss_broadcast.mp3"
                 : isAbyssBoss
@@ -2494,10 +2497,12 @@ window.UI = (function () {
                 : "social/spot_rare_catch.mp3";
               const spotLabel = isEclipseBoss
                 ? isEn ? "Eclipse Abyssal Trench" : "ห้วงสมุทรสุริยคราส"
+                : isPierBoss
+                ? isEn ? "Crimson Moon Ghost Pier" : "ท่าเรือร้างจันทราโลหิต"
                 : isMaelstromBoss
                 ? isEn ? "Tempest Maelstrom" : "วังวนอสนีบาท"
                 : isEn ? "Emerald Abyss Sanctum" : "วังมรกตใต้บาดาล";
-              const bossIcon = isEclipseBoss ? "🌑" : isMaelstromBoss ? "⚡" : "🌌";
+              const bossIcon = isEclipseBoss ? "🌑" : isPierBoss ? "🌕" : isMaelstromBoss ? "⚡" : "🌌";
               const alertText = isSecretBoss
                 ? isEn
                   ? `${bossIcon} ${catchData.username} defeated ${catchData.fishName} (${catchData.weightKg} kg) in the ${spotLabel}!`
@@ -12065,6 +12070,8 @@ window.UI = (function () {
     setTimeout(() => {
       const broadcastFile = isEclipse
         ? `social/eclipse_boss_broadcast_${isEn ? "en" : "th"}.mp3`
+        : isPier
+        ? `social/pier_boss_broadcast_${isEn ? "en" : "th"}.mp3`
         : isMaelstrom
         ? `social/maelstrom_boss_broadcast_${isEn ? "en" : "th"}.mp3`
         : `social/abyss_boss_broadcast_${isEn ? "en" : "th"}.mp3`;
