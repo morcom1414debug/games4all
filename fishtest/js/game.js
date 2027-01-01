@@ -1822,13 +1822,13 @@ window.GameMain = (function () {
       r.weatherId = nextW.id;
       AudioEngine.updateEnvironmentByTime();
       FishAI.populateSpot();
-      if (!((window.Shrine && typeof Shrine.isActive === "function" && Shrine.isActive()) || (window.Temple && typeof Temple.isActive === "function" && Temple.isActive()) || (window.CatGarden && typeof CatGarden.isActive === "function" && CatGarden.isActive()))) {
+      if (!((window.Shrine && typeof Shrine.isActive === "function" && Shrine.isActive()) || (window.Temple && typeof Temple.isActive === "function" && Temple.isActive()) || (window.CatGarden && typeof CatGarden.isActive === "function" && CatGarden.isActive()) || (window.CrimsonMoonPier && typeof CrimsonMoonPier.isActive === "function" && CrimsonMoonPier.isActive()))) {
         ScreenReader.announceStatus(`สภาพอากาศเปลี่ยนเป็น${nextW.name} ${nextW.desc}`);
       }
     }
 
     // เสียงฟ้าร้องและแสงฟ้าแลบเป็นระยะตอนพายุ
-    if (r.weatherId === "storm" && UI.getCurrentScreen() === "fishing") {
+    if (r.weatherId === "storm" && UI.getCurrentScreen() === "fishing" && !r.isUnlockPaused && !(window.CrimsonMoonPier && typeof CrimsonMoonPier.isActive === "function" && CrimsonMoonPier.isActive())) {
       r.thunderTimer -= dt;
       if (r.thunderTimer <= 0) {
         r.thunderTimer = 18 + Math.random() * 14;
@@ -1842,7 +1842,7 @@ window.GameMain = (function () {
       r.timeIndex = (r.timeIndex + 1) % FishingDB.TIMES_OF_DAY.length;
       AudioEngine.updateEnvironmentByTime();
       const tObj = FishingDB.TIMES_OF_DAY[r.timeIndex];
-      if (!((window.Shrine && typeof Shrine.isActive === "function" && Shrine.isActive()) || (window.Temple && typeof Temple.isActive === "function" && Temple.isActive()) || (window.CatGarden && typeof CatGarden.isActive === "function" && CatGarden.isActive()))) {
+      if (!((window.Shrine && typeof Shrine.isActive === "function" && Shrine.isActive()) || (window.Temple && typeof Temple.isActive === "function" && Temple.isActive()) || (window.CatGarden && typeof CatGarden.isActive === "function" && CatGarden.isActive()) || (window.CrimsonMoonPier && typeof CrimsonMoonPier.isActive === "function" && CrimsonMoonPier.isActive()))) {
         ScreenReader.announceStatus(`บรรยากาศเปลี่ยนเป็น${tObj.name}`);
       }
     }

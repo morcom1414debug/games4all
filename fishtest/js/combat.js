@@ -530,7 +530,11 @@ window.Combat = (function () {
           p.activeSecretChartSpotId = "";
         }
         let returnSpotId = "dock";
-        if (window.Missions && typeof Missions.isSpotUnlocked === "function") {
+        const lastSafe = typeof p.lastSafeSpotId === "string" && p.lastSafeSpotId ? p.lastSafeSpotId : "";
+        const safeCandidate = lastSafe && window.FishingDB && typeof FishingDB.getSpot === "function" ? FishingDB.getSpot(lastSafe) : null;
+        if (isPier && safeCandidate && !safeCandidate.secret) {
+          returnSpotId = lastSafe;
+        } else if (window.Missions && typeof Missions.isSpotUnlocked === "function") {
           if (Missions.isSpotUnlocked("dam")) {
             returnSpotId = "dam";
           } else {
@@ -556,7 +560,11 @@ window.Combat = (function () {
           if (isPier && window.CrimsonMoonPier && typeof CrimsonMoonPier.playBossLoseScene === "function") {
             CrimsonMoonPier.playBossLoseScene(() => {
               GameState.round.isUnlockPaused = false;
+              if (window.FishAI && typeof FishAI.populateSpot === "function") FishAI.populateSpot();
               if (window.UI && typeof UI.refreshSpotSelector === "function") UI.refreshSpotSelector();
+              if (window.UI && typeof UI.refreshBaitSelector === "function") UI.refreshBaitSelector();
+              if (window.AudioEngine && typeof AudioEngine.setBgmForContext === "function") AudioEngine.setBgmForContext();
+              if (window.AudioEngine && typeof AudioEngine.updateEnvironmentByTime === "function") AudioEngine.updateEnvironmentByTime();
               if (window.UI && typeof UI.render === "function") UI.render();
             });
           } else if (window.UI && typeof UI.onSecretSpotEjected === "function") {
@@ -840,6 +848,7 @@ window.Combat = (function () {
         fish.id === "emerald_leviathan" ||
         fish.id === "thunder_shark" ||
         fish.id === "storm_leviathan" ||
+        fish.id === "moonshadow_ray" ||
         fish.id === "solaris_emperor";
       if (!inDuel && isSecretBossOrMiniBoss && window.CloudAuth && CloudAuth.getCurrentUsername()) {
         CloudAuth.broadcastRareCatch(profile.spotId, fish.name, weight);
@@ -885,6 +894,7 @@ window.Combat = (function () {
         fish.id === "abyss_gargoyle" ||
         fish.id === "storm_leviathan" ||
         fish.id === "thunder_shark" ||
+        fish.id === "moonshadow_ray" ||
         fish.id === "solaris_emperor");
     const maxEclipseFishLimit = typeof GameState.isBypassAccount === "function" && GameState.isBypassAccount() ? 90 : 30;
     const isEclipseQuotaReached =
@@ -914,7 +924,13 @@ window.Combat = (function () {
           }
         };
         if (fish.id === "moonshadow_ray" && window.CrimsonMoonPier && typeof CrimsonMoonPier.playBossWinScene === "function") {
-          CrimsonMoonPier.playBossWinScene(afterBoss);
+          CrimsonMoonPier.playBossWinScene(() => {
+            if (typeof UI.openAbyssVictoryModal === "function") {
+              UI.openAbyssVictoryModal(fish, weight, lengthCm, earnedCoins, earnedTokens, afterBoss);
+            } else {
+              afterBoss();
+            }
+          });
         } else if (isAbyssBossCatch && typeof UI.openAbyssVictoryModal === "function") {
           UI.openAbyssVictoryModal(fish, weight, lengthCm, earnedCoins, earnedTokens, afterBoss);
         } else if (isEclipseQuotaReached && typeof UI.openEclipseFishQuotaModal === "function") {

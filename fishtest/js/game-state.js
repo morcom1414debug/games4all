@@ -115,6 +115,7 @@ window.GameState = (function () {
     secretChartUseDayKey: "",
     secretChartUsedToday: 0,
     activeSecretChartSpotId: "",
+    lastSafeSpotId: "dock",
     coinGiftLog: {},
     giftsSentCount: 0,
     mercyReleasedCount: 0,

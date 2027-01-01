@@ -98,7 +98,7 @@ window.AudioEngine = (function () {
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
-  const AUDIO_VERSION = "20270101v";
+  const AUDIO_VERSION = "20270101z";
 
   const EN_SOCIAL_VOICE_MAP = {
     "social/admin_broadcast.mp3": "social/admin_broadcast_en.mp3",
@@ -913,6 +913,26 @@ window.AudioEngine = (function () {
     processAlertQueue();
   }
 
+  let overlayMuted = false;
+
+  function setOverlayMute(muted) {
+    overlayMuted = !!muted;
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const bgmOn = !(window.GameState && GameState.profile && GameState.profile.settings && GameState.profile.settings.bgmEnabled === false);
+    ["music", "environment", "fish", "fishing", "combat"].forEach((busKey) => {
+      const bus = buses[busKey];
+      if (!bus) return;
+      const target = overlayMuted
+        ? 0
+        : busKey === "music"
+        ? (bgmOn ? BUS_DEFAULT_GAINS.music : 0)
+        : BUS_DEFAULT_GAINS[busKey];
+      bus.gain.cancelScheduledValues(now);
+      bus.gain.setTargetAtTime(target, now, overlayMuted ? 0.04 : 0.12);
+    });
+  }
+
   return {
     init,
     play,
@@ -926,6 +946,7 @@ window.AudioEngine = (function () {
     toggleBgm,
     setBgmForContext,
     setBgmOverride,
+    setOverlayMute,
     updateEnvironmentByTime,
     preloadCore,
     getContext: () => ctx,

@@ -236,11 +236,23 @@ window.CrimsonMoonPier = (function () {
     }
     if (overlayEl && overlayEl.parentNode) overlayEl.parentNode.removeChild(overlayEl);
     overlayEl = null;
+    if (window.AudioEngine && typeof AudioEngine.setOverlayMute === "function") {
+      try { AudioEngine.setOverlayMute(false); } catch (e) {}
+    }
+    if (window.GameState && GameState.round) {
+      GameState.round.isUnlockPaused = false;
+    }
   }
 
   function showAnimatedScene({ mode, titleText, bodyText, spokenText, accent, sfxList, buttonLabel, autoCloseMs, onNext }) {
     cleanup();
     active = true;
+    if (window.GameState && GameState.round) {
+      GameState.round.isUnlockPaused = true;
+    }
+    if (window.AudioEngine && typeof AudioEngine.setOverlayMute === "function") {
+      try { AudioEngine.setOverlayMute(true); } catch (e) {}
+    }
     overlayEl = document.createElement("div");
     overlayEl.id = "crimson-pier-overlay";
     overlayEl.className = "modal-backdrop";
@@ -328,9 +340,15 @@ window.CrimsonMoonPier = (function () {
   function launchZombieIframe(onWin, onLose) {
     cleanup();
     active = true;
+    if (window.GameState && GameState.round) {
+      GameState.round.isUnlockPaused = true;
+    }
+    if (window.AudioEngine && typeof AudioEngine.setOverlayMute === "function") {
+      try { AudioEngine.setOverlayMute(true); } catch (e) {}
+    }
     currentNonce = generateNonce();
     const lang = isEn() ? "en" : "th";
-    const src = `zombie_pier_180.html?lang=${encodeURIComponent(lang)}&nonce=${encodeURIComponent(currentNonce)}&v=20270101v`;
+    const src = `zombie_pier_180.html?lang=${encodeURIComponent(lang)}&nonce=${encodeURIComponent(currentNonce)}&v=20270101z`;
 
     overlayEl = document.createElement("div");
     overlayEl.id = "crimson-pier-iframe-wrap";

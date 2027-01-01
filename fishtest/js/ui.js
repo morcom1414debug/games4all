@@ -3001,6 +3001,33 @@ window.UI = (function () {
     document.getElementById("btn-go-fishing").addEventListener("click", async () => {
       const r = GameState.round;
       if (r.travelTimer > 0) return;
+      // ปิดช่องโหว่: ถ้าค้างอยู่ในด่าน 10.5 แต่แมวตัวนี้ชนะแล้ว/โดนล็อก/เงื่อนไขไม่ครบ ให้ซัดกลับด่านปลอดภัยล่าสุดทันที
+      if (GameState.profile && GameState.profile.spotId === "crimson_moon_pier" && typeof GameState.getPierStatus === "function") {
+        const psGo = GameState.getPierStatus();
+        const isEnGo = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+        const mustEject = psGo.clearedToday || psGo.lockedToday || !psGo.hasCat || !psGo.hasBoss || !psGo.hasPistol || !psGo.hasLure;
+        if (mustEject) {
+          const fallbackSpot =
+            typeof GameState.profile.lastSafeSpotId === "string" &&
+            GameState.profile.lastSafeSpotId &&
+            GameState.profile.lastSafeSpotId !== "crimson_moon_pier"
+              ? GameState.profile.lastSafeSpotId
+              : "dock";
+          GameState.profile.spotId = fallbackSpot;
+          GameState.save();
+          refreshSpotSelector();
+          refreshBaitSelector();
+          if (window.ScreenReader && typeof ScreenReader.announceAlert === "function") {
+            ScreenReader.announceAlert(
+              psGo.clearedToday
+                ? (isEnGo ? "This partner cat already conquered Stage 10.5 today. Returning to your last fishing spot." : "แมวคู่หูตัวนี้ปราบบอสด่าน 10.5 ครบสิทธิ์วันนี้แล้ว พากลับไปยังจุดตกปลาล่าสุด")
+                : psGo.lockedToday
+                ? (isEnGo ? "This partner cat is locked out of Stage 10.5 today (3 line breaks). Returning to your last fishing spot." : "แมวคู่หูตัวนี้ถูกล็อกด่าน 10.5 วันนี้ (สายขาดครบ 3 ครั้ง) พากลับไปยังจุดตกปลาล่าสุด")
+                : (isEnGo ? "Requirements for Stage 10.5 are incomplete. Returning to your last fishing spot." : "เงื่อนไขด่าน 10.5 ไม่ครบ พากลับไปยังจุดตกปลาล่าสุด")
+            );
+          }
+        }
+      }
       AudioEngine.init();
       AudioEngine.preloadCore();
       if (window.MercyFish && typeof MercyFish.warmSpeech === "function") {
@@ -5359,6 +5386,11 @@ window.UI = (function () {
             );
             pBtn.addEventListener("click", () => {
               if (window.CrimsonMoonPier && typeof CrimsonMoonPier.openEntry === "function") {
+                const curSpObj = window.FishingDB && typeof FishingDB.getSpot === "function" ? FishingDB.getSpot(currentId) : null;
+                if (currentId && currentId !== "crimson_moon_pier" && (!curSpObj || !curSpObj.secret)) {
+                  GameState.profile.lastSafeSpotId = currentId;
+                  GameState.save();
+                }
                 closeModal(false);
                 CrimsonMoonPier.openEntry(
                   () => {
@@ -12014,8 +12046,9 @@ window.UI = (function () {
   function openAbyssVictoryModal(fish, weight, lengthCm, earnedCoins, earnedTokens, onAfter) {
     const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
     const isEclipse = !!(fish && fish.id === "solaris_emperor");
+    const isPier = !!(fish && fish.id === "moonshadow_ray");
     const isMaelstrom = !!(fish && (fish.id === "storm_leviathan" || fish.id === "thunder_shark"));
-    const isMainBoss = !!(fish && (fish.id === "emerald_leviathan" || fish.id === "storm_leviathan" || fish.id === "solaris_emperor"));
+    const isMainBoss = !!(fish && (fish.id === "emerald_leviathan" || fish.id === "storm_leviathan" || fish.id === "moonshadow_ray" || fish.id === "solaris_emperor"));
     const fishName = isEn && window.I18N ? I18N.tText(fish.name) : fish.name;
     AudioEngine.play("system/rare.mp3", "alerts", { duck: true, volume: 1.15 });
     setTimeout(() => {
@@ -12028,6 +12061,8 @@ window.UI = (function () {
     }, 850);
     const modalTitle = isEclipse
       ? isEn ? "🌑 SOLARIS EMPEROR CONQUERED!" : "🌑 ปราบมหาเทพมังกรสุริยันสำเร็จ!"
+      : isPier
+      ? isEn ? "🌕 MOONSHADOW GIANT RAY CONQUERED!" : "🌕 ปราบพญากระเบนเงาจันทราสำเร็จ!"
       : isMaelstrom
       ? isMainBoss
         ? isEn ? "🔱 STORM LEVIATHAN CONQUERED!" : "🔱 ปราบบอสเทพเจ้ามังกรวายุสำเร็จ!"
@@ -12039,6 +12074,10 @@ window.UI = (function () {
       ? isEn
         ? " Unlocked & equipped secret title: ☀️ Conqueror of the Solar Emperor! Broadcasted to all players across the waters!"
         : " • ปลดล็อกและสวมใส่ฉายาลับ: ☀️ ผู้พิชิตมังกรสุริยัน อัตโนมัติแล้ว! และประกาศก้องความสำเร็จให้ผู้เล่นทั่วคุ้งน้ำทราบแล้ว!"
+      : isPier
+      ? isEn
+        ? " Broadcasted to all players across the waters!"
+        : " • ประกาศก้องความสำเร็จให้ผู้เล่นทั่วคุ้งน้ำทราบแล้ว!"
       : isMaelstrom
       ? isMainBoss
         ? isEn
@@ -12090,10 +12129,29 @@ window.UI = (function () {
           GameState.round.isUnlockPaused = false;
           closeModal(true);
           if (typeof onAfter === "function") onAfter();
-          returnFromAbyssToDam(
-            "กลับมายังเขื่อนหินน้ำลึกแล้ว พร้อมตกปลาต่อ",
-            "Returned to Deep Stone Dam. Ready to fish."
-          );
+          if (isPier) {
+            const pNow = GameState.profile;
+            const lastSafe = typeof pNow.lastSafeSpotId === "string" && pNow.lastSafeSpotId ? pNow.lastSafeSpotId : "";
+            const safeSp = lastSafe && window.FishingDB && typeof FishingDB.getSpot === "function" ? FishingDB.getSpot(lastSafe) : null;
+            pNow.spotId = safeSp && !safeSp.secret ? lastSafe : "dock";
+            GameState.save();
+            refreshSpotSelector();
+            refreshBaitSelector();
+            if (window.FishAI && typeof FishAI.populateSpot === "function") FishAI.populateSpot();
+            AudioEngine.setBgmForContext();
+            AudioEngine.updateEnvironmentByTime();
+            render();
+            if (window.ScreenReader && typeof ScreenReader.announceStatus === "function") {
+              ScreenReader.announceStatus(
+                isEn ? "Returned to your previous fishing spot. Ready to fish." : "กลับมายังจุดตกปลาล่าสุดก่อนเข้าด่านบอสแล้ว พร้อมตกปลาต่อ"
+              );
+            }
+          } else {
+            returnFromAbyssToDam(
+              "กลับมายังเขื่อนหินน้ำลึกแล้ว พร้อมตกปลาต่อ",
+              "Returned to Deep Stone Dam. Ready to fish."
+            );
+          }
         });
         body.appendChild(okBtn);
         setTimeout(() => okBtn.focus(), 70);
