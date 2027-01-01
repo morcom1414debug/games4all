@@ -20,6 +20,39 @@ window.CrimsonMoonPier = (function () {
   let timers = [];
   let playSeqId = 0;
   let activeVoiceHandle = null;
+  let isolatedEls = [];
+
+  function isolateBackground(keepEl, keepLiveRegions = false) {
+    restoreBackground();
+    if (!document || !document.body || !document.body.children) return;
+    const kids = Array.from(document.body.children);
+    for (const el of kids) {
+      if (!el || el === keepEl) continue;
+      if (el.tagName === "SCRIPT" || el.tagName === "STYLE") continue;
+      if (keepLiveRegions && (el.id === "status-live" || el.id === "alert-live" || el.id === "result-live")) continue;
+      const prevAria = typeof el.getAttribute === "function" ? el.getAttribute("aria-hidden") : null;
+      const prevInert = !!el.inert;
+      isolatedEls.push({ el, prevAria, prevInert });
+      try { if (typeof el.setAttribute === "function") el.setAttribute("aria-hidden", "true"); } catch (e) {}
+      try { el.inert = true; } catch (e) {}
+    }
+  }
+
+  function restoreBackground() {
+    while (isolatedEls.length) {
+      const rec = isolatedEls.pop();
+      const el = rec && rec.el;
+      if (!el) continue;
+      try {
+        if (rec.prevAria === null) {
+          if (typeof el.removeAttribute === "function") el.removeAttribute("aria-hidden");
+        } else if (typeof el.setAttribute === "function") {
+          el.setAttribute("aria-hidden", rec.prevAria);
+        }
+      } catch (e) {}
+      try { el.inert = rec.prevInert; } catch (e) {}
+    }
+  }
 
   function isEn() {
     return window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
@@ -236,6 +269,7 @@ window.CrimsonMoonPier = (function () {
     }
     if (overlayEl && overlayEl.parentNode) overlayEl.parentNode.removeChild(overlayEl);
     overlayEl = null;
+    restoreBackground();
     if (window.AudioEngine && typeof AudioEngine.setOverlayMute === "function") {
       try { AudioEngine.setOverlayMute(false); } catch (e) {}
     }
@@ -307,6 +341,7 @@ window.CrimsonMoonPier = (function () {
 
     overlayEl.appendChild(card);
     document.body.appendChild(overlayEl);
+    isolateBackground(overlayEl, true);
 
     const startTime = performance.now();
     const tick = (now) => {
@@ -348,11 +383,14 @@ window.CrimsonMoonPier = (function () {
     }
     currentNonce = generateNonce();
     const lang = isEn() ? "en" : "th";
-    const src = `zombie_pier_180.html?lang=${encodeURIComponent(lang)}&nonce=${encodeURIComponent(currentNonce)}&v=20270101z`;
+    const src = `zombie_pier_180.html?lang=${encodeURIComponent(lang)}&nonce=${encodeURIComponent(currentNonce)}&v=20270102c`;
 
     overlayEl = document.createElement("div");
     overlayEl.id = "crimson-pier-iframe-wrap";
     overlayEl.className = "modal-backdrop";
+    overlayEl.setAttribute("role", "dialog");
+    overlayEl.setAttribute("aria-modal", "true");
+    overlayEl.setAttribute("aria-label", txt("ท่าเรือร้างจันทราโลหิต — ซอมบี้ 8 ระลอก", "Crimson Moon Ghost Pier — 8 Zombie Waves"));
     overlayEl.style.padding = "0";
     overlayEl.style.background = "#090d16";
 
@@ -364,9 +402,17 @@ window.CrimsonMoonPier = (function () {
     iframe.style.height = "100%";
     iframe.style.border = "0";
     iframe.style.display = "block";
+    const focusIframe = () => {
+      try { iframe.focus(); } catch (e) {}
+      try { if (iframe.contentWindow && typeof iframe.contentWindow.focus === "function") iframe.contentWindow.focus(); } catch (e) {}
+    };
+    iframe.addEventListener("load", () => {
+      setTimeout(focusIframe, 80);
+    });
     overlayEl.appendChild(iframe);
     document.body.appendChild(overlayEl);
-    setTimeout(() => { try { iframe.focus(); } catch (e) {} }, 150);
+    isolateBackground(overlayEl);
+    setTimeout(focusIframe, 180);
 
     messageHandler = (ev) => {
       if (!active || !ev) return;
