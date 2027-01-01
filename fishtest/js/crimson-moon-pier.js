@@ -54,6 +54,19 @@ window.CrimsonMoonPier = (function () {
     }
   }
 
+  function isMobileDevice() {
+    if (typeof navigator === "undefined") return false;
+    const ua = navigator.userAgent || "";
+    const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const isAndroid = /Android/i.test(ua);
+    const hasTouch = (navigator.maxTouchPoints > 0) || (typeof window !== "undefined" && "ontouchstart" in window);
+    return (isIOS || isAndroid) && hasTouch;
+  }
+
+  function getTargetWaves() {
+    return isMobileDevice() ? 5 : 8;
+  }
+
   function isEn() {
     return window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
   }
@@ -383,20 +396,21 @@ window.CrimsonMoonPier = (function () {
     }
     currentNonce = generateNonce();
     const lang = isEn() ? "en" : "th";
-    const src = `zombie_pier_180.html?lang=${encodeURIComponent(lang)}&nonce=${encodeURIComponent(currentNonce)}&v=20270102c`;
+    const w = getTargetWaves();
+    const src = `zombie_pier_180.html?lang=${encodeURIComponent(lang)}&nonce=${encodeURIComponent(currentNonce)}&v=20270102e`;
 
     overlayEl = document.createElement("div");
     overlayEl.id = "crimson-pier-iframe-wrap";
     overlayEl.className = "modal-backdrop";
     overlayEl.setAttribute("role", "dialog");
     overlayEl.setAttribute("aria-modal", "true");
-    overlayEl.setAttribute("aria-label", txt("ท่าเรือร้างจันทราโลหิต — ซอมบี้ 8 ระลอก", "Crimson Moon Ghost Pier — 8 Zombie Waves"));
+    overlayEl.setAttribute("aria-label", txt(`ท่าเรือร้างจันทราโลหิต — ซอมบี้ ${w} ระลอก`, `Crimson Moon Ghost Pier — ${w} Zombie Waves`));
     overlayEl.style.padding = "0";
     overlayEl.style.background = "#090d16";
 
     const iframe = document.createElement("iframe");
     iframe.src = src;
-    iframe.title = txt("ท่าเรือร้างจันทราโลหิต — ซอมบี้ 8 ระลอก", "Crimson Moon Ghost Pier — 8 Zombie Waves");
+    iframe.title = txt(`ท่าเรือร้างจันทราโลหิต — ซอมบี้ ${w} ระลอก`, `Crimson Moon Ghost Pier — ${w} Zombie Waves`);
     iframe.setAttribute("allow", "autoplay");
     iframe.style.width = "100%";
     iframe.style.height = "100%";
@@ -510,16 +524,17 @@ window.CrimsonMoonPier = (function () {
       return false;
     }
 
+    const waves = getTargetWaves();
     showAnimatedScene({
       mode: "entry",
       titleText: txt("🌕 ท่าเรือร้างจันทราโลหิต (ด่าน 10.5)", "🌕 Crimson Moon Ghost Pier (Stage 10.5)"),
       bodyText: txt(
-        `เตือนความเสี่ยง: สายเบ็ดขาด 3 ครั้ง = เตะออก (-60% Coins & -30% Tokens)\nแพ้ซอมบี้ = เสีย 1 สิทธิ์ (เหลือ ${st.attemptsLeft}/3 วันนี้) + HP -25%\n\nชักปืนพกพยัคฆ์พิฆาตผี! ฝ่าซอมบี้ 8 ระลอก สู่รังพญากระเบนเงาจันทรา!`,
-        `Risk Warning: 3 line breaks = kicked out (-60% Coins & -30% Tokens)\nZombie defeat = 1 attempt (${st.attemptsLeft}/3 left) + -25% HP\n\nDraw your Phantom Pier Pistol! Clear 8 waves to reach the Moonshadow Giant Ray!`
+        `เตือนความเสี่ยง: สายเบ็ดขาด 3 ครั้ง = เตะออก (-60% Coins & -30% Tokens)\nแพ้ซอมบี้ = เสีย 1 สิทธิ์ (เหลือ ${st.attemptsLeft}/3 วันนี้) + HP -25%\n\nชักปืนพกพยัคฆ์พิฆาตผี! ฝ่าซอมบี้ ${waves} ระลอก สู่รังพญากระเบนเงาจันทรา!`,
+        `Risk Warning: 3 line breaks = kicked out (-60% Coins & -30% Tokens)\nZombie defeat = 1 attempt (${st.attemptsLeft}/3 left) + -25% HP\n\nDraw your Phantom Pier Pistol! Clear ${waves} waves to reach the Moonshadow Giant Ray!`
       ),
       spokenText: txt(
-        "จันทราโลหิตขึ้นฟ้าแล้ว! ชักปืนพกพยัคฆ์พิฆาตผี ฝ่าฝูงซอมบี้แปดระลอก เพื่อเข้าสู่รังพญากระเบนเงาจันทรา!",
-        "The crimson moon rises! Draw your Phantom Pier Pistol and blast through eight zombie waves!"
+        `จันทราโลหิตขึ้นฟ้าแล้ว! ชักปืนพกพยัคฆ์พิฆาตผี ฝ่าฝูงซอมบี้ ${waves} ระลอก เพื่อเข้าสู่รังพญากระเบนเงาจันทรา!`,
+        `The crimson moon rises! Draw your Phantom Pier Pistol and blast through ${waves} zombie waves!`
       ),
       accent: "rgba(244,63,94,0.75)",
       sfxList: [["environment/thunder.mp3", 0, 0.92], ["special/temple_welcome_bell.mp3", 350, 0.88], ["zombie_pier/z ยักษ์.mp3", 1100, 0.30]],
@@ -532,12 +547,12 @@ window.CrimsonMoonPier = (function () {
               mode: "zombie_win",
               titleText: txt("🔥 ฝ่าดงซอมบี้สำเร็จ!", "🔥 Zombie Horde Cleared!"),
               bodyText: txt(
-                "ครบ 8 ระลอกแล้ว! แสงจันทร์แดงแหวกหมอกออก เผยเงาปีกยักษ์ใต้ผิวน้ำ… คุณมาถึงรังพญากระเบนเงาจันทราแล้ว!",
-                "All 8 waves cleared! The crimson mist parts over dark water... you've reached the Moonshadow Giant Ray!"
+                `ครบ ${waves} ระลอกแล้ว! แสงจันทร์แดงแหวกหมอกออก เผยเงาปีกยักษ์ใต้ผิวน้ำ… คุณมาถึงรังพญากระเบนเงาจันทราแล้ว!`,
+                `All ${waves} waves cleared! The crimson mist parts over dark water... you've reached the Moonshadow Giant Ray!`
               ),
               spokenText: txt(
-                "ฝ่าครบแปดระลอกแล้ว! คุณมาถึงรังพญากระเบนเงาจันทราแล้ว เตรียมเหยื่อจันทราทมิฬให้พร้อม!",
-                "Eight waves cleared! You've reached the Moonshadow Giant Ray's lair. Ready your Crimson Moon Lure!"
+                `ฝ่าครบ ${waves} ระลอกแล้ว! คุณมาถึงรังพญากระเบนเงาจันทราแล้ว เตรียมเหยื่อจันทราทมิฬให้พร้อม!`,
+                `${waves} waves cleared! You've reached the Moonshadow Giant Ray's lair. Ready your Crimson Moon Lure!`
               ),
               accent: "rgba(250,204,21,0.75)",
               sfxList: [["zombie_pier/z ระเบิด.mp3", 0, 0.55], ["zombie_pier/end.mp3", 280, 0.90], ["combat/splash_big.mp3", 680, 0.90]],
@@ -590,6 +605,8 @@ window.CrimsonMoonPier = (function () {
 
   return {
     isActive: () => active,
+    isMobileDevice,
+    getTargetWaves,
     unlockSpeech,
     openEntry,
     playBossWinScene,

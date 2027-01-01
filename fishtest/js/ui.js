@@ -874,11 +874,19 @@ window.UI = (function () {
     ScreenReader.announceSocial(chosen, getSocialSfxDelayMs(sfxPath));
   }
 
+  function isStage105Focused() {
+    return !!(
+      (window.CrimsonMoonPier && typeof CrimsonMoonPier.isActive === "function" && CrimsonMoonPier.isActive()) ||
+      (window.GameState && GameState.profile && GameState.profile.spotId === "crimson_moon_pier")
+    );
+  }
+
   function notifySocialRealtime(messageText, sfxPath, toastIcon, options = {}) {
     if (!messageText) return false;
     if (!options.skipLog) {
       logSocialNotification(messageText, toastIcon || "✉️");
     }
+    if (isStage105Focused()) return false;
     if (GameState.round.duel || awaitingDailyGate || isMaintenanceModalOpen) return false;
     const r = GameState.round;
     const inMiniGame = !!(window.MiniGame && typeof MiniGame.isActive === "function" && MiniGame.isActive());
@@ -2139,6 +2147,7 @@ window.UI = (function () {
     if (currentScreen !== "fishing") return;
     const mySpotId = GameState.profile.spotId || "dock";
     if (mySpotId === "duel_arena" || GameState.round.duel) return;
+    if (isStage105Focused()) return;
     if (window.MiniGame && typeof MiniGame.isActive === "function" && MiniGame.isActive()) return;
     if (forceResetSpot) lastAnnouncedSpotNearby = "";
     const nearby = getNearbyOnlineFriends();
@@ -2278,6 +2287,7 @@ window.UI = (function () {
     }
 
     if (!pendingGiftQueue.length && !pendingSocialAlerts.length && !pendingDuelInvite) return;
+    if (isStage105Focused()) return;
     const giftAnnouncements = pendingGiftQueue.slice();
     pendingGiftQueue = [];
 
@@ -5357,10 +5367,11 @@ window.UI = (function () {
             pBtn.type = "button";
             pBtn.className = ps.canEnter && !isHere ? "btn btn-primary" : "btn btn-secondary";
             pBtn.disabled = isHere;
+            const pWaves = window.CrimsonMoonPier && typeof CrimsonMoonPier.getTargetWaves === "function" ? CrimsonMoonPier.getTargetWaves() : 8;
             pBtn.textContent = isHere
               ? (isEnP ? "Already Here" : "อยู่จุดนี้แล้ว")
               : ps.canEnter
-              ? (isEnP ? "Enter Pier (8 Zombie Waves)" : "บุกท่าเรือ (ซอมบี้ 8 ระลอก)")
+              ? (isEnP ? `Enter Pier (${pWaves} Zombie Waves)` : `บุกท่าเรือ (ซอมบี้ ${pWaves} ระลอก)`)
               : (isEnP ? "Locked" : "ยังไม่ครบเงื่อนไข");
             pBtn.setAttribute(
               "aria-label",
@@ -5370,8 +5381,8 @@ window.UI = (function () {
                     : "ท่าเรือร้างจันทราโลหิต (ด่าน 10.5) — อยู่จุดนี้แล้ว")
                 : ps.canEnter
                 ? (isEnP
-                    ? `Enter Crimson Moon Ghost Pier (Stage 10.5), 8 zombie waves to Moonshadow Giant Ray, attempts left ${ps.attemptsLeft} of 3, warning: 3 line breaks lose 60% coins and 30% tokens`
-                    : `บุกท่าเรือร้างจันทราโลหิต (ด่าน 10.5) ฝ่าซอมบี้ 8 ระลอกพบบอสพญากระเบนเงาจันทรา, เหลือสิทธิ์ ${ps.attemptsLeft} จาก 3 ครั้งวันนี้, เตือนสายขาดครบ 3 ครั้งเสีย 60% Coins และ 30% Tokens`)
+                    ? `Enter Crimson Moon Ghost Pier (Stage 10.5), ${pWaves} zombie waves to Moonshadow Giant Ray, attempts left ${ps.attemptsLeft} of 3, warning: 3 line breaks lose 60% coins and 30% tokens`
+                    : `บุกท่าเรือร้างจันทราโลหิต (ด่าน 10.5) ฝ่าซอมบี้ ${pWaves} ระลอกพบบอสพญากระเบนเงาจันทรา, เหลือสิทธิ์ ${ps.attemptsLeft} จาก 3 ครั้งวันนี้, เตือนสายขาดครบ 3 ครั้งเสีย 60% Coins และ 30% Tokens`)
                 : ps.clearedToday
                 ? (isEnP
                     ? "Crimson Moon Ghost Pier (Stage 10.5) — Boss cleared today, returns tomorrow at 06:00"

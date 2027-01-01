@@ -478,6 +478,14 @@
         const LANG_KEY = 'zombieDefenseLang';
         const URL_PARAMS = new URLSearchParams(window.location.search || '');
         const PIER_NONCE = URL_PARAMS.get('nonce') || '';
+        const IS_MOBILE_DEVICE = (() => {
+            const ua = (navigator.userAgent || '');
+            const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            const isAndroid = /Android/i.test(ua);
+            const hasTouch = (navigator.maxTouchPoints > 0) || ('ontouchstart' in window);
+            return (isIOS || isAndroid) && hasTouch;
+        })();
+        const PIER_MAX_WAVES = IS_MOBILE_DEVICE ? 5 : 8;
 
         function detectInitialLanguage() {
             const qLang = (URL_PARAMS.get('lang') || '').toLowerCase();
@@ -492,12 +500,12 @@
 
         const TEXT = {
             th: {
-                pageTitle: 'ท่าเรือร้างจันทราโลหิต — ฝ่าซอมบี้ 8 ระลอก',
+                pageTitle: `ท่าเรือร้างจันทราโลหิต — ฝ่าซอมบี้ ${PIER_MAX_WAVES} ระลอก`,
                 homeAria: 'กลับสู่ชุมชน',
                 startTitle: 'ท่าเรือร้างจันทราโลหิต (ปืนพกพยัคฆ์พิฆาตผี)',
-                startSubtitle: 'ฝ่าฝูงซอมบี้ให้ครบ 8 ระลอก เพื่อเข้าสู่รังพญากระเบนเงาจันทรา!',
+                startSubtitle: `ฝ่าฝูงซอมบี้ให้ครบ ${PIER_MAX_WAVES} ระลอก เพื่อเข้าสู่รังพญากระเบนเงาจันทรา!`,
                 continueBtn: (lvl) => `เริ่มบุกระลอกที่ ${lvl}`,
-                newGameBtn: 'เริ่มลุยซอมบี้ (8 ระลอก)',
+                newGameBtn: `เริ่มลุยซอมบี้ (${PIER_MAX_WAVES} ระลอก)`,
                 btnRetry: 'กลับสู่เกมตกปลา',
                 btnRestartGame: 'กลับสู่เกมตกปลา',
                 btnPauseExit: 'ถอนตัวกลับ',
@@ -505,7 +513,7 @@
                 btnShootText: 'ยิง / Reload',
                 btnShootAria: 'ยิง หรือ รีโหลด',
                 btnRightAria: 'หมุนขวา',
-                statusLevel: (lvl) => `Wave: ${lvl}/8`,
+                statusLevel: (lvl) => `Wave: ${lvl}/${PIER_MAX_WAVES}`,
                 statusHP: (val) => `HP: ${val}`,
                 statusReloading: 'Reloading...',
                 statusAmmo: (val) => `Ammo: ${val}`,
@@ -514,22 +522,22 @@
                 annGiftCollected: (val) => `เก็บ Life Gift สำเร็จ! พลังชีวิตเป็น ${val}`,
                 annLevelClear: (lvl) => `ผ่านระลอกที่ ${lvl}`,
                 gameOverLoseTitle: 'พ่ายแพ้!',
-                gameOverLoseMsg: (lvl) => `ถูกฝูงซอมบี้ล้อมที่ระลอก ${lvl}/8 กำลังถอยกลับ...`,
+                gameOverLoseMsg: (lvl) => `ถูกฝูงซอมบี้ล้อมที่ระลอก ${lvl}/${PIER_MAX_WAVES} กำลังถอยกลับ...`,
                 annGameOverLose: (lvl) => `คุณพ่ายแพ้ที่ระลอก ${lvl}`,
                 gameOverWinTitle: 'ฝ่าสำเร็จ!',
-                gameOverWinMsg: 'ชนะครบ 8 ระลอกแล้ว! กำลังเข้าสู่รังพญากระเบนเงาจันทรา...',
-                annGameOverWin: 'ฝ่าดงซอมบี้ครบ 8 ระลอกสำเร็จ! กำลังเข้าสู่รังพญากระเบนเงาจันทรา!',
+                gameOverWinMsg: `ชนะครบ ${PIER_MAX_WAVES} ระลอกแล้ว! กำลังเข้าสู่รังพญากระเบนเงาจันทรา...`,
+                annGameOverWin: `ฝ่าดงซอมบี้ครบ ${PIER_MAX_WAVES} ระลอกสำเร็จ! กำลังเข้าสู่รังพญากระเบนเงาจันทรา!`,
                 annStartLevel: (lvl) => `เริ่มระลอกที่ ${lvl}`,
                 annDamaged: (val) => `ถูกโจมตี! พลังชีวิตเหลือ ${val}`,
                 gameUIAria: (lvl) => `เริ่มระลอก ${lvl} ใช้ลูกศรซ้ายขวาเพื่อหมุน สเปซบาร์เพื่อยิงและรีโหลด`
             },
             en: {
-                pageTitle: 'Crimson Moon Ghost Pier — 8 Waves',
+                pageTitle: `Crimson Moon Ghost Pier — ${PIER_MAX_WAVES} Waves`,
                 homeAria: 'Back to Community Hub',
                 startTitle: 'Crimson Moon Ghost Pier (Phantom Pier Pistol)',
-                startSubtitle: 'Clear all 8 zombie waves to reach the Moonshadow Giant Ray!',
+                startSubtitle: `Clear all ${PIER_MAX_WAVES} zombie waves to reach the Moonshadow Giant Ray!`,
                 continueBtn: (lvl) => `Start Wave ${lvl}`,
-                newGameBtn: 'Start Raid (8 Waves)',
+                newGameBtn: `Start Raid (${PIER_MAX_WAVES} Waves)`,
                 btnRetry: 'Return to Fishing',
                 btnRestartGame: 'Return to Fishing',
                 btnPauseExit: 'Retreat',
@@ -537,7 +545,7 @@
                 btnShootText: 'Shoot / Reload',
                 btnShootAria: 'Shoot or Reload',
                 btnRightAria: 'Turn Right',
-                statusLevel: (lvl) => `Wave: ${lvl}/8`,
+                statusLevel: (lvl) => `Wave: ${lvl}/${PIER_MAX_WAVES}`,
                 statusHP: (val) => `HP: ${val}`,
                 statusReloading: 'Reloading...',
                 statusAmmo: (val) => `Ammo: ${val}`,
@@ -546,11 +554,11 @@
                 annGiftCollected: (val) => `Life Gift collected! Health is now ${val}`,
                 annLevelClear: (lvl) => `Wave ${lvl} cleared`,
                 gameOverLoseTitle: 'Defeated!',
-                gameOverLoseMsg: (lvl) => `Overwhelmed at Wave ${lvl}/8. Retreating...`,
+                gameOverLoseMsg: (lvl) => `Overwhelmed at Wave ${lvl}/${PIER_MAX_WAVES}. Retreating...`,
                 annGameOverLose: (lvl) => `Defeated at Wave ${lvl}`,
                 gameOverWinTitle: 'Cleared!',
-                gameOverWinMsg: 'All 8 waves cleared! Entering the Moonshadow Giant Ray lair...',
-                annGameOverWin: 'All 8 zombie waves cleared! Entering the Moonshadow Giant Ray lair!',
+                gameOverWinMsg: `All ${PIER_MAX_WAVES} waves cleared! Entering the Moonshadow Giant Ray lair...`,
+                annGameOverWin: `All ${PIER_MAX_WAVES} zombie waves cleared! Entering the Moonshadow Giant Ray lair!`,
                 annStartLevel: (lvl) => `Starting Wave ${lvl}`,
                 annDamaged: (val) => `Attacked! Health remaining: ${val}`,
                 gameUIAria: (lvl) => `Starting Wave ${lvl}. Use Left and Right arrows to turn, Spacebar to shoot and reload.`
@@ -589,6 +597,7 @@
             { total: 8, types: ['วิ่งเร็ว', 'เกราะหนา', 'ยักษ์', 'ระเบิด', 'พิเศษ'] },                  // 7
             { total: 10, types: ['วิ่งเร็ว', 'เกราะหนา', 'ยักษ์', 'ระเบิด', 'พิเศษ'] }                  // 8
         ];
+        if (LEVELS.length > PIER_MAX_WAVES) LEVELS.length = PIER_MAX_WAVES;
 
         const ZOMBIE_STATS = {
             'ธรรมดา': { hp: 1, speed: 2.0, audioY: -1.65 },
