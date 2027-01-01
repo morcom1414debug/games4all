@@ -98,7 +98,7 @@ window.AudioEngine = (function () {
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
-  const AUDIO_VERSION = "20261231n";
+  const AUDIO_VERSION = "20270102e";
 
   const EN_SOCIAL_VOICE_MAP = {
     "social/admin_broadcast.mp3": "social/admin_broadcast_en.mp3",
@@ -282,6 +282,7 @@ window.AudioEngine = (function () {
     const spotId = GameState.profile.spotId || "dock";
     if (spotId === "emerald_abyss") return "environment/bgm_abyss.mp3";
     if (spotId === "tempest_maelstrom") return "environment/bgm_maelstrom.mp3";
+    if (spotId === "crimson_moon_pier") return "environment/bgm_eclipse.mp3";
     if (spotId === "eclipse_trench") return "environment/bgm_eclipse.mp3";
     return `environment/bgm_${spotId}.mp3`;
   }
@@ -392,7 +393,8 @@ window.AudioEngine = (function () {
       waterfall: { water: 0.85, windExtra: 0.08, waterfall: 0.78, wildlifeMult: 0.85 },
       lotus: { water: 0.52, windExtra: 0, waterfall: 0, wildlifeMult: 1.15 },
       dam: { water: 0.76, windExtra: 0.15, waterfall: 0.24, wildlifeMult: 0.8 },
-      duel_arena: { water: 0.68, windExtra: 0.06, waterfall: 0, wildlifeMult: 0.9 }
+      duel_arena: { water: 0.68, windExtra: 0.06, waterfall: 0, wildlifeMult: 0.9 },
+      crimson_moon_pier: { water: 0.74, windExtra: 0.30, waterfall: 0, wildlifeMult: 0 }
     };
     const spProf = spotProfiles[spotId] || spotProfiles.dock;
 
@@ -411,16 +413,18 @@ window.AudioEngine = (function () {
       }))) return;
     }
 
-    if (timeObj.id === "morning" || timeObj.id === "day") {
-      assignEnv("wildlife", await play("environment/birds.mp3", "environment", {
-        loop: true,
-        volume: (weatherId === "storm" ? 0.22 : 0.5) * spProf.wildlifeMult
-      }));
-    } else {
-      assignEnv("wildlife", await play("environment/insects.mp3", "environment", {
-        loop: true,
-        volume: (weatherId === "storm" ? 0.25 : 0.55) * spProf.wildlifeMult
-      }));
+    if (spProf.wildlifeMult > 0) {
+      if (timeObj.id === "morning" || timeObj.id === "day") {
+        assignEnv("wildlife", await play("environment/birds.mp3", "environment", {
+          loop: true,
+          volume: (weatherId === "storm" ? 0.22 : 0.5) * spProf.wildlifeMult
+        }));
+      } else {
+        assignEnv("wildlife", await play("environment/insects.mp3", "environment", {
+          loop: true,
+          volume: (weatherId === "storm" ? 0.25 : 0.55) * spProf.wildlifeMult
+        }));
+      }
     }
   }
 
@@ -453,6 +457,25 @@ window.AudioEngine = (function () {
       "biker/biker_coin_flip.mp3",
       "biker/biker_coin_win.mp3",
       "biker/biker_leave.mp3",
+      "crimson/entry_th.mp3",
+      "crimson/entry_en.mp3",
+      "crimson/zombie_lose_th.mp3",
+      "crimson/zombie_lose_en.mp3",
+      "crimson/zombie_win_th.mp3",
+      "crimson/zombie_win_en.mp3",
+      "crimson/boss_win_th.mp3",
+      "crimson/boss_win_en.mp3",
+      "crimson/boss_win_fanfare.mp3",
+      "crimson/boss_lose_th.mp3",
+      "crimson/boss_lose_en.mp3",
+      "crimson/boss_lose_tail.mp3",
+      "fish/fish_moonshadow_ray.mp3",
+      "combat/splash_big.mp3",
+      "zombie_pier/z ระเบิด.mp3",
+      "zombie_pier/z ยักษ์.mp3",
+      "zombie_pier/z ธรรมดา.mp3",
+      "zombie_pier/end.mp3",
+      "zombie_pier/lose3.mp3",
       "system/welcome_fishing_th_1.mp3",
       "system/welcome_fishing_th_2.mp3",
       "system/welcome_fishing_th_3.mp3",
@@ -890,6 +913,26 @@ window.AudioEngine = (function () {
     processAlertQueue();
   }
 
+  let overlayMuted = false;
+
+  function setOverlayMute(muted) {
+    overlayMuted = !!muted;
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const bgmOn = !(window.GameState && GameState.profile && GameState.profile.settings && GameState.profile.settings.bgmEnabled === false);
+    ["music", "environment", "fish", "fishing", "combat"].forEach((busKey) => {
+      const bus = buses[busKey];
+      if (!bus) return;
+      const target = overlayMuted
+        ? 0
+        : busKey === "music"
+        ? (bgmOn ? BUS_DEFAULT_GAINS.music : 0)
+        : BUS_DEFAULT_GAINS[busKey];
+      bus.gain.cancelScheduledValues(now);
+      bus.gain.setTargetAtTime(target, now, overlayMuted ? 0.04 : 0.12);
+    });
+  }
+
   return {
     init,
     play,
@@ -903,6 +946,7 @@ window.AudioEngine = (function () {
     toggleBgm,
     setBgmForContext,
     setBgmOverride,
+    setOverlayMute,
     updateEnvironmentByTime,
     preloadCore,
     getContext: () => ctx,

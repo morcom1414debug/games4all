@@ -129,6 +129,21 @@ window.FishingDB = (function () {
       }
     },
     {
+      id: "crimson_moon_pier",
+      name: "🌕 ท่าเรือร้างจันทราโลหิต",
+      desc: "เมืองท่าร้างต้องสาปใต้แสงจันทร์แดง ต้องฝ่าซอมบี้ 8 ระลอกเพื่อพบพญากระเบนเงาจันทรา",
+      featuredFish: "พญากระเบนเงาจันทรา",
+      depthBonus: 2.55,
+      secret: true,
+      requiresPierAccess: true,
+      unlock: {
+        minCaught: 1,
+        minMaxWeight: 0,
+        minTier3Plus: 0,
+        label: "ต้องมีแมวคู่หู, ปราบบอสด่าน 9/10/11 ≥ 1 ตัว, มีปืนพกพยัคฆ์พิฆาตผี และเหยื่อจันทราทมิฬ ≥ 1 ชิ้น"
+      }
+    },
+    {
       id: "eclipse_trench",
       name: "🌑 ห้วงสมุทรสุริยคราส",
       desc: "ก้นบึ้งสุริยคราส ดินแดนต้องห้ามของมหาเทพมังกรสุริยัน",
@@ -254,6 +269,19 @@ window.FishingDB = (function () {
       maxStack: 10,
       mistveilOnly: true,
       targets: ["storm_leviathan"]
+    },
+    {
+      id: "crimson_moon_lure",
+      name: "เหยื่อจันทราทมิฬ",
+      nameEn: "Crimson Moon Lure",
+      suitable: "พญากระเบนเงาจันทราเท่านั้น (ด่าน 10.5)",
+      attraction: 2.35,
+      price: 5499,
+      tokenPrice: 18,
+      packSize: 1,
+      maxStack: 10,
+      mistveilOnly: true,
+      targets: ["moonshadow_ray"]
     }
   ];
 
@@ -637,6 +665,22 @@ window.FishingDB = (function () {
       tokens: 30,
       color: "#1d4ed8",
       behavior: { swimSpeed: 2.35, baitInterest: 0.24, biteChance: 0.18, maxPull: 560, stamina: 940, directionChangeFreq: 0.96 }
+    },
+    {
+      id: "moonshadow_ray",
+      name: "พญากระเบนเงาจันทรา",
+      rarity: "บอสตำนาน",
+      rarityTier: 4,
+      minWeight: 320.0,
+      maxWeight: 560.0,
+      sound: "fish_moonshadow_ray",
+      spots: ["crimson_moon_pier"],
+      preferredTime: ["day", "evening", "night"],
+      preferredRanges: [2, 3],
+      baseCoins: 6600,
+      tokens: 40,
+      color: "#be123c",
+      behavior: { swimSpeed: 2.55, baitInterest: 0.20, biteChance: 0.15, maxPull: 690, stamina: 1160, directionChangeFreq: 0.97 }
     },
     {
       id: "solaris_emperor",

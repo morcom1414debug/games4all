@@ -231,6 +231,20 @@
             : "ถึงระยะไกลสุดแล้ว! หากต้องการล่อมหาเทพมังกรสุริยัน ต้องใช้เหยื่อทองคำหรือเหยื่อสุริยคราสเท่านั้น"
         );
       }
+    } else if (p.selectedBaitId === "crimson_moon_lure") {
+      if (p.spotId !== "crimson_moon_pier") {
+        ScreenReader.announceStatus(
+          isEn
+            ? "This lure only attracts Moonshadow Giant Ray (Stage 10.5). Other fish won't bite."
+            : "เหยื่อนี้ใช้ตกเฉพาะ พญากระเบนเงาจันทรา (ด่าน 10.5) ปลาตัวอื่นไม่กิน"
+        );
+      } else if (r.castLevel === 1) {
+        ScreenReader.announceStatus(
+          isEn
+            ? "Too shallow! Cast Medium or Far for the Moonshadow Giant Ray."
+            : "ระยะใกล้ตื้นเกินไป! พญากระเบนเงาจันทราอยู่ระยะกลางหรือไกลเท่านั้น"
+        );
+      }
     } else if (p.selectedBaitId === "eclipse_bait") {
       const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
       ScreenReader.announceStatus(
@@ -274,7 +288,7 @@
     }
 
     const p = GameState.profile;
-    if (!r.duel && (p.spotId === "emerald_abyss" || p.spotId === "tempest_maelstrom" || p.spotId === "eclipse_trench")) {
+    if (!r.duel && (p.spotId === "emerald_abyss" || p.spotId === "tempest_maelstrom" || p.spotId === "crimson_moon_pier" || p.spotId === "eclipse_trench")) {
       const dayKey =
         window.GameState && typeof GameState.getDayKey0600 === "function"
           ? GameState.getDayKey0600()
@@ -285,7 +299,9 @@
       const maxEclipseFish =
         typeof GameState.isBypassAccount === "function" && GameState.isBypassAccount() ? 90 : 30;
       const isCleared =
-        p.spotId === "eclipse_trench"
+        p.spotId === "crimson_moon_pier"
+          ? p.pierClearedDayKey === dayKey || p.pierLockDayKey === dayKey
+          : p.spotId === "eclipse_trench"
           ? p.eclipseClearedDayKey === dayKey ||
             (p.eclipseFishCountDayKey === dayKey && (Number(p.eclipseFishCount) || 0) >= maxEclipseFish)
           : p.spotId === "emerald_abyss"
@@ -311,6 +327,20 @@
     }
     const inDuel = !!r.duel;
     if (!inDuel) {
+      const isBypass = window.GameState && typeof GameState.isBypassAccount === "function" && GameState.isBypassAccount();
+      if (!isBypass && window.GameState && typeof GameState.getDailyCatchStatus === "function") {
+        const capStatus = GameState.getDailyCatchStatus();
+        if (capStatus && capStatus.reached) {
+          const isEnCap = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+          AudioEngine.play("system/fail.mp3", "alerts");
+          ScreenReader.announceAlert(
+            isEnCap
+              ? "Daily fishing limit reached (600 fish). Take a rest and come back tomorrow at 06:00!"
+              : "วันนี้ตกปลาครบโควตา 600 ตัวแล้ว พักผ่อนบ้างนะ กลับมาใหม่พรุ่งนี้ 06:00 น."
+          );
+          return;
+        }
+      }
       const curHp = typeof p.playerHp === "number" ? p.playerHp : 100;
       if (curHp < 30) {
         AudioEngine.play("system/fail.mp3", "alerts");
@@ -327,7 +357,8 @@
     if (!inDuel) {
       const isWrongEmerald = p.selectedBaitId === "emerald_abyss_lure" && p.spotId !== "emerald_abyss";
       const isWrongThunder = p.selectedBaitId === "thunder_dragon_lure" && p.spotId !== "tempest_maelstrom";
-      if (!isWrongEmerald && !isWrongThunder) {
+      const isWrongMoon = p.selectedBaitId === "crimson_moon_lure" && p.spotId !== "crimson_moon_pier";
+      if (!isWrongEmerald && !isWrongThunder && !isWrongMoon) {
         p.baits[p.selectedBaitId] -= 1;
       }
       if (p.selectedBaitId === "golden_bait" && (Number(p.chartBonusGoldenRemaining) || 0) > 0) {
@@ -345,7 +376,7 @@
     // โอกาสเจอของลอยน้ำ/กล่องสมบัติ (~12% ปกติ, ~18% ช่วงลมแรง/ฝน/พายุ) — ไม่เกิดระหว่างดวล และไม่เกิดในด่านบอสที่ 9
     const wId = r.weatherId || "clear";
     const treasureChance = wId === "windy" || wId === "rain" || wId === "storm" ? 0.18 : 0.12;
-    if (!inDuel && p.spotId !== "emerald_abyss" && p.spotId !== "tempest_maelstrom" && p.spotId !== "eclipse_trench" && p.selectedBaitId !== "emerald_abyss_lure" && p.selectedBaitId !== "thunder_dragon_lure" && Math.random() < treasureChance) {
+    if (!inDuel && p.spotId !== "emerald_abyss" && p.spotId !== "tempest_maelstrom" && p.spotId !== "crimson_moon_pier" && p.spotId !== "eclipse_trench" && p.selectedBaitId !== "emerald_abyss_lure" && p.selectedBaitId !== "thunder_dragon_lure" && p.selectedBaitId !== "crimson_moon_lure" && Math.random() < treasureChance) {
       const picked = FishingDB.pickTreasure();
       const junkMult =
         window.GameState && typeof GameState.getAccessoryBuffs === "function"
@@ -390,6 +421,12 @@
           ? "This lure only attracts Sea Dragon Boss (Stage 10). Other fish won't bite."
           : "เหยื่อนี้ใช้ตกเฉพาะ บอสมังกร (ด่าน 10) ปลาตัวอื่นไม่กิน"
       );
+    } else if (!inDuel && p.selectedBaitId === "crimson_moon_lure" && p.spotId !== "crimson_moon_pier") {
+      ScreenReader.announceAlert(
+        isEnCast
+          ? "This lure only attracts Moonshadow Giant Ray (Stage 10.5). Other fish won't bite."
+          : "เหยื่อนี้ใช้ตกเฉพาะ พญากระเบนเงาจันทรา (ด่าน 10.5) ปลาตัวอื่นไม่กิน"
+      );
     } else {
       ScreenReader.announceStatus(
         `เหวี่ยงเบ็ด${CAST_LABELS[r.castLevel]} ที่ทิศทาง ${ScreenReader.describeRodAngle(r.rodAngle)} รอปลากินเหยื่อ`
@@ -417,6 +454,7 @@
       SpatialAudio.playEventAt("fishing/hook.mp3", "fishing", r.floatAngle - r.rodAngle, r.floatDistance, {
         duck: true
       });
+      if (window.AiGuard && typeof AiGuard.recordHook === "function") AiGuard.recordHook();
       Combat.startFight(r.activeFish);
       return;
     }
@@ -486,19 +524,29 @@
       const isEclipseBait = bait.id === "eclipse_bait";
       const isEmeraldLure = bait.id === "emerald_abyss_lure";
       const isThunderLure = bait.id === "thunder_dragon_lure";
+      const isMoonLure = bait.id === "crimson_moon_lure";
       const isEmeraldBoss = p.spotId === "emerald_abyss" && r.activeFish.id === "emerald_leviathan";
       const isStormBoss = p.spotId === "tempest_maelstrom" && r.activeFish.id === "storm_leviathan";
+      const isMoonBoss = p.spotId === "crimson_moon_pier" && r.activeFish.id === "moonshadow_ray";
       const isEclipseBoss = p.spotId === "eclipse_trench" && r.activeFish.id === "solaris_emperor";
-      const likesBait = isEmeraldLure
+      const likesBait = isMoonLure
+        ? isMoonBoss && r.castLevel >= 2
+        : isEmeraldLure
         ? isEmeraldBoss && r.castLevel >= 2
         : isThunderLure
         ? isStormBoss && r.castLevel >= 2
         : isEclipseBait
         ? isEclipseBoss && r.castLevel === 3
-        : isAbyss || isEclipseBoss
-        ? bait.id === "golden_bait"
+        : isAbyss || isEclipseBoss || p.spotId === "crimson_moon_pier"
+        ? bait.id === "golden_bait" && p.spotId !== "crimson_moon_pier"
         : bait.targets.includes(r.activeFish.id) || bait.id === "golden_bait";
-      const rawPassChance = isEmeraldLure
+      const rawPassChance = isMoonLure
+        ? isMoonBoss && r.castLevel >= 2
+          ? r.castLevel === 3 ? 0.56 : 0.74
+          : 1.0
+        : p.spotId === "crimson_moon_pier"
+        ? 1.0
+        : isEmeraldLure
         ? isEmeraldBoss && r.castLevel >= 2
           ? r.castLevel === 3 ? 0.50 : 0.68
           : 1.0
@@ -543,7 +591,7 @@
         bossBiteMult > 1.0 && rawPassChance < 1.0
           ? Math.max(0.05, 1 - Math.min(0.95, (1 - rawPassChance) * bossBiteMult))
           : rawPassChance;
-      const allowSkip = isAbyss || isEclipseBait || isEmeraldLure || isThunderLure || (r.baitSkipCount || 0) < 2;
+      const allowSkip = isAbyss || isEclipseBait || isEmeraldLure || isThunderLure || isMoonLure || p.spotId === "crimson_moon_pier" || (r.baitSkipCount || 0) < 2;
 
       if (allowSkip && Math.random() < passChance) {
         r.baitSkipCount = (r.baitSkipCount || 0) + 1;
@@ -572,6 +620,7 @@
       // สถานะ 4: ปลากินเหยื่อเต็มที่!
       r.biteStage = 4;
       r.phase = "biting";
+      if (window.AiGuard && typeof AiGuard.recordBite === "function") AiGuard.recordBite();
       SpatialAudio.playEventAt("fishing/bite.mp3", "alerts", relAngle, r.floatDistance, { duck: true });
       if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
         try { navigator.vibrate([120, 45, 180]); } catch (e) {}

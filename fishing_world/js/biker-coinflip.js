@@ -9,7 +9,7 @@
  * - บทพูด TH/EN ครบ: ชวนท้า 10 แบบ, ชนะ 10 แบบ, แพ้/ขิง 10 แบบ (Shuffle Bag ไม่ซ้ำ)
  */
 window.BikerCoinFlip = (function () {
-  const BOSS_SPOTS = new Set(["emerald_abyss", "tempest_maelstrom", "eclipse_trench"]);
+  const BOSS_SPOTS = new Set(["emerald_abyss", "tempest_maelstrom", "crimson_moon_pier", "eclipse_trench"]);
   const INTRO_DURATION_MS = 3250;
   const COIN_SPIN_MS = 1700;
   const EXIT_DURATION_MS = 2450;
