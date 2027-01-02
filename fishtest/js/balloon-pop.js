@@ -49,6 +49,7 @@ window.BalloonPop = (function () {
   let hudEl = null;
   let msgEl = null;
   let rafId = 0;
+  let resRafId = 0;
   let lastFrameAt = 0;
   let isolatedEls = [];
 
@@ -59,10 +60,15 @@ window.BalloonPop = (function () {
   let ballIndex = 0; // 0..14
   let hits = 0;
   let misses = 0;
+  let combo = 0;
+  let comboPop = null;
   let lockedPrev = false;
   let beepAccum = 0;
   let throwCooldown = 0;
   let popParticles = [];
+  let flyingDart = null;
+  let escapingBalloon = null;
+  let handThrowAnim = 0;
   let dartFlash = 0;
   let dartFlashOk = true;
   let quipIdx = 0;
@@ -147,14 +153,14 @@ window.BalloonPop = (function () {
     const out = panner || ac.destination;
 
     if (type === "gold") {
-      // Sparkling twin bell chime
+      // Sparkling twin bell chime (loud & unmistakable)
       [1318.5, 1975.5].forEach((freq, i) => {
         const osc = ac.createOscillator();
         const g = ac.createGain();
         osc.type = "triangle";
         osc.frequency.setValueAtTime(freq, now + i * 0.055);
         g.gain.setValueAtTime(0.001, now + i * 0.055);
-        g.gain.linearRampToValueAtTime(0.16, now + i * 0.055 + 0.01);
+        g.gain.linearRampToValueAtTime(0.46, now + i * 0.055 + 0.01);
         g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.24);
         osc.connect(g);
         g.connect(out);
@@ -169,7 +175,7 @@ window.BalloonPop = (function () {
       osc.frequency.setValueAtTime(620, now);
       osc.frequency.exponentialRampToValueAtTime(920, now + 0.09);
       g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.17, now + 0.008);
+      g.gain.linearRampToValueAtTime(0.50, now + 0.008);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
       osc.connect(g);
       g.connect(out);
@@ -183,7 +189,7 @@ window.BalloonPop = (function () {
       osc.frequency.setValueAtTime(360, now);
       osc.frequency.exponentialRampToValueAtTime(430, now + 0.07);
       g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.18, now + 0.012);
+      g.gain.linearRampToValueAtTime(0.52, now + 0.012);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
       osc.connect(g);
       g.connect(out);
@@ -201,12 +207,34 @@ window.BalloonPop = (function () {
     osc.type = "sine";
     osc.frequency.setValueAtTime(1568, now);
     g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.22, now + 0.006);
+    g.gain.linearRampToValueAtTime(0.58, now + 0.006);
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
     osc.connect(g);
     g.connect(ac.destination);
     osc.start(now);
     osc.stop(now + 0.20);
+  }
+
+  // Rising-pitch celebratory chime scaling with combo streak!
+  function playComboChime(n) {
+    if (n < 2) return;
+    const ac = getAudioCtx();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const steps = Math.min(12, n - 2);
+    const baseFreq = 659.25 * Math.pow(2, steps / 12); // climbs E5 -> E6
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.25, now + 0.11);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.36, now + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+    osc.connect(g);
+    g.connect(ac.destination);
+    osc.start(now);
+    osc.stop(now + 0.28);
   }
 
   function isolateBackground(keepEl) {
@@ -255,10 +283,7 @@ window.BalloonPop = (function () {
   }
 
   function spawnNextBalloon() {
-    if (misses > MAX_MISSES_ALLOWED) {
-      finishRound(false);
-      return;
-    }
+    // เล่นครบ 15 ลูกเสมอ (เหมือนวัดบ้านคุ้งน้ำ/ตีระฆัง) แล้วค่อยสรุปผลตอนจบ
     if (ballIndex >= TOTAL_BALLOONS) {
       finishRound(hits >= WIN_THRESHOLD);
       return;
@@ -313,8 +338,8 @@ window.BalloonPop = (function () {
   function updateHud() {
     if (!hudEl) return;
     hudEl.textContent = txt(
-      `ลูกที่ ${Math.min(TOTAL_BALLOONS, ballIndex + (playing ? 1 : 0))}/${TOTAL_BALLOONS} • แตกแล้ว ${hits} • พลาด ${misses}/${MAX_MISSES_ALLOWED + 1}`,
-      `Balloon ${Math.min(TOTAL_BALLOONS, ballIndex + (playing ? 1 : 0))}/${TOTAL_BALLOONS} • Popped ${hits} • Miss ${misses}/${MAX_MISSES_ALLOWED + 1}`
+      `ลูกที่ ${Math.min(TOTAL_BALLOONS, ballIndex + (playing ? 1 : 0))}/${TOTAL_BALLOONS} • แตกแล้ว ${hits} • พลาด ${misses}`,
+      `Balloon ${Math.min(TOTAL_BALLOONS, ballIndex + (playing ? 1 : 0))}/${TOTAL_BALLOONS} • Popped ${hits} • Miss ${misses}`
     );
   }
 
@@ -324,6 +349,8 @@ window.BalloonPop = (function () {
 
   function handleMiss(reasonText) {
     misses += 1;
+    combo = 0;
+    comboPop = null;
     dartFlash = 0.22;
     dartFlashOk = false;
     const sfx = MISS_SFX[quipIdx % MISS_SFX.length];
@@ -336,8 +363,8 @@ window.BalloonPop = (function () {
     ballIndex += 1;
     balloon = null;
     updateHud();
-    if (misses > MAX_MISSES_ALLOWED) {
-      setTimeout(() => { if (playing) finishRound(false); }, 650);
+    if (ballIndex >= TOTAL_BALLOONS) {
+      setTimeout(() => { if (playing) finishRound(hits >= WIN_THRESHOLD); }, 650);
     } else {
       setTimeout(() => { if (playing) spawnNextBalloon(); }, 550);
     }
@@ -351,10 +378,22 @@ window.BalloonPop = (function () {
     const hit = Math.abs(rel) <= LOCK_HALF_DEG;
     if (hit) {
       hits += 1;
+      combo += 1;
       dartFlash = 0.22;
       dartFlashOk = true;
-      // Play user's REAL balloon pop sound!
-      playSfx("special/balloon_pop.mp3", 1.0);
+      handThrowAnim = 0.22;
+      if (combo >= 2) {
+        comboPop = { count: combo, age: 0, dur: 0.9 };
+        setTimeout(() => { if (playing) playComboChime(combo); }, 95);
+      }
+      flyingDart = {
+        age: 0, dur: 0.14, hit: true,
+        sx: canvas ? canvas.width / 2 : 240, sy: canvas ? canvas.height - 22 : 228,
+        tx: canvas ? canvas.width / 2 + (rel / 60) * (canvas.width * 0.42) : 240,
+        ty: canvas ? canvas.height * (balloon.yNorm + Math.sin(balloon.age * 2.5) * balloon.yAmp) : 115
+      };
+      // Play user's REAL balloon pop sound (boosted clear & punchy)!
+      playSfx("special/balloon_pop.mp3", 1.35);
       if (balloon.type === "gold") {
         setTimeout(() => playSfx("event/bell.mp3", 0.7), 110);
         setTimeout(() => playSfx("event/cheer_whoo.mp3", 0.75), 180);
@@ -365,10 +404,11 @@ window.BalloonPop = (function () {
         spawnPopParticles(bx, by, balloon.color);
       }
       const q = isEn() ? HIT_QUIPS_EN[hits % HIT_QUIPS_EN.length] : HIT_QUIPS_TH[hits % HIT_QUIPS_TH.length];
+      const comboTag = combo >= 3 ? txt(` คอมโบ x${combo}!`, ` Combo x${combo}!`) : "";
       const msg =
         balloon.type === "gold"
-          ? txt(`${q} ลูกโป่งทองแตกแล้ว! (${hits}/${TOTAL_BALLOONS})`, `${q} Golden balloon popped! (${hits}/${TOTAL_BALLOONS})`)
-          : txt(`${q} (${hits}/${TOTAL_BALLOONS})`, `${q} (${hits}/${TOTAL_BALLOONS})`);
+          ? txt(`${q} ลูกโป่งทองแตกแล้ว!${comboTag} (${hits}/${TOTAL_BALLOONS})`, `${q} Golden balloon popped!${comboTag} (${hits}/${TOTAL_BALLOONS})`)
+          : txt(`${q}${comboTag} (${hits}/${TOTAL_BALLOONS})`, `${q}${comboTag} (${hits}/${TOTAL_BALLOONS})`);
       setStatusMsg(msg);
       announce(msg, false);
       ballIndex += 1;
@@ -376,6 +416,13 @@ window.BalloonPop = (function () {
       updateHud();
       setTimeout(() => { if (playing) spawnNextBalloon(); }, 420);
     } else {
+      handThrowAnim = 0.26;
+      flyingDart = {
+        age: 0, dur: 0.42, hit: false,
+        sx: canvas ? canvas.width / 2 : 240, sy: canvas ? canvas.height - 22 : 228,
+        tx: canvas ? canvas.width / 2 : 240,
+        ty: canvas ? canvas.height * 0.46 : 115
+      };
       handleMiss(
         rel < 0
           ? txt("พลาด! ลูกโป่งอยู่ทางซ้าย!", "Miss! It was to your left!")
@@ -384,16 +431,134 @@ window.BalloonPop = (function () {
     }
   }
 
+  function stopResultAnim() {
+    if (resRafId) {
+      cancelAnimationFrame(resRafId);
+      resRafId = 0;
+    }
+  }
+
+  function mountWinConfetti(parentEl, isPerfect) {
+    stopResultAnim();
+    const cv = document.createElement("canvas");
+    cv.width = 440;
+    cv.height = 120;
+    cv.setAttribute("aria-hidden", "true");
+    cv.style.cssText = "width:100%;max-width:440px;height:auto;border-radius:12px;display:block;margin:0.35rem auto 0.5rem;background:linear-gradient(180deg,#1e1b4b,#4c1d95);";
+    parentEl.appendChild(cv);
+    const c = cv.getContext("2d");
+    const colors = ["#fde047", "#fb7185", "#38bdf8", "#4ade80", "#f97316", "#f472b6"];
+    const pieces = Array.from({ length: isPerfect ? 64 : 42 }, (_, i) => ({
+      x: Math.random() * cv.width,
+      y: Math.random() * -cv.height,
+      vx: (Math.random() - 0.5) * 45,
+      vy: 48 + Math.random() * 68,
+      w: 5 + Math.random() * 6,
+      h: 4 + Math.random() * 4,
+      rot: Math.random() * Math.PI * 2,
+      vr: (Math.random() - 0.5) * 6,
+      col: colors[i % colors.length]
+    }));
+    let prev = performance.now();
+    const tick = (now) => {
+      if (!cv.isConnected) { resRafId = 0; return; }
+      const dt = Math.min(0.05, (now - prev) / 1000);
+      prev = now;
+      c.clearRect(0, 0, cv.width, cv.height);
+      const grad = c.createLinearGradient(0, 0, 0, cv.height);
+      grad.addColorStop(0, "#1e1b4b");
+      grad.addColorStop(1, "#581c87");
+      c.fillStyle = grad;
+      c.fillRect(0, 0, cv.width, cv.height);
+      for (const pc of pieces) {
+        pc.x += pc.vx * dt;
+        pc.y += pc.vy * dt;
+        pc.rot += pc.vr * dt;
+        if (pc.y > cv.height + 10) { pc.y = -10; pc.x = Math.random() * cv.width; }
+        c.save();
+        c.translate(pc.x, pc.y);
+        c.rotate(pc.rot);
+        c.fillStyle = pc.col;
+        c.fillRect(-pc.w / 2, -pc.h / 2, pc.w, pc.h);
+        c.restore();
+      }
+      c.fillStyle = "#fde047";
+      c.font = "bold 26px sans-serif";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.shadowColor = "rgba(250,204,21,0.7)";
+      c.shadowBlur = 12;
+      c.fillText(isPerfect ? "🏆 PERFECT 15/15!" : `🎉 ${hits} / ${TOTAL_BALLOONS} 🎉`, cv.width / 2, cv.height / 2);
+      c.shadowBlur = 0;
+      resRafId = requestAnimationFrame(tick);
+    };
+    resRafId = requestAnimationFrame(tick);
+  }
+
+  function mountLoseTeaseCanvas(parentEl) {
+    stopResultAnim();
+    const cv = document.createElement("canvas");
+    cv.width = 360;
+    cv.height = 120;
+    cv.setAttribute("aria-hidden", "true");
+    cv.style.cssText = "width:100%;max-width:360px;height:auto;border-radius:12px;display:block;margin:0.35rem auto 0.5rem;background:linear-gradient(180deg,#1f2937,#450a0a);";
+    parentEl.appendChild(cv);
+    const c = cv.getContext("2d");
+    const drawTease = (x, y, col, sway, wink) => {
+      c.save();
+      c.translate(x, y);
+      c.rotate(sway * 0.08);
+      c.fillStyle = col;
+      c.beginPath(); c.ellipse(0, 0, 22, 26, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = "rgba(255,255,255,0.4)";
+      c.beginPath(); c.ellipse(-7, -9, 5, 8, -0.35, 0, Math.PI * 2); c.fill();
+      // Cheeky smiling eyes & tongue
+      c.strokeStyle = "#1e293b"; c.lineWidth = 2.4;
+      if (wink) {
+        c.beginPath(); c.arc(-7, -3, 3.5, Math.PI, 0); c.stroke();
+        c.beginPath(); c.arc(7, -3, 3.5, Math.PI, 0); c.stroke();
+      } else {
+        c.fillStyle = "#1e293b";
+        c.beginPath(); c.arc(-7, -3, 2.5, 0, Math.PI * 2); c.arc(7, -3, 2.5, 0, Math.PI * 2); c.fill();
+      }
+      c.beginPath(); c.arc(0, 4, 7, 0.15, Math.PI - 0.15); c.stroke();
+      // Short string + tiny bell
+      c.strokeStyle = "#fef3c7"; c.lineWidth = 1.8;
+      c.beginPath(); c.moveTo(0, 26); c.lineTo(sway * 3, 44); c.stroke();
+      c.fillStyle = "#facc15";
+      c.beginPath(); c.arc(sway * 3, 47, 5, 0, Math.PI * 2); c.fill();
+      c.restore();
+    };
+    const tick = (now) => {
+      if (!cv.isConnected) { resRafId = 0; return; }
+      c.clearRect(0, 0, cv.width, cv.height);
+      const grad = c.createLinearGradient(0, 0, 0, cv.height);
+      grad.addColorStop(0, "#1f2937");
+      grad.addColorStop(1, "#450a0a");
+      c.fillStyle = grad;
+      c.fillRect(0, 0, cv.width, cv.height);
+      const s = Math.sin(now * 0.005);
+      drawTease(125, 48 + s * 6, "#ef4444", s * 2.2, true);
+      drawTease(235, 48 - s * 6, "#38bdf8", -s * 2.2, false);
+      resRafId = requestAnimationFrame(tick);
+    };
+    resRafId = requestAnimationFrame(tick);
+  }
+
   function finishRound(won) {
     playing = false;
     activeTurn = 0;
     balloon = null;
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    stopResultAnim();
     let winRes = null;
     if (won && window.GameState && typeof GameState.recordBalloonPopWin === "function") {
       winRes = GameState.recordBalloonPopWin();
       playSfx("event/fanfare.mp3", 0.9);
       setTimeout(() => playSfx("event/applause.mp3", 0.75), 450);
+      if (hits >= TOTAL_BALLOONS) {
+        setTimeout(() => playSfx("event/cheer_whoo.mp3", 0.85), 220);
+      }
     } else {
       playSfx("mystery/miss_descdrum.mp3", 0.95);
     }
@@ -406,14 +571,20 @@ window.BalloonPop = (function () {
     const card = overlayEl.querySelector("#balloon-pop-card");
     if (!card) return;
     card.innerHTML = "";
+    const isPerfect = won && hits >= TOTAL_BALLOONS;
 
     const h2 = document.createElement("h2");
     h2.tabIndex = -1;
     h2.style.color = won ? "#fde047" : "#fb7185";
-    h2.textContent = won
+    h2.textContent = isPerfect
+      ? txt("🏆 สมบูรณ์แบบ! แตกครบ 15/15 ลูก!", "🏆 PERFECT! 15/15 Popped!")
+      : won
       ? txt("🎉 ยินดีด้วย! ผ่านซุ้มปาลูกโป่งงานวัดแล้ว!", "🎉 You Won the Balloon Pop Booth!")
-      : txt("😢 พลาดไปนิดเดียว! ลองใหม่อีกรอบนะ", "😢 So Close! Try Again!");
+      : txt("😜 ลูกโป่งยิ้มเยาะแล้ว! ลองแก้มืออีกทีนะ", "😜 The Balloons Giggled! Try Again!");
     card.appendChild(h2);
+
+    if (won) mountWinConfetti(card, isPerfect);
+    else mountLoseTeaseCanvas(card);
 
     const p = document.createElement("p");
     p.style.cssText = "font-size:1.08rem;line-height:1.65;white-space:pre-line;margin:0.85rem 0;";
@@ -507,23 +678,15 @@ window.BalloonPop = (function () {
     ctx.fillStyle = "#92400e";
     ctx.fillRect(0, H - 34, W, 6);
 
-    // Draw drifting balloon + short string + hanging miniature bell!
-    if (balloon) {
-      const rel = balloon.angle - playerAngle;
-      const bx = W / 2 + (rel / 60) * (W * 0.42);
-      const by = H * (balloon.yNorm + Math.sin(balloon.age * 2.6) * balloon.yAmp);
-      const sway = Math.sin(nowMs * 0.009 + balloon.swingPhase) * (balloon.type === "fast" ? 7 : 4);
-      const isLocked = Math.abs(rel) <= LOCK_HALF_DEG;
-
+    // Helper to draw a balloon with short string + swinging miniature bell
+    function drawOneBalloon(b, bx, by, sway, glowLocked) {
       ctx.save();
       ctx.translate(bx, by);
-      // Balloon shadow glow
-      ctx.shadowColor = balloon.type === "gold" ? "#fef08a" : balloon.color;
-      ctx.shadowBlur = isLocked ? 22 : 10;
-      // Balloon body
-      const rx = balloon.type === "gold" ? 26 : 22;
-      const ry = balloon.type === "gold" ? 31 : 27;
-      ctx.fillStyle = balloon.color;
+      ctx.shadowColor = b.type === "gold" ? "#fef08a" : b.color;
+      ctx.shadowBlur = glowLocked ? 22 : 10;
+      const rx = b.type === "gold" ? 26 : 22;
+      const ry = b.type === "gold" ? 31 : 27;
+      ctx.fillStyle = b.color;
       ctx.beginPath();
       ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -536,7 +699,7 @@ window.BalloonPop = (function () {
       ctx.fill();
 
       // Balloon knot
-      ctx.fillStyle = balloon.color;
+      ctx.fillStyle = b.color;
       ctx.beginPath();
       ctx.moveTo(-4, ry - 1);
       ctx.lineTo(4, ry - 1);
@@ -545,28 +708,42 @@ window.BalloonPop = (function () {
       ctx.fill();
 
       // Short string + swinging little bell!
-      ctx.strokeStyle = balloon.type === "gold" ? "#fde047" : "#fef3c7";
+      ctx.strokeStyle = b.type === "gold" ? "#fde047" : "#fef3c7";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(0, ry + 5);
       ctx.lineTo(sway, ry + 26);
       ctx.stroke();
 
-      // Little temple-fair bell at end of string
-      const bellColor = balloon.type === "gold" ? "#facc15" : balloon.type === "fast" ? "#cbd5e1" : "#f59e0b";
+      const bellColor = b.type === "gold" ? "#facc15" : b.type === "fast" ? "#cbd5e1" : "#f59e0b";
       ctx.fillStyle = bellColor;
       ctx.beginPath();
-      ctx.arc(sway, ry + 31, balloon.type === "gold" ? 7.5 : 5.5, Math.PI, 0);
-      ctx.lineTo(sway + (balloon.type === "gold" ? 9 : 6.5), ry + 37);
-      ctx.lineTo(sway - (balloon.type === "gold" ? 9 : 6.5), ry + 37);
+      ctx.arc(sway, ry + 31, b.type === "gold" ? 7.5 : 5.5, Math.PI, 0);
+      ctx.lineTo(sway + (b.type === "gold" ? 9 : 6.5), ry + 37);
+      ctx.lineTo(sway - (b.type === "gold" ? 9 : 6.5), ry + 37);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = "#451a03";
       ctx.beginPath();
       ctx.arc(sway, ry + 38, 2.2, 0, Math.PI * 2);
       ctx.fill();
-
       ctx.restore();
+    }
+
+    // Draw drifting active balloon
+    if (balloon) {
+      const rel = balloon.angle - playerAngle;
+      const bx = W / 2 + (rel / 60) * (W * 0.42);
+      const by = H * (balloon.yNorm + Math.sin(balloon.age * 2.6) * balloon.yAmp);
+      const sway = Math.sin(nowMs * 0.009 + balloon.swingPhase) * (balloon.type === "fast" ? 7 : 4);
+      const isLocked = Math.abs(rel) <= LOCK_HALF_DEG;
+      drawOneBalloon(balloon, bx, by, sway, isLocked);
+    }
+
+    // Draw escaping balloon floating up past the top of the screen
+    if (escapingBalloon) {
+      const esSway = Math.sin(nowMs * 0.014) * 9;
+      drawOneBalloon(escapingBalloon, escapingBalloon.x, escapingBalloon.y, esSway, false);
     }
 
     // Pop particles
@@ -596,6 +773,102 @@ window.BalloonPop = (function () {
     ctx.moveTo(cx, cy + 20); ctx.lineTo(cx, cy + 42);
     ctx.stroke();
 
+    // Flying dart animation (shoots from hand to target, sticks & falls on miss!)
+    if (flyingDart) {
+      const fd = flyingDart;
+      if (fd.hit) {
+        const u = Math.min(1, fd.age / fd.dur);
+        const dx = fd.sx + (fd.tx - fd.sx) * u;
+        const dy = fd.sy + (fd.ty - fd.sy) * u;
+        const sc = 1.25 - 0.65 * u;
+        ctx.save();
+        ctx.translate(dx, dy);
+        ctx.scale(sc, sc);
+        // Shaft + red fins + shiny needle tip
+        ctx.strokeStyle = "#fde047"; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(0, 14); ctx.stroke();
+        ctx.fillStyle = "#e2e8f0";
+        ctx.beginPath(); ctx.moveTo(0, -26); ctx.lineTo(-3, -14); ctx.lineTo(3, -14); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath(); ctx.moveTo(0, 6); ctx.lineTo(-10, 22); ctx.lineTo(0, 15); ctx.lineTo(10, 22); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      } else {
+        const flyU = Math.min(1, fd.age / 0.14);
+        const fallT = Math.max(0, fd.age - 0.18);
+        const dx = fd.sx + (fd.tx - fd.sx) * flyU + (fallT > 0 ? Math.sin(fallT * 10) * 6 : 0);
+        const dy = fd.sy + (fd.ty - fd.sy) * flyU + fallT * fallT * 520;
+        const rot = fallT > 0 ? 0.4 + fallT * 4.2 : 0.08;
+        const sc = 1.2 - 0.55 * flyU;
+        ctx.save();
+        ctx.translate(dx, dy);
+        ctx.rotate(rot);
+        ctx.scale(sc, sc);
+        ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(0, 14); ctx.stroke();
+        ctx.fillStyle = "#94a3b8";
+        ctx.beginPath(); ctx.moveTo(0, -24); ctx.lineTo(-3, -14); ctx.lineTo(3, -14); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath(); ctx.moveTo(0, 6); ctx.lineTo(-9, 20); ctx.lineTo(0, 14); ctx.lineTo(9, 20); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // First-person hand holding a dart at bottom center!
+    {
+      const bob = Math.sin(nowMs * 0.005) * 3;
+      const pull = isLockedNow ? 7 : 0;
+      const flick = handThrowAnim > 0 ? -10 : 0;
+      const hx = W / 2;
+      const hy = H - 18 + bob + pull + flick;
+      ctx.save();
+      ctx.translate(hx, hy);
+      // Forearm / sleeve
+      ctx.fillStyle = "#1d4ed8";
+      ctx.beginPath();
+      ctx.roundRect(-14, 10, 28, 30, 8);
+      ctx.fill();
+      // Hand
+      ctx.fillStyle = "#f2c6a0";
+      ctx.beginPath();
+      ctx.ellipse(0, 4, 14, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(120, 53, 15, 0.35)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      // Dart held in hand (hidden briefly right after throwing!)
+      if (handThrowAnim <= 0.02) {
+        ctx.save();
+        ctx.translate(0, -6);
+        ctx.strokeStyle = "#facc15"; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(0, 10); ctx.stroke();
+        ctx.fillStyle = "#f8fafc";
+        ctx.beginPath(); ctx.moveTo(0, -28); ctx.lineTo(-3, -16); ctx.lineTo(3, -16); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath(); ctx.moveTo(0, 4); ctx.lineTo(-9, 17); ctx.lineTo(0, 11); ctx.lineTo(9, 17); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // Floating golden COMBO badge!
+    if (comboPop) {
+      const u = comboPop.age / comboPop.dur;
+      const alpha = Math.max(0, 1 - u * u);
+      const scale = 1 + Math.sin(Math.min(1, u * 4) * Math.PI * 0.5) * 0.22;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(W / 2, H * 0.28 - u * 34);
+      ctx.scale(scale, scale);
+      ctx.font = "bold 28px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.shadowColor = "rgba(250,204,21,0.9)";
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = "#fde047";
+      ctx.fillText(`🔥 COMBO x${comboPop.count}!`, 0, 0);
+      ctx.restore();
+    }
+
     // Hit/miss flash border
     if (dartFlash > 0) {
       ctx.strokeStyle = dartFlashOk ? "rgba(74, 222, 128, 0.85)" : "rgba(251, 113, 133, 0.85)";
@@ -610,6 +883,20 @@ window.BalloonPop = (function () {
     lastFrameAt = nowMs;
     throwCooldown = Math.max(0, throwCooldown - dt);
     dartFlash = Math.max(0, dartFlash - dt);
+    handThrowAnim = Math.max(0, handThrowAnim - dt);
+    if (flyingDart) {
+      flyingDart.age += dt;
+      if (flyingDart.age >= flyingDart.dur) flyingDart = null;
+    }
+    if (escapingBalloon) {
+      escapingBalloon.y -= 170 * dt;
+      escapingBalloon.x += Math.sin(nowMs * 0.01) * 40 * dt;
+      if (escapingBalloon.y < -80) escapingBalloon = null;
+    }
+    if (comboPop) {
+      comboPop.age += dt;
+      if (comboPop.age >= comboPop.dur) comboPop = null;
+    }
 
     // Move aim
     if (activeTurn !== 0) {
@@ -650,7 +937,16 @@ window.BalloonPop = (function () {
       }
 
       if (balloon.age >= balloon.life) {
-        handleMiss(txt("ไม่ทัน! ลูกโป่งลอยหนีไปแล้ว!", "Too slow! The balloon drifted away!"));
+        if (canvas) {
+          const escRel = balloon.angle - playerAngle;
+          escapingBalloon = {
+            type: balloon.type,
+            color: balloon.color,
+            x: canvas.width / 2 + (escRel / 60) * (canvas.width * 0.42),
+            y: canvas.height * (balloon.yNorm + Math.sin(balloon.age * 2.6) * balloon.yAmp)
+          };
+        }
+        handleMiss(txt("ไม่ทัน! ลูกโป่งลอยหนีขึ้นฟ้าไปแล้ว!", "Too slow! The balloon floated away!"));
       }
     }
 
@@ -670,13 +966,19 @@ window.BalloonPop = (function () {
 
     hits = 0;
     misses = 0;
+    combo = 0;
+    comboPop = null;
     ballIndex = 0;
     playerAngle = 0;
     activeTurn = 0;
     popParticles = [];
+    flyingDart = null;
+    escapingBalloon = null;
+    handThrowAnim = 0;
     dartFlash = 0;
     throwCooldown = 0;
     playing = true;
+    stopResultAnim();
     warmSpeech();
     cleanupPointerListeners();
 
@@ -858,6 +1160,7 @@ window.BalloonPop = (function () {
     activeTurn = 0;
     balloon = null;
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    stopResultAnim();
     if (keyDownHandler) { window.removeEventListener("keydown", keyDownHandler); keyDownHandler = null; }
     if (keyUpHandler) { window.removeEventListener("keyup", keyUpHandler); keyUpHandler = null; }
     cleanupPointerListeners();

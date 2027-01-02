@@ -189,6 +189,7 @@ window.UI = (function () {
     if (window.AuntieGossip && typeof AuntieGossip.isActive === "function" && AuntieGossip.isActive()) return false;
     if (window.MistveilMerchant && typeof MistveilMerchant.isActive === "function" && MistveilMerchant.isActive()) return false;
     if (window.BikerCoinFlip && typeof BikerCoinFlip.isActive === "function" && BikerCoinFlip.isActive()) return false;
+    if (window.GypsyTarot && typeof GypsyTarot.isActive === "function" && GypsyTarot.isActive()) return false;
     if (window.CrimsonMoonPier && typeof CrimsonMoonPier.isActive === "function" && CrimsonMoonPier.isActive()) return false;
     if (window.BalloonPop && typeof BalloonPop.isActive === "function" && BalloonPop.isActive()) return false;
     if (awaitingDailyGate) return false;
@@ -3093,6 +3094,9 @@ window.UI = (function () {
       if (window.BikerCoinFlip && typeof BikerCoinFlip.unlockSpeech === "function") {
         BikerCoinFlip.unlockSpeech();
       }
+      if (window.GypsyTarot && typeof GypsyTarot.unlockSpeech === "function") {
+        GypsyTarot.unlockSpeech();
+      }
 
       let useMotion = MotionControls.isMobileDevice() && GameState.profile.settings.motionEnabled;
 
@@ -3124,23 +3128,25 @@ window.UI = (function () {
         }
       };
       window._travelEncounterSeenThisTrip = false;
-      if (!GameState.round.duel) {
-        const hitBikerGo =
-          Math.random() < 0.14 &&
-          window.BikerCoinFlip &&
-          typeof BikerCoinFlip.trigger === "function" &&
-          BikerCoinFlip.trigger(enterFishingAfterMistveil);
-        if (hitBikerGo) {
-          window._travelEncounterSeenThisTrip = true;
-          return;
-        }
-        if (
-          window.MistveilMerchant &&
-          typeof MistveilMerchant.maybeTriggerOnGoFishing === "function" &&
-          MistveilMerchant.maybeTriggerOnGoFishing(enterFishingAfterMistveil)
-        ) {
-          window._travelEncounterSeenThisTrip = true;
-          return;
+      if (!GameState.round.duel && !GameState.round.rush) {
+        // สุ่ม 3 ทางเท่าๆ กัน (พี่วิน / เจ๊ม่านหมอก / แม่หมอยิปซี) ไม่ชนกันในรอบเดียว!
+        const rollGo = Math.random();
+        if (rollGo < 0.42) {
+          const order = ["biker", "mistveil", "gypsy"].sort(() => Math.random() - 0.5);
+          for (const who of order) {
+            if (who === "biker" && window.BikerCoinFlip && typeof BikerCoinFlip.trigger === "function" && BikerCoinFlip.trigger(enterFishingAfterMistveil)) {
+              window._travelEncounterSeenThisTrip = true;
+              return;
+            }
+            if (who === "mistveil" && window.MistveilMerchant && typeof MistveilMerchant.maybeTriggerOnGoFishing === "function" && MistveilMerchant.maybeTriggerOnGoFishing(enterFishingAfterMistveil)) {
+              window._travelEncounterSeenThisTrip = true;
+              return;
+            }
+            if (who === "gypsy" && window.GypsyTarot && typeof GypsyTarot.trigger === "function" && GypsyTarot.trigger(enterFishingAfterMistveil)) {
+              window._travelEncounterSeenThisTrip = true;
+              return;
+            }
+          }
         }
       }
 
@@ -3200,6 +3206,9 @@ window.UI = (function () {
       if (window.BikerCoinFlip && typeof BikerCoinFlip.unlockSpeech === "function") {
         BikerCoinFlip.unlockSpeech();
       }
+      if (window.GypsyTarot && typeof GypsyTarot.unlockSpeech === "function") {
+        GypsyTarot.unlockSpeech();
+      }
       const r = GameState.round;
       if (r.travelTimer > 0) return;
       if (r.phase !== "idle") {
@@ -3257,20 +3266,21 @@ window.UI = (function () {
         leavingSpotId === "crimson_moon_pier" ||
         leavingSpotId === "eclipse_trench";
       if (!alreadySeenTrip && !isBossReturn) {
-        const hitBikerBack =
-          Math.random() < 0.14 &&
-          window.BikerCoinFlip &&
-          typeof BikerCoinFlip.trigger === "function" &&
-          BikerCoinFlip.trigger(() => showScreen("lobby"), leavingSpotId);
-        if (hitBikerBack) return;
-        if (
-          window.MistveilMerchant &&
-          typeof MistveilMerchant.maybeTriggerOnBackToVillage === "function" &&
-          MistveilMerchant.maybeTriggerOnBackToVillage(leavingSpotId, () => {
-            showScreen("lobby");
-          })
-        ) {
-          return;
+        // สุ่ม 3 ทางเท่าๆ กัน (พี่วิน / เจ๊ม่านหมอก / แม่หมอยิปซี) ไม่ชนกันในรอบเดียว!
+        const rollBack = Math.random();
+        if (rollBack < 0.42) {
+          const order = ["biker", "mistveil", "gypsy"].sort(() => Math.random() - 0.5);
+          for (const who of order) {
+            if (who === "biker" && window.BikerCoinFlip && typeof BikerCoinFlip.trigger === "function" && BikerCoinFlip.trigger(() => showScreen("lobby"), leavingSpotId)) {
+              return;
+            }
+            if (who === "mistveil" && window.MistveilMerchant && typeof MistveilMerchant.maybeTriggerOnBackToVillage === "function" && MistveilMerchant.maybeTriggerOnBackToVillage(leavingSpotId, () => { showScreen("lobby"); })) {
+              return;
+            }
+            if (who === "gypsy" && window.GypsyTarot && typeof GypsyTarot.trigger === "function" && GypsyTarot.trigger(() => showScreen("lobby"))) {
+              return;
+            }
+          }
         }
       }
       const reduceMotion = !!(GameState.profile.settings && GameState.profile.settings.reduceMotion);
