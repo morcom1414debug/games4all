@@ -3132,13 +3132,14 @@ window.UI = (function () {
         // สุ่ม 3 ทางเท่าๆ กัน (พี่วิน / เจ๊ม่านหมอก / แม่หมอยิปซี) ไม่ชนกันในรอบเดียว!
         const rollGo = Math.random();
         if (rollGo < 0.42) {
-          const order = ["biker", "mistveil", "gypsy"].sort(() => Math.random() - 0.5);
+          const order = ["biker", "mistveil", "gypsy"];
+          for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
           for (const who of order) {
             if (who === "biker" && window.BikerCoinFlip && typeof BikerCoinFlip.trigger === "function" && BikerCoinFlip.trigger(enterFishingAfterMistveil)) {
               window._travelEncounterSeenThisTrip = true;
               return;
             }
-            if (who === "mistveil" && window.MistveilMerchant && typeof MistveilMerchant.maybeTriggerOnGoFishing === "function" && MistveilMerchant.maybeTriggerOnGoFishing(enterFishingAfterMistveil)) {
+            if (who === "mistveil" && window.MistveilMerchant && typeof MistveilMerchant.maybeTriggerOnGoFishing === "function" && MistveilMerchant.maybeTriggerOnGoFishing(enterFishingAfterMistveil, { force: true })) {
               window._travelEncounterSeenThisTrip = true;
               return;
             }
@@ -3269,12 +3270,13 @@ window.UI = (function () {
         // สุ่ม 3 ทางเท่าๆ กัน (พี่วิน / เจ๊ม่านหมอก / แม่หมอยิปซี) ไม่ชนกันในรอบเดียว!
         const rollBack = Math.random();
         if (rollBack < 0.42) {
-          const order = ["biker", "mistveil", "gypsy"].sort(() => Math.random() - 0.5);
+          const order = ["biker", "mistveil", "gypsy"];
+          for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
           for (const who of order) {
             if (who === "biker" && window.BikerCoinFlip && typeof BikerCoinFlip.trigger === "function" && BikerCoinFlip.trigger(() => showScreen("lobby"), leavingSpotId)) {
               return;
             }
-            if (who === "mistveil" && window.MistveilMerchant && typeof MistveilMerchant.maybeTriggerOnBackToVillage === "function" && MistveilMerchant.maybeTriggerOnBackToVillage(leavingSpotId, () => { showScreen("lobby"); })) {
+            if (who === "mistveil" && window.MistveilMerchant && typeof MistveilMerchant.maybeTriggerOnBackToVillage === "function" && MistveilMerchant.maybeTriggerOnBackToVillage(leavingSpotId, () => { showScreen("lobby"); }, { force: true })) {
               return;
             }
             if (who === "gypsy" && window.GypsyTarot && typeof GypsyTarot.trigger === "function" && GypsyTarot.trigger(() => showScreen("lobby"))) {

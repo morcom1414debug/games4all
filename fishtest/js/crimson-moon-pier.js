@@ -397,7 +397,7 @@ window.CrimsonMoonPier = (function () {
     currentNonce = generateNonce();
     const lang = isEn() ? "en" : "th";
     const w = getTargetWaves();
-    const src = `zombie_pier_180.html?lang=${encodeURIComponent(lang)}&nonce=${encodeURIComponent(currentNonce)}&v=20270104n`;
+    const src = `zombie_pier_180.html?lang=${encodeURIComponent(lang)}&nonce=${encodeURIComponent(currentNonce)}&v=20270104s`;
 
     overlayEl = document.createElement("div");
     overlayEl.id = "crimson-pier-iframe-wrap";

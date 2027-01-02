@@ -551,6 +551,13 @@ window.BalloonPop = (function () {
     balloon = null;
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     stopResultAnim();
+    // คืนกลับ Browse Mode ให้ NVDA/JAWS อ่านสรุปผลและรางวัลอัตโนมัติ (เหมือนมินิเกมตัวป่วน)
+    if (overlayEl) {
+      overlayEl.setAttribute("role", "dialog");
+    }
+    if (window.UI && typeof UI.exitFocusMode === "function") {
+      try { UI.exitFocusMode(false); } catch (e) {}
+    }
     let winRes = null;
     if (won && window.GameState && typeof GameState.recordBalloonPopWin === "function") {
       winRes = GameState.recordBalloonPopWin();
@@ -638,7 +645,7 @@ window.BalloonPop = (function () {
     closeBtn.addEventListener("click", () => close());
     actions.appendChild(closeBtn);
     card.appendChild(actions);
-    setTimeout(() => { try { closeBtn.focus(); } catch (e) {} }, 60);
+    setTimeout(() => { try { h2.focus({ preventScroll: true }); } catch (e) {} }, 60);
   }
 
   function drawScene(nowMs) {
@@ -996,6 +1003,19 @@ window.BalloonPop = (function () {
     hudEl.style.cssText = "font-weight:700;color:#fef3c7;margin:0 0 0.45rem;";
     card.appendChild(hudEl);
 
+    const playPad = document.createElement("div");
+    playPad.id = "balloon-pop-pad";
+    playPad.setAttribute("role", "application");
+    playPad.setAttribute(
+      "aria-label",
+      txt(
+        "โหมดเล่นซุ้มปาลูกโป่ง กดลูกศรซ้ายขวาเพื่อหันตามเสียงกระดิ่ง และกด Space เพื่อปาลูกดอก",
+        "Balloon Pop game area. Use Left and Right arrows to aim toward the bell, and Space to throw a dart."
+      )
+    );
+    playPad.tabIndex = 0;
+    playPad.style.cssText = "outline:none;border-radius:12px;";
+
     canvas = document.createElement("canvas");
     canvas.width = 480;
     canvas.height = 250;
@@ -1015,7 +1035,8 @@ window.BalloonPop = (function () {
     ptrUpHandler = () => { dragging = false; };
     window.addEventListener("pointermove", ptrMoveHandler);
     window.addEventListener("pointerup", ptrUpHandler);
-    card.appendChild(canvas);
+    playPad.appendChild(canvas);
+    card.appendChild(playPad);
 
     msgEl = document.createElement("p");
     msgEl.style.cssText = "min-height:1.4em;color:#fde68a;font-weight:700;margin:0.5rem 0;";
@@ -1058,9 +1079,16 @@ window.BalloonPop = (function () {
     exitBtn.addEventListener("click", () => close());
     card.appendChild(exitBtn);
 
-    setTimeout(() => { try { fireBtn.focus(); } catch (e) {} }, 50);
+    // เข้า Focus Mode อัตโนมัติบนคอม (เหมือนมินิเกมตัวป่วน) เพื่อให้ NVDA/JAWS ส่ง ←/→/Space เข้าเกมตรงๆ
+    if (window.UI && typeof UI.enterFocusMode === "function") {
+      try { UI.enterFocusMode(false); } catch (e) {}
+    }
+    if (overlayEl) {
+      overlayEl.setAttribute("role", "application");
+    }
+    setTimeout(() => { try { playPad.focus({ preventScroll: true }); } catch (e) {} }, 50);
     playSfx("event/brass_bell.mp3", 0.90);
-    announce(txt("เริ่มเกม! หันซ้ายขวาตามเสียงกระดิ่ง พอได้ยินติ๊งตรงกลางกด Space หรือปาเลย มีลูกโป่ง 15 ลูก พลาดได้ 1 ครั้ง!", "Game started! Aim left or right toward the bell. Hear the center ding and press Space or Throw! 15 balloons, max 1 miss!"), true);
+    announce(txt("เริ่มเกม! หันซ้ายขวาตามเสียงกระดิ่ง พอได้ยินติ๊งตรงกลางกด Space หรือปาเลย มีลูกโป่ง 15 ลูก ต้องโดน 14 หรือ 15 ลูก!", "Game started! Aim left or right toward the bell. Hear the center ding and press Space or Throw! 15 balloons, pop 14 or 15 to win!"), true);
     lastFrameAt = performance.now();
     // หน่วงจังหวะให้เสียงระฆังเปิดยกจบก่อน ลูกโป่งลูกแรกค่อยลอยเข้ามา (ไม่ทับเสียงกัน)
     setTimeout(() => {
@@ -1169,6 +1197,9 @@ window.BalloonPop = (function () {
     canvas = null;
     ctx = null;
     restoreBackground();
+    if (window.UI && typeof UI.exitFocusMode === "function") {
+      try { UI.exitFocusMode(false); } catch (e) {}
+    }
     if (window.AudioEngine && typeof AudioEngine.setOverlayMute === "function") {
       AudioEngine.setOverlayMute(false);
     }

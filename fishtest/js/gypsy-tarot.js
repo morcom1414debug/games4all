@@ -470,6 +470,7 @@ window.GypsyTarot = (function () {
       p.tokens = (Math.max(0, Math.floor(Number(p.tokens) || 0))) + 3;
       playSfx("event/fanfare.mp3", 0.9);
       setTimeout(() => playSfx("event/bell.mp3", 0.7), 220);
+      setTimeout(() => playSfx("event/cheer_whoo.mp3", 0.85), 820);
       if (typeof GameState.save === "function") GameState.save();
       return txt("🌟 มหาโชค! รับ +800 Coins + 3 Tokens!", "🌟 Grand Fortune! +800 Coins + 3 Tokens!");
     }
@@ -479,6 +480,7 @@ window.GypsyTarot = (function () {
       const curHp = typeof p.playerHp === "number" ? p.playerHp : 100;
       p.playerHp = Math.min(100, curHp + 15);
       playSfx("system/success.mp3", 0.9);
+      setTimeout(() => playSfx("event/applause.mp3", 0.70), 420);
       if (typeof GameState.save === "function") GameState.save();
       return txt("✨ ดวงดี! รับ +400 Coins + 1 Token + ฟื้น HP 15%!", "✨ Good Fortune! +400 Coins + 1 Token + 15% HP!");
     }
@@ -491,12 +493,14 @@ window.GypsyTarot = (function () {
       const bObj = window.FishingDB && typeof FishingDB.getBait === "function" ? FishingDB.getBait(picked) : null;
       const bName = bObj ? (isEn() ? (bObj.nameEn || bObj.name) : bObj.name) : picked;
       playSfx("supplies/supply_get.mp3", 0.9);
+      setTimeout(() => playSfx("mystery/boing.mp3", 0.80), 450);
       if (typeof GameState.save === "function") GameState.save();
       return txt(`🌙 คำชี้แนะ! รับ +200 Coins + ${bName} 3 ชิ้น!`, `🌙 Guidance! +200 Coins + 3x ${bName}!`);
     }
     // warn: gentle funny fortune + 50 coins charm (zero loss!)
     p.coins = (Math.max(0, Math.floor(Number(p.coins) || 0))) + 50;
     playSfx("mystery/miss_descdrum.mp3", 0.85);
+    setTimeout(() => playSfx("mystery/bonk.mp3", 0.85), 550);
     if (typeof GameState.save === "function") GameState.save();
     return txt("😅 รับเหรียญแก้เคล็ด +50 Coins (ไม่เสีย HP ไม่เสียเงิน!)", "😅 Lucky charm +50 Coins (no HP or coin loss!)");
   }
@@ -510,7 +514,10 @@ window.GypsyTarot = (function () {
     return copy.slice(0, 4);
   }
 
-  function finishAndClose() {
+  function finishAndClose(playClaimSfx = false) {
+    if (playClaimSfx) {
+      playSfx("system/treasure_open.mp3", 0.95);
+    }
     active = false;
     stopSceneAnim();
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
@@ -590,7 +597,7 @@ window.GypsyTarot = (function () {
     skipBtn.className = "btn btn-secondary";
     skipBtn.style.marginTop = "0.75rem";
     skipBtn.textContent = txt("ขอผ่านก่อน", "Skip");
-    skipBtn.addEventListener("click", finishAndClose);
+    skipBtn.addEventListener("click", () => finishAndClose(false));
     cardBox.appendChild(skipBtn);
 
     overlayEl.appendChild(cardBox);
@@ -632,7 +639,7 @@ window.GypsyTarot = (function () {
     okBtn.type = "button";
     okBtn.className = "btn btn-primary btn-large";
     okBtn.textContent = txt("รับพรและเดินทางต่อ", "Accept & Continue");
-    okBtn.addEventListener("click", finishAndClose);
+    okBtn.addEventListener("click", () => finishAndClose(true));
     cardBox.appendChild(okBtn);
     setTimeout(() => { try { okBtn.focus(); } catch (e) {} }, 60);
 

@@ -919,13 +919,14 @@ window.MistveilMerchant = (function () {
    * Called from "ลงไปตกปลา" (btn-go-fishing).
    * Returns true if Auntie Mistveil intercepted this trip (caller should skip start SFX & normal welcome voice).
    */
-  function maybeTriggerOnGoFishing(onContinue) {
+  function maybeTriggerOnGoFishing(onContinue, options = {}) {
     if (active) return false;
-    if (window.GameState && GameState.round && GameState.round.duel) return false;
+    if (window.GameState && GameState.round && (GameState.round.duel || GameState.round.rush)) return false;
     seenOnCurrentTrip = false;
     const st = ensureState();
+    const force = !!(options && options.force);
     const hitPity = st.missStreak >= PITY_AFTER_MISSES;
-    const appeared = hitPity || Math.random() < ENCOUNTER_CHANCE;
+    const appeared = force || hitPity || Math.random() < ENCOUNTER_CHANCE;
 
     if (!appeared) {
       st.missStreak += 1;
@@ -947,17 +948,18 @@ window.MistveilMerchant = (function () {
    * Called from "กลับหมู่บ้าน" (btn-back-prep).
    * Strictly BLOCKED when leaving boss stages 9, 10, 11 or duels, and skipped if already met on the way in.
    */
-  function maybeTriggerOnBackToVillage(originSpotId, onContinue) {
+  function maybeTriggerOnBackToVillage(originSpotId, onContinue, options = {}) {
     const wasSeenGoing = seenOnCurrentTrip;
     seenOnCurrentTrip = false;
     if (active || wasSeenGoing) return false;
-    if (window.GameState && GameState.round && GameState.round.duel) return false;
+    if (window.GameState && GameState.round && (GameState.round.duel || GameState.round.rush)) return false;
     const spot = String(originSpotId || (window.GameState && GameState.profile && GameState.profile.spotId) || "");
     if (!spot || BOSS_SPOTS.has(spot)) return false;
 
     const st = ensureState();
+    const force = !!(options && options.force);
     const hitPity = st.missStreak >= PITY_AFTER_MISSES;
-    const appeared = hitPity || Math.random() < ENCOUNTER_CHANCE;
+    const appeared = force || hitPity || Math.random() < ENCOUNTER_CHANCE;
 
     if (!appeared) {
       st.missStreak += 1;
