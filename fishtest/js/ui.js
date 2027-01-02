@@ -2227,7 +2227,7 @@ window.UI = (function () {
     const backdrop = document.getElementById("modal-backdrop");
     const modalOpen = backdrop && !backdrop.hidden;
     const traveling = r.travelTimer > 0 || Date.now() < (r.lockoutUntil || 0);
-    const inDuel = !!r.duel;
+    const inDuel = !!(r.duel || r.rush);
     const inMiniGame = !!(window.MiniGame && typeof MiniGame.isActive === "function" && MiniGame.isActive());
     return !inDuel && !inMiniGame && !modalOpen && !r.isUnlockPaused && r.phase === "idle" && !traveling;
   }
@@ -2236,7 +2236,7 @@ window.UI = (function () {
     if (awaitingDailyGate) return false;
     if (activeGroupLobbyId) return false;
     const r = GameState.round;
-    if (r.duel || r.isUnlockPaused || r.phase !== "idle") return false;
+    if (r.duel || r.rush || r.isUnlockPaused || r.phase !== "idle") return false;
     if (r.travelTimer > 0 || Date.now() < (r.lockoutUntil || 0)) return false;
     if (window.MiniGame && typeof MiniGame.isActive === "function" && MiniGame.isActive()) return false;
     if (!GameState.profile.avatar || !GameState.profile.avatar.created) return false;
@@ -12127,15 +12127,15 @@ window.UI = (function () {
           ? " Unlocked & equipped secret title: 🔱 Conqueror of the Tempest! Broadcasted to all players."
           : " • ปลดล็อกและสวมใส่ฉายาลับ: 🔱 จอมราชันย์แห่งพายุ อัตโนมัติแล้ว! และประกาศความสำเร็จให้ผู้เล่นทราบแล้ว"
         : isEn
-        ? " Unlocked & equipped secret title: ⚡ Slayer of the Thunder Shark! Broadcasted to all players."
-        : " • ปลดล็อกและสวมใส่ฉายาลับ: ⚡ ผู้สยบฉลามอสุนี อัตโนมัติแล้ว! และประกาศความสำเร็จให้ผู้เล่นทราบแล้ว"
+        ? " Unlocked & equipped secret title: ⚡ Slayer of the Thunder Shark!"
+        : " • ปลดล็อกและสวมใส่ฉายาลับ: ⚡ ผู้สยบฉลามอสุนี อัตโนมัติแล้ว!"
       : isMainBoss
       ? isEn
         ? " Unlocked & equipped secret title: 👑 Conqueror of the Emerald Abyss! Broadcasted to all players."
         : " • ปลดล็อกและสวมใส่ฉายาลับ: 👑 ผู้พิชิตวังมรกต อัตโนมัติแล้ว! และประกาศความสำเร็จให้ผู้เล่นทราบแล้ว"
       : isEn
-      ? " Unlocked & equipped secret title: ⚔️ Slayer of the Abyssal Gargoyle! Broadcasted to all players."
-      : " • ปลดล็อกและสวมใส่ฉายาลับ: ⚔️ ผู้ปราบอสุรีห้วงลึก อัตโนมัติแล้ว! และประกาศความสำเร็จให้ผู้เล่นทราบแล้ว";
+      ? " Unlocked & equipped secret title: ⚔️ Slayer of the Abyssal Gargoyle!"
+      : " • ปลดล็อกและสวมใส่ฉายาลับ: ⚔️ ผู้ปราบอสุรีห้วงลึก อัตโนมัติแล้ว!";
     openModal(
       modalTitle,
       (body) => {

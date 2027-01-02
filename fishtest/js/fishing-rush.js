@@ -245,6 +245,7 @@ window.FishingRush = (function () {
       `Claim Reward (+${JOIN_COINS} Coins + ${JOIN_TOKENS} Tokens)`
     );
     claimBtn.addEventListener("click", () => {
+      claimBtn.disabled = true;
       let claimed = { ok: false };
       if (window.GameState && typeof GameState.claimRushParticipationReward === "function") {
         claimed = GameState.claimRushParticipationReward(summary.dayKey);
@@ -255,13 +256,23 @@ window.FishingRush = (function () {
       }
       closeModal();
       openModal("today");
-      announce(
-        txt(
-          `รับรางวัลเข้าร่วมศึก 3 นาที +${JOIN_COINS} Coins และ +${JOIN_TOKENS} Tokens แล้ว กำลังเปิดอันดับวันนี้`,
-          `Claimed +${JOIN_COINS} Coins and +${JOIN_TOKENS} Tokens! Opening today's leaderboard.`
-        ),
-        true
-      );
+      if (claimed && claimed.ok) {
+        announce(
+          txt(
+            `รับรางวัลเข้าร่วมศึก 3 นาที +${JOIN_COINS} Coins และ +${JOIN_TOKENS} Tokens แล้ว กำลังเปิดอันดับวันนี้`,
+            `Claimed +${JOIN_COINS} Coins and +${JOIN_TOKENS} Tokens! Opening today's leaderboard.`
+          ),
+          true
+        );
+      } else {
+        announce(
+          txt(
+            "วันนี้คุณรับรางวัลเข้าร่วมศึก 3 นาทีไปแล้ว กำลังเปิดอันดับวันนี้",
+            "You already claimed today's participation reward. Opening today's leaderboard."
+          ),
+          true
+        );
+      }
     });
     card.appendChild(claimBtn);
 
@@ -291,7 +302,7 @@ window.FishingRush = (function () {
       fishCount: Math.max(0, Math.floor(Number(r.fishCount) || 0))
     };
 
-    playSfx("crimson/boss_win_fanfare.mp3", 0.85);
+    playSfx(`social/rush_end_${isEn() ? "en" : "th"}.mp3`, 1.0);
     restoreSafeSpotAndReturnLobby();
 
     if (window.CloudAuth && typeof CloudAuth.submitRushScore === "function") {
@@ -300,9 +311,13 @@ window.FishingRush = (function () {
     showFinishModal(summary);
   }
 
+  function isAdminBypass() {
+    return !!(window.GameState && typeof GameState.isBypassAccount === "function" && GameState.isBypassAccount());
+  }
+
   function startRush() {
     if (rushActive) return false;
-    if (!isOpenWindow()) {
+    if (!isAdminBypass() && !isOpenWindow()) {
       playSfx("system/fail.mp3", 0.85);
       announce(
         txt("ศึก 3 นาทีปิดแล้ว เปิดทุกวัน 06:00 - 21:00 น. กลับมาใหม่พรุ่งนี้ครับ", "3-Min Rush is closed (open 06:00 - 21:00). Come back tomorrow!")
@@ -356,10 +371,12 @@ window.FishingRush = (function () {
     }
     if (window.FishAI && typeof FishAI.populateSpot === "function") FishAI.populateSpot();
     if (window.AudioEngine) {
-      if (typeof AudioEngine.setBgmOverride === "function") AudioEngine.setBgmOverride("environment/bgm_duel_arena.mp3");
+      if (typeof AudioEngine.init === "function") AudioEngine.init();
+      if (typeof AudioEngine.setBgmOverride === "function") AudioEngine.setBgmOverride(null);
+      if (typeof AudioEngine.setBgmForContext === "function") AudioEngine.setBgmForContext();
+      if (typeof AudioEngine.updateEnvironmentByTime === "function") AudioEngine.updateEnvironmentByTime();
     }
-    playSfx("special/temple_welcome_bell.mp3", 0.92);
-    setTimeout(() => playSfx("system/start.mp3", 0.95), 280);
+    playSfx(`social/rush_start_${isEn() ? "en" : "th"}.mp3`, 1.0);
 
     createHud();
     announce(
@@ -404,8 +421,9 @@ window.FishingRush = (function () {
   function renderPlayTab(body) {
     const p = GameState.profile;
     const todayKey = getTodayKey();
-    const playedToday = p.rushPlayedDayKey === todayKey;
-    const openNow = isOpenWindow();
+    const isAdmin = isAdminBypass();
+    const playedToday = !isAdmin && p.rushPlayedDayKey === todayKey;
+    const openNow = isAdmin || isOpenWindow();
 
     const desc = document.createElement("p");
     desc.style.cssText = "line-height:1.6;margin-bottom:0.85rem;white-space:pre-line;";
@@ -417,7 +435,9 @@ window.FishingRush = (function () {
 
     const status = document.createElement("p");
     status.style.cssText = "font-weight:700;margin-bottom:0.9rem;color:#fde047;";
-    if (playedToday) {
+    if (isAdmin) {
+      status.textContent = txt("โหมดทดสอบ Admin (long1414 / ล้ง): เล่นได้ไม่จำกัดรอบ ไม่ขึ้นอันดับ Tab 2/3 และไม่แย่งรางวัล Top 3", "Admin test mode (long1414 / ล้ง): unlimited runs, excluded from Tab 2/3 and Top 3 prizes.");
+    } else if (playedToday) {
       status.textContent = txt("วันนี้คุณลงศึก 3 นาทีไปแล้ว — กลับมาใหม่พรุ่งนี้ 06:00 น.", "You already played today's 3-Min Rush — return tomorrow at 06:00.");
     } else if (!openNow) {
       status.textContent = txt("ศึกวันนี้ปิดแล้ว (ปิด 21:00 น.) — กลับมาใหม่พรุ่งนี้ 06:00 น.", "Today's rush is closed (closes 21:00) — return tomorrow at 06:00.");

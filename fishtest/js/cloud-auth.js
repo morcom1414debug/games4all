@@ -2246,10 +2246,15 @@ async function ny2026SubmitWinnerClaim({ fullName, phone, address }) {
 async function submitRushScore(dayKey, totalWeightKg, fishCount) {
   const myKey = getCurrentUserKey();
   if (!myKey || !currentUser || !dayKey) return { ok: false };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dayKey))) return { ok: false, reason: "bad_day" };
   if (isLeaderboardExcluded(currentUser.username, myKey)) return { ok: true, excluded: true };
-  const safeWeight = Math.max(0, Math.min(5000, Math.round((Number(totalWeightKg) || 0) * 100) / 100));
-  const safeCount = Math.max(0, Math.min(200, Math.floor(Number(fishCount) || 0)));
   try {
+    const settledSnap = await get(ref(database, `${GAME_ID}/rushDailyResults/${dayKey}/settled`));
+    if (settledSnap.exists() && settledSnap.val() === true) {
+      return { ok: false, reason: "already_settled" };
+    }
+    const safeWeight = Math.max(0, Math.min(5000, Math.round((Number(totalWeightKg) || 0) * 100) / 100));
+    const safeCount = Math.max(0, Math.min(200, Math.floor(Number(fishCount) || 0)));
     await set(ref(database, `${GAME_ID}/rushDaily/${dayKey}/${myKey}`), {
       userKey: myKey,
       username: currentUser.username,

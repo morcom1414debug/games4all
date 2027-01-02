@@ -43,6 +43,10 @@ window.Controls = (function () {
     if (spotSelect) {
       spotSelect.addEventListener("change", () => {
         AudioEngine.init();
+        if (GameState.round && (GameState.round.rush || GameState.round.duel)) {
+          spotSelect.value = GameState.profile.spotId || "duel_arena";
+          return;
+        }
         const chosenSpot = window.FishingDB && typeof FishingDB.getSpot === "function" ? FishingDB.getSpot(spotSelect.value) : null;
         if (!chosenSpot || chosenSpot.secret) {
           spotSelect.value = GameState.profile.spotId || "dock";

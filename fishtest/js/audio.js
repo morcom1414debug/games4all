@@ -98,7 +98,7 @@ window.AudioEngine = (function () {
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
-  const AUDIO_VERSION = "20270102v";
+  const AUDIO_VERSION = "20270103c";
 
   const EN_SOCIAL_VOICE_MAP = {
     "social/admin_broadcast.mp3": "social/admin_broadcast_en.mp3",
@@ -471,6 +471,10 @@ window.AudioEngine = (function () {
       "crimson/boss_lose_tail.mp3",
       "social/pier_boss_broadcast_th.mp3",
       "social/pier_boss_broadcast_en.mp3",
+      "social/rush_start_th.mp3",
+      "social/rush_start_en.mp3",
+      "social/rush_end_th.mp3",
+      "social/rush_end_en.mp3",
       "fish/fish_moonshadow_ray.mp3",
       "combat/splash_big.mp3",
       "zombie_pier/z ระเบิด.mp3",

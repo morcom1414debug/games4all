@@ -13,7 +13,7 @@ window.Combat = (function () {
 
   function isRaidBlockedNow() {
     const r = GameState.round;
-    if (r.duel || r.isUnlockPaused) return true;
+    if (r.duel || r.rush || r.isUnlockPaused) return true;
     if (window.UI && typeof UI.isModalOpen === "function" && UI.isModalOpen()) return true;
     if (window.MiniGame && typeof MiniGame.isActive === "function" && MiniGame.isActive()) return true;
     return false;
@@ -475,14 +475,14 @@ window.Combat = (function () {
     r.tension = 0;
     r.reelProgress = 0;
     r.lockoutUntil = Date.now() + 2900;
-    if (!r.duel && window.Fishing) {
+    if (!r.duel && !r.rush && window.Fishing) {
       if (typeof Fishing.applyFishingHpDrain === "function") Fishing.applyFishingHpDrain(6);
       else if (typeof Fishing.changePlayerHp === "function") Fishing.changePlayerHp(-6);
     }
-    if (!r.duel && window.AiGuard && typeof AiGuard.recordEscape === "function") {
+    if (!r.duel && !r.rush && window.AiGuard && typeof AiGuard.recordEscape === "function") {
       AiGuard.recordEscape();
     }
-    if (!r.duel && window.GameState && typeof GameState.consumeHpShieldCharge === "function") {
+    if (!r.duel && !r.rush && window.GameState && typeof GameState.consumeHpShieldCharge === "function") {
       GameState.consumeHpShieldCharge();
     }
 
@@ -493,7 +493,7 @@ window.Combat = (function () {
       curSpot === "tempest_maelstrom" ||
       curSpot === "crimson_moon_pier" ||
       (curSpot === "eclipse_trench" && escapedFishId === "solaris_emperor");
-    if (!r.duel && countAsSecretBossFail) {
+    if (!r.duel && !r.rush && countAsSecretBossFail) {
       const p = GameState.profile;
       const dayKey = getAbyssDayKey0600();
       const isEclipse = curSpot === "eclipse_trench";
@@ -851,14 +851,12 @@ window.Combat = (function () {
       if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
         try { navigator.vibrate([50, 35, 90]); } catch (e) {}
       }
-      const isSecretBossOrMiniBoss =
-        fish.id === "abyss_gargoyle" ||
+      const isSecretMainBoss =
         fish.id === "emerald_leviathan" ||
-        fish.id === "thunder_shark" ||
         fish.id === "storm_leviathan" ||
         fish.id === "moonshadow_ray" ||
         fish.id === "solaris_emperor";
-      if (!inDuel && isSecretBossOrMiniBoss && window.CloudAuth && CloudAuth.getCurrentUsername()) {
+      if (!inDuel && isSecretMainBoss && window.CloudAuth && CloudAuth.getCurrentUsername()) {
         CloudAuth.broadcastRareCatch(profile.spotId, fish.name, weight);
       }
     } else {
@@ -949,7 +947,7 @@ window.Combat = (function () {
           afterBoss();
         }
       }, 2600);
-    } else if (!isNuisance) {
+    } else if (!isNuisance && !r.rush && !r.duel) {
       if (window.AiGuard && typeof AiGuard.recordCatch === "function") {
         AiGuard.recordCatch();
       }
@@ -1032,11 +1030,11 @@ window.Combat = (function () {
       msg = `เปิด${tr.name}! ได้รับ ${coins} Coins และ ${tokens} Rare Tokens${gotGold ? " พร้อมเหยื่อทองคำ 1 ชิ้น" : ""}`;
     }
 
-    if (!r.duel && window.Fishing) {
+    if (!r.duel && !r.rush && window.Fishing) {
       if (typeof Fishing.applyFishingHpDrain === "function") Fishing.applyFishingHpDrain(3);
       else if (typeof Fishing.changePlayerHp === "function") Fishing.changePlayerHp(-3);
     }
-    if (!r.duel && window.GameState && typeof GameState.consumeHpShieldCharge === "function") {
+    if (!r.duel && !r.rush && window.GameState && typeof GameState.consumeHpShieldCharge === "function") {
       GameState.consumeHpShieldCharge();
     }
     GameState.save();
@@ -1051,6 +1049,7 @@ window.Combat = (function () {
     const raidHitTr = maybeTriggerFishingRaid(2500);
     if (
       !r.duel &&
+      !r.rush &&
       tr &&
       tr.kind === "junk"
     ) {

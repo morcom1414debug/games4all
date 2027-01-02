@@ -2962,6 +2962,7 @@ window.GameState = (function () {
     },
     startRushAttempt: function (dayKey) {
       const dk = String(dayKey || getDayKey0600());
+      if (isBypassAccount()) return { ok: true, bypass: true };
       if (profile.rushPlayedDayKey === dk) return { ok: false, reason: "already_played" };
       profile.rushPlayedDayKey = dk;
       save();
@@ -2969,7 +2970,7 @@ window.GameState = (function () {
     },
     claimRushParticipationReward: function (dayKey) {
       const dk = String(dayKey || getDayKey0600());
-      if (profile.rushPlayedDayKey !== dk) return { ok: false, reason: "not_played" };
+      if (!isBypassAccount() && profile.rushPlayedDayKey !== dk) return { ok: false, reason: "not_played" };
       if (profile.rushClaimedDayKey === dk) return { ok: false, reason: "already_claimed" };
       profile.rushClaimedDayKey = dk;
       profile.coins = (Math.max(0, Math.floor(Number(profile.coins) || 0))) + 300;
