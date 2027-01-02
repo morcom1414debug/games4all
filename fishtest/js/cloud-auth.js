@@ -691,6 +691,7 @@ async function getLeaderboardPlayers() {
                 bossCount: sanitizeNumber(entry.bossCount, 0),
                 boss9Count: sanitizeNumber(entry.boss9Count, 0),
                 boss10Count: sanitizeNumber(entry.boss10Count, 0),
+                boss105Count: sanitizeNumber(entry.boss105Count, 0),
                 boss11Count: sanitizeNumber(entry.boss11Count, 0)
               }
             : extractBossCounts(fbProf);
@@ -962,7 +963,7 @@ function createRandomDuelArena() {
   const weatherId = weatherIds[Math.floor(Math.random() * weatherIds.length)];
   const timeIndex = Math.floor(Math.random() * 4);
   const allFish = (window.FishingDB && FishingDB.FISH) || [];
-  const duelMainBossBan = new Set(["emerald_leviathan", "storm_leviathan", "solaris_emperor"]);
+  const duelMainBossBan = new Set(["emerald_leviathan", "storm_leviathan", "moonshadow_ray", "solaris_emperor"]);
   const allowedFish = allFish.filter((f) => f && !f.isNuisance && !duelMainBossBan.has(f.id));
   const shuffled = allowedFish
     .map((f) => ({ id: f.id, r: Math.random() }))
@@ -2242,6 +2243,140 @@ async function ny2026SubmitWinnerClaim({ fullName, phone, address }) {
   return { ok: true, submittedAt: payload.submittedAt };
 }
 
+async function submitRushScore(dayKey, totalWeightKg, fishCount) {
+  const myKey = getCurrentUserKey();
+  if (!myKey || !currentUser || !dayKey) return { ok: false };
+  const safeWeight = Math.max(0, Math.min(5000, Math.round((Number(totalWeightKg) || 0) * 100) / 100));
+  const safeCount = Math.max(0, Math.min(200, Math.floor(Number(fishCount) || 0)));
+  try {
+    await set(ref(database, `${GAME_ID}/rushDaily/${dayKey}/${myKey}`), {
+      userKey: myKey,
+      username: currentUser.username,
+      totalWeightKg: safeWeight,
+      fishCount: safeCount,
+      finishedAt: Date.now()
+    });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false };
+  }
+}
+
+async function fetchRushDailyLeaderboard(dayKey) {
+  if (!dayKey) return [];
+  try {
+    const snap = await get(ref(database, `${GAME_ID}/rushDaily/${dayKey}`));
+    if (!snap.exists()) return [];
+    const raw = snap.val() || {};
+    return Object.keys(raw)
+      .map((k) => raw[k])
+      .filter((x) => x && typeof x === "object")
+      .sort((a, b) => {
+        const dw = (Number(b.totalWeightKg) || 0) - (Number(a.totalWeightKg) || 0);
+        if (Math.abs(dw) > 0.001) return dw;
+        const dc = (Number(b.fishCount) || 0) - (Number(a.fishCount) || 0);
+        if (dc !== 0) return dc;
+        return (Number(a.finishedAt) || 0) - (Number(b.finishedAt) || 0);
+      })
+      .slice(0, 20);
+  } catch (e) {
+    return [];
+  }
+}
+
+async function fetchRushAllTimeWins() {
+  try {
+    const snap = await get(ref(database, `${GAME_ID}/rushWins`));
+    if (!snap.exists()) return [];
+    const raw = snap.val() || {};
+    return Object.keys(raw)
+      .map((k) => raw[k])
+      .filter((x) => x && typeof x === "object" && (Number(x.wins) || 0) > 0)
+      .sort((a, b) => (Number(b.wins) || 0) - (Number(a.wins) || 0))
+      .slice(0, 20);
+  } catch (e) {
+    return [];
+  }
+}
+
+async function settleRushDay(dayKey) {
+  if (!dayKey) return { ok: false };
+  try {
+    const resultRef = ref(database, `${GAME_ID}/rushDailyResults/${dayKey}`);
+    const tx = await runTransaction(resultRef, (cur) => {
+      if (cur && cur.settled) return; // already settled!
+      return { settled: true, settledAt: Date.now() };
+    });
+    if (!tx.committed) return { ok: false, alreadySettled: true };
+
+    const list = await fetchRushDailyLeaderboard(dayKey);
+    const top3 = list.slice(0, 3);
+    if (!top3.length) {
+      await update(resultRef, { top3: [], empty: true });
+      return { ok: true, empty: true };
+    }
+
+    const prizes = [
+      { rank: 1, coins: 10000, tokens: 30 },
+      { rank: 2, coins: 5000, tokens: 15 },
+      { rank: 3, coins: 2500, tokens: 8 }
+    ];
+
+    for (let i = 0; i < top3.length; i += 1) {
+      const winner = top3[i];
+      const prize = prizes[i];
+      if (!winner || !winner.userKey) continue;
+      // Send gift rewards (compatible with receiveGiftItem for both online & offline players!)
+      const nowGift = Date.now();
+      const gCoinsRef = push(ref(database, `${GAME_ID}/gifts/${winner.userKey}`));
+      await set(gCoinsRef, {
+        fromKey: "system_rush_3min",
+        fromUsername: `ศึก 3 นาที (อันดับ ${prize.rank})`,
+        category: "coins",
+        itemId: "coins",
+        itemName: "Coins รางวัลศึก 3 นาที",
+        qty: prize.coins,
+        createdAt: nowGift
+      });
+      const gTokRef = push(ref(database, `${GAME_ID}/gifts/${winner.userKey}`));
+      await set(gTokRef, {
+        fromKey: "system_rush_3min",
+        fromUsername: `ศึก 3 นาที (อันดับ ${prize.rank})`,
+        category: "tokens",
+        itemId: "tokens",
+        itemName: "Rare Tokens รางวัลศึก 3 นาที",
+        qty: prize.tokens,
+        createdAt: nowGift + 1
+      });
+      // Increment all-time #1 champion count
+      if (prize.rank === 1) {
+        const winRef = ref(database, `${GAME_ID}/rushWins/${winner.userKey}`);
+        await runTransaction(winRef, (cur) => ({
+          userKey: winner.userKey,
+          username: winner.username || (cur && cur.username) || "Player",
+          wins: ((cur && Number(cur.wins)) || 0) + 1,
+          lastWinDayKey: dayKey
+        }));
+      }
+    }
+
+    await update(resultRef, { top3 });
+
+    // Auto Admin Broadcast naming Top 3 winners (goes to live alerts + broadcast log!)
+    const lines = top3.map((w, idx) => `${idx === 0 ? "🥇" : idx === 1 ? "🥈" : "🥉"} ${idx + 1}. ${w.username} (${Number(w.totalWeightKg || 0).toFixed(2)} กก.)`);
+    await push(ref(database, `${GAME_ID}/adminBroadcasts`), {
+      title: `🏆 สรุปผลศึก 3 นาที (${dayKey})`,
+      message: `ขอแสดงความยินดีกับผู้ชนะ 3 อันดับแรก!\n${lines.join("\n")}\n(ส่งรางวัลเข้ากล่องของขวัญให้ทั้ง 3 ท่านเรียบร้อยแล้ว!)`,
+      createdAt: Date.now(),
+      sender: "Admin"
+    });
+
+    return { ok: true, top3 };
+  } catch (e) {
+    return { ok: false };
+  }
+}
+
 window.CloudAuth = {
   GAME_ID,
   getServerNow,
@@ -2308,5 +2443,9 @@ window.CloudAuth = {
   reportDuelCatch,
   clearMyActiveDuel,
   abortDuel,
-  getServerNow
+  getServerNow,
+  submitRushScore,
+  fetchRushDailyLeaderboard,
+  fetchRushAllTimeWins,
+  settleRushDay
 };

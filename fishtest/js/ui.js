@@ -174,7 +174,8 @@ window.UI = (function () {
   let versionVisibilityAttached = false;
 
   function isSafeToAutoReload() {
-    if (GameState.round && GameState.round.duel) return false;
+    if (GameState.round && (GameState.round.duel || GameState.round.rush)) return false;
+    if (window.FishingRush && typeof FishingRush.isActive === "function" && FishingRush.isActive()) return false;
     if (activeGroupLobbyId) return false;
     if (GameState.round && GameState.round.phase !== "idle") return false;
     if (window.MiniGame && typeof MiniGame.isActive === "function" && MiniGame.isActive()) return false;
@@ -877,6 +878,7 @@ window.UI = (function () {
   function isStage105Focused() {
     return !!(
       (window.CrimsonMoonPier && typeof CrimsonMoonPier.isActive === "function" && CrimsonMoonPier.isActive()) ||
+      (window.FishingRush && typeof FishingRush.isPlaying === "function" && FishingRush.isPlaying()) ||
       (window.GameState && GameState.profile && GameState.profile.spotId === "crimson_moon_pier")
     );
   }
@@ -2477,8 +2479,9 @@ window.UI = (function () {
               if (GameState.round.duel) return;
               const isAbyssBoss = catchData.spotId === "emerald_abyss";
               const isMaelstromBoss = catchData.spotId === "tempest_maelstrom";
+              const isPierBoss = catchData.spotId === "crimson_moon_pier";
               const isEclipseBoss = catchData.spotId === "eclipse_trench";
-              const isSecretBoss = isAbyssBoss || isMaelstromBoss || isEclipseBoss;
+              const isSecretBoss = isAbyssBoss || isMaelstromBoss || isPierBoss || isEclipseBoss;
               const mySpotId = GameState.profile.spotId || "dock";
               if (!isSecretBoss) {
                 if (currentScreen !== "fishing" || mySpotId === "duel_arena" || (catchData.spotId || "dock") !== mySpotId) return;
@@ -2487,6 +2490,8 @@ window.UI = (function () {
               const isEn = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
               const soundPath = isEclipseBoss
                 ? "social/eclipse_boss_broadcast.mp3"
+                : isPierBoss
+                ? "social/pier_boss_broadcast.mp3"
                 : isMaelstromBoss
                 ? "social/maelstrom_boss_broadcast.mp3"
                 : isAbyssBoss
@@ -2494,10 +2499,12 @@ window.UI = (function () {
                 : "social/spot_rare_catch.mp3";
               const spotLabel = isEclipseBoss
                 ? isEn ? "Eclipse Abyssal Trench" : "ห้วงสมุทรสุริยคราส"
+                : isPierBoss
+                ? isEn ? "Crimson Moon Ghost Pier" : "ท่าเรือร้างจันทราโลหิต"
                 : isMaelstromBoss
                 ? isEn ? "Tempest Maelstrom" : "วังวนอสนีบาท"
                 : isEn ? "Emerald Abyss Sanctum" : "วังมรกตใต้บาดาล";
-              const bossIcon = isEclipseBoss ? "🌑" : isMaelstromBoss ? "⚡" : "🌌";
+              const bossIcon = isEclipseBoss ? "🌑" : isPierBoss ? "🌕" : isMaelstromBoss ? "⚡" : "🌌";
               const alertText = isSecretBoss
                 ? isEn
                   ? `${bossIcon} ${catchData.username} defeated ${catchData.fishName} (${catchData.weightKg} kg) in the ${spotLabel}!`
@@ -2597,6 +2604,9 @@ window.UI = (function () {
             newMessages = receivedGifts.map((g) => {
               if (g.category === "coins") {
                 return `เพื่อนชื่อ ${g.fromUsername} ส่ง ${g.qty} Coins ให้คุณในกระเป๋าแล้ว`;
+              }
+              if (g.category === "tokens") {
+                return `🏆 ${g.fromUsername} ส่ง ${g.qty} Rare Tokens ให้คุณในกระเป๋าแล้ว`;
               }
               const qtyText = (g.qty || 1) > 1 ? ` ${g.qty} ชิ้น` : "";
               return `เพื่อนชื่อ ${g.fromUsername} ส่ง ${g.itemName}${qtyText} ให้คุณในกระเป๋าแล้ว`;
@@ -3165,6 +3175,15 @@ window.UI = (function () {
         ScreenReader.announceAlert("กรุณาเก็บสายเบ็ดหรือจับปลาให้เสร็จก่อนกลับหมู่บ้าน");
         return;
       }
+      if (r.rush && window.FishingRush && typeof FishingRush.isPlaying === "function" && FishingRush.isPlaying()) {
+        const isEnRush = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+        ScreenReader.announceAlert(
+          isEnRush
+            ? "3-Min Rush is in progress! Keep fishing until time runs out to claim your reward."
+            : "กำลังแข่งศึก 3 นาทีอยู่! ตกต่อให้ครบเวลาเพื่อรับรางวัลนะ"
+        );
+        return;
+      }
       if (r.duel) {
         confirmLeaveDuelModal(() => {
           exitFocusMode(false);
@@ -3179,9 +3198,17 @@ window.UI = (function () {
       }
       const curP = GameState.profile;
       const leavingSpotId = curP.spotId || "dock";
-      if (
-        (curP.spotId === "emerald_abyss" || curP.spotId === "tempest_maelstrom" || curP.spotId === "eclipse_trench") &&
-        (curP.activeSecretChartSpotId === curP.spotId || !getAbyssGateState(curP.spotId).canEnterByNormal)
+      if (curP.spotId === "crimson_moon_pier") {
+        const lastSafe = typeof curP.lastSafeSpotId === "string" && curP.lastSafeSpotId ? curP.lastSafeSpotId : "";
+        const safeSp = lastSafe && window.FishingDB && typeof FishingDB.getSpot === "function" ? FishingDB.getSpot(lastSafe) : null;
+        curP.spotId = safeSp && !safeSp.secret ? lastSafe : "dock";
+        GameState.save();
+        refreshBaitSelector();
+        refreshSpotSelector();
+      } else if (
+        curP.spotId === "emerald_abyss" ||
+        curP.spotId === "tempest_maelstrom" ||
+        curP.spotId === "eclipse_trench"
       ) {
         if (typeof GameState.reclaimChartBonusGoldenBait === "function") GameState.reclaimChartBonusGoldenBait();
         else curP.activeSecretChartSpotId = "";
@@ -3259,6 +3286,9 @@ window.UI = (function () {
     });
     document.getElementById("btn-open-friends")?.addEventListener("click", () => openFriends());
     document.getElementById("btn-open-leaderboard")?.addEventListener("click", () => openLeaderboard("rare"));
+    document.getElementById("btn-open-rush")?.addEventListener("click", () => {
+      if (window.FishingRush && typeof FishingRush.openModal === "function") FishingRush.openModal("play");
+    });
     document.getElementById("btn-fishing-missions").addEventListener("click", () => openMissions());
     document.getElementById("btn-open-mailbox")?.addEventListener("click", () => openMailbox());
     document.getElementById("btn-open-profile")?.addEventListener("click", () => openMyProfile());
@@ -12065,6 +12095,8 @@ window.UI = (function () {
     setTimeout(() => {
       const broadcastFile = isEclipse
         ? `social/eclipse_boss_broadcast_${isEn ? "en" : "th"}.mp3`
+        : isPier
+        ? `social/pier_boss_broadcast_${isEn ? "en" : "th"}.mp3`
         : isMaelstrom
         ? `social/maelstrom_boss_broadcast_${isEn ? "en" : "th"}.mp3`
         : `social/abyss_boss_broadcast_${isEn ? "en" : "th"}.mp3`;
@@ -12087,8 +12119,8 @@ window.UI = (function () {
         : " • ปลดล็อกและสวมใส่ฉายาลับ: ☀️ ผู้พิชิตมังกรสุริยัน อัตโนมัติแล้ว! และประกาศก้องความสำเร็จให้ผู้เล่นทั่วคุ้งน้ำทราบแล้ว!"
       : isPier
       ? isEn
-        ? " Broadcasted to all players across the waters!"
-        : " • ประกาศก้องความสำเร็จให้ผู้เล่นทั่วคุ้งน้ำทราบแล้ว!"
+        ? " Unlocked & equipped secret title: 🌕 Conqueror of the Crimson Moon! Broadcasted to all players across the waters!"
+        : " • ปลดล็อกและสวมใส่ฉายาลับ: 🌕 ผู้พิชิตจันทราโลหิต อัตโนมัติแล้ว! และประกาศก้องความสำเร็จให้ผู้เล่นทั่วคุ้งน้ำทราบแล้ว!"
       : isMaelstrom
       ? isMainBoss
         ? isEn

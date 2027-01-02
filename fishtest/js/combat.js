@@ -609,7 +609,7 @@ window.Combat = (function () {
     const profile = GameState.profile;
     const spot = FishingDB.getSpot(profile.spotId);
     const cfg = getCastConfig();
-    const inDuel = !!r.duel;
+    const inDuel = !!(r.duel || r.rush);
 
     let earnedCoins = 0;
     let earnedTokens = 0;
@@ -724,6 +724,12 @@ window.Combat = (function () {
             profile.unlockedTitles.push("maelstrom_conqueror");
           }
           profile.equippedTitleId = "maelstrom_conqueror";
+        } else if (fish.id === "moonshadow_ray") {
+          if (!Array.isArray(profile.unlockedTitles)) profile.unlockedTitles = ["rookie"];
+          if (!profile.unlockedTitles.includes("crimson_conqueror")) {
+            profile.unlockedTitles.push("crimson_conqueror");
+          }
+          profile.equippedTitleId = "crimson_conqueror";
         } else if (fish.id === "solaris_emperor") {
           if (!Array.isArray(profile.unlockedTitles)) profile.unlockedTitles = ["rookie"];
           if (!profile.unlockedTitles.includes("eclipse_conqueror")) {
@@ -817,9 +823,11 @@ window.Combat = (function () {
     } else {
       if (r.duel) {
         r.duel.myScore = Math.round(((Number(r.duel.myScore) || 0) + (Number(weight) || 0)) * 100) / 100;
-      }
-      if (window.CloudAuth && CloudAuth.getCurrentUsername()) {
-        CloudAuth.reportDuelCatch(r.duel.id, weight);
+        if (window.CloudAuth && CloudAuth.getCurrentUsername()) {
+          CloudAuth.reportDuelCatch(r.duel.id, weight);
+        }
+      } else if (r.rush && window.FishingRush && typeof FishingRush.onRushCatch === "function") {
+        FishingRush.onRushCatch(fish.name, weight);
       }
     }
 
@@ -878,7 +886,9 @@ window.Combat = (function () {
         catchMsg = `ได้ปลาหมอคางดำ! 0 Coins ปล่อยลงน้ำแล้ว${hint}`;
       }
     } else {
-      catchMsg = inDuel
+      catchMsg = r.rush
+        ? `จับ${fish.name}! ${weight} กก. ยาว ${lengthCm} ซม. รวมศึก 3 นาที ${(Number(r.rush.totalWeightKg) || 0).toFixed(2)} กก. (${r.rush.fishCount || 0} ตัว)${hint}`
+        : inDuel
         ? `จับ${fish.name}! ${weight} กก. ยาว ${lengthCm} ซม. น้ำหนักรวมดวล ${duelTotalText} กก.${hint}`
         : `จับ${fish.name}! ${weight} กก. ยาว ${lengthCm} ซม. ได้ ${earnedCoins} Coins${tokenText}${evTag}${hint}`;
     }
