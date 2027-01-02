@@ -2246,6 +2246,7 @@ async function ny2026SubmitWinnerClaim({ fullName, phone, address }) {
 async function submitRushScore(dayKey, totalWeightKg, fishCount) {
   const myKey = getCurrentUserKey();
   if (!myKey || !currentUser || !dayKey) return { ok: false };
+  if (isLeaderboardExcluded(currentUser.username, myKey)) return { ok: true, excluded: true };
   const safeWeight = Math.max(0, Math.min(5000, Math.round((Number(totalWeightKg) || 0) * 100) / 100));
   const safeCount = Math.max(0, Math.min(200, Math.floor(Number(fishCount) || 0)));
   try {
@@ -2270,7 +2271,7 @@ async function fetchRushDailyLeaderboard(dayKey) {
     const raw = snap.val() || {};
     return Object.keys(raw)
       .map((k) => raw[k])
-      .filter((x) => x && typeof x === "object")
+      .filter((x) => x && typeof x === "object" && !isLeaderboardExcluded(x.username, x.userKey))
       .sort((a, b) => {
         const dw = (Number(b.totalWeightKg) || 0) - (Number(a.totalWeightKg) || 0);
         if (Math.abs(dw) > 0.001) return dw;
@@ -2291,7 +2292,7 @@ async function fetchRushAllTimeWins() {
     const raw = snap.val() || {};
     return Object.keys(raw)
       .map((k) => raw[k])
-      .filter((x) => x && typeof x === "object" && (Number(x.wins) || 0) > 0)
+      .filter((x) => x && typeof x === "object" && (Number(x.wins) || 0) > 0 && !isLeaderboardExcluded(x.username, x.userKey))
       .sort((a, b) => (Number(b.wins) || 0) - (Number(a.wins) || 0))
       .slice(0, 20);
   } catch (e) {
