@@ -691,6 +691,7 @@ async function getLeaderboardPlayers() {
                 bossCount: sanitizeNumber(entry.bossCount, 0),
                 boss9Count: sanitizeNumber(entry.boss9Count, 0),
                 boss10Count: sanitizeNumber(entry.boss10Count, 0),
+                boss105Count: sanitizeNumber(entry.boss105Count, 0),
                 boss11Count: sanitizeNumber(entry.boss11Count, 0)
               }
             : extractBossCounts(fbProf);
@@ -962,7 +963,7 @@ function createRandomDuelArena() {
   const weatherId = weatherIds[Math.floor(Math.random() * weatherIds.length)];
   const timeIndex = Math.floor(Math.random() * 4);
   const allFish = (window.FishingDB && FishingDB.FISH) || [];
-  const duelMainBossBan = new Set(["emerald_leviathan", "storm_leviathan", "solaris_emperor"]);
+  const duelMainBossBan = new Set(["emerald_leviathan", "storm_leviathan", "moonshadow_ray", "solaris_emperor"]);
   const allowedFish = allFish.filter((f) => f && !f.isNuisance && !duelMainBossBan.has(f.id));
   const shuffled = allowedFish
     .map((f) => ({ id: f.id, r: Math.random() }))

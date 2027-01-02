@@ -43,15 +43,19 @@ window.Controls = (function () {
     if (spotSelect) {
       spotSelect.addEventListener("change", () => {
         AudioEngine.init();
-        GameState.profile.spotId = spotSelect.value;
+        const chosenSpot = window.FishingDB && typeof FishingDB.getSpot === "function" ? FishingDB.getSpot(spotSelect.value) : null;
+        if (!chosenSpot || chosenSpot.secret) {
+          spotSelect.value = GameState.profile.spotId || "dock";
+          return;
+        }
+        GameState.profile.spotId = chosenSpot.id;
         GameState.save();
         if (window.CloudAuth && CloudAuth.getCurrentUsername() && UI.getCurrentScreen() === "fishing") {
-          CloudAuth.setPresence(spotSelect.value);
+          CloudAuth.setPresence(chosenSpot.id);
         }
         FishAI.populateSpot();
-        const spot = FishingDB.getSpot(spotSelect.value);
         AudioEngine.play("environment/splash.mp3", "environment", { volume: 0.6 });
-        ScreenReader.announceStatus(`เลือกสถานที่ ${spot.name} (${spot.desc})`);
+        ScreenReader.announceStatus(`เลือกสถานที่ ${chosenSpot.name} (${chosenSpot.desc})`);
         UI.render();
       });
     }

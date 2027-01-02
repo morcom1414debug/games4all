@@ -3184,9 +3184,17 @@ window.UI = (function () {
       }
       const curP = GameState.profile;
       const leavingSpotId = curP.spotId || "dock";
-      if (
-        (curP.spotId === "emerald_abyss" || curP.spotId === "tempest_maelstrom" || curP.spotId === "eclipse_trench") &&
-        (curP.activeSecretChartSpotId === curP.spotId || !getAbyssGateState(curP.spotId).canEnterByNormal)
+      if (curP.spotId === "crimson_moon_pier") {
+        const lastSafe = typeof curP.lastSafeSpotId === "string" && curP.lastSafeSpotId ? curP.lastSafeSpotId : "";
+        const safeSp = lastSafe && window.FishingDB && typeof FishingDB.getSpot === "function" ? FishingDB.getSpot(lastSafe) : null;
+        curP.spotId = safeSp && !safeSp.secret ? lastSafe : "dock";
+        GameState.save();
+        refreshBaitSelector();
+        refreshSpotSelector();
+      } else if (
+        curP.spotId === "emerald_abyss" ||
+        curP.spotId === "tempest_maelstrom" ||
+        curP.spotId === "eclipse_trench"
       ) {
         if (typeof GameState.reclaimChartBonusGoldenBait === "function") GameState.reclaimChartBonusGoldenBait();
         else curP.activeSecretChartSpotId = "";
