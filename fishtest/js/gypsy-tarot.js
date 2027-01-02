@@ -225,7 +225,13 @@ window.GypsyTarot = (function () {
     } catch (e) {}
   }
 
-  function speakGypsy(text) {
+  function speakGypsy(text, onEnd) {
+    let called = false;
+    const fireEnd = () => {
+      if (called) return;
+      called = true;
+      if (active && typeof onEnd === "function") onEnd();
+    };
     const soundOn = !(window.GameState && GameState.profile && GameState.profile.settings && GameState.profile.settings.soundEnabled === false);
     if (soundOn && typeof window !== "undefined" && window.speechSynthesis && typeof SpeechSynthesisUtterance === "function") {
       try {
@@ -235,12 +241,17 @@ window.GypsyTarot = (function () {
         u.pitch = VOICE_PITCH_MIN + Math.random() * (VOICE_PITCH_MAX - VOICE_PITCH_MIN);
         u.rate = VOICE_RATE;
         u.volume = 1.0;
+        u.onend = fireEnd;
+        u.onerror = fireEnd;
         window.speechSynthesis.speak(u);
         return;
       } catch (e) {}
     }
     if (window.ScreenReader && typeof ScreenReader.announceAlert === "function") {
       ScreenReader.announceAlert(text);
+    }
+    if (typeof onEnd === "function") {
+      setTimeout(fireEnd, 650);
     }
   }
 
@@ -464,25 +475,23 @@ window.GypsyTarot = (function () {
 
   function applyReward(card) {
     const p = window.GameState && GameState.profile;
-    if (!p) return "";
+    if (!p) return { rewardText: "", tailSfx: "", tailVol: 0.8 };
     if (card.tier === "great") {
       p.coins = (Math.max(0, Math.floor(Number(p.coins) || 0))) + 800;
       p.tokens = (Math.max(0, Math.floor(Number(p.tokens) || 0))) + 3;
-      playSfx("event/fanfare.mp3", 0.9);
-      setTimeout(() => playSfx("event/bell.mp3", 0.7), 220);
-      setTimeout(() => playSfx("event/cheer_whoo.mp3", 0.85), 820);
+      playSfx("event/fanfare.mp3", 0.85);
+      setTimeout(() => { if (active) playSfx("event/bell.mp3", 0.65); }, 220);
       if (typeof GameState.save === "function") GameState.save();
-      return txt("🌟 มหาโชค! รับ +800 Coins + 3 Tokens!", "🌟 Grand Fortune! +800 Coins + 3 Tokens!");
+      return { rewardText: txt("🌟 มหาโชค! รับ +800 Coins + 3 Tokens!", "🌟 Grand Fortune! +800 Coins + 3 Tokens!"), tailSfx: "event/cheer_whoo.mp3", tailVol: 0.90 };
     }
     if (card.tier === "good") {
       p.coins = (Math.max(0, Math.floor(Number(p.coins) || 0))) + 400;
       p.tokens = (Math.max(0, Math.floor(Number(p.tokens) || 0))) + 1;
       const curHp = typeof p.playerHp === "number" ? p.playerHp : 100;
       p.playerHp = Math.min(100, curHp + 15);
-      playSfx("system/success.mp3", 0.9);
-      setTimeout(() => playSfx("event/applause.mp3", 0.70), 420);
+      playSfx("system/success.mp3", 0.85);
       if (typeof GameState.save === "function") GameState.save();
-      return txt("✨ ดวงดี! รับ +400 Coins + 1 Token + ฟื้น HP 15%!", "✨ Good Fortune! +400 Coins + 1 Token + 15% HP!");
+      return { rewardText: txt("✨ ดวงดี! รับ +400 Coins + 1 Token + ฟื้น HP 15%!", "✨ Good Fortune! +400 Coins + 1 Token + 15% HP!"), tailSfx: "event/applause.mp3", tailVol: 0.78 };
     }
     if (card.tier === "guide") {
       p.coins = (Math.max(0, Math.floor(Number(p.coins) || 0))) + 200;
@@ -492,17 +501,15 @@ window.GypsyTarot = (function () {
       p.baits[picked] = (Number(p.baits[picked]) || 0) + 3;
       const bObj = window.FishingDB && typeof FishingDB.getBait === "function" ? FishingDB.getBait(picked) : null;
       const bName = bObj ? (isEn() ? (bObj.nameEn || bObj.name) : bObj.name) : picked;
-      playSfx("supplies/supply_get.mp3", 0.9);
-      setTimeout(() => playSfx("mystery/boing.mp3", 0.80), 450);
+      playSfx("supplies/supply_get.mp3", 0.85);
       if (typeof GameState.save === "function") GameState.save();
-      return txt(`🌙 คำชี้แนะ! รับ +200 Coins + ${bName} 3 ชิ้น!`, `🌙 Guidance! +200 Coins + 3x ${bName}!`);
+      return { rewardText: txt(`🌙 คำชี้แนะ! รับ +200 Coins + ${bName} 3 ชิ้น!`, `🌙 Guidance! +200 Coins + 3x ${bName}!`), tailSfx: "mystery/boing.mp3", tailVol: 0.85 };
     }
     // warn: gentle funny fortune + 50 coins charm (zero loss!)
     p.coins = (Math.max(0, Math.floor(Number(p.coins) || 0))) + 50;
-    playSfx("mystery/miss_descdrum.mp3", 0.85);
-    setTimeout(() => playSfx("mystery/bonk.mp3", 0.85), 550);
+    playSfx("mystery/miss_descdrum.mp3", 0.82);
     if (typeof GameState.save === "function") GameState.save();
-    return txt("😅 รับเหรียญแก้เคล็ด +50 Coins (ไม่เสีย HP ไม่เสียเงิน!)", "😅 Lucky charm +50 Coins (no HP or coin loss!)");
+    return { rewardText: txt("😅 รับเหรียญแก้เคล็ด +50 Coins (ไม่เสีย HP ไม่เสียเงิน!)", "😅 Lucky charm +50 Coins (no HP or coin loss!)"), tailSfx: "mystery/bonk.mp3", tailVol: 0.90 };
   }
 
   function drawFourCards() {
@@ -536,6 +543,14 @@ window.GypsyTarot = (function () {
     onDoneCb = onDone;
     recordVisit();
     playSfx("special/tarot_shuffle.mp3", 0.90);
+    const meetBanner = txt(
+      "🔮 โอ๊ะ... เจอแม่หมอยิปซี! แวะเปิดไพ่ยิปซีกันหน่อยไหม~",
+      "🔮 Oh! You met the Gypsy Fortune Teller! Care for a Tarot draw?"
+    );
+    announce(meetBanner);
+    if (window.UI && typeof UI.showScreenToast === "function") {
+      try { UI.showScreenToast(meetBanner, "🔮"); } catch (e) {}
+    }
 
     const four = drawFourCards();
     overlayEl = document.createElement("div");
@@ -605,18 +620,21 @@ window.GypsyTarot = (function () {
     isolateBackground(overlayEl);
     setTimeout(() => { try { h2.focus(); } catch (e) {} }, 60);
 
-    speakGypsy(
-      txt(
-        "สวัสดีจ้าหลาน แวะเปิดไพ่ยิปซีฟรี 1 ใบจาก 4 ใบตรงหน้าไหม แม่หมอจะอ่านดวงและมอบพรให้ตามไพ่จริงเลย",
-        "Hello dear! Pick one free tarot card from these four, and I'll read your true fortune!"
-      )
-    );
+    setTimeout(() => {
+      if (!active) return;
+      speakGypsy(
+        txt(
+          "สวัสดีจ้าหลาน แวะเปิดไพ่ยิปซีฟรี 1 ใบจาก 4 ใบตรงหน้าไหม แม่หมอจะอ่านดวงและมอบพรให้ตามไพ่จริงเลย",
+          "Hello dear! Pick one free tarot card from these four, and I'll read your true fortune!"
+        )
+      );
+    }, 1100);
     return true;
   }
 
   function revealCard(cardBox, card) {
     stopSceneAnim();
-    const rewardText = applyReward(card);
+    const { rewardText, tailSfx, tailVol } = applyReward(card);
     cardBox.innerHTML = "";
 
     const h2 = document.createElement("h2");
@@ -648,7 +666,10 @@ window.GypsyTarot = (function () {
       `You drew ${card.nameEn}! ${card.meaningEn} ${rewardText}`
     );
     announce(spoken);
-    speakGypsy(spoken);
+    // เล่นเสียงปรบมือ / เสียงเฮ / ตบมุขปิดท้ายทันทีหลังจากแม่หมอพูดบอกรางวัล Coins จบ!
+    speakGypsy(spoken, () => {
+      if (tailSfx) playSfx(tailSfx, tailVol);
+    });
   }
 
   function trigger(onDone) {
