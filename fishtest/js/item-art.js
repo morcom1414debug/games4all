@@ -2029,6 +2029,10 @@ window.ItemArt = (function () {
     if (shirtInfo.catShirt) {
       drawCatShirtGraphic(ctx, 0, 5, 13, shirtInfo.catShirt, false);
     }
+    const bPinPortrait = resolveAvatarBalloonPin(av);
+    if (bPinPortrait) {
+      drawBalloonPinOnChest(ctx, shoulderX - 4.4, -0.5, bPinPortrait, 0.92);
+    }
 
     // ใบหน้า + ทรงผมตามเพศ (เรียวสมส่วน)
     drawAvatarHead(ctx, 0, -16, 10.5, isFemale, {
@@ -2136,6 +2140,10 @@ window.ItemArt = (function () {
     ctx.fill();
     if (shirtInfo.catShirt) {
       drawCatShirtGraphic(ctx, 0, -36, 15, shirtInfo.catShirt, false);
+    }
+    const bPinFull = resolveAvatarBalloonPin(av);
+    if (bPinFull) {
+      drawBalloonPinOnChest(ctx, halfTorso - 4.6, -44.5, bPinFull, 1.05);
     }
     ctx.strokeStyle = "rgba(0,0,0,0.22)";
     ctx.lineWidth = 1;
@@ -2559,9 +2567,81 @@ window.ItemArt = (function () {
     return c;
   }
 
+  function resolveAvatarBalloonPin(av) {
+    const id = av && av.balloonPinId ? av.balloonPinId : "";
+    if (!id || !window.FishingDB || typeof FishingDB.getBalloonPin !== "function") return null;
+    return FishingDB.getBalloonPin(id);
+  }
+
+  function drawBalloonPinOnChest(ctx, x, y, pin, scale = 1) {
+    if (!pin) return;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    // Subtle festive glow behind pin
+    ctx.shadowColor = pin.color;
+    ctx.shadowBlur = 4;
+
+    // Balloon body
+    ctx.fillStyle = pin.color;
+    ctx.beginPath();
+    ctx.ellipse(0, -2.5, 3.3, 4.1, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Glossy highlight
+    ctx.fillStyle = pin.highlight || "#ffffff";
+    ctx.beginPath();
+    ctx.ellipse(-1.1, -4.0, 1.0, 1.5, -0.35, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cute bow ribbon
+    ctx.fillStyle = pin.ribbon || "#dc2626";
+    ctx.beginPath();
+    ctx.ellipse(-1.6, 1.8, 1.5, 0.9, -0.35, 0, Math.PI * 2);
+    ctx.ellipse(1.6, 1.8, 1.5, 0.9, 0.35, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Short string + tiny hanging bell
+    ctx.strokeStyle = "#fef3c7";
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(0, 1.8);
+    ctx.lineTo(0, 4.8);
+    ctx.stroke();
+
+    ctx.fillStyle = pin.bell || "#f59e0b";
+    ctx.beginPath();
+    ctx.arc(0, 5.2, 1.35, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function createBalloonPinCanvas(pin, width = 96, height = 96) {
+    const c = document.createElement("canvas");
+    c.width = width;
+    c.height = height;
+    c.setAttribute("aria-hidden", "true");
+    const ctx = c.getContext("2d");
+    const cx = width / 2;
+    const cy = height / 2 - 4;
+    const bg = ctx.createRadialGradient(cx, cy, 4, cx, cy, width * 0.48);
+    bg.addColorStop(0, "rgba(254, 240, 138, 0.38)");
+    bg.addColorStop(1, "rgba(15, 23, 42, 0.0)");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, width, height);
+    drawBalloonPinOnChest(ctx, cx, cy, pin, Math.min(width, height) / 17.5);
+    return c;
+  }
+
   return {
     createItemCanvas,
     createPierPistolCanvas,
+    createBalloonPinCanvas,
+    resolveAvatarBalloonPin,
+    drawBalloonPinOnChest,
     createAvatarCanvas,
     createProfileSceneCanvas,
     drawAvatarArm,

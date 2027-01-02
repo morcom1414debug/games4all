@@ -98,7 +98,7 @@ window.AudioEngine = (function () {
     buses.music.gain.setTargetAtTime(base, now + durationSec, 0.25);
   }
 
-  const AUDIO_VERSION = "20270103l";
+  const AUDIO_VERSION = "20270104d";
 
   const EN_SOCIAL_VOICE_MAP = {
     "social/admin_broadcast.mp3": "social/admin_broadcast_en.mp3",
@@ -574,6 +574,10 @@ window.AudioEngine = (function () {
       "supplies/trash_drop.mp3",
       "supplies/supply_get.mp3",
       "special/shrine_shake.mp3",
+      "special/balloon_pop.mp3",
+      "special/welcome_balloon_th.mp3",
+      "special/welcome_balloon_en.mp3",
+      "minigame/shoot1.mp3",
       "special/shrine_stick_one.mp3",
       "special/shrine_stick_multi.mp3",
       "special/temple_welcome_bell.mp3",

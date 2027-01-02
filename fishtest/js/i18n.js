@@ -1150,6 +1150,7 @@ window.I18N = (function () {
     [/^วิกฤต! ความตึงสาย (\d+)% รีบลดแรงดึงทันที$/, (_, t) => `CRITICAL! Line tension at ${t}% — lower tension now!`],
     [/^อันตราย ความตึงสาย (\d+)%$/, (_, t) => `Danger! Line tension ${t}%`],
     [/^ความตึงสาย \((.+?)\)$/, (_, lbl) => `Line Tension (${tEntity(lbl)})`],
+    [/^จับ(.+?)! ([\d.]+) กก\. ยาว ([\d.]+) ซม\. น้ำหนักรวม ([\d.]+) กก\. \((\d+) ตัว\)(.*)$/, (_, fish, w, len, tot, cnt, hint) => `Caught ${tEntity(fish)}! ${w} kg, ${len} cm — Rush total: ${tot} kg (${cnt} fish)${hint && hint.includes("Space") ? " (Space to cast)" : ""}`],
     [/^จับ(.+?)! ([\d.]+) กก\. ยาว ([\d.]+) ซม\. น้ำหนักรวมดวล ([\d.]+) กก\.(.*)$/, (_, fish, w, len, tot, hint) => `Caught ${tEntity(fish)}! ${w} kg, ${len} cm — Duel total: ${tot} kg!${hint ? " (Space to cast, Esc to exit)" : ""}`],
     [/^จับ(.+?)! ([\d.]+) กก\. ยาว ([\d.]+) ซม\. ได้ (\d+) Coins(.*)$/, (_, fish, w, len, c, rest) => `Caught ${tEntity(fish)}! ${w} kg, ${len} cm — Earned ${c} Coins!${rest.includes("Tokens") ? " " + rest.match(/\+\d+ Tokens/)[0] : ""}${rest.includes("โบนัสกิจกรรม") ? " [Event Bonus]" : ""}${rest.includes("Space") ? " (Space to cast, Esc to exit)" : ""}`],
     [/^เจอปลาปิรันย่ากัด! เสีย (\d+) HP และ (\d+) Coins(.*)$/, (_, hp, c, hint) => `Piranha bite! -${hp} HP and -${c} Coins.${hint ? " (Space to cast, Esc to exit)" : ""}`],

@@ -1280,6 +1280,15 @@ window.FishingDB = (function () {
         name: d.nameTh
       }));
     })(),
-    getCatCollar: (id) => (window.FishingDB && window.FishingDB.CAT_COLLARS.find((c) => c.id === id)) || null
+    getCatCollar: (id) => (window.FishingDB && window.FishingDB.CAT_COLLARS.find((c) => c.id === id)) || null,
+    BALLOON_PINS: [
+      { id: "bpin_gold", color: "#facc15", highlight: "#fef9c3", ribbon: "#dc2626", bell: "#f59e0b", nameTh: "เข็มกลัดลูกโป่งทองคำ", nameEn: "Golden Balloon Pin", buff: { type: "bite_speed", value: 0.04 }, buffTh: "ปลาเข้ามากินเหยื่อเร็วขึ้น +4%", buffEn: "Bite speed +4%", shopHidden: true },
+      { id: "bpin_ruby", color: "#ef4444", highlight: "#fecaca", ribbon: "#facc15", bell: "#f59e0b", nameTh: "เข็มกลัดลูกโป่งแดงทับทิม", nameEn: "Ruby Red Balloon Pin", buff: { type: "bite_speed", value: 0.04 }, buffTh: "ปลาเข้ามากินเหยื่อเร็วขึ้น +4%", buffEn: "Bite speed +4%", shopHidden: true },
+      { id: "bpin_sky", color: "#38bdf8", highlight: "#e0f2fe", ribbon: "#f472b6", bell: "#e2e8f0", nameTh: "เข็มกลัดลูกโป่งฟ้าคราม", nameEn: "Sky Blue Balloon Pin", buff: { type: "bite_speed", value: 0.04 }, buffTh: "ปลาเข้ามากินเหยื่อเร็วขึ้น +4%", buffEn: "Bite speed +4%", shopHidden: true },
+      { id: "bpin_sakura", color: "#f472b6", highlight: "#fce7f3", ribbon: "#fde047", bell: "#f59e0b", nameTh: "เข็มกลัดลูกโป่งชมพูซากุระ", nameEn: "Sakura Pink Balloon Pin", buff: { type: "bite_speed", value: 0.04 }, buffTh: "ปลาเข้ามากินเหยื่อเร็วขึ้น +4%", buffEn: "Bite speed +4%", shopHidden: true },
+      { id: "bpin_emerald", color: "#10b981", highlight: "#d1fae5", ribbon: "#fbbf24", bell: "#f59e0b", nameTh: "เข็มกลัดลูกโป่งเขียวมรกต", nameEn: "Emerald Green Balloon Pin", buff: { type: "bite_speed", value: 0.04 }, buffTh: "ปลาเข้ามากินเหยื่อเร็วขึ้น +4%", buffEn: "Bite speed +4%", shopHidden: true },
+      { id: "bpin_purple", color: "#a855f7", highlight: "#f3e8ff", ribbon: "#fde047", bell: "#e2e8f0", nameTh: "เข็มกลัดลูกโป่งม่วงประกาย", nameEn: "Royal Purple Balloon Pin", buff: { type: "bite_speed", value: 0.04 }, buffTh: "ปลาเข้ามากินเหยื่อเร็วขึ้น +4%", buffEn: "Bite speed +4%", shopHidden: true }
+    ],
+    getBalloonPin: (id) => (window.FishingDB && Array.isArray(window.FishingDB.BALLOON_PINS) && window.FishingDB.BALLOON_PINS.find((p) => p.id === id)) || null
   };
 })();

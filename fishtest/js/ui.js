@@ -190,6 +190,7 @@ window.UI = (function () {
     if (window.MistveilMerchant && typeof MistveilMerchant.isActive === "function" && MistveilMerchant.isActive()) return false;
     if (window.BikerCoinFlip && typeof BikerCoinFlip.isActive === "function" && BikerCoinFlip.isActive()) return false;
     if (window.CrimsonMoonPier && typeof CrimsonMoonPier.isActive === "function" && CrimsonMoonPier.isActive()) return false;
+    if (window.BalloonPop && typeof BalloonPop.isActive === "function" && BalloonPop.isActive()) return false;
     if (awaitingDailyGate) return false;
     const backdrop = document.getElementById("modal-backdrop");
     if (backdrop && !backdrop.hidden) return false;
@@ -901,6 +902,7 @@ window.UI = (function () {
     return !!(
       (window.CrimsonMoonPier && typeof CrimsonMoonPier.isActive === "function" && CrimsonMoonPier.isActive()) ||
       (window.FishingRush && typeof FishingRush.isPlaying === "function" && FishingRush.isPlaying()) ||
+      (window.BalloonPop && typeof BalloonPop.isActive === "function" && BalloonPop.isActive()) ||
       (window.GameState && GameState.profile && GameState.profile.spotId === "crimson_moon_pier")
     );
   }
@@ -5892,6 +5894,24 @@ window.UI = (function () {
 
   let lastSpecialSpot = null;
 
+  function openBalloonPopTravel() {
+    const isEnLang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+    const lang = isEnLang ? "en" : "th";
+    AudioEngine.play("environment/walk.mp3", "ui", { volume: 0.9, duck: true });
+    openCutsceneModal({
+      title: isEnLang ? "Temple Fair Balloon Pop" : "ซุ้มปาลูกโป่งงานวัด",
+      bgStops: ["#1e1b4b", "#991b1b", "#d97706"],
+      stripeColors: ["#fde047", "#fb7185", "#38bdf8"],
+      icons: ["🎯", "🎈", "🔔"],
+      caption: isEnLang ? "✨ Walking to the Balloon Pop Booth... ✨" : "✨ กำลังเดินไปซุ้มปาลูกโป่งงานวัด... ✨",
+      voicePath: `special/welcome_balloon_${lang}.mp3`,
+      onDone: () => {
+        closeModal(false);
+        if (window.BalloonPop && typeof BalloonPop.open === "function") BalloonPop.open();
+      }
+    });
+  }
+
   function openSpecialSpotWithIntro() {
     const isEnLang = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
     const lang = isEnLang ? "en" : "th";
@@ -6020,6 +6040,36 @@ window.UI = (function () {
         openMysteryBoxTravel();
       });
       body.appendChild(mysteryBtn);
+
+      // Position #6: Temple Fair Balloon Pop Booth (ซุ้มปาลูกโป่งงานวัด)
+      const bpQuota =
+        window.BalloonPop && typeof BalloonPop.getQuota === "function"
+          ? BalloonPop.getQuota()
+          : { unlimited: false, maxPlays: 5, remaining: 5, wonToday: false, streakDays: 0, ownedPins: [] };
+      const balloonBtn = document.createElement("button");
+      balloonBtn.type = "button";
+      balloonBtn.className = "btn btn-primary btn-large special-spot-card";
+      balloonBtn.style.width = "100%";
+      balloonBtn.style.marginBottom = "0.75rem";
+      balloonBtn.textContent = bpQuota.unlimited
+        ? isEnLang
+          ? `🎯 Temple Fair Balloon Pop (Admin Unlimited • Streak ${bpQuota.streakDays}/7)`
+          : `🎯 ซุ้มปาลูกโป่งงานวัด (ทดสอบไม่จำกัด • ต่อเนื่อง ${bpQuota.streakDays}/7)`
+        : bpQuota.wonToday
+        ? isEnLang
+          ? `🎯 Temple Fair Balloon Pop (Won Today! • Streak ${bpQuota.streakDays}/7)`
+          : `🎯 ซุ้มปาลูกโป่งงานวัด (ผ่านแล้ววันนี้ • ต่อเนื่อง ${bpQuota.streakDays}/7)`
+        : isEnLang
+        ? `🎯 Temple Fair Balloon Pop (${bpQuota.remaining}/5 left • Streak ${bpQuota.streakDays}/7)`
+        : `🎯 ซุ้มปาลูกโป่งงานวัด (เหลือ ${bpQuota.remaining}/5 รอบ • ต่อเนื่อง ${bpQuota.streakDays}/7)`;
+      balloonBtn.addEventListener("click", () => {
+        if (window.BalloonPop && typeof BalloonPop.warmSpeech === "function") {
+          BalloonPop.warmSpeech();
+        }
+        AudioEngine.play("system/select.mp3", "ui", { volume: 0.7 });
+        openBalloonPopTravel();
+      });
+      body.appendChild(balloonBtn);
 
       const nestQuota = window.MiniGame && typeof MiniGame.getNestQuotaState === "function"
         ? MiniGame.getNestQuotaState()
@@ -7922,6 +7972,51 @@ window.UI = (function () {
         });
         ceCard.appendChild(ceSel);
         avatarGroup.appendChild(ceCard);
+      }
+
+      // Temple Fair Balloon Pin selector (ONLY shown if owned — NEVER in shop!)
+      const ownedBPins = Array.isArray(GameState.profile.ownedBalloonPins) ? GameState.profile.ownedBalloonPins : [];
+      if (ownedBPins.length > 0 && window.FishingDB && Array.isArray(FishingDB.BALLOON_PINS)) {
+        const bpCard = document.createElement("div");
+        bpCard.className = "modal-card";
+        const isEnBp = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+        bpCard.innerHTML = `<div class="modal-card-info"><label for="set-avatar-balloonpin" style="font-weight:700">${isEnBp ? "🎀 Balloon Pin (Owned)" : "🎀 เข็มกลัดลูกโป่งงานวัด (ที่มีแล้ว)"}</label></div>`;
+        const bpSel = document.createElement("select");
+        bpSel.id = "set-avatar-balloonpin";
+        const noneBpOpt = document.createElement("option");
+        noneBpOpt.value = "";
+        noneBpOpt.textContent = isEnBp ? "None" : "ไม่สวมใส่";
+        bpSel.appendChild(noneBpOpt);
+        ownedBPins.forEach((pid) => {
+          const pObj = FishingDB.getBalloonPin(pid);
+          if (!pObj) return;
+          const opt = document.createElement("option");
+          opt.value = pObj.id;
+          opt.textContent = isEnBp ? `${pObj.nameEn} • ${pObj.buffEn}` : `${pObj.nameTh} • ${pObj.buffTh}`;
+          bpSel.appendChild(opt);
+        });
+        bpSel.value = avatar.balloonPinId || "";
+        bpSel.addEventListener("change", () => {
+          const pickedId = bpSel.value || "";
+          if (window.GameState && typeof GameState.equipBalloonPin === "function") {
+            avatar.balloonPinId = GameState.equipBalloonPin(pickedId);
+          } else {
+            const ownedNow = Array.isArray(GameState.profile.ownedBalloonPins) ? GameState.profile.ownedBalloonPins : [];
+            avatar.balloonPinId = pickedId && ownedNow.includes(pickedId) ? pickedId : "";
+            GameState.save();
+          }
+          if (setAvCanvas && typeof setAvCanvas.updateAvatar === "function") setAvCanvas.updateAvatar(avatar);
+          render();
+          AudioEngine.play("system/select.mp3", "ui", { volume: 0.75 });
+          const picked = avatar.balloonPinId ? FishingDB.getBalloonPin(avatar.balloonPinId) : null;
+          ScreenReader.announceStatus(
+            picked
+              ? isEnBp ? `Equipped ${picked.nameEn}` : `สวมใส่${picked.nameTh}แล้ว`
+              : isEnBp ? "Removed Balloon Pin." : "ถอดเข็มกลัดลูกโป่งแล้ว"
+          );
+        });
+        bpCard.appendChild(bpSel);
+        avatarGroup.appendChild(bpCard);
       }
 
       // Combined Bottom (Pants / Skirt) selector: owned patterned bottoms first, plain colors below

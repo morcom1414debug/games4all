@@ -2243,6 +2243,20 @@ window.GameState = (function () {
       }
     }
 
+    // 5b. Temple Fair Balloon Pin (เข็มกลัดลูกโป่งงานวัด 6 สี — must be owned, equal +4% bite speed)
+    const pinId = profile && profile.avatar && profile.avatar.balloonPinId;
+    const ownedPins = profile && Array.isArray(profile.ownedBalloonPins) ? profile.ownedBalloonPins : [];
+    const pin =
+      pinId &&
+      ownedPins.includes(pinId) &&
+      window.FishingDB &&
+      typeof FishingDB.getBalloonPin === "function"
+        ? FishingDB.getBalloonPin(pinId)
+        : null;
+    if (pin && pin.buff && pin.buff.type === "bite_speed") {
+      biteSpeedMult *= Math.max(0.5, 1 - (Number(pin.buff.value) || 0));
+    }
+
     // 6. Cat Collar (ปลอกคอน้องเหมียว 6 แบบ — must be owned & have partner cat)
     const collarId = profile && profile.catPet && profile.catPet.petCat ? profile.catPet.collarId : null;
     const ownedCollars = profile && Array.isArray(profile.ownedCatCollars) ? profile.ownedCatCollars : [];
@@ -2977,6 +2991,94 @@ window.GameState = (function () {
       profile.tokens = (Math.max(0, Math.floor(Number(profile.tokens) || 0))) + 3;
       save();
       return { ok: true, coins: 300, tokens: 3 };
+    },
+    getBalloonPopQuota: function () {
+      const dk = getDayKey0600();
+      const unlimited = isBypassAccount();
+      const plays = profile.balloonPopPlaysDayKey === dk ? Math.max(0, Math.floor(Number(profile.balloonPopPlays) || 0)) : 0;
+      const wonToday = !unlimited && profile.balloonPopWonDayKey === dk;
+      const ownedPins = Array.isArray(profile.ownedBalloonPins) ? profile.ownedBalloonPins : [];
+      const streak = Math.max(0, Math.floor(Number(profile.balloonPopStreakDays) || 0));
+      return {
+        dayKey: dk,
+        unlimited,
+        maxPlays: 5,
+        plays,
+        remaining: unlimited ? 999 : Math.max(0, 5 - plays),
+        wonToday,
+        canEnter: unlimited || (!wonToday && plays < 5),
+        streakDays: streak,
+        ownedPins: ownedPins.slice(),
+        equippedPinId: (profile.avatar && profile.avatar.balloonPinId) || ""
+      };
+    },
+    recordBalloonPopAttempt: function () {
+      const dk = getDayKey0600();
+      if (isBypassAccount()) return { ok: true, bypass: true };
+      if (profile.balloonPopWonDayKey === dk) return { ok: false, reason: "already_won" };
+      if (profile.balloonPopPlaysDayKey !== dk) {
+        profile.balloonPopPlaysDayKey = dk;
+        profile.balloonPopPlays = 0;
+      }
+      if ((Number(profile.balloonPopPlays) || 0) >= 5) return { ok: false, reason: "no_quota" };
+      profile.balloonPopPlays = (Math.max(0, Math.floor(Number(profile.balloonPopPlays) || 0))) + 1;
+      save();
+      return { ok: true, plays: profile.balloonPopPlays };
+    },
+    recordBalloonPopWin: function () {
+      const dk = getDayKey0600();
+      const unlimited = isBypassAccount();
+      if (!unlimited && profile.balloonPopWonDayKey === dk) return { ok: false, reason: "already_won" };
+      if (!Array.isArray(profile.ownedBalloonPins)) profile.ownedBalloonPins = [];
+      if (!profile.avatar) profile.avatar = {};
+      // Rewards: +1,000 Coins + +10 Tokens
+      profile.coins = (Math.max(0, Math.floor(Number(profile.coins) || 0))) + 1000;
+      profile.tokens = (Math.max(0, Math.floor(Number(profile.tokens) || 0))) + 10;
+      // Streak calculation (consecutive day check via yesterday's 06:00 key)
+      const prevWin = String(profile.balloonPopLastWinDayKey || "");
+      let streak = Math.max(0, Math.floor(Number(profile.balloonPopStreakDays) || 0));
+      if (prevWin === dk) {
+        // admin repeated same-day test win: keep incrementing only for testing feel
+        if (unlimited) streak += 1;
+      } else {
+        const yDate = new Date(Date.now() - 24 * 60 * 60 * 1000 + (7 - 6) * 60 * 60 * 1000);
+        const yKey = `${yDate.getUTCFullYear()}-${String(yDate.getUTCMonth() + 1).padStart(2, "0")}-${String(yDate.getUTCDate()).padStart(2, "0")}`;
+        streak = prevWin === yKey ? streak + 1 : 1;
+      }
+      profile.balloonPopWonDayKey = dk;
+      profile.balloonPopLastWinDayKey = dk;
+      let awardedPin = null;
+      if (streak >= 7) {
+        streak = 0;
+        const allPins = window.FishingDB && Array.isArray(FishingDB.BALLOON_PINS) ? FishingDB.BALLOON_PINS : [];
+        const unowned = allPins.filter((bp) => !profile.ownedBalloonPins.includes(bp.id));
+        if (unowned.length > 0) {
+          awardedPin = unowned[Math.floor(Math.random() * unowned.length)];
+          profile.ownedBalloonPins.push(awardedPin.id);
+          profile.avatar.balloonPinId = awardedPin.id; // auto-equip immediately!
+        }
+      }
+      profile.balloonPopStreakDays = streak;
+      save();
+      return {
+        ok: true,
+        coins: 1000,
+        tokens: 10,
+        streakDays: streak,
+        awardedPin,
+        ownedCount: profile.ownedBalloonPins.length
+      };
+    },
+    equipBalloonPin: function (pinId) {
+      if (!profile.avatar) profile.avatar = {};
+      const owned = Array.isArray(profile.ownedBalloonPins) ? profile.ownedBalloonPins : [];
+      if (pinId && owned.includes(pinId)) {
+        profile.avatar.balloonPinId = pinId;
+      } else {
+        profile.avatar.balloonPinId = "";
+      }
+      save();
+      return profile.avatar.balloonPinId;
     }
   };
 })();

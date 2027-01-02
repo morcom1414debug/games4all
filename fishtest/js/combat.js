@@ -870,6 +870,7 @@ window.Combat = (function () {
     const evTag = eventBonusApplied ? " [โบนัสกิจกรรม]" : "";
     const isMobLose = window.MotionControls && typeof MotionControls.isMobileDevice === "function" && MotionControls.isMobileDevice();
     const hint = !endHintShown && !isMobLose ? " (กด Space ตกต่อ หรือ Esc ออก)" : "";
+    const rushHint = !endHintShown && !isMobLose ? " (กด Space ตกต่อ)" : "";
     endHintShown = true;
     const duelTotalText = r.duel ? (Number(r.duel.myScore) || 0).toFixed(2) : Number(weight).toFixed(2);
     let catchMsg;
@@ -885,7 +886,7 @@ window.Combat = (function () {
       }
     } else {
       catchMsg = r.rush
-        ? `จับ${fish.name}! ${weight} กก. ยาว ${lengthCm} ซม. รวมศึก 3 นาที ${(Number(r.rush.totalWeightKg) || 0).toFixed(2)} กก. (${r.rush.fishCount || 0} ตัว)${hint}`
+        ? `จับ${fish.name}! ${weight} กก. ยาว ${lengthCm} ซม. น้ำหนักรวม ${(Number(r.rush.totalWeightKg) || 0).toFixed(2)} กก. (${r.rush.fishCount || 0} ตัว)${rushHint}`
         : inDuel
         ? `จับ${fish.name}! ${weight} กก. ยาว ${lengthCm} ซม. น้ำหนักรวมดวล ${duelTotalText} กก.${hint}`
         : `จับ${fish.name}! ${weight} กก. ยาว ${lengthCm} ซม. ได้ ${earnedCoins} Coins${tokenText}${evTag}${hint}`;
