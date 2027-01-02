@@ -571,7 +571,7 @@ window.FishingRush = (function () {
     const body = document.createElement("div");
 
     const tabDefs = [
-      ["play", txt("เริ่มศึก", "Play")],
+      ["play", txt("หน้าหลักศึก", "Overview")],
       ["today", txt("อันดับวันนี้", "Today Top 20")],
       ["alltime", txt("แชมป์สะสม", "All-Time Wins")]
     ];
