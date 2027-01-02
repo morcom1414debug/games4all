@@ -45,6 +45,12 @@ window.Controls = (function () {
         AudioEngine.init();
         if (GameState.round && (GameState.round.rush || GameState.round.duel)) {
           spotSelect.value = GameState.profile.spotId || "duel_arena";
+          const isEnCtrl = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+          ScreenReader.announceAlert(
+            isEnCtrl
+              ? "Cannot change fishing spot during a match."
+              : "ไม่สามารถเปลี่ยนจุดตกปลาระหว่างการแข่งขันได้"
+          );
           return;
         }
         const chosenSpot = window.FishingDB && typeof FishingDB.getSpot === "function" ? FishingDB.getSpot(spotSelect.value) : null;
@@ -68,6 +74,16 @@ window.Controls = (function () {
     if (baitSelect) {
       baitSelect.addEventListener("change", () => {
         AudioEngine.init();
+        if (GameState.round && (GameState.round.rush || GameState.round.duel)) {
+          baitSelect.value = GameState.profile.selectedBaitId || "minnow";
+          const isEnCtrl = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+          ScreenReader.announceAlert(
+            isEnCtrl
+              ? "Bait is locked to Minnow during a match."
+              : "ระหว่างการแข่งขันระบบล็อกให้ใช้เหยื่อลูกปลากลางเหมือนกันทุกคน"
+          );
+          return;
+        }
         GameState.profile.selectedBaitId = baitSelect.value;
         GameState.save();
         const bait = FishingDB.getBait(baitSelect.value);

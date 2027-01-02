@@ -9,6 +9,7 @@
  */
 window.FishingRush = (function () {
   const DURATION_SEC = 180;
+  const RUSH_BAIT_ID = "minnow";
   const OPEN_HOUR = 6;
   const CLOSE_HOUR = 21;
   const SETTLE_MIN = 6;
@@ -185,9 +186,15 @@ window.FishingRush = (function () {
 
   function restoreSafeSpotAndReturnLobby() {
     const p = GameState.profile;
+    const prevRush = GameState.round.rush;
     const lastSafe = typeof p.lastSafeSpotId === "string" && p.lastSafeSpotId ? p.lastSafeSpotId : "";
     const safeSp = lastSafe && window.FishingDB && typeof FishingDB.getSpot === "function" ? FishingDB.getSpot(lastSafe) : null;
     p.spotId = safeSp && !safeSp.secret && lastSafe !== "duel_arena" ? lastSafe : "dock";
+    const restoreBait = (prevRush && prevRush.lastSafeBaitId) || p.lastSafeBaitId || "";
+    if (restoreBait && window.FishingDB && typeof FishingDB.getBait === "function" && FishingDB.getBait(restoreBait)) {
+      p.selectedBaitId = restoreBait;
+    }
+    p.lastSafeBaitId = "";
     GameState.round.rush = null;
     GameState.round.phase = "idle";
     GameState.round.activeFish = null;
@@ -343,7 +350,12 @@ window.FishingRush = (function () {
     if (curSpot !== "duel_arena" && (!curSpObj || !curSpObj.secret)) {
       p.lastSafeSpotId = curSpot;
     }
+    if (!p.lastSafeBaitId) {
+      p.lastSafeBaitId = p.selectedBaitId || "worm";
+    }
+    const savedBaitId = p.lastSafeBaitId || "worm";
     p.spotId = "duel_arena";
+    p.selectedBaitId = RUSH_BAIT_ID;
     GameState.save();
 
     const nowMs = getNowMs();
@@ -352,6 +364,7 @@ window.FishingRush = (function () {
       dayKey: todayKey,
       startedAt: nowMs,
       endsAt: nowMs + DURATION_SEC * 1000,
+      lastSafeBaitId: savedBaitId,
       totalWeightKg: 0,
       fishCount: 0
     };
@@ -365,6 +378,7 @@ window.FishingRush = (function () {
 
     if (window.UI) {
       if (typeof UI.refreshSpotSelector === "function") UI.refreshSpotSelector();
+      if (typeof UI.refreshBaitSelector === "function") UI.refreshBaitSelector();
       if (typeof UI.showScreen === "function") UI.showScreen("fishing", false);
       if (typeof UI.render === "function") UI.render();
       if (typeof UI.enterFocusMode === "function") UI.enterFocusMode(true);
@@ -380,7 +394,7 @@ window.FishingRush = (function () {
 
     createHud();
     announce(
-      txt("เริ่มศึก 3 นาทีแล้ว! จับปลาทำน้ำหนักให้มากที่สุด! ไม่เสีย HP และไม่เสียเหยื่อจริง!", "3-Min Rush started! Catch as much weight as you can! No HP or bait loss!"),
+      txt("เริ่มศึก 3 นาทีแล้ว! สลับเป็นเหยื่อลูกปลากลางเหมือนกันทุกคน ไม่ลดเหยื่อและไม่เสีย HP ตกทำน้ำหนักให้มากที่สุด!", "3-Min Rush started! Switched to neutral Minnow bait for everyone — unlimited bait, no HP loss. Catch as much weight as you can!"),
       true
     );
 
@@ -428,8 +442,8 @@ window.FishingRush = (function () {
     const desc = document.createElement("p");
     desc.style.cssText = "line-height:1.6;margin-bottom:0.85rem;white-space:pre-line;";
     desc.textContent = txt(
-      `แข่งตกปลาเดี่ยว 3 นาที ทำน้ำหนักรวมให้สูงที่สุด!\n• เปิดทุกวัน 06:00 – 21:00 น. (ฟรีวันละ 1 รอบ)\n• ไม่กินโควตา 400 ตัว / ไม่เสีย HP / ไม่เสียเหยื่อจริง / ไม่ลงสมุดปลา\n• จบครบ 3 นาทีรับทันที +${JOIN_COINS} Coins + ${JOIN_TOKENS} Tokens\n• รางวัล Top 3 (สรุปและส่งอัตโนมัติหลัง 21:06 น.):\n  🥇 ที่ 1: 10,000 Coins + 30 Tokens (+แชมป์สะสม 1 วัน)\n  🥈 ที่ 2: 5,000 Coins + 15 Tokens\n  🥉 ที่ 3: 2,500 Coins + 8 Tokens`,
-      `Solo 3-minute fishing race for the highest total weight!\n• Open daily 06:00 – 21:00 (1 free run/day)\n• Does not count toward 400/day cap, no HP/bait loss, no dex\n• Finish all 3 min to claim +${JOIN_COINS} Coins + ${JOIN_TOKENS} Tokens\n• Top 3 daily prizes (auto-sent after 21:06):\n  🥇 1st: 10,000 Coins + 30 Tokens (+1 All-Time Win)\n  🥈 2nd: 5,000 Coins + 15 Tokens\n  🥉 3rd: 2,500 Coins + 8 Tokens`
+      `แข่งตกปลาเดี่ยว 3 นาที ทำน้ำหนักรวมให้สูงที่สุด!\n• เปิดทุกวัน 06:00 – 21:00 น. (ฟรีวันละ 1 รอบ)\n• ใช้เหยื่อลูกปลากลางเหมือนกันทุกคน (ไม่ลด / ไม่เสีย HP / ไม่กินโควตา 400 ตัว / ไม่ลงสมุดปลา)\n• จบครบ 3 นาทีรับทันที +${JOIN_COINS} Coins + ${JOIN_TOKENS} Tokens\n• รางวัล Top 3 (สรุปและส่งอัตโนมัติหลัง 21:06 น.):\n  🥇 ที่ 1: 10,000 Coins + 30 Tokens (+แชมป์สะสม 1 วัน)\n  🥈 ที่ 2: 5,000 Coins + 15 Tokens\n  🥉 ที่ 3: 2,500 Coins + 8 Tokens`,
+      `Solo 3-minute fishing race for the highest total weight!\n• Open daily 06:00 – 21:00 (1 free run/day)\n• Everyone uses neutral Minnow bait (unlimited, no HP loss, no 400/day cap, no dex)\n• Finish all 3 min to claim +${JOIN_COINS} Coins + ${JOIN_TOKENS} Tokens\n• Top 3 daily prizes (auto-sent after 21:06):\n  🥇 1st: 10,000 Coins + 30 Tokens (+1 All-Time Win)\n  🥈 2nd: 5,000 Coins + 15 Tokens\n  🥉 3rd: 2,500 Coins + 8 Tokens`
     );
     body.appendChild(desc);
 
@@ -635,6 +649,33 @@ window.FishingRush = (function () {
   function bootAutoSettleScheduler() {
     if (autoSettleBooted) return;
     autoSettleBooted = true;
+    // ถ้าผู้เล่นปิดเกม/รีเฟรชกลางคันระหว่างศึกหรือดวล ให้คืนเหยื่อเดิมและจุดตกปลาเดิมอัตโนมัติ
+    setTimeout(() => {
+      if (!rushActive && window.GameState && GameState.profile) {
+        if (!GameState.round || (!GameState.round.rush && !GameState.round.duel)) {
+          let changed = false;
+          if (GameState.profile.lastSafeBaitId) {
+            const bId = GameState.profile.lastSafeBaitId;
+            if (window.FishingDB && typeof FishingDB.getBait === "function" && FishingDB.getBait(bId)) {
+              GameState.profile.selectedBaitId = bId;
+            }
+            GameState.profile.lastSafeBaitId = "";
+            changed = true;
+          }
+          if (GameState.profile.spotId === "duel_arena") {
+            const lastSafe = typeof GameState.profile.lastSafeSpotId === "string" ? GameState.profile.lastSafeSpotId : "";
+            const safeSp = lastSafe && window.FishingDB && typeof FishingDB.getSpot === "function" ? FishingDB.getSpot(lastSafe) : null;
+            GameState.profile.spotId = safeSp && !safeSp.secret && lastSafe !== "duel_arena" ? lastSafe : "dock";
+            changed = true;
+          }
+          if (changed) {
+            GameState.save();
+            if (window.UI && typeof UI.refreshBaitSelector === "function") UI.refreshBaitSelector();
+            if (window.UI && typeof UI.refreshSpotSelector === "function") UI.refreshSpotSelector();
+          }
+        }
+      }
+    }, 1500);
     setTimeout(() => {
       if (window.CloudAuth && typeof CloudAuth.getCurrentUsername === "function" && CloudAuth.getCurrentUsername()) {
         checkAutoSettle();

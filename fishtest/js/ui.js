@@ -362,6 +362,7 @@ window.UI = (function () {
           GameState.profile.spotId = ret.spotId && ret.spotId !== "duel_arena" ? ret.spotId : "dock";
         }
         r.duel = null;
+        restoreDuelNeutralBait();
         GameState.save();
         FishAI.populateSpot();
       }
@@ -540,6 +541,7 @@ window.UI = (function () {
           GameState.profile.spotId = ret.spotId && ret.spotId !== "duel_arena" ? ret.spotId : "dock";
         }
         r.duel = null;
+        restoreDuelNeutralBait();
         GameState.save();
         FishAI.populateSpot();
       }
@@ -727,6 +729,26 @@ window.UI = (function () {
     pendingSentDuel = null;
   }
   let duelReturnState = { screen: "lobby", spotId: "dock", wasFocusMode: false };
+  const DUEL_NEUTRAL_BAIT_ID = "minnow";
+  function activateDuelNeutralBait() {
+    const p = GameState.profile;
+    if (!p.lastSafeBaitId) {
+      p.lastSafeBaitId = p.selectedBaitId || "worm";
+    }
+    p.selectedBaitId = DUEL_NEUTRAL_BAIT_ID;
+    GameState.save();
+    refreshBaitSelector();
+  }
+  function restoreDuelNeutralBait() {
+    const p = GameState.profile;
+    const saved = typeof p.lastSafeBaitId === "string" ? p.lastSafeBaitId : "";
+    if (saved && window.FishingDB && typeof FishingDB.getBait === "function" && FishingDB.getBait(saved)) {
+      p.selectedBaitId = saved;
+    }
+    p.lastSafeBaitId = "";
+    GameState.save();
+    refreshBaitSelector();
+  }
   let pendingDuelInvite = null;
   let lastQueuedInviteSig = "";
   let pendingTitleQueue = [];
@@ -1000,6 +1022,7 @@ window.UI = (function () {
       duelUnsub = null;
     }
     GameState.round.duel = null;
+    restoreDuelNeutralBait();
     pendingDuelInvite = null;
     duelOneMinWarned = false;
     duelResultOpenedId = null;
@@ -1621,6 +1644,7 @@ window.UI = (function () {
             if (!d) return;
             d.status = "active";
             GameState.profile.spotId = "duel_arena";
+            activateDuelNeutralBait();
             GameState.round.timeIndex = duel.arena.timeIndex;
             GameState.round.weatherId = duel.arena.weatherId;
             FishAI.populateSpot();
@@ -1842,6 +1866,7 @@ window.UI = (function () {
             const ret = duelReturnState || { screen: "lobby", spotId: "dock", wasFocusMode: false };
             GameState.profile.spotId = ret.spotId || "dock";
             GameState.round.duel = null;
+            restoreDuelNeutralBait();
             GameState.round.phase = "idle";
             GameState.save();
             FishAI.populateSpot();
@@ -1971,6 +1996,7 @@ window.UI = (function () {
           const ret = duelReturnState || { screen: "lobby", spotId: "dock", wasFocusMode: false };
           GameState.profile.spotId = ret.spotId || "dock";
           GameState.round.duel = null;
+          restoreDuelNeutralBait();
           GameState.round.phase = "idle";
           GameState.save();
           FishAI.populateSpot();
@@ -2037,6 +2063,7 @@ window.UI = (function () {
           const ret = duelReturnState || { screen: "lobby", spotId: "dock", wasFocusMode: false };
           GameState.profile.spotId = ret.spotId || "dock";
           GameState.round.duel = null;
+          restoreDuelNeutralBait();
           GameState.round.phase = "idle";
           GameState.save();
           FishAI.populateSpot();
@@ -2092,6 +2119,7 @@ window.UI = (function () {
           const ret = duelReturnState || { screen: "lobby", spotId: "dock", wasFocusMode: false };
           GameState.profile.spotId = ret.spotId || "dock";
           GameState.round.duel = null;
+          restoreDuelNeutralBait();
           GameState.round.phase = "idle";
           GameState.save();
           FishAI.populateSpot();
@@ -2953,6 +2981,7 @@ window.UI = (function () {
                   status: "active"
                 };
                 GameState.profile.spotId = "duel_arena";
+                activateDuelNeutralBait();
                 GameState.round.timeIndex = duel.arena.timeIndex;
                 GameState.round.weatherId = duel.arena.weatherId;
                 FishAI.populateSpot();
@@ -4229,6 +4258,15 @@ window.UI = (function () {
       AuntieGossip.unlockSpeech();
     }
     const r = GameState.round;
+    if (r.rush || r.duel) {
+      const isEnMatch = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+      ScreenReader.announceAlert(
+        isEnMatch
+          ? "Cannot visit the shop during a match! Keep fishing until time runs out."
+          : "กำลังแข่งขันอยู่! ไม่สามารถเข้าร้านค้าได้ กรุณาตกปลาต่อจนจบเวลา"
+      );
+      return;
+    }
     if (r.travelTimer > 0) return;
     AudioEngine.init();
     AudioEngine.preloadCore();
@@ -5277,6 +5315,18 @@ window.UI = (function () {
   }
 
   function openSpotPickerWithIntro() {
+    if (
+      (GameState.round.rush && window.FishingRush && typeof FishingRush.isPlaying === "function" && FishingRush.isPlaying()) ||
+      GameState.round.duel
+    ) {
+      const isEnMatch = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+      ScreenReader.announceAlert(
+        isEnMatch
+          ? "Cannot change spot, bait, or distance during a match! Everyone uses Minnow."
+          : "กำลังแข่งขันอยู่! ล็อกจุดตกปลาและใช้เหยื่อลูกปลากลางเหมือนกันทุกคน"
+      );
+      return;
+    }
     if (GameState.round.phase !== "idle") {
       ScreenReader.announceAlert("กรุณาเก็บสายเบ็ดหรือจับปลาให้เสร็จก่อนเปลี่ยนจุด เหยื่อ หรือระยะ");
       return;
@@ -5296,6 +5346,18 @@ window.UI = (function () {
   }
 
   function openSpotPicker() {
+    if (
+      (GameState.round.rush && window.FishingRush && typeof FishingRush.isPlaying === "function" && FishingRush.isPlaying()) ||
+      GameState.round.duel
+    ) {
+      const isEnMatch = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+      ScreenReader.announceAlert(
+        isEnMatch
+          ? "Cannot change spot, bait, or distance during a match! Everyone uses Minnow."
+          : "กำลังแข่งขันอยู่! ล็อกจุดตกปลาและใช้เหยื่อลูกปลากลางเหมือนกันทุกคน"
+      );
+      return;
+    }
     if (GameState.round.phase !== "idle") {
       ScreenReader.announceAlert("กรุณาเก็บสายเบ็ดหรือจับปลาให้เสร็จก่อนเปลี่ยนจุด เหยื่อ หรือระยะ");
       return;
@@ -8183,6 +8245,7 @@ window.UI = (function () {
                 const ret = duelReturnState || { spotId: "dock" };
                 GameState.profile.spotId = ret.spotId || "dock";
                 GameState.round.duel = null;
+                restoreDuelNeutralBait();
                 GameState.round.phase = "idle";
               }
               GameState.save();
@@ -8489,6 +8552,15 @@ window.UI = (function () {
       AuntieGossip.unlockSpeech();
     }
     const r = GameState.round;
+    if (r.rush || r.duel) {
+      const isEnMatch = window.I18N && typeof I18N.getLang === "function" && I18N.getLang() === "en";
+      ScreenReader.announceAlert(
+        isEnMatch
+          ? "Cannot rest or visit food stalls during a match! Keep fishing until time runs out."
+          : "กำลังแข่งขันอยู่! ไม่สามารถไปพักผ่อนได้ กรุณาตกปลาต่อจนจบเวลา"
+      );
+      return;
+    }
     if (r.travelTimer > 0) return;
     AudioEngine.init();
     AudioEngine.preloadCore();
