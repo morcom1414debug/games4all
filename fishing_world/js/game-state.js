@@ -259,7 +259,7 @@ window.GameState = (function () {
     };
     next.dailyCatchDayKey = typeof parsed.dailyCatchDayKey === "string" ? parsed.dailyCatchDayKey : "";
     const rawDailyCatch = Number(parsed.dailyCatchCount);
-    next.dailyCatchCount = Number.isFinite(rawDailyCatch) ? Math.max(0, Math.min(600, Math.floor(rawDailyCatch))) : 0;
+    next.dailyCatchCount = Number.isFinite(rawDailyCatch) ? Math.max(0, Math.min(400, Math.floor(rawDailyCatch))) : 0;
     if (!Array.isArray(next.ownedCatShirts)) {
       next.ownedCatShirts = [];
     } else {
@@ -647,7 +647,7 @@ window.GameState = (function () {
       moonshadowRayCount: Math.max(0, Math.floor(Number(profile.dex && profile.dex.moonshadow_ray && profile.dex.moonshadow_ray.count) || 0)),
       hpShieldCount: Math.max(0, Math.min(3, Math.floor(Number(profile.hpShieldCount) || 0))),
       dailyCatchDayKey: typeof profile.dailyCatchDayKey === "string" ? profile.dailyCatchDayKey : "",
-      dailyCatchCount: Math.max(0, Math.min(600, Math.floor(Number(profile.dailyCatchCount) || 0))),
+      dailyCatchCount: Math.max(0, Math.min(400, Math.floor(Number(profile.dailyCatchCount) || 0))),
       secretSeaCharts: Math.max(0, Math.floor(Number(profile.secretSeaCharts) || 0)),
       emeraldLeviathanCount: Math.max(0, Math.floor(Number(profile.dex && profile.dex.emerald_leviathan && profile.dex.emerald_leviathan.count) || 0)),
       stormLeviathanCount: Math.max(0, Math.floor(Number(profile.dex && profile.dex.storm_leviathan && profile.dex.storm_leviathan.count) || 0)),
@@ -912,10 +912,10 @@ window.GameState = (function () {
       }
     }
 
-    // Anti-cheat for Daily Catch Cap (600/day, reset at 06:00 AM) — cannot lower count on same dayKey
+    // Anti-cheat for Daily Catch Cap (400/day, reset at 06:00 AM) — cannot lower count on same dayKey
     const todayKeyCap = getDayKey0600();
     const prevKeyCap = verifiedEconomy.dailyCatchDayKey || "";
-    const prevCountCap = Math.max(0, Math.min(600, Math.floor(Number(verifiedEconomy.dailyCatchCount) || 0)));
+    const prevCountCap = Math.max(0, Math.min(400, Math.floor(Number(verifiedEconomy.dailyCatchCount) || 0)));
     if (profile.dailyCatchDayKey !== todayKeyCap) {
       if (prevKeyCap === todayKeyCap) {
         // Attempted to spoof dayKey back/forward to reset today's cap!
@@ -927,7 +927,7 @@ window.GameState = (function () {
       }
     } else {
       const rawCurCap = Number(profile.dailyCatchCount);
-      const curCap = Number.isFinite(rawCurCap) ? Math.max(0, Math.min(600, Math.floor(rawCurCap))) : prevCountCap;
+      const curCap = Number.isFinite(rawCurCap) ? Math.max(0, Math.min(400, Math.floor(rawCurCap))) : prevCountCap;
       profile.dailyCatchCount = prevKeyCap === todayKeyCap ? Math.max(prevCountCap, curCap) : curCap;
     }
 
@@ -1246,7 +1246,9 @@ window.GameState = (function () {
       abyss_conqueror: !!(profile.dex && profile.dex.emerald_leviathan && Number(profile.dex.emerald_leviathan.count) >= 1),
       maelstrom_challenger: !!(profile.dex && profile.dex.thunder_shark && Number(profile.dex.thunder_shark.count) >= 1),
       maelstrom_conqueror: !!(profile.dex && profile.dex.storm_leviathan && Number(profile.dex.storm_leviathan.count) >= 1),
+      crimson_conqueror: !!(profile.dex && profile.dex.moonshadow_ray && Number(profile.dex.moonshadow_ray.count) >= 1),
       eclipse_conqueror: !!(profile.dex && profile.dex.solaris_emperor && Number(profile.dex.solaris_emperor.count) >= 1),
+      dex_master_25: Object.keys(profile.dex || {}).filter((id) => Number(profile.dex[id] && profile.dex[id].count) >= 1).length >= ((window.FishingDB && Array.isArray(FishingDB.FISH)) ? FishingDB.FISH.length : 25),
       duel_novice: dWins >= 1,
       duel_master: dWins >= 5,
       group_duel_champ: gWins3 >= 1,
@@ -2863,19 +2865,19 @@ window.GameState = (function () {
       }
       return { ok: true, choice, landed, won, coinsDelta, tokensDelta };
     },
-    DAILY_CATCH_LIMIT: 600,
+    DAILY_CATCH_LIMIT: 400,
     getDailyCatchStatus: function () {
       const today = getDayKey0600();
       if (profile.dailyCatchDayKey !== today) {
-        return { dayKey: today, count: 0, limit: 600, remaining: 600, reached: false };
+        return { dayKey: today, count: 0, limit: 400, remaining: 400, reached: false };
       }
-      const count = Math.max(0, Math.min(600, Math.floor(Number(profile.dailyCatchCount) || 0)));
+      const count = Math.max(0, Math.min(400, Math.floor(Number(profile.dailyCatchCount) || 0)));
       return {
         dayKey: today,
         count,
-        limit: 600,
-        remaining: Math.max(0, 600 - count),
-        reached: count >= 600
+        limit: 400,
+        remaining: Math.max(0, 400 - count),
+        reached: count >= 400
       };
     },
     recordDailyCatch: function () {
@@ -2885,7 +2887,7 @@ window.GameState = (function () {
         profile.dailyCatchDayKey = today;
         profile.dailyCatchCount = 0;
       }
-      profile.dailyCatchCount = Math.min(600, (Math.floor(Number(profile.dailyCatchCount) || 0)) + 1);
+      profile.dailyCatchCount = Math.min(400, (Math.floor(Number(profile.dailyCatchCount) || 0)) + 1);
     },
     purchasePierPistol: function () {
       if (profile.ownedPierPistol) return { ok: false, reason: "already_owned" };

@@ -335,8 +335,8 @@
           AudioEngine.play("system/fail.mp3", "alerts");
           ScreenReader.announceAlert(
             isEnCap
-              ? "Daily fishing limit reached (600 fish). Take a rest and come back tomorrow at 06:00!"
-              : "วันนี้ตกปลาครบโควตา 600 ตัวแล้ว พักผ่อนบ้างนะ กลับมาใหม่พรุ่งนี้ 06:00 น."
+              ? "Daily fishing limit reached (400 fish). Take a rest and come back tomorrow at 06:00!"
+              : "วันนี้ตกปลาครบโควตา 400 ตัวแล้ว พักผ่อนบ้างนะ กลับมาใหม่พรุ่งนี้ 06:00 น."
           );
           return;
         }
